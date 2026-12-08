@@ -9,10 +9,14 @@ Undecided questions that block or shape work. Each has options and who/what deci
 | 1 | **Pick a final name** | Brainstorm list; check trademarks and domain/store availability | Owner | Before M2 public release (working title until then) |
 | 22 | Floating-point approach for replayable physics (M1 uses plain maths behind `shared/src/math/`) | Avoid/replace engine-dependent maths / tolerance check / fixed-point | Owner, via [ADR 0003](../docs/decisions/0003-custom-physics-in-shared.md) | Before replays and ranked rely on it |
 | 6 | Default race length | Laps per track type; target minutes. *Prototype (prompt 02):* the player picks 3, 5 or 10 laps; the default (3) is one placeholder constant, `DEFAULT_LAP_COUNT` in `shared/src/race/config.ts`, marked `TODO(open-question #6)`. A lap is ~25 s, so 3/5/10 laps ≈ 1.3/2.1/4.2 min. | Playtests | M1 |
-
 | 26 | Starting position in quick races | Always the back (prototype default, `DEFAULT_PLAYER_GRID_SLOT`) / random / by difficulty / qualifying | Playtests | M2 |
 | 27 | End of a race when the player finishes early | Wait for every car (current: the others keep racing behind the results, max 60 s after the winner, `FINISH_GRACE_SECONDS`) / end at once and project the order | Playtests | M2 |
 | 28 | Contact strength | Current bump and push (no damage) / softer / stronger push. Also: penalties for deliberate wrecking online? | Playtests, then ranked rules | M2 (feel), M5 (penalties) |
+| 29 | Night racing on the oval | The style guide imagines night races under lights. The light towers are already there (no light yet). Night as a separate track variant / a time-of-day option / not at launch | Owner, then perf tests | M2+ |
+| 30 | Apron in physics | The new visuals draw a grey paved apron (4 m) inside the track, but the physics still treats everything off the racing surface as grass (slow, flat). Make the apron its own surface (paved, flat, a bit less grip) / keep it as grass in physics / narrow it. Marked `TODO(open-question #30)` in `client/src/render/track-mesh.ts` | Owner + playtests (physics change, golden hashes) | M2 |
+| 31 | Collision with infield objects | The pit wall, pit stalls, gantry legs and infield buildings are visual only: a car that leaves the track inwards drives through them. Add collision / keep them far enough from the racing line / soft barrier. Marked `TODO(open-question #31)` in `client/src/render/track-mesh.ts` and `venue.ts` | Owner (physics change) | M2 |
+| 32 | High preset on real hardware | High draws up to ~700k triangles and ~190 draw calls; not yet measured on a mid-range laptop (the test machine has no GPU). Keep / lower the crowd and tree counts / add a Medium preset. Marked `TODO(open-question #32)` in `client/src/render/quality.ts` | Perf tests on target laptops | M2 |
+| 33 | Model compression and Git LFS | Models are 0.5 MB (82 kB gzipped) today. Add Draco/meshopt compression and/or Git LFS when they grow / not needed yet | Owner, when models exceed a few MB | M2+ |
 
 ## Before web release (M2)
 

@@ -12,5 +12,7 @@ export default defineConfig({
     // in docs/technical/platforms.md. Revisit with code splitting when menus arrive.
     chunkSizeWarningLimit: 800,
   },
+  // Models are loaded as files (?url) by the game and inlined (?inline) by the model tests.
+  assetsInclude: ["**/*.glb"],
   test: { environment: "node" },
 });

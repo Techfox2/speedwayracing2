@@ -74,3 +74,6 @@ tests/e2e/output/
 *.local
 vite.config.*.timestamp-*
 .vitest/
+
+# Python bytecode (model generators)
+__pycache__/

@@ -1,0 +1,108 @@
+import { angleDelta } from "../game/interpolate.js";
+
+/**
+ * Visual-only car motion derived from the rendered poses: wheel spin, front-wheel steer,
+ * body roll and pitch, brake lights. Nothing here feeds back into the simulation; it only
+ * reads the speed and heading the renderer already draws (ADR 0003: shared/ owns physics).
+ */
+
+/** Must match the car model (assets/source/models/car_stock_01.py). */
+export const TYRE_RADIUS = 0.335;
+export const WHEELBASE = 2.72;
+/** Largest drawn steering angle of the front wheels, rad. */
+const MAX_STEER = 0.35;
+/** Below this speed the steer angle cannot be told from the yaw rate, m/s. */
+const STEER_MIN_SPEED = 3;
+/** Body roll per m/s² of sideways acceleration, rad, and its limit. */
+const ROLL_PER_ACCEL = 0.0013;
+const MAX_ROLL = 0.05;
+/** Body pitch per m/s² of forward acceleration, rad, and its limit. */
+const PITCH_PER_ACCEL = 0.0016;
+const MAX_PITCH = 0.04;
+/** Deceleration that counts as braking (coasting is about 8 m/s², brakes 25 m/s²). */
+const BRAKE_DECELERATION = 12;
+/** Smoothing rates, 1/s: higher follows the input faster. */
+const YAW_SMOOTHING = 12;
+const ACCEL_SMOOTHING = 8;
+const BODY_SMOOTHING = 6;
+/** Frames longer than this (tab switch, hitch) reset the derivatives, s. */
+const MAX_FRAME = 0.25;
+
+export interface CarMotion {
+  /** Wheel rotation about the axle, rad (0..2π). */
+  wheelAngle: number;
+  /** Front-wheel steer angle, rad; positive turns left. */
+  steer: number;
+  /** Body roll about the forward axis, rad; positive leans the roof to the right. */
+  roll: number;
+  /** Body pitch about the sideways axis, rad; positive lifts the nose. */
+  pitch: number;
+  braking: boolean;
+  yawRate: number;
+  accel: number;
+  lastSpeed: number | undefined;
+  lastHeading: number | undefined;
+}
+
+export function createCarMotion(): CarMotion {
+  return {
+    wheelAngle: 0,
+    steer: 0,
+    roll: 0,
+    pitch: 0,
+    braking: false,
+    yawRate: 0,
+    accel: 0,
+    lastSpeed: undefined,
+    lastHeading: undefined,
+  };
+}
+
+const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+const follow = (current: number, target: number, rate: number, dt: number) =>
+  current + (target - current) * (1 - Math.exp(-rate * dt));
+
+/** Advances the motion by one rendered frame of `dt` seconds. */
+export function updateCarMotion(
+  m: CarMotion,
+  pose: { readonly speed: number; readonly heading: number },
+  dt: number,
+): void {
+  m.wheelAngle = (m.wheelAngle + (pose.speed * dt) / TYRE_RADIUS) % (2 * Math.PI);
+  if (m.wheelAngle < 0) m.wheelAngle += 2 * Math.PI;
+  if (dt <= 0) return;
+  if (m.lastSpeed === undefined || m.lastHeading === undefined || dt > MAX_FRAME) {
+    m.lastSpeed = pose.speed;
+    m.lastHeading = pose.heading;
+    return;
+  }
+  const yawRate = angleDelta(m.lastHeading, pose.heading) / dt;
+  const accel = (pose.speed - m.lastSpeed) / dt;
+  m.lastSpeed = pose.speed;
+  m.lastHeading = pose.heading;
+  m.yawRate = follow(m.yawRate, yawRate, YAW_SMOOTHING, dt);
+  m.accel = follow(m.accel, accel, ACCEL_SMOOTHING, dt);
+
+  // Bicycle model: the steer angle that gives this yaw rate at this speed.
+  const speed = Math.abs(pose.speed);
+  const steer =
+    speed < STEER_MIN_SPEED
+      ? 0
+      : clamp(Math.atan((m.yawRate * WHEELBASE) / speed), -MAX_STEER, MAX_STEER);
+  m.steer = follow(m.steer, steer, YAW_SMOOTHING, dt);
+  // Sideways acceleration (speed × yaw rate) leans the body to the outside of the turn.
+  const sideways = pose.speed * m.yawRate;
+  m.roll = follow(
+    m.roll,
+    clamp(sideways * ROLL_PER_ACCEL, -MAX_ROLL, MAX_ROLL),
+    BODY_SMOOTHING,
+    dt,
+  );
+  m.pitch = follow(
+    m.pitch,
+    clamp(m.accel * PITCH_PER_ACCEL, -MAX_PITCH, MAX_PITCH),
+    BODY_SMOOTHING,
+    dt,
+  );
+  m.braking = pose.speed > 1 && m.accel < -BRAKE_DECELERATION;
+}

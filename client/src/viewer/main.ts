@@ -1,0 +1,229 @@
+/**
+ * Dev-only model viewer: every model on a turntable, with the graphics preset switchable.
+ * Run `pnpm dev` and open http://localhost:5173/viewer.html. Not part of the production
+ * build (vite.config.ts builds index.html only).
+ * URL options: ?model=<name>&quality=low|high&spin=0 (for fixed screenshots).
+ */
+import {
+  Box3,
+  CircleGeometry,
+  Color,
+  DirectionalLight,
+  Group,
+  HemisphereLight,
+  type InstancedMesh,
+  Mesh,
+  MeshStandardMaterial,
+  NeutralToneMapping,
+  type Object3D,
+  PerspectiveCamera,
+  Scene,
+  SRGBColorSpace,
+  Vector3,
+  WebGLRenderer,
+} from "three";
+import { bake } from "../render/bake.js";
+import { CarKit, type CarVisual, liveryFor } from "../render/car-model.js";
+import { type GameModels, loadGameModels } from "../render/models.js";
+import { AI_CAR_COLOURS, PALETTE } from "../render/palette.js";
+import { QUALITY_CHOICES, QUALITY_PRESETS, type Quality } from "../render/quality.js";
+import "../style.css";
+
+const params = new URLSearchParams(window.location.search);
+const app = document.querySelector<HTMLElement>("#app");
+if (!app) throw new Error("#app missing");
+
+const CAR_MODELS = ["car near", "car far", "car liveries"] as const;
+const SPIN_SPEED = 0.4;
+
+const panel = document.createElement("div");
+panel.style.cssText =
+  "position:absolute;top:12px;left:12px;z-index:2;padding:12px 14px;border-radius:8px;" +
+  "background:rgb(15 20 28 / 88%);color:#f4f1ea;font:13px system-ui;min-width:220px";
+app.append(panel);
+
+const models: GameModels = await loadGameModels();
+const propNames = models.venue.children.map((c) => c.name);
+const modelNames = [...CAR_MODELS, ...propNames];
+let current = params.get("model") ?? "car near";
+let quality: Quality = params.get("quality") === "low" ? "low" : "high";
+const spin = params.get("spin") !== "0";
+
+let renderer: WebGLRenderer;
+let kit: CarKit;
+const scene = new Scene();
+scene.background = new Color(PALETTE.skyHorizon);
+scene.add(new HemisphereLight(PALETTE.skyLight, PALETTE.groundLight, 1.15));
+const sun = new DirectionalLight(PALETTE.sun, 2.6);
+sun.position.set(-30, 52, 29);
+scene.add(sun, sun.target);
+const floor = new Mesh(
+  new CircleGeometry(80, 48).rotateX(-Math.PI / 2),
+  new MeshStandardMaterial({ color: 0x5b5f66, roughness: 0.95 }),
+);
+floor.receiveShadow = true;
+scene.add(floor);
+const camera = new PerspectiveCamera(35, 1, 0.1, 2000);
+const turntable = new Group();
+scene.add(turntable);
+let cars: CarVisual[] = [];
+let radius = 5;
+
+function setup(): void {
+  renderer?.dispose();
+  renderer?.domElement.remove();
+  const preset = QUALITY_PRESETS[quality];
+  renderer = new WebGLRenderer({ antialias: preset.antialias });
+  renderer.outputColorSpace = SRGBColorSpace;
+  renderer.toneMapping = NeutralToneMapping;
+  renderer.shadowMap.enabled = preset.shadows;
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, preset.maxPixelRatio));
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  app?.prepend(renderer.domElement);
+  sun.castShadow = preset.shadows;
+  sun.shadow.mapSize.set(2048, 2048);
+  kit?.dispose();
+  kit = new CarKit(models.car, preset);
+  show(current);
+}
+
+function show(name: string): void {
+  current = name;
+  turntable.clear();
+  cars = [];
+  const castShadows = (o: Object3D) =>
+    o.traverse((n) => {
+      (n as Mesh).castShadow = true;
+    });
+  if (name.startsWith("car")) {
+    const liveries =
+      name === "car liveries"
+        ? [PALETTE.carBody, ...AI_CAR_COLOURS].map((c, i) =>
+            liveryFor(c, i === 0 ? undefined : i + 1),
+          )
+        : [liveryFor(AI_CAR_COLOURS[0] ?? PALETTE.carBody, 7)];
+    liveries.forEach((livery, i) => {
+      const car = kit.create(livery, name !== "car far");
+      if (name === "car far") {
+        // Force the far level by putting its switch distance at 0.
+        car.root.traverse((n) => {
+          const lod = n as { isLOD?: boolean; levels?: { distance: number }[] };
+          const far = lod.levels?.[1];
+          if (lod.isLOD && far) far.distance = 0.01;
+        });
+      }
+      const columns = 4;
+      car.root.position.set(
+        (i % columns) * 2.6 - (Math.min(liveries.length, columns) - 1) * 1.3,
+        0,
+        Math.floor(i / columns) * 5.5,
+      );
+      turntable.add(car.root);
+      cars.push(car);
+    });
+  } else {
+    const source = models.venue.getObjectByName(name);
+    if (source) {
+      const baked = bake(source, { ao: { height: 4, strength: 0.3 } });
+      const group = new Group();
+      if (baked)
+        group.add(
+          new Mesh(
+            baked.geometry,
+            new MeshStandardMaterial({ vertexColors: true, roughness: 0.85 }),
+          ),
+        );
+      // Textured parts (signs) keep their own materials in the viewer.
+      source.traverse((n) => {
+        const mesh = n as Mesh;
+        const m = mesh.material as { name?: string } | undefined;
+        if (mesh.isMesh && m?.name && /face|sign/.test(m.name)) {
+          const copy = mesh.clone();
+          mesh.updateWorldMatrix(true, false);
+          copy.applyMatrix4(mesh.matrixWorld);
+          group.add(copy);
+        }
+      });
+      castShadows(group);
+      turntable.add(group);
+    }
+  }
+  const box = new Box3().setFromObject(turntable);
+  const size = box.getSize(new Vector3());
+  radius = Math.max(2.5, size.length() * 0.62);
+  updatePanel(size);
+}
+
+/** Triangles in the shown model(s) themselves, not counting the shadow pass. */
+function modelTriangles(): number {
+  let count = 0;
+  turntable.traverse((node) => {
+    const mesh = node as Mesh;
+    if (!mesh.isMesh) return;
+    const g = mesh.geometry;
+    const n = (g.index ? g.index.count : g.getAttribute("position").count) / 3;
+    count += n * ((mesh as InstancedMesh).isInstancedMesh ? (mesh as InstancedMesh).count : 1);
+  });
+  return count;
+}
+
+function stat(): { triangles: number; calls: number } {
+  return { triangles: renderer.info.render.triangles, calls: renderer.info.render.calls };
+}
+
+function updatePanel(size: Vector3): void {
+  panel.replaceChildren();
+  const select = document.createElement("select");
+  for (const n of modelNames) select.append(new Option(n, n, false, n === current));
+  select.addEventListener("change", () => show(select.value));
+  const q = document.createElement("div");
+  q.style.margin = "8px 0";
+  for (const value of QUALITY_CHOICES) {
+    const b = document.createElement("button");
+    b.textContent = value === "low" ? "Low" : "High";
+    b.style.cssText = `margin-right:6px;padding:3px 10px;${value === quality ? "background:#ff7a1a;color:#111" : ""}`;
+    b.addEventListener("click", () => {
+      quality = value;
+      setup();
+    });
+    q.append(b);
+  }
+  const info = document.createElement("div");
+  info.id = "viewer-info";
+  info.dataset.size = `${size.x.toFixed(2)} × ${size.y.toFixed(2)} × ${size.z.toFixed(2)}`;
+  info.dataset.model = String(modelTriangles());
+  panel.append(select, q, info);
+}
+
+let angle = 0.7;
+let last = performance.now();
+function frame(): void {
+  const now = performance.now();
+  const dt = Math.min(0.1, (now - last) / 1000);
+  last = now;
+  if (spin) angle += dt * SPIN_SPEED;
+  const height = radius * 0.38;
+  camera.position.set(Math.cos(angle) * radius, height, Math.sin(angle) * radius);
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  const box = new Box3().setFromObject(turntable);
+  camera.lookAt(box.getCenter(new Vector3()));
+  // Wheels spin and the front wheels steer back and forth, as on track.
+  const t = now / 1000;
+  for (const car of cars) car.animate({ speed: 12, heading: Math.sin(t * 0.8) * 0.6 }, dt);
+  renderer.render(scene, camera);
+  const s = stat();
+  const info = document.getElementById("viewer-info");
+  if (info) {
+    info.textContent =
+      `${current} · ${quality} — model ${info.dataset.model} triangles; ` +
+      `per frame ${s.triangles} triangles, ${s.calls} draw calls (shadow pass included) · ` +
+      `size ${info.dataset.size} m`;
+  }
+  requestAnimationFrame(frame);
+}
+
+window.addEventListener("resize", () => renderer.setSize(window.innerWidth, window.innerHeight));
+setup();
+document.title = "Model viewer";
+requestAnimationFrame(frame);

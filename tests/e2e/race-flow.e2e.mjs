@@ -69,6 +69,30 @@ try {
   await page.goto(URL);
   await page.waitForFunction(() => window.__gameE2E !== undefined);
   await page.locator('[data-screen="start"]').waitFor({ state: "visible" });
+  if (await page.locator('[data-screen="loading"]').isVisible())
+    fail("loading screen still shown after the models loaded");
+
+  // Graphics quality: both presets build and draw; Low is clearly cheaper than High.
+  const statsFor = async (quality) => {
+    await page.click(`[data-option="quality"] [data-value="${quality}"]`);
+    await page.waitForFunction(
+      (q) => document.querySelector("canvas")?.dataset.quality === q,
+      quality,
+    );
+    await page.waitForTimeout(300);
+    return page.evaluate(() => window.__gameE2E.renderStats());
+  };
+  const low = await statsFor("low");
+  const high = await statsFor("high");
+  if (!(low.drawCalls > 0 && low.drawCalls < high.drawCalls))
+    fail(`Low should draw less than High: ${low.drawCalls} vs ${high.drawCalls} draw calls`);
+  if (!(low.triangles < high.triangles))
+    fail(`Low should draw fewer triangles than High: ${low.triangles} vs ${high.triangles}`);
+  console.log(
+    `start screen: Low ${low.drawCalls} draw calls / ${low.triangles} triangles, ` +
+      `High ${high.drawCalls} / ${high.triangles}`,
+  );
+
   await page.click(`[data-option="laps"] [data-value="${LAPS}"]`);
   await page.click(`[data-option="opponents"] [data-value="${OPPONENTS}"]`);
   await page.click(`[data-option="difficulty"] [data-value="${DIFFICULTY}"]`);
@@ -172,6 +196,19 @@ try {
   console.log(`browser step time, 12 cars: ${twelve.stepMicroseconds.toFixed(0)} µs`);
 
   if (errors.length > 0) fail(`console errors:\n${errors.join("\n")}`);
+
+  // A missing model shows an error message with a reload button, not a blank screen.
+  const broken = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+  await broken.route(/car_stock_01.*\.glb$/, (route) => route.abort());
+  await broken.goto(URL);
+  await broken.locator('[data-screen="error"]').waitFor({ state: "visible", timeout: 20_000 });
+  const message = (await broken.locator('[data-screen="error"] .reason').textContent()) ?? "";
+  if (!/car_stock_01/.test(message)) fail(`error message does not name the model: "${message}"`);
+  if ((await broken.locator('[data-screen="error"] button').count()) !== 1)
+    fail("error message has no reload button");
+  await broken.screenshot({ path: join(outDir, "missing-model.png") });
+  await broken.close();
+  console.log(`missing model: "${message}"`);
   console.log("e2e race flow: OK (no console errors)");
 } catch (err) {
   console.error(`e2e race flow FAILED: ${err.message}`);

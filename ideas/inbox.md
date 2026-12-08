@@ -26,3 +26,8 @@ One line per idea: `YYYY-MM-DD – idea – #tags`. Unsorted; anyone can append 
 - 2026-12-08 – Qualifying lap or reverse-grid option to choose the starting position instead of always starting at the back – #modes
 - 2026-12-08 – Show the draft zone or a subtle wind-streak effect behind cars, so players see where the draft is – #ui #cars
 - 2026-12-08 – Remember HUD toggles (standings, debug) between sessions in local settings – #ui
+- 2026-12-08 – Remember the graphics preset (Low/High) between sessions in local settings – #ui #tech
+- 2026-12-08 – Medium graphics preset (shadows without the full crowd and fence mesh) if High misses 60 fps on mid-range laptops – #tech
+- 2026-12-08 – Tyre marks and sparks on wall contact, drawn from the visual car motion (no physics change) – #cars #ui
+- 2026-12-08 – Animated crowd (stand up and wave as the leader passes) using the instanced spectators – #tracks
+- 2026-12-08 – Draw calls and triangles in the debug HUD – #tech

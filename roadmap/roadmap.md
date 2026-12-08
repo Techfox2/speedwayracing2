@@ -28,13 +28,15 @@ flowchart LR
 - [x] Laps, positions, finish, results screen (lap validation, countdown, wrong-way warning; since prompt 03 live positions for up to 12 cars, standings, chequered-flag finish and full classification)
 - [x] Keyboard + gamepad input (no rebinding yet)
 - [ ] Placeholder art and audio (original or credited)
+  - [x] Art: detailed car with liveries, LODs and animated wheels; track surface, apron, padded wall and catch fence, pit lane; grandstands with crowd, light towers, paddock, gantry, billboards, trees, sky and hills; Low/High graphics presets ([prompt 04](../prompts/04-detailed-3d-models.md), [ADR 0008](../docs/decisions/0008-script-generated-gltf-models.md); all original, no third-party files)
+  - [ ] Audio (prompt 05)
 
 **Exit:** a 3–5 minute race against AI that playtesters want to replay.
 
 ## M2 – Web release
 **Goal:** a polished free web version with offline modes.
 - [ ] Quick race, time trial (local), 3 tracks × day/night, 3+ cars
-- [ ] Settings, rebinding, graphics presets
+- [ ] Settings, rebinding, graphics presets (Low/High presets on the start screen since prompt 04)
 - [ ] Performance targets met (see [platforms.md](../docs/technical/platforms.md))
 - [ ] Hosting + deploy pipeline
 - [ ] First changelog entry

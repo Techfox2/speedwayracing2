@@ -40,6 +40,10 @@ Lap rules (`shared/src/race/laps.ts`):
 - Moves of more than 20 m in one step never count as crossings. These happen when the nearest centreline point flips across the infield.
 - **Wrong way:** the warning shows after 1 s of moving backwards along the track faster than 3 m/s, and clears as soon as the car moves forwards.
 
+**Visuals (prompt 04).** The racing surface, markings and trackside are swept along the shared track data at load time (`client/src/render/track-mesh.ts`), so what is drawn always matches the physics; a unit test checks the surface against `surfaceHeight`. The Proving Oval shows: asphalt with grain and a darker racing groove, white edge lines, dashed lane lines, a chequered start/finish line, a 4 m paved apron with a blue band, a padded outer wall with a cap, a catch fence with posts, a grass bank behind the wall, and a visual-only pit lane with pit wall and stalls on the infield side of the front straight. Around it: grandstands with a crowd on the front straight and in both turns, a press box, light towers, an infield paddock (garages, media centre, team trucks), a timing pylon, a start/finish gantry showing the track name, a footbridge, billboards with made-up brands, flags, a car park, trees, bushes and hills. The props come from `assets/export/models/venue_props_01.glb` ([ADR 0008](../decisions/0008-script-generated-gltf-models.md)).
+
+Visual only, not in the physics: the apron is still grass in the physics, and the pit wall, buildings and gantry legs have no collision (open questions [#30 and #31](../../roadmap/open-questions.md)).
+
 Each track will eventually need: centre line spline, width, banking per segment, pit lane (if pit stops exist), start/finish line, checkpoints (done), sectors, AI racing lines, spawn grid. Built with a track editor in [`tools/`](../../tools/README.md).
 
 ## Questions this doc must answer

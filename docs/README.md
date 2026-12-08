@@ -57,6 +57,7 @@ Planning documents for the game. Everything here is a **Draft** unless it says o
 | [0005-build-test-lint-tooling.md](decisions/0005-build-test-lint-tooling.md) | **Accepted:** Vite, Vitest, Biome |
 | [0006-e2e-tests-playwright.md](decisions/0006-e2e-tests-playwright.md) | **Proposed:** end-to-end browser tests with Playwright |
 | [0007-ai-in-shared.md](decisions/0007-ai-in-shared.md) | **Accepted:** AI opponents as pure seeded code in `shared/` |
+| [0008-script-generated-gltf-models.md](decisions/0008-script-generated-gltf-models.md) | **Accepted:** 3D asset pipeline: script-generated glTF models |
 
 ## Art and audio – [`art-and-audio/`](art-and-audio/)
 

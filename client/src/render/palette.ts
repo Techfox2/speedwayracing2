@@ -11,8 +11,20 @@ export const PALETTE = {
   startLine: 0xffffff,
   infield: 0x6fae55,
   outfield: 0x5d9748,
-  wall: 0xe9e6df,
+  wall: 0xb9b4aa,
   wallTop: 0xd2463c,
+  apron: 0x9c9da0,
+  /** Band on the apron where the banking starts. */
+  apronBand: 0x2a6fd6,
+  pitRoad: 0x4a4e56,
+  pitWall: 0xd9d6cf,
+  paddock: 0xa7a59f,
+  parking: 0x55585e,
+  gravel: 0xa89f8e,
+  skyZenith: 0x4f93df,
+  skyHorizon: 0xd2e6f8,
+  hills: 0x6f9a63,
+  hillsFar: 0x8aa3b5,
   stand: 0x8a94a3,
   standRoof: 0x2f3b4c,
   treeTrunk: 0x6b4a2f,
@@ -21,13 +33,15 @@ export const PALETTE = {
   carBody: 0xff7a1a,
   carCabin: 0x1f2a36,
   carStripe: 0xfff4e0,
+  /** Stripe of the player's car: dark, so the orange reads at a glance. */
+  carStripePlayer: 0x1f2a36,
   tyre: 0x1c1c1c,
   numberPlate: "#f7f4ec",
   numberText: "#141a22",
 } as const;
 
 /**
- * Body colours of AI cars, in grid order (original choices, none of them orange so the
+ * Body colours of AI cars, in grid order (original choices, none of them orange or brown so the
  * player's car stays recognisable). Repeats if there are more cars than colours.
  */
 export const AI_CAR_COLOURS = [
@@ -41,5 +55,5 @@ export const AI_CAR_COLOURS = [
   0xeeeeee, // white
   0x34495e, // slate
   0x9acd32, // lime
-  0x8d5524, // brown
+  0x6d1a36, // maroon
 ] as const;
