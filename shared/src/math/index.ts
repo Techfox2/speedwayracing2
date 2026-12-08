@@ -58,6 +58,10 @@ export function floor(x: number): number {
   return Math.floor(x);
 }
 
+export function ceil(x: number): number {
+  return Math.ceil(x);
+}
+
 export function sign(x: number): number {
   return Math.sign(x);
 }

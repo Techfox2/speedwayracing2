@@ -15,6 +15,7 @@ export function createCarState(track: Track, s: number, lateral = 0): CarState {
     y: pose.y + rightY * lateral,
     heading,
     speed: 0,
+    lateralSpeed: 0,
     vx: 0,
     vy: 0,
     yawRate: 0,

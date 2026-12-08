@@ -12,7 +12,9 @@
     "test": "pnpm -r test",
     "lint": "biome check .",
     "format": "biome check --write .",
-    "typecheck": "pnpm -r typecheck"
+    "typecheck": "pnpm -r typecheck",
+    "bench:handling": "pnpm --filter @game/shared build && node shared/scripts/bench-handling.mjs",
+    "e2e": "pnpm --filter @game/client build:e2e && node tests/e2e/race-flow.e2e.mjs"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.10",

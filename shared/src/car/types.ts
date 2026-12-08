@@ -26,7 +26,12 @@ export interface CarState {
   readonly heading: number;
   /** Signed speed along the heading in m/s (negative = reversing). */
   readonly speed: number;
-  /** World velocity in m/s. */
+  /**
+   * Sideways speed in m/s in the car's own frame (positive = sliding to the car's right).
+   * Zero while the tyres grip; non-zero while the car slides (its travel lags its heading).
+   */
+  readonly lateralSpeed: number;
+  /** World velocity in m/s (derived from speed, lateralSpeed and heading). */
   readonly vx: number;
   readonly vy: number;
   /** Turning rate in rad/s applied in the last step (positive = left). */
@@ -47,13 +52,18 @@ export interface CarParams {
   readonly braking: number;
   readonly reverseAcceleration: number;
   readonly reverseTopSpeed: number;
+  /** Extra deceleration per unit of throttle lifted while moving forward, m/s² (engine braking). */
+  readonly engineBraking: number;
   /** Constant deceleration from rolling resistance, m/s². */
   readonly rollingResistance: number;
   /** Air drag: deceleration = dragCoefficient × speed², in 1/m. */
   readonly dragCoefficient: number;
   /** Maximum sideways acceleration on flat tarmac, m/s². */
   readonly lateralGrip: number;
-  /** Extra sideways grip per unit of sin(banking angle), m/s². */
+  /**
+   * Extra sideways grip per unit of sin(banking angle), m/s². Only applies when turning
+   * towards the low side of the banking (into the corner).
+   */
   readonly bankingGripGain: number;
   /** Maximum turning rate at low speed with full steering, rad/s. */
   readonly steeringRate: number;
@@ -61,18 +71,47 @@ export interface CarParams {
   readonly steeringFalloffSpeed: number;
   /** Below this speed steering fades out (can't turn on the spot), m/s. */
   readonly steeringMinSpeed: number;
-  /** Speed lost per m/s² of sideways acceleration asked for beyond the grip limit, 1/s. */
+  /**
+   * How far the car may rotate beyond what the grip can follow, as a multiple of the grip
+   * limit (1 = never slides, 1.3 = may rotate 30% faster than it can turn its path).
+   * The difference builds up as a slide.
+   */
+  readonly slideYawFactor: number;
+  /** Largest slide angle (radians) between heading and direction of travel. */
+  readonly maxSlipAngle: number;
+  /** Forward deceleration per m/s of sideways slide, 1/s (tyre scrub: sliding costs speed). */
+  readonly slideDrag: number;
+  /** Speed lost per m/s² of turn asked for beyond the slide limit, 1/s (understeer). */
   readonly understeerScrub: number;
-  /** Extra constant deceleration on grass, m/s². */
+  /** Extra constant deceleration with the whole car on grass, m/s². */
   readonly offTrackDrag: number;
-  /** Extra speed-proportional deceleration on grass, 1/s. */
+  /** Extra speed-proportional deceleration with the whole car on grass, 1/s. */
   readonly offTrackSpeedDrag: number;
-  /** Grip multiplier on grass (0..1). */
+  /** Grip multiplier with the whole car on grass (0..1). */
   readonly offTrackGripFactor: number;
-  /** Half the car's width, m (used for wall contact). */
+  /** Half the car's width, m (used for wall contact and partial grass). */
   readonly halfWidth: number;
-  /** Extra slide speed lost per m/s of speed into the wall on impact (0 = none, 1 = all). */
+  /** Extra speed lost per m/s of speed into the wall on impact (0 = none). */
   readonly wallImpactLoss: number;
-  /** Deceleration while scraping along the wall, m/s². */
-  readonly wallScrapeDeceleration: number;
+  /**
+   * Fraction of the along-wall speed lost on the first step of each wall contact, so even
+   * a brush costs something and rattling along the wall costs more than one clean touch.
+   */
+  readonly wallHitLoss: number;
+  /**
+   * Friction against the wall: speed lost per m/s the wall pushes the car back, on every
+   * contact step. Leaning on the wall through a turn (letting it supply the cornering
+   * force) therefore costs in proportion to how hard the car leans on it.
+   */
+  readonly wallFriction: number;
+  /**
+   * Speed-proportional deceleration while scraping along the wall, 1/s. Proportional so
+   * it costs a lot at racing speed but can never pin a slow car against the wall.
+   */
+  readonly wallScrapeDrag: number;
+  /**
+   * Fraction of the angle between car and wall removed per step of wall contact
+   * (1 = snap parallel at once; smaller = turns parallel over several steps).
+   */
+  readonly wallAlignFraction: number;
 }

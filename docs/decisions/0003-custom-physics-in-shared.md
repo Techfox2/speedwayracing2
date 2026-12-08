@@ -44,6 +44,17 @@ Rules for the physics code:
 - Determinism tests compare state hashes of repeated runs, and a golden-hash test catches accidental physics changes.
 - **The final floating-point strategy is still open** (open question #22).
 
+## Changes in prompt 02 (handling pass)
+
+Tuned against the handling targets H1–H8 in [cars.md](../game-design/cars.md). The model stays simple, pure and deterministic, with all `Math.*` calls still going through `shared/src/math/`. Golden hash: `ef03d16a` → `56323a2f` (old recorded inputs no longer match; there are no stored replays yet).
+- **Sideways velocity:** `CarState.lateralSpeed` (car frame). After the car rotates, grip removes up to `grip × dt` of the sideways speed per step; the rest is a slide, capped at `maxSlipAngle` (8°), which costs forward speed (`slideDrag`). The car may rotate up to `slideYawFactor` × what the grip can follow; asking for more scrubs speed (`understeerScrub`).
+- **Banking** adds grip only when the requested turn is towards the low side of the track (H6).
+- **Engine braking** when lifting, in proportion to speed, so a part lift slows the car before a turn but a part-throttle car can always pull away, even on grass.
+- **Grass:** drag scaled by how much of the car is off the surface, with the speed part derived from a chosen grass top speed (40 m/s); lower grip on grass.
+- **Wall:** an impact loss only on the first contact step (in proportion to the speed into the wall, plus a fixed 10% hit loss); friction while leaning on the wall; light speed-proportional scrape; the heading turns parallel by half the remaining angle each step.
+- **Steering:** the falloff with speed stays in the physics (all devices). Keyboard smoothing (a speed-dependent ramp) stays in the client.
+- New: `curvatureAt` in the track module and checkpoint data on tracks (`TrackDef.checkpoints`), plus the pure race rules in `shared/src/race/`.
+
 ## Open questions
 
 - Which of the floating-point strategies above? (Decide before replays and ranked rely on it; the M1 prototype can start with plain maths plus a test harness.)

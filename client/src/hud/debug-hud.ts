@@ -1,62 +1,64 @@
-import { formatLapTime, formatSpeed } from "./format.js";
+import { el, setVisible } from "../ui/dom.js";
+import { formatSpeed } from "./format.js";
 
-export interface HudData {
+export interface DebugData {
   readonly speed: number;
+  readonly lateralSpeed: number;
   readonly stepsPerSecond: number;
   readonly framesPerSecond: number;
-  readonly lapSeconds: number | undefined;
-  readonly lastLapSeconds: number | undefined;
   readonly offTrack: boolean;
-  readonly paused: boolean;
+  readonly wallContact: boolean;
+  readonly nextCheckpoint: number;
+  readonly checkpoints: number;
 }
 
-/** Plain HTML overlay for development: speed, rates and a lap timer. */
+/** Developer overlay, hidden by default; F3 or the gamepad Back/Select button toggles it. */
 export class DebugHud {
-  private readonly el: HTMLElement;
-  private readonly fields: Record<
-    "speed" | "steps" | "fps" | "lap" | "last" | "surface",
-    HTMLElement
-  >;
-  private readonly pauseEl: HTMLElement;
+  private readonly root: HTMLElement;
+  private readonly fields = new Map<string, HTMLElement>();
+  visible = false;
 
   constructor(container: HTMLElement) {
-    this.el = document.createElement("div");
-    this.el.className = "debug-hud";
-    this.el.innerHTML = `
-      <div class="row"><span>Speed</span><b data-field="speed"></b></div>
-      <div class="row"><span>Lap</span><b data-field="lap"></b></div>
-      <div class="row"><span>Last lap</span><b data-field="last"></b></div>
-      <div class="row small"><span>Steps/s</span><b data-field="steps"></b></div>
-      <div class="row small"><span>FPS</span><b data-field="fps"></b></div>
-      <div class="row small"><span>Surface</span><b data-field="surface"></b></div>
-      <div class="hint">W/↑ throttle · S/↓ brake/reverse · A D/← → steer · Esc/P pause</div>`;
-    container.appendChild(this.el);
-    const field = (name: string) => {
-      const found = this.el.querySelector<HTMLElement>(`[data-field="${name}"]`);
-      if (!found) throw new Error(`HUD field ${name} missing`);
-      return found;
-    };
-    this.fields = {
-      speed: field("speed"),
-      steps: field("steps"),
-      fps: field("fps"),
-      lap: field("lap"),
-      last: field("last"),
-      surface: field("surface"),
-    };
-    this.pauseEl = document.createElement("div");
-    this.pauseEl.className = "pause-overlay";
-    this.pauseEl.textContent = "Paused – press Esc or P to continue";
-    container.appendChild(this.pauseEl);
+    this.root = el("div", "debug-hud");
+    for (const [name, label] of [
+      ["speed", "Speed"],
+      ["slide", "Slide"],
+      ["steps", "Steps/s"],
+      ["fps", "FPS"],
+      ["surface", "Surface"],
+      ["checkpoint", "Next gate"],
+    ] as const) {
+      const row = el("div", "row");
+      const value = el("b");
+      row.append(el("span", "", label), value);
+      this.root.append(row);
+      this.fields.set(name, value);
+    }
+    container.append(this.root);
+    setVisible(this.root, false);
   }
 
-  update(data: HudData): void {
-    this.fields.speed.textContent = formatSpeed(data.speed);
-    this.fields.steps.textContent = data.stepsPerSecond.toFixed(0);
-    this.fields.fps.textContent = data.framesPerSecond.toFixed(0);
-    this.fields.lap.textContent = formatLapTime(data.lapSeconds);
-    this.fields.last.textContent = formatLapTime(data.lastLapSeconds);
-    this.fields.surface.textContent = data.offTrack ? "Grass" : "Track";
-    this.pauseEl.style.display = data.paused ? "flex" : "none";
+  toggle(): void {
+    this.visible = !this.visible;
+    setVisible(this.root, this.visible);
+  }
+
+  update(data: DebugData): void {
+    if (!this.visible) return;
+    const set = (name: string, text: string) => {
+      const f = this.fields.get(name);
+      if (f) f.textContent = text;
+    };
+    set("speed", formatSpeed(data.speed));
+    set("slide", `${data.lateralSpeed.toFixed(1)} m/s`);
+    set("steps", data.stepsPerSecond.toFixed(0));
+    set("fps", data.framesPerSecond.toFixed(0));
+    set("surface", data.wallContact ? "Wall" : data.offTrack ? "Grass" : "Track");
+    set(
+      "checkpoint",
+      data.nextCheckpoint >= data.checkpoints
+        ? "Line"
+        : `${data.nextCheckpoint}/${data.checkpoints - 1}`,
+    );
   }
 }

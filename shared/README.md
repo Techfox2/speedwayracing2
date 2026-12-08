@@ -8,7 +8,10 @@
 - `STEPS_PER_SECOND` (60) and `FIXED_DT` – the fixed physics timestep.
 - **Car:** `CarInput`, `CarState`, `CarParams` types; the placeholder `STOCK_CAR` class with every stat as a named constant; `createCarState`; `stepCar(state, input, params, track)`, the pure arcade physics step ([ADR 0003](../docs/decisions/0003-custom-physics-in-shared.md)).
 - **Track:** `TrackDef` (start pose, straight/arc segments, width, banking), `buildTrack`, `poseAt`, `projectToTrack` (distance along the track and lateral offset), `distanceAlongTrack`, `isOnTrack`, `bankingAt`, `surfaceHeight`, `startLineCrossing`, and the placeholder `PROVING_OVAL`.
+- **Track** also: `curvatureAt`, and checkpoint gates per track (`TrackDef.checkpoints`).
+- **Race:** `RaceConfig` (track, laps 3/5/10, car class) with `DEFAULT_RACE_CONFIG` and `resolveRaceConfig`; lap validation (`updateLapProgress`, `gateCrossing`, wrong way); the race state machine (`createRace`, `stepRace`: countdown → racing → finished); `racePositions` for N cars; `raceResults`; `simulateRace(config, inputs)`. Rules: [tracks.md](../docs/game-design/tracks.md), [game-modes.md](../docs/game-design/game-modes.md).
 - **Simulation:** `simulate(initial, inputs, params, track)` for replays and tests; `hashCarState` for exact comparisons.
+- **Handling benchmark** (`src/testing/`, not exported): a test driver and the benchmark behind the handling tests H1–H8 ([cars.md](../docs/game-design/cars.md)). Print it with `pnpm bench:handling` from the repo root.
 
 ## Rules
 
@@ -43,15 +46,18 @@ shared/
 ├── package.json          # @game/shared; exports: source → src, default → dist
 ├── tsconfig.json         # typecheck (NodeNext modules)
 ├── tsconfig.build.json   # emits dist/ (no tests, no fixtures)
+├── scripts/              # bench-handling.mjs (prints the handling benchmark)
 └── src/
     ├── index.ts          # public API
     ├── game-info.ts      # GAME_NAME
     ├── math/             # the only Math.* access (+ tests)
     ├── car/              # types, stock class, createCarState, stepCar (+ tests)
     ├── track/            # TrackDef types, geometry helpers, Proving Oval (+ tests)
-    └── sim/              # timestep, simulate, hashCarState, fixtures/ (+ tests)
+    ├── race/             # race config, lap validation, race state machine, simulateRace (+ tests)
+    ├── sim/              # timestep, simulate, hashCarState, fixtures/ (+ tests)
+    └── testing/          # handling benchmark and test driver (not public) + handling tests
 ```
 
 ## Planned next
 
-Lap and checkpoint validation, multiple cars with contact and drafting, XP curve and rank tiers ([leveling.md](../docs/systems/leveling.md), [ranked.md](../docs/systems/ranked.md)).
+Multiple cars with contact and drafting, AI drivers, XP curve and rank tiers ([leveling.md](../docs/systems/leveling.md), [ranked.md](../docs/systems/ranked.md)).

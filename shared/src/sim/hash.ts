@@ -30,6 +30,7 @@ export function hashCarState(state: CarState): string {
   h = mixFloat64(h, state.y);
   h = mixFloat64(h, state.heading);
   h = mixFloat64(h, state.speed);
+  h = mixFloat64(h, state.lateralSpeed);
   h = mixFloat64(h, state.vx);
   h = mixFloat64(h, state.vy);
   h = mixFloat64(h, state.yawRate);

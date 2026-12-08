@@ -20,6 +20,25 @@
 | Pause | Esc / P | Start / Menu | Pause icon |
 | Push-to-talk / quick chat | (later) | (later) | — |
 
+## Implemented (M1, prompt 02)
+
+| Action | Keyboard | Gamepad (standard mapping) |
+|---|---|---|
+| Steer | A/D or ←/→ (ramped) | Left stick (no smoothing) or D-pad (ramped like keys) |
+| Accelerate | W or ↑ | Right trigger (analogue) |
+| Brake / reverse | S or ↓ | Left trigger (analogue) |
+| Pause / resume | Esc or P | Start |
+| Menus: choose | ←/→ (also A/D) | D-pad left/right |
+| Menus: confirm | Enter or Space | A (or Start) |
+| Menus: back | Esc or Backspace | B |
+| Debug overlay | F3 | Back / Select |
+
+- **Keyboard and gamepad work at the same time.** For each control the stronger input wins: the larger steering deflection, and the higher throttle and brake.
+- **Gamepad defaults** live in one place, `GAMEPAD_SETTINGS` in `client/src/input/gamepad.ts`: stick dead zone 0.12, sensitivity 1, response exponent 1.5 (finer near the centre), trigger dead zone 0.05. There is no settings UI yet.
+- The **active pad** is the last standard-mapping pad that was touched. If it disconnects during a race, the game pauses with "Controller disconnected". Pads that do not report the standard mapping are ignored for now.
+- **Debug overlay (F3):** speed, sideways slide speed, physics steps per second, frames per second, surface (track/grass/wall) and the next checkpoint gate. Hidden by default.
+- **Keyboard steering ramp:** 4/s when slow, falling to 1/s at 70 m/s and above; returning to centre at 7/s. See [cars.md](cars.md) (H3).
+
 ## Assists – Draft
 
 | Assist | Effect | Allowed in ranked? |

@@ -8,7 +8,7 @@ Undecided questions that block or shape work. Each has options and who/what deci
 |---|---|---|---|---|
 | 1 | **Pick a final name** | Brainstorm list; check trademarks and domain/store availability | Owner | Before M2 public release (working title until then) |
 | 22 | Floating-point approach for replayable physics (M1 uses plain maths behind `shared/src/math/`) | Avoid/replace engine-dependent maths / tolerance check / fixed-point | Owner, via [ADR 0003](../docs/decisions/0003-custom-physics-in-shared.md) | Before replays and ranked rely on it |
-| 6 | Default race length | Laps per track type; target minutes | Playtests | M1 |
+| 6 | Default race length | Laps per track type; target minutes. *Prototype (prompt 02):* the player picks 3, 5 or 10 laps; the default (3) is one placeholder constant, `DEFAULT_LAP_COUNT` in `shared/src/race/config.ts`, marked `TODO(open-question #6)`. A lap is ~25 s, so 3/5/10 laps ≈ 1.3/2.1/4.2 min. | Playtests | M1 |
 
 ## Before web release (M2)
 

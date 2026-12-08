@@ -33,3 +33,4 @@ Accepted ADRs are not edited for substance; a change of mind is a new ADR that s
 | [0003](0003-custom-physics-in-shared.md) | Custom arcade car physics in `shared/` | Accepted |
 | [0004](0004-monorepo-pnpm-workspaces.md) | Monorepo tooling: pnpm workspaces (no Turborepo yet) | Accepted |
 | [0005](0005-build-test-lint-tooling.md) | Build, test and lint tooling: Vite, Vitest, Biome | Accepted |
+| [0006](0006-e2e-tests-playwright.md) | End-to-end browser tests with Playwright | Proposed |

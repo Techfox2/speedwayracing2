@@ -31,7 +31,16 @@ Desert, coastal, city at night, mountain, industrial, winter. Themes change scen
 
 **Implemented (M1):** tracks are data (`TrackDef` in `shared/src/track/`): a start pose, a list of straight and arc segments with banking per segment, a width, and a banking blend distance. The placeholder **Proving Oval** (two 400 m straights, two 150 m-radius turns banked 18°, straights 4°, 18 m wide, run counter-clockwise) is the only track so far. The outer wall sits at the outer edge; inside the inner edge is grass.
 
-Each track will eventually need: centre line spline, width, banking per segment, pit lane (if pit stops exist), start/finish line, checkpoints/sectors for validation, AI racing lines, spawn grid. Built with a track editor in [`tools/`](../../tools/README.md).
+**Checkpoints (prompt 02).** `TrackDef.checkpoints` lists checkpoint gates as distances along the centreline, in driving order; the first is always 0, the start/finish line. `buildTrack` rejects a track without at least one more gate, or with gates out of order. A gate spans the racing surface plus 4 m on each side (`CHECKPOINT_GATE_MARGIN`). The Proving Oval has the line plus four gates: turn 1 apex, middle of the back straight, turn 2 apex, and 100 m before the line.
+
+Lap rules (`shared/src/race/laps.ts`):
+- A lap counts only if every gate is passed **in order**, followed by the line, forwards.
+- Passing a gate out of order (for example after cutting across the infield, which misses the turn gates) marks the lap. Crossing the line then records an **invalid lap** that does not count towards the race distance. The lap timer restarts.
+- Driving back through a gate means it has to be passed again. Reversing over the line and driving back across it does nothing.
+- Moves of more than 20 m in one step never count as crossings. These happen when the nearest centreline point flips across the infield.
+- **Wrong way:** the warning shows after 1 s of moving backwards along the track faster than 3 m/s, and clears as soon as the car moves forwards.
+
+Each track will eventually need: centre line spline, width, banking per segment, pit lane (if pit stops exist), start/finish line, checkpoints (done), sectors, AI racing lines, spawn grid. Built with a track editor in [`tools/`](../../tools/README.md).
 
 ## Questions this doc must answer
 

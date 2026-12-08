@@ -21,6 +21,23 @@ const turn = {
   banking: degToRad(TURN_BANKING_DEG),
 } as const;
 
+const TURN_LENGTH = PI * TURN_RADIUS;
+const HALF_STRAIGHT = STRAIGHT_LENGTH / 2;
+/** Gate on the front straight this far before the line, so the last turn cannot be skipped. */
+const FINAL_GATE_BEFORE_LINE = 100;
+
+/**
+ * Start/finish line plus four gates: turn 1 apex, middle of the back straight, turn 2
+ * apex, and late on the front straight. Cutting across the infield misses at least one.
+ */
+const CHECKPOINTS = [
+  0,
+  HALF_STRAIGHT + TURN_LENGTH / 2,
+  HALF_STRAIGHT + TURN_LENGTH + HALF_STRAIGHT,
+  HALF_STRAIGHT + TURN_LENGTH + STRAIGHT_LENGTH + TURN_LENGTH / 2,
+  2 * STRAIGHT_LENGTH + 2 * TURN_LENGTH - FINAL_GATE_BEFORE_LINE,
+];
+
 export const PROVING_OVAL: TrackDef = {
   id: "proving-oval",
   name: "Proving Oval",
@@ -35,4 +52,5 @@ export const PROVING_OVAL: TrackDef = {
     turn,
     straight(STRAIGHT_LENGTH / 2),
   ],
+  checkpoints: CHECKPOINTS,
 };
