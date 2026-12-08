@@ -14,6 +14,7 @@ import {
 } from "@game/shared";
 import type { InputSource } from "../input/input-source.js";
 
+/** Default lateral target: the inside lane. */
 const LANE = -6;
 const MIN_LOOKAHEAD = 12;
 const LOOKAHEAD_SECONDS = 0.45;
@@ -21,12 +22,12 @@ const STEER_GAIN = 5;
 const TURN_THROTTLE = 0.92;
 const LIFT_AHEAD_SECONDS = 1.5;
 
-export function autopilotInput(car: CarState, track: Track): CarInput {
+export function autopilotInput(car: CarState, track: Track, lane = LANE): CarInput {
   const speed = Math.abs(car.speed);
   const here = projectToTrack(track, car.x, car.y);
   const ahead = poseAt(track, here.s + Math.max(MIN_LOOKAHEAD, speed * LOOKAHEAD_SECONDS));
-  const tx = ahead.x + Math.sin(ahead.heading) * LANE;
-  const ty = ahead.y - Math.cos(ahead.heading) * LANE;
+  const tx = ahead.x + Math.sin(ahead.heading) * lane;
+  const ty = ahead.y - Math.cos(ahead.heading) * lane;
   let error = Math.atan2(ty - car.y, tx - car.x) - car.heading;
   error = Math.atan2(Math.sin(error), Math.cos(error));
   const inTurn =
@@ -43,13 +44,14 @@ export function autopilotInput(car: CarState, track: Track): CarInput {
 export function createAutopilot(
   car: () => CarState | undefined,
   track: Track,
-): InputSource & { enabled: boolean } {
+): InputSource & { enabled: boolean; lane: number } {
   return {
     enabled: false,
+    lane: LANE,
     sample() {
       const state = car();
       if (!this.enabled || state === undefined) return { steer: 0, throttle: 0, brake: 0 };
-      return autopilotInput(state, track);
+      return autopilotInput(state, track, this.lane);
     },
     consumeActions: () => new Set(),
     releaseAll() {},

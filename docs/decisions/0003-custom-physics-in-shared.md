@@ -52,7 +52,7 @@ Tuned against the handling targets H1–H8 in [cars.md](../game-design/cars.md).
 - **Engine braking** when lifting, in proportion to speed, so a part lift slows the car before a turn but a part-throttle car can always pull away, even on grass.
 - **Grass:** drag scaled by how much of the car is off the surface, with the speed part derived from a chosen grass top speed (40 m/s); lower grip on grass.
 - **Wall:** an impact loss only on the first contact step (in proportion to the speed into the wall, plus a fixed 10% hit loss); friction while leaning on the wall; light speed-proportional scrape; the heading turns parallel by half the remaining angle each step.
-- **Steering:** the falloff with speed stays in the physics (all devices). Keyboard smoothing (a speed-dependent ramp) stays in the client.
+- **Steering:** the falloff with speed stays in the physics (all devices). Keyboard smoothing (a speed-dependent ramp) stays in the client. *(Prompt 05: the ramp no longer depends on speed, see below.)*
 - New: `curvatureAt` in the track module and checkpoint data on tracks (`TrackDef.checkpoints`), plus the pure race rules in `shared/src/race/`.
 
 ## Changes in prompt 03 (several cars, contact, drafting)
@@ -62,6 +62,14 @@ The solo golden hash is **unchanged** (`56323a2f`), and the handling bench gives
 - **Drafting** (`shared/src/car/draft.ts`): reduced air drag behind a car, fading smoothly in a box behind it; the lead car of a close pair gets a small share. `stepCar` takes a `dragFactor` (default 1). Top speed becomes `topSpeed / √dragFactor`, and a car above its top speed (after leaving a draft or a bump) is slowed by drag instead of being cut back at once.
 - **Contact** (`shared/src/car/contact.ts`), decided for M1: simple bump and push. Cars are capsules; overlaps are pushed apart (up to four passes); closing speed is exchanged with a small bounce and loss; rubbing side by side slows both cars; the outer wall is applied again afterwards. No damage, spins or flips (damage stays open in [cars.md](../game-design/cars.md)). Contacts are recorded in the race state.
 - Stats are per car class (see [cars.md](../game-design/cars.md)). A 12-car determinism test and a multi-car golden hash cover the whole multi-car step.
+
+## Changes in prompt 05 (banking transition and direct steering)
+
+Playtest 01 found a "snap" between banked and flat ground and indirect keyboard steering. Golden hashes: solo `56323a2f` → `e18f1773`, multi-car `42e5e3e7` → `b4f78e54` (old recorded inputs and race replays no longer match; there are no stored replays yet). Handling, drafting and AI targets still pass.
+- **Eased banking:** `bankingAt` blends between segments along a smootherstep curve over `bankingTransition` (Proving Oval: 120 m, was a 60 m straight-line blend with a kink at each end). This is what changes the solo hash.
+- **One ground surface:** `surfaceHeight` / `surfaceBankAt` / `surfacePose` describe the racing surface, a curved apron (`TrackDef.apronWidth`) and the flat infield with no step in height or slope. The physics takes the banking grip bonus from `surfaceBankAt` at the car's position, so it fades across the apron instead of switching from full to nothing at the inner edge. The apron still drives like grass (open question #30).
+- **Speed-sensitive maximum lock:** the turn rate full lock asks for is now a named shared function, `fullLockYawRate(params, speed)`, used by `stepCar` for every device and the AI (same formula as before: `steeringRate / (1 + speed / steeringFalloffSpeed)`, faded below `steeringMinSpeed`). At racing speed it asks for about 1.35× the proving oval's racing line (target K2). Keyboard smoothing in the client is now a fast ramp that is the same at every speed (4/s in, 7/s back); the slow ramp at speed is gone.
+- **AI:** `FOLLOW_GAP_PER_SPEED` 0.08 → 0.1 s, a slightly longer following gap at speed. The eased banking changed how the pack bunches; most extra contacts were cars running into one that had just taken the flag (it slows at ~20 m/s²). A1–A5 pass again.
 
 ## Open questions
 

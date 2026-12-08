@@ -9,6 +9,8 @@ import { angleDelta } from "../game/interpolate.js";
 /** Must match the car model (assets/source/models/car_stock_01.py). */
 export const TYRE_RADIUS = 0.335;
 export const WHEELBASE = 2.72;
+/** Half the distance between the left and right wheel centres, m. */
+export const WHEEL_HALF_TRACK = 0.8;
 /** Largest drawn steering angle of the front wheels, rad. */
 const MAX_STEER = 0.35;
 /** Below this speed the steer angle cannot be told from the yaw rate, m/s. */

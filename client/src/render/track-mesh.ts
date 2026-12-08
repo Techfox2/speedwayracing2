@@ -35,8 +35,8 @@ import { toWorld } from "./world.js";
 export const TRACKSIDE = {
   /** Cross-sections every this many metres. */
   spacing: 4,
-  /** Paved apron inside the track. TODO(open-question #30): physics still treats it as grass. */
-  apronWidth: 4,
+  /** Lateral spacing of the cross-section points on the curved apron, m. */
+  apronStep: 0.5,
   /** Coloured band on the apron where the banking starts. */
   bandWidth: 0.8,
   edgeLineInset: 0.4,
@@ -69,8 +69,12 @@ export const TRACKSIDE = {
 
 const LIFT = 0.004;
 
+/**
+ * Inner edge of the paved apron (its width and curved shape come from the shared track
+ * data). TODO(open-question #30): physics still treats the apron as grass.
+ */
 function infieldEdge(track: Track): number {
-  return -track.halfWidth - TRACKSIDE.apronWidth;
+  return -track.halfWidth - track.def.apronWidth;
 }
 
 /** Mixes a darker racing groove into the surface colour (linear RGB multipliers). */
@@ -193,24 +197,15 @@ export function buildTrackMeshes(track: Track, preset: QualityPreset): TrackMesh
     decal({ map: checker, roughness: 0.7 }, 3),
   );
 
-  // Apron below the banking, with a coloured band where the banking starts.
+  // Apron below the banking: it curves from flat at the infield up to the banking (the
+  // shared surface), with a coloured band where the banking starts.
   const edge = infieldEdge(track);
   add(
-    sweep(
-      all,
-      (st) => [
-        [edge, 0],
-        [-hw, surfaceHeight(track, st.s, -hw)],
-      ],
-      { uv: metresUv(8) },
-    ),
+    sweep(all, surfaceProfile(track, range(edge, -hw, T.apronStep)), { uv: metresUv(8) }),
     material({ color: PALETTE.apron, map: asphalt }),
   );
   add(
-    sweep(all, (st) => [
-      [-hw - T.bandWidth, LIFT],
-      [-hw, surfaceHeight(track, st.s, -hw) + LIFT],
-    ]),
+    sweep(all, surfaceProfile(track, range(-hw - T.bandWidth, -hw, T.apronStep / 2), LIFT)),
     decal({ color: PALETTE.apronBand, roughness: 0.7 }),
   );
 

@@ -19,7 +19,7 @@ const track = buildTrack(PROVING_OVAL);
  *   2. copy the received hash from the failure message into GOLDEN_FINAL_HASH,
  *   3. say in the commit message that the physics changed (old replays will no longer match).
  */
-const GOLDEN_FINAL_HASH = "56323a2f";
+const GOLDEN_FINAL_HASH = "e18f1773";
 
 describe("simulate", () => {
   it("returns the initial state plus one state per input", () => {

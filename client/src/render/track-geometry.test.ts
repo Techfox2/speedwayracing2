@@ -1,6 +1,7 @@
 import { buildTrack, PROVING_OVAL, poseAt, surfaceHeight } from "@game/shared";
 import { describe, expect, it } from "vitest";
 import { range, stations, surfaceProfile, sweep } from "./track-geometry.js";
+import { TRACKSIDE } from "./track-mesh.js";
 
 const track = buildTrack(PROVING_OVAL);
 const hw = track.halfWidth;
@@ -57,5 +58,55 @@ describe("track geometry follows the shared track data", () => {
   it("faces the surface up", () => {
     const normals = surface.getAttribute("normal");
     for (let k = 0; k < normals.count; k += 7) expect(normals.getY(k)).toBeGreaterThan(0.9);
+  });
+});
+
+describe("the drawn ground matches the physics surface between vertices", () => {
+  // The racing surface and the curved apron, swept as in track-mesh.ts.
+  const list = stations(track, TRACKSIDE.spacing);
+  const apronEdge = -hw - track.def.apronWidth;
+  const laterals = [
+    ...range(apronEdge, -hw, TRACKSIDE.apronStep).slice(0, -1),
+    ...range(-hw, hw, 1.5),
+  ];
+  const geometry = sweep(list, surfaceProfile(track, laterals));
+  const pos = geometry.getAttribute("position");
+  const height = (i: number, j: number) => pos.getY(i * laterals.length + j);
+
+  /** Height of the drawn triangles at a fraction (u along, v across) of grid cell (i, j). */
+  function drawn(i: number, j: number, u: number, v: number): number {
+    // sweep() splits each cell along the diagonal from (i, j + 1) to (i + 1, j).
+    if (u + v <= 1) {
+      const a = height(i, j);
+      return a + v * (height(i, j + 1) - a) + u * (height(i + 1, j) - a);
+    }
+    const d = height(i + 1, j + 1);
+    return d + (1 - v) * (height(i + 1, j) - d) + (1 - u) * (height(i, j + 1) - d);
+  }
+
+  it("is within 1 cm of surfaceHeight everywhere, transitions and apron included", () => {
+    let worst = 0;
+    for (let i = 0; i < list.length - 1; i++) {
+      const s0 = list[i]?.s ?? 0;
+      const s1 = list[i + 1]?.s ?? 0;
+      for (let j = 0; j < laterals.length - 1; j++) {
+        const l0 = laterals[j] ?? 0;
+        const l1 = laterals[j + 1] ?? 0;
+        for (const [u, v] of [
+          [0.5, 0.5],
+          [0.25, 0.25],
+          [0.75, 0.75],
+          [0.5, 0.1],
+        ] as const) {
+          const truth = surfaceHeight(track, s0 + u * (s1 - s0), l0 + v * (l1 - l0));
+          worst = Math.max(worst, Math.abs(drawn(i, j, u, v) - truth));
+        }
+      }
+    }
+    expect(worst).toBeLessThan(0.01);
+  });
+
+  it("meets the flat infield at the apron's inner edge with no step", () => {
+    for (let i = 0; i < list.length; i += 10) expect(height(i, 0)).toBeCloseTo(0, 6);
   });
 });

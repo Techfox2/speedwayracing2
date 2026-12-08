@@ -17,7 +17,7 @@ export type InputAction =
 
 /** What a source may need to know about the car to shape its input. */
 export interface InputContext {
-  /** Car speed, m/s (keyboard steering ramps more slowly at speed). */
+  /** Car speed, m/s (for sources that need it; keyboard steering does not depend on it). */
   readonly speed: number;
 }
 

@@ -50,6 +50,8 @@ declare global {
   interface Window {
     __gameE2E?: {
       setAutopilot(enabled: boolean): void;
+      /** Lateral offset the autopilot drives at, m (default -6, the inside lane). */
+      setAutopilotLane(lateral: number): void;
       setTimeScale(scale: number): void;
       view(): E2EView;
       setCamera(view: CameraView | null): void;
@@ -65,6 +67,9 @@ export function installE2EHooks(host: E2EHost): InputSource {
   window.__gameE2E = {
     setAutopilot: (enabled) => {
       autopilot.enabled = enabled;
+    },
+    setAutopilotLane: (lateral) => {
+      autopilot.lane = lateral;
     },
     setTimeScale: (scale) => host.setTimeScale(scale),
     view: () => host.view(),

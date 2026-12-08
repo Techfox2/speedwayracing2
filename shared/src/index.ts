@@ -9,7 +9,7 @@ export type { Contact } from "./car/contact.js";
 export { CONTACT_TOUCH_MARGIN, resolveContacts } from "./car/contact.js";
 export type { DraftState } from "./car/draft.js";
 export { computeDrafts, draftAmount } from "./car/draft.js";
-export { grassFraction, stepCar } from "./car/physics.js";
+export { fullLockYawRate, grassFraction, stepCar } from "./car/physics.js";
 export { createCarState } from "./car/state.js";
 export { dragForTopSpeed, grassSpeedDragFor, STOCK_CAR } from "./car/stock.js";
 export type { CarInput, CarParams, CarState } from "./car/types.js";
@@ -74,14 +74,18 @@ export { FIXED_DT, STEPS_PER_SECOND } from "./sim/timestep.js";
 export { PROVING_OVAL } from "./track/proving-oval.js";
 export {
   bankingAt,
+  bankingEase,
   buildTrack,
   curvatureAt,
   distanceAlongTrack,
   isOnTrack,
   poseAt,
   projectToTrack,
+  type SurfacePose,
   startLineCrossing,
+  surfaceBankAt,
   surfaceHeight,
+  surfacePose,
 } from "./track/track.js";
 export type {
   BuiltSegment,

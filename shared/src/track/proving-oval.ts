@@ -9,7 +9,13 @@ const TURN_RADIUS = 150;
 const TRACK_WIDTH = 18;
 const TURN_BANKING_DEG = 18;
 const STRAIGHT_BANKING_DEG = 4;
-const BANKING_TRANSITION = 60;
+/**
+ * Banking transition length, m: about 1.7 s at racing speed, so the car is felt rolling up
+ * onto the banking. Half of it lies on the straight, half in the turn.
+ */
+const BANKING_TRANSITION = 120;
+/** Paved apron inside the racing surface, m (its curved shape is in track.ts). */
+const APRON_WIDTH = 4;
 const WALL_HEIGHT = 1.2;
 
 const straight = (length: number) =>
@@ -44,6 +50,7 @@ export const PROVING_OVAL: TrackDef = {
   width: TRACK_WIDTH,
   start: { x: 0, y: -TURN_RADIUS, heading: 0 },
   bankingTransition: BANKING_TRANSITION,
+  apronWidth: APRON_WIDTH,
   wallHeight: WALL_HEIGHT,
   segments: [
     straight(STRAIGHT_LENGTH / 2),

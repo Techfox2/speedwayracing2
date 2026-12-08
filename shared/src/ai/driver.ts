@@ -59,10 +59,15 @@ const BRAKE_GAIN = 0.15;
 const SIGHT = 60;
 /** A car within this sideways distance of my line is "in my path", m. */
 const PATH_HALF_WIDTH = 2.4;
-/** Gap (m, rear to front) kept behind a car: in a draft on a straight, and otherwise. */
+/**
+ * Gap (m, rear to front) kept behind a car: in a draft on a straight, and otherwise. The
+ * speed part leaves room to react to a car that lifts sharply (one that has just taken the
+ * flag slows at ~20 m/s²); raised from 0.08 with the eased banking of prompt 05, which
+ * changed how the pack bunches into the turns (target A3).
+ */
 const DRAFT_GAP = 2;
 const FOLLOW_GAP = 6;
-const FOLLOW_GAP_PER_SPEED = 0.08;
+const FOLLOW_GAP_PER_SPEED = 0.1;
 /** Speed change per metre of gap error when following, 1/s. */
 const FOLLOW_GAIN = 0.6;
 /** A draft is "on offer" when a car is this close ahead on a straight, m. */

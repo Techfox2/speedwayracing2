@@ -1,4 +1,4 @@
-import { bankingAt, projectToTrack, surfaceHeight, type Track } from "@game/shared";
+import { surfacePose, type Track } from "@game/shared";
 import {
   Color,
   DirectionalLight,
@@ -18,6 +18,7 @@ import type { CarPose } from "../game/interpolate.js";
 import type { Viewport } from "../platform/platform.js";
 import { disposeTree } from "./bake.js";
 import { CarKit, type CarVisual, liveryFor } from "./car-model.js";
+import { WHEEL_HALF_TRACK, WHEELBASE } from "./car-motion.js";
 import { ChaseCamera } from "./chase-camera.js";
 import type { GameModels } from "./models.js";
 import { AI_CAR_COLOURS, PALETTE } from "./palette.js";
@@ -179,10 +180,10 @@ export class GameRenderer {
     poses.forEach((pose, i) => {
       const car = this.cars[i];
       if (car === undefined) return;
-      this.placeCar(car, pose);
+      const roll = this.placeCar(car, pose);
       car.animate(pose, frameSeconds);
       if (i === follow) {
-        this.chase.update(car.root.position, pose.heading, frameSeconds);
+        this.chase.update(car.root.position, pose.heading, frameSeconds, roll);
         const p = car.root.position;
         Object.assign(this.followed, { x: p.x, y: p.y, z: p.z, heading: pose.heading });
       }
@@ -217,20 +218,29 @@ export class GameRenderer {
     this.sun.position.copy(SUN_DIRECTION).multiplyScalar(400).add(focus);
   }
 
-  private placeCar(car: CarVisual, pose: CarPose): void {
-    const projection = projectToTrack(this.track, pose.x, pose.y);
-    const onTrack = Math.abs(projection.lateral) <= this.track.halfWidth;
-    const height = surfaceHeight(this.track, projection.s, projection.lateral);
-    toWorld(pose.x, pose.y, height, this.carPosition);
+  /**
+   * Puts the car on the ground: height, roll and pitch come from the shared surface under
+   * its four wheels (`surfacePose`), the same surface the physics and the track mesh use,
+   * so the car follows the banking, its eased transitions and the curved apron smoothly.
+   * Returns the roll for the chase camera.
+   */
+  private placeCar(car: CarVisual, pose: CarPose): number {
+    const ground = surfacePose(
+      this.track,
+      pose.x,
+      pose.y,
+      pose.heading,
+      WHEEL_HALF_TRACK,
+      WHEELBASE / 2,
+    );
+    toWorld(pose.x, pose.y, ground.height, this.carPosition);
     car.root.position.copy(this.carPosition);
     car.root.rotation.y = pose.heading;
-
-    // Tilt the body to sit on the banked surface: roll from the slope across the car,
-    // pitch from the slope along it. The surface rises towards the track's right side.
-    const bank = onTrack || projection.lateral > 0 ? bankingAt(this.track, projection.s) : 0;
-    const relative = pose.heading - projection.heading;
-    car.body.rotation.x = -bank * Math.cos(relative);
-    car.body.rotation.z = -bank * Math.sin(relative);
+    // Body axes (rotation order YXZ): x runs along the car, so rotation.x is roll (negative
+    // raises the right side) and rotation.z is pitch (positive raises the nose).
+    car.body.rotation.x = -ground.roll;
+    car.body.rotation.z = ground.pitch;
+    return ground.roll;
   }
 
   /** Draw calls and triangles of the last frame, and an estimate of texture memory. */

@@ -53,14 +53,14 @@ export function createKeyboardInput(target: EventTarget): InputSource {
   target.addEventListener("keyup", onKeyUp);
 
   return {
-    sample(dt, context) {
+    sample(dt) {
       const controls: DigitalControls = {
         left: isHeld(KEY_BINDINGS.left),
         right: isHeld(KEY_BINDINGS.right),
         throttle: isHeld(KEY_BINDINGS.throttle),
         brake: isHeld(KEY_BINDINGS.brake),
       };
-      const input = digitalToCarInput(controls, steer, dt, context.speed);
+      const input = digitalToCarInput(controls, steer, dt);
       steer = input.steer;
       return input;
     },

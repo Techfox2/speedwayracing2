@@ -1,10 +1,12 @@
 import {
   abs,
+  atan,
   atan2,
   clamp,
   cos,
   length2d,
   lerp,
+  min,
   PI,
   sign,
   sin,
@@ -63,6 +65,21 @@ function validateCheckpoints(def: TrackDef, length: number): void {
   }
 }
 
+function validateBanking(def: TrackDef, segments: readonly BuiltSegment[]): void {
+  if (!(def.bankingTransition >= 0 && def.apronWidth > 0)) {
+    throw new Error(`Track ${def.id}: bankingTransition must be ≥ 0 and apronWidth > 0`);
+  }
+  // Each transition reaches half its length into both segments, so two transitions must
+  // not overlap inside one segment.
+  for (const seg of segments) {
+    if (seg.length < def.bankingTransition) {
+      throw new Error(
+        `Track ${def.id}: a ${seg.length.toFixed(1)} m segment is shorter than the ${def.bankingTransition} m banking transition`,
+      );
+    }
+  }
+}
+
 /** Precomputes segment poses and checks that the centreline closes into a loop. */
 export function buildTrack(def: TrackDef): Track {
   if (def.segments.length === 0) throw new Error(`Track ${def.id} has no segments`);
@@ -92,6 +109,7 @@ export function buildTrack(def: TrackDef): Track {
     throw new Error(`Track ${def.id} does not close: end is ${gap} m from the start`);
   }
   validateCheckpoints(def, s);
+  validateBanking(def, segments);
   return { def, length: s, halfWidth: def.width / 2, segments, checkpoints: def.checkpoints };
 }
 
@@ -119,8 +137,19 @@ export function poseAt(track: Track, s: number): Pose {
 }
 
 /**
- * Banking angle (radians) at distance `s`. Banking blends linearly between neighbouring
- * segments over `bankingTransition` metres centred on each segment boundary.
+ * Eased blend factor for `t` in 0..1 ("smootherstep"): starts and ends with zero slope and
+ * zero curvature, so the banking (and the height of every point on the surface) changes
+ * without a kink at either end of a transition.
+ */
+export function bankingEase(t: number): number {
+  const x = clamp(t, 0, 1);
+  return x * x * x * (x * (6 * x - 15) + 10);
+}
+
+/**
+ * Banking angle (radians) at distance `s`. Banking blends between neighbouring segments
+ * over `bankingTransition` metres centred on each segment boundary, along an eased curve
+ * (`bankingEase`), so it changes smoothly at both ends of the transition.
  */
 export function bankingAt(track: Track, s: number): number {
   const sw = wrapPositive(s, track.length);
@@ -131,11 +160,11 @@ export function bankingAt(track: Track, s: number): number {
   const toEnd = seg.length - fromStart;
   if (half > 0 && fromStart < half) {
     const prev = segmentAt(track, index - 1);
-    return lerp(prev.def.banking, seg.def.banking, 0.5 + fromStart / (2 * half));
+    return lerp(prev.def.banking, seg.def.banking, bankingEase(0.5 + fromStart / (2 * half)));
   }
   if (half > 0 && toEnd < half) {
     const next = segmentAt(track, index + 1);
-    return lerp(seg.def.banking, next.def.banking, 0.5 - toEnd / (2 * half));
+    return lerp(seg.def.banking, next.def.banking, bankingEase(0.5 - toEnd / (2 * half)));
   }
   return seg.def.banking;
 }
@@ -224,13 +253,92 @@ export function isOnTrack(track: Track, x: number, y: number): boolean {
   return abs(projectToTrack(track, x, y).lateral) <= track.halfWidth;
 }
 
-/**
- * Height of the ground at distance `s` and lateral offset `lateral` (rendering helper).
- * The inner edge of the racing surface is at height 0; banking raises the outside.
+/*
+ * The ground surface: one function for physics, rendering and the car's pose.
+ *
+ * Across the track (u = metres from the inner edge of the racing surface, k = tan(banking)):
+ *   - racing surface, 0 ≤ u ≤ width: a plane at the banking angle, h = D + u·k;
+ *   - apron, -apronWidth < u < 0: a curve whose slope grows from 0 at the apron's inner
+ *     edge to k at the racing surface, h = k·(u + apronWidth)² / (2·apronWidth);
+ *   - infield, u ≤ -apronWidth: flat at height 0;
+ *   - beyond the outer edge (behind the wall): flat at the top of the racing surface.
+ * D = k·apronWidth/2 lifts the racing surface so the pieces meet with no step in height or
+ * slope. Along the track, k follows the eased `bankingAt`. The result is continuous in
+ * height and slope everywhere a car can drive (no step at the inner edge, no kink at the
+ * ends of a banking transition).
  */
+
+/** Height of the ground at distance `s` and lateral offset `lateral`, in metres. */
 export function surfaceHeight(track: Track, s: number, lateral: number): number {
-  const across = clamp(lateral + track.halfWidth, 0, track.def.width);
-  return across * tan(bankingAt(track, s));
+  const k = tan(bankingAt(track, s));
+  const apron = track.def.apronWidth;
+  const u = min(lateral + track.halfWidth, track.def.width);
+  if (u >= 0) return (k * apron) / 2 + u * k;
+  if (u <= -apron) return 0;
+  const a = u + apron;
+  return (k * a * a) / (2 * apron);
+}
+
+/**
+ * Sideways slope of the ground at (s, lateral) as an angle, radians, positive when the
+ * ground rises to the right of the direction of travel. Equals the banking on the racing
+ * surface and fades smoothly to 0 across the apron.
+ */
+export function surfaceBankAt(track: Track, s: number, lateral: number): number {
+  const u = lateral + track.halfWidth;
+  if (u > track.def.width) return 0;
+  const banking = bankingAt(track, s);
+  if (u >= 0) return banking;
+  const apron = track.def.apronWidth;
+  if (u <= -apron) return 0;
+  return atan(tan(banking) * ((u + apron) / apron));
+}
+
+/** Height, roll and pitch of a car resting on the ground (see `surfacePose`). */
+export interface SurfacePose {
+  /** Mean height of the four wheel contact points, m. */
+  readonly height: number;
+  /** Roll, radians: positive when the car's right side is higher than its left. */
+  readonly roll: number;
+  /** Pitch, radians: positive when the nose is higher than the tail. */
+  readonly pitch: number;
+}
+
+/**
+ * Pose of a car at (x, y) with `heading`, resting on the ground with its wheels at
+ * ±`halfWheelbase` along and ±`halfTrack` across the car. Samples `surfaceHeight` under
+ * each wheel, so roll and pitch follow the real surface (banking, transitions, apron).
+ */
+export function surfacePose(
+  track: Track,
+  x: number,
+  y: number,
+  heading: number,
+  halfTrack: number,
+  halfWheelbase: number,
+): SurfacePose {
+  const fx = cos(heading);
+  const fy = sin(heading);
+  // Right of the car is (sin h, -cos h).
+  const wheel = (along: number, right: number): number => {
+    const px = x + along * fx + right * fy;
+    const py = y + along * fy - right * fx;
+    const p = projectToTrack(track, px, py);
+    return surfaceHeight(track, p.s, p.lateral);
+  };
+  const frontLeft = wheel(halfWheelbase, -halfTrack);
+  const frontRight = wheel(halfWheelbase, halfTrack);
+  const rearLeft = wheel(-halfWheelbase, -halfTrack);
+  const rearRight = wheel(-halfWheelbase, halfTrack);
+  const right = (frontRight + rearRight) / 2;
+  const left = (frontLeft + rearLeft) / 2;
+  const front = (frontLeft + frontRight) / 2;
+  const rear = (rearLeft + rearRight) / 2;
+  return {
+    height: (front + rear) / 2,
+    roll: atan2(right - left, 2 * halfTrack),
+    pitch: atan2(front - rear, 2 * halfWheelbase),
+  };
 }
 
 /**

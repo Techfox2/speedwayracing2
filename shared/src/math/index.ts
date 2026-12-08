@@ -32,6 +32,10 @@ export function tan(x: number): number {
   return Math.tan(x);
 }
 
+export function atan(x: number): number {
+  return Math.atan(x);
+}
+
 export function atan2(y: number, x: number): number {
   return Math.atan2(y, x);
 }

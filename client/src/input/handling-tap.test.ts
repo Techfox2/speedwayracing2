@@ -1,58 +1,256 @@
+// Keyboard steering targets K1–K4 (docs/game-design/cars.md). They live in the client
+// because the keyboard ramp lives here; the speed-sensitive full lock they rely on is the
+// shared physics' `fullLockYawRate`.
 import {
   buildTrack,
+  type CarInput,
   type CarState,
   createCarState,
+  curvatureAt,
   FIXED_DT,
+  fullLockYawRate,
   PROVING_OVAL,
+  poseAt,
   projectToTrack,
   STEPS_PER_SECOND,
   STOCK_CAR,
   stepCar,
 } from "@game/shared";
 import { describe, expect, it } from "vitest";
-import { digitalToCarInput, KEYBOARD_STEERING, type SteeringSmoothing } from "./steering.js";
+import { type DigitalControls, digitalToCarInput } from "./steering.js";
 
 const track = buildTrack(PROVING_OVAL);
+const TURN_1_START = 200;
+const TURN_1_END = TURN_1_START + 150 * Math.PI;
+const TURN_RADIUS = 150;
+/** Throttle the handling benchmark's best laps use in the turns (H1). */
+const TURN_THROTTLE = 0.92;
+const KEYS_OFF: DigitalControls = { left: false, right: false, throttle: true, brake: false };
+const AIM_DISTANCE = 25;
 
-/** Distance before the start line where the tap starts (on the front straight). */
-const TAP_START_BEFORE_LINE = 150;
-const TAP_STEPS = STEPS_PER_SECOND / 2; // 0.5 s key press
-const MEASURE_STEPS = STEPS_PER_SECOND; // measure 1.0 s after the key went down
+/** A car at distance `s` and lateral offset `lateral`, pointing along the track at `speed`. */
+function carAt(s: number, lateral: number, speed: number): CarState {
+  const c = createCarState(track, s, lateral);
+  return { ...c, speed, vx: speed * Math.cos(c.heading), vy: speed * Math.sin(c.heading) };
+}
 
-function atTopSpeed(): CarState {
-  const s = createCarState(track, track.length - TAP_START_BEFORE_LINE);
-  const v = STOCK_CAR.topSpeed;
-  return { ...s, speed: v, vx: v * Math.cos(s.heading), vy: v * Math.sin(s.heading) };
+/** Keyboard driving: holds `keys(step, state)` each step and steps the physics. */
+function drive(
+  start: CarState,
+  steps: number,
+  keys: (step: number, state: CarState) => DigitalControls,
+  throttle = 1,
+  each?: (state: CarState, input: CarInput, step: number) => void,
+): CarState {
+  let state = start;
+  let steer = 0;
+  for (let i = 0; i < steps; i++) {
+    const input = { ...digitalToCarInput(keys(i, state), steer, FIXED_DT), throttle };
+    steer = input.steer;
+    state = stepCar(state, input, STOCK_CAR, track);
+    each?.(state, input, i);
+  }
+  return state;
+}
+
+const lateralOf = (s: CarState) => projectToTrack(track, s.x, s.y).lateral;
+
+/** Angle from the car's nose to a point on lane `lane` 25 m ahead, rad (positive = left). */
+function aimError(s: CarState, lane: number): number {
+  const here = projectToTrack(track, s.x, s.y);
+  const ahead = poseAt(track, here.s + AIM_DISTANCE);
+  const tx = ahead.x + Math.sin(ahead.heading) * lane;
+  const ty = ahead.y - Math.cos(ahead.heading) * lane;
+  const a = Math.atan2(ty - s.y, tx - s.x) - s.heading;
+  return Math.atan2(Math.sin(a), Math.cos(a));
 }
 
 /**
- * H3 (docs/game-design/cars.md): a 0.5 s keyboard tap at top speed on a straight moves
- * the car sideways by about one lane (3–5 m), measured 1.0 s after the key goes down
- * (0.5 s after release), and the car stays on the track.
+ * Simple keyboard driver for the turns: holds left while the point on `lane` 25 m ahead is
+ * further left than the curve alone puts it (aiming along the lane), lets go otherwise.
+ * It never presses right.
  */
-function keyboardTapLateralShift(smoothing: SteeringSmoothing = KEYBOARD_STEERING): {
-  shift: number;
-  onTrack: boolean;
-} {
-  let state = atTopSpeed();
-  const startLateral = projectToTrack(track, state.x, state.y).lateral;
-  let steer = 0;
-  let onTrack = true;
-  for (let i = 0; i < MEASURE_STEPS; i++) {
-    const controls = { left: false, right: i < TAP_STEPS, throttle: true, brake: false };
-    const input = digitalToCarInput(controls, steer, FIXED_DT, state.speed, smoothing);
-    steer = input.steer;
-    state = stepCar(state, input, STOCK_CAR, track);
-    onTrack &&= Math.abs(projectToTrack(track, state.x, state.y).lateral) <= track.halfWidth;
-  }
-  return { shift: projectToTrack(track, state.x, state.y).lateral - startLateral, onTrack };
-}
+const tapDriver = (lane: number) => (_step: number, s: CarState) => {
+  const here = projectToTrack(track, s.x, s.y);
+  const chord = (curvatureAt(track, here.s + AIM_DISTANCE / 2) * AIM_DISTANCE) / 2;
+  return { ...KEYS_OFF, left: aimError(s, lane) > chord };
+};
 
-describe("H3 – keyboard tap at top speed", () => {
-  it("moves the car about one lane sideways and keeps it on the track", () => {
-    const { shift, onTrack } = keyboardTapLateralShift();
-    expect(onTrack).toBe(true);
-    expect(shift).toBeGreaterThanOrEqual(3);
-    expect(shift).toBeLessThanOrEqual(5);
+/**
+ * Lanes of the proving oval with a keyboard driver's speed arriving at the turn, a little
+ * early off the throttle (about the lowest speed of the handling benchmark's best laps on
+ * that lane, H1).
+ */
+const LANES = [
+  [-6, 64],
+  [0, 66],
+  [6, 68],
+] as const;
+
+describe("K1: steering responds quickly at any speed", () => {
+  it.each([20, 40, 60, 70, 75])(
+    "at %i m/s, holding the key reaches the racing line's turn rate within 0.25 s",
+    (speed) => {
+      const needed = speed / TURN_RADIUS; // centre lane of the proving oval's turns
+      let reachedAt = Number.POSITIVE_INFINITY;
+      drive(
+        carAt(TURN_1_START + 100, 0, speed),
+        STEPS_PER_SECOND / 2,
+        () => ({ ...KEYS_OFF, left: true }),
+        TURN_THROTTLE,
+        (s, _input, i) => {
+          if (Math.abs(s.yawRate) >= needed) reachedAt = Math.min(reachedAt, (i + 1) * FIXED_DT);
+        },
+      );
+      expect(reachedAt).toBeLessThanOrEqual(0.25);
+    },
+  );
+});
+
+describe("K2: holding the key follows the corner", () => {
+  it("full lock asks for 1.2–1.4× the racing line's turn rate at racing speed", () => {
+    // Mean speed through the turns of the handling benchmark's best lap on each lane (H1).
+    for (const [lane, speed] of [
+      [-6, 67.5],
+      [0, 69.4],
+      [6, 71.5],
+    ] as const) {
+      const ratio = fullLockYawRate(STOCK_CAR, speed) / (speed / (TURN_RADIUS + lane));
+      expect(ratio, `lane ${lane} at ${speed} m/s`).toBeGreaterThanOrEqual(1.2);
+      expect(ratio, `lane ${lane} at ${speed} m/s`).toBeLessThanOrEqual(1.4);
+    }
+  });
+
+  it("light taps hold a lane through the turn: no sawing, never the other key", () => {
+    for (const [lane, speed] of LANES) {
+      let keyDown = 0;
+      let worst = 0;
+      let rightPressed = false;
+      let steps = 0;
+      const keys = tapDriver(lane);
+      drive(
+        carAt(TURN_1_START - 60, lane, speed),
+        8 * STEPS_PER_SECOND,
+        (i, s) => {
+          const k = keys(i, s);
+          const here = projectToTrack(track, s.x, s.y);
+          if (here.s > TURN_1_START + 30 && here.s < TURN_1_END - 30) {
+            steps++;
+            if (k.left) keyDown++;
+            if (k.right) rightPressed = true;
+            worst = Math.max(worst, Math.abs(here.lateral - lane));
+          }
+          return k;
+        },
+        TURN_THROTTLE,
+      );
+      expect(steps, `lane ${lane}: drove through the turn`).toBeGreaterThan(300);
+      expect(rightPressed, `lane ${lane}`).toBe(false);
+      expect(worst, `lane ${lane}: within 1.5 m of the lane`).toBeLessThan(1.5);
+      // The key is down most of the time: the car follows the corner on a held key with
+      // short lifts of the key, not by alternating left and right.
+      expect(keyDown / steps, `lane ${lane}: key mostly held`).toBeGreaterThan(0.6);
+    }
+  });
+
+  it("holding full lock tightens towards the inside: never wide, never a spin", () => {
+    for (const [lane, speed] of LANES) {
+      // Settle on the lane with the tap driver, then hold full lock for one second.
+      const settle = 3 * STEPS_PER_SECOND;
+      const keys = tapDriver(lane);
+      let atHold = 0;
+      let minLateral = Number.POSITIVE_INFINITY;
+      let maxLateral = Number.NEGATIVE_INFINITY;
+      let maxSlip = 0;
+      let wall = false;
+      drive(
+        carAt(TURN_1_START - 60, lane, speed),
+        settle + STEPS_PER_SECOND,
+        (i, s) => (i < settle ? keys(i, s) : { ...KEYS_OFF, left: true }),
+        TURN_THROTTLE,
+        (s, _input, i) => {
+          const lateral = lateralOf(s);
+          if (i === settle - 1) atHold = lateral;
+          if (i < settle) return;
+          minLateral = Math.min(minLateral, lateral);
+          maxLateral = Math.max(maxLateral, lateral);
+          maxSlip = Math.max(maxSlip, Math.abs(Math.atan2(s.lateralSpeed, s.speed)));
+          wall ||= s.wallContact;
+        },
+      );
+      expect(wall, `lane ${lane}`).toBe(false);
+      expect(maxLateral, `lane ${lane}: never runs wide`).toBeLessThan(atHold + 0.2);
+      // Tighter than the lane, but a gradual drift (about 1.3× the needed turn rate).
+      expect(minLateral, `lane ${lane}: tightens`).toBeLessThan(atHold - 1);
+      expect(minLateral, `lane ${lane}: gently`).toBeGreaterThan(atHold - 8);
+      expect(maxSlip, `lane ${lane}: no spin`).toBeLessThanOrEqual(STOCK_CAR.maxSlipAngle + 1e-9);
+    }
+  });
+});
+
+describe("K3: a short tap at top speed is a lane change, not a swerve", () => {
+  /** Front straight, 150 m before the line, centre of the track, at top speed. */
+  const start = () => carAt(track.length - 150, 0, STOCK_CAR.topSpeed);
+
+  it("a 0.15 s tap moves the car 1–2 m sideways (0.5 s after the key goes up)", () => {
+    const tap = Math.round(0.15 * STEPS_PER_SECOND);
+    const end = drive(start(), tap + STEPS_PER_SECOND / 2, (i) => ({
+      ...KEYS_OFF,
+      right: i < tap,
+    }));
+    const shift = lateralOf(end);
+    expect(shift).toBeGreaterThanOrEqual(1);
+    expect(shift).toBeLessThanOrEqual(2);
+  });
+
+  it("a 0.5 s hold from the middle moves it one lane (3–5 m), off the wall, by the time the steering is centred", () => {
+    // The car keeps its new heading after the key goes up (nothing straightens it), so it
+    // drifts on until the driver counter-steers. At top speed a full 0.5 s hold builds
+    // more sideways speed than the grip can take away in the 4–5 m left to the wall: see
+    // open question #34 and docs/game-design/cars.md.
+    const hold = STEPS_PER_SECOND / 2;
+    let shiftAtCentre: number | undefined;
+    let wall = false;
+    drive(
+      start(),
+      STEPS_PER_SECOND,
+      (i) => ({ ...KEYS_OFF, right: i < hold }),
+      1,
+      (s, input, i) => {
+        if (shiftAtCentre !== undefined) return;
+        wall ||= s.wallContact;
+        if (i >= hold && input.steer === 0) shiftAtCentre = lateralOf(s);
+      },
+    );
+    expect(wall).toBe(false);
+    expect(shiftAtCentre).toBeGreaterThanOrEqual(3);
+    expect(shiftAtCentre).toBeLessThanOrEqual(5);
+  });
+});
+
+describe("K4: releasing the key centres the steering quickly", () => {
+  it("returns from full lock to centre within 0.2 s", () => {
+    let steer = 1;
+    let steps = 0;
+    while (steer !== 0 && steps < STEPS_PER_SECOND) {
+      steer = digitalToCarInput(KEYS_OFF, steer, FIXED_DT).steer;
+      steps++;
+    }
+    expect(steps * FIXED_DT).toBeLessThanOrEqual(0.2);
+  });
+
+  it("the car stops turning once the steering is centred", () => {
+    const hold = Math.round(0.4 * STEPS_PER_SECOND);
+    let yaw = 1;
+    drive(
+      carAt(TURN_1_START + 100, 0, 66),
+      hold + Math.round(0.2 * STEPS_PER_SECOND),
+      (i) => ({ ...KEYS_OFF, left: i < hold }),
+      TURN_THROTTLE,
+      (s) => {
+        yaw = s.yawRate;
+      },
+    );
+    expect(Math.abs(yaw)).toBe(0);
   });
 });

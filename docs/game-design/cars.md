@@ -27,13 +27,13 @@ Ranked queues are **per class** (or one fixed class per season) so cars in a rac
 
 ## Handling targets (prompt 02)
 
-The stock car is tuned against measurable targets. Each one is an automated test that uses the handling benchmark (`shared/src/testing/`), except H3, which is a client test because keyboard smoothing lives in the client. `pnpm bench:handling` prints the benchmark table. The benchmark driver is a test tool, not game AI.
+The stock car is tuned against measurable targets. Each one is an automated test that uses the handling benchmark (`shared/src/testing/`), except the keyboard steering targets K1–K4 below, which are client tests because keyboard smoothing lives in the client. `pnpm bench:handling` prints the benchmark table. The benchmark driver is a test tool, not game AI.
 
 | # | Target | Test / current value |
 |---|---|---|
 | H1 | Lifting in the turns (85–95% throttle) beats flat out; flat out runs wide or scrubs | On **every lane** (inside, centre, outside) the best lift beats flat out, and the fastest lap overall is a lifting lap. Inside: 24.79 s lift vs 25.15 s flat (flat runs 4.8 m wide). Outside: flat out brushes the wall and loses to a 95% lift (24.82 vs 25.02 s). |
 | H2 | Riding the outer wall is ≥10% slower than a clean lap on the same lane | Wall ride 33.8 s vs clean outside lap 24.8 s (+36%). |
-| H3 | A 0.5 s keyboard tap at top speed moves the car 3–5 m sideways and keeps it on track | 4.2 m (`client/src/input/handling-tap.test.ts`). |
+| ~~H3~~ | ~~A 0.5 s keyboard tap at top speed moves the car 3–5 m sideways~~ | **Replaced by K1–K4** (prompt 05): the slow keyboard ramp that met it made steering feel indirect in playtest 01. |
 | H4 | Slides are small, readable and recover | The car keeps a sideways speed (`lateralSpeed`); slip angle is capped at 8°; letting go of the steering ends a slide within 0.5 s. |
 | H5 | After a wall hit the car turns parallel over several steps; hard hits cost more than brushes | Half the angle is removed per contact step (30° → under 1° after ~6 steps); a 30° hit costs more than 3× a 3° brush. |
 | H6 | Banking helps only when turning into the corner | Extra grip only when the requested turn is towards the low side; turning away gives bit-identical results with and without banking. |
@@ -42,9 +42,22 @@ The stock car is tuned against measurable targets. Each one is an automated test
 
 **H1 detail.** The "best line" is not one lane: the outside lane has a bigger radius and can almost be taken flat. Without a cost for touching the wall, "flat out and let the wall catch you" on the outside was the fastest way round. A fixed 10% speed loss on the first step of each wall contact (`wallHitLoss`) fixes that, so lifting wins on every lane and all three lanes end up within 0.1 s of each other.
 
-**Steering smoothing.** Logic for every device lives in the shared physics: the turn rate falls with speed (`steeringFalloffSpeed`), and asking for more than the grip allows scrubs speed. Keyboard-only smoothing lives in the client (`client/src/input/steering.ts`): keys ramp the steer value, more slowly at speed (4/s when slow, 1/s at 70 m/s and above), which is what makes H3 work. The gamepad stick gets no smoothing; the D-pad uses the keyboard ramp.
+## Keyboard steering targets (prompt 05)
 
-**Feel to check in playtests.** The keyboard ramp at top speed (full lock takes 1 s) may feel slow when catching a slide. A wall brush costing ~7 m/s may feel harsh. Lifting gains only ~1% over flat out, which may be too subtle to notice.
+Playtest 01: "I have to hold a key for quite long for the car to actually turn." The old design ramped the keys slowly at speed (full lock took 1 s at top speed) so a tap would not swerve (H3). Prompt 05 changed the approach: **steering responds quickly, and how much the car can turn is limited by speed** instead of by a slow ramp. Tests: `client/src/input/handling-tap.test.ts`.
+
+| # | Target | Test / current value |
+|---|---|---|
+| K1 | Holding a steering key from straight reaches the turn rate the racing line needs within **0.25 s**, at any speed | Measured in turn 1 at 20–75 m/s against speed ÷ 150 m: reached in 0.03 s (20 m/s) to 0.22 s (75 m/s). |
+| K2 | Holding full keyboard lock through the turns at racing speed tightens toward the inside, and a driver can hold the line with light taps, not by sawing | Full lock asks for **1.35–1.37×** the racing line's turn rate at each lane's racing speed (67–72 m/s). A key-only driver that holds left and lets go briefly stays within 1.5 m of the inside, centre and outside lanes through turn 1, with the key down ~66–70% of the time and never pressing right. Held full lock drifts gently inside (1–8 m in 1 s), never wide, never past the slip cap. |
+| K3 | A **0.15 s tap** at top speed moves the car sideways ~1–2 m; a **0.5 s** hold moves it about one lane (3–5 m) and doesn't reach the wall from the middle | Tap: **1.7 m**, measured 0.5 s after the key goes up. Hold: **4.5 m** when the steering is back at centre (0.65 s after the key went down), no wall contact. See the caveat below. |
+| K4 | Releasing the key returns the steering to centre within about **0.2 s** | 0.14 s from full lock; the car stops turning as soon as the steering is centred. |
+
+**Steering model.** Every device and the AI share the speed-sensitive maximum lock in the physics, `fullLockYawRate(params, speed)` in `shared/src/car/physics.ts`: the turn rate full lock asks for is `steeringRate / (1 + speed / steeringFalloffSpeed)` (1.6 rad/s halved by 45 m/s), faded out below 5 m/s. At low speed full lock stays tight for recovering and turning around (≈1.1 rad/s at 20 m/s); at racing speed it asks for about 1.3× what the proving oval's turns need, so holding the key through a turn follows the corner with small corrections. Grip may allow less (asking for more scrubs speed). The keyboard ramp in the client (`client/src/input/steering.ts`) is the same at every speed: **4/s** towards full lock (0.25 s; the racing line's ~0.8 of lock in 0.2 s) and **7/s** back to centre (0.14 s). The gamepad stick gets no smoothing (response exponent 1.5, unchanged); the D-pad uses the keyboard ramp.
+
+**Caveat on K3 (open question #34).** Nothing straightens the car after a key is released: it keeps its new heading until the driver counter-steers. A 0.15 s tap is a small, controlled move. A full 0.5 s hold at top speed is a big input with direct steering: by the time the steering is centred the car is one lane over (4.5 m) and still moving sideways at ~12 m/s, and the grip (≈2.6 g) cannot take that away in the 3–4 m left to the wall, so from the middle it brushes the wall about 0.25 s later even with an immediate counter-steer. Meeting "never reaches the wall" for a 0.5 s hold would need a slow ramp again, which is exactly what K1 rules out. The playtest decides whether this is acceptable.
+
+**Feel to check in playtests.** Whether a 0.5 s hold at top speed feels like a controlled lane change or a swerve (K3 caveat). A wall brush costing ~7 m/s may feel harsh. Lifting gains only ~1% over flat out, which may be too subtle to notice.
 
 ## Drafting and contact (prompt 03)
 

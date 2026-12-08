@@ -40,7 +40,7 @@
 - The **active pad** is the last standard-mapping pad that was touched. If it disconnects during a race, the game pauses with "Controller disconnected". Pads that do not report the standard mapping are ignored for now.
 - **Debug overlay (F3):** speed, sideways slide speed, physics steps per second, frames per second, surface (track/grass/wall), the next checkpoint gate, the race seed and the average time of one race step. Hidden by default.
 - **Standings list (L / Y):** shown by default during a race; the choice lasts until the page is reloaded.
-- **Keyboard steering ramp:** 4/s when slow, falling to 1/s at 70 m/s and above; returning to centre at 7/s. See [cars.md](cars.md) (H3).
+- **Keyboard steering ramp (prompt 05):** 4/s towards full lock at every speed (full lock in 0.25 s), 7/s back to centre (0.14 s). How much the car turns at full lock falls with speed in the shared physics, the same for every device. See [cars.md](cars.md) (K1–K4).
 
 ## Assists – Draft
 

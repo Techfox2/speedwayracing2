@@ -144,7 +144,7 @@ export function createGamepadInput(
   }
 
   return {
-    sample(dt, context): CarInput {
+    sample(dt): CarInput {
       const pad = poll();
       if (pad === undefined) return { steer: 0, throttle: 0, brake: 0 };
       const stick = stickToSteer(pad.axes[STANDARD_AXIS.leftStickX] ?? 0, settings);
@@ -158,7 +158,6 @@ export function createGamepadInput(
         },
         dpadSteer,
         dt,
-        context.speed,
       );
       dpadSteer = dpad.steer;
       return {

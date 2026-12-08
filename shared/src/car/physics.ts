@@ -7,13 +7,14 @@
  * 1. Longitudinal: throttle drives forward; brake slows down, then reverses once stopped;
  *    lifting gives engine braking (in proportion to speed); rolling resistance, air drag and grass drag (scaled by how much of the car is on the
  *    grass) slow the car towards zero.
- * 2. Steering: the requested turn rate shrinks with speed (for every input device). The
- *    car may rotate up to `slideYawFactor` × what the grip can follow; asking for more
- *    scrubs speed (understeer).
+ * 2. Steering: full lock asks for a turn rate that shrinks with speed (`fullLockYawRate`,
+ *    the same for every input device). The car may rotate up to `slideYawFactor` × what
+ *    the grip can follow; asking for more scrubs speed (understeer).
  * 3. Grip and slide: after rotating, the old velocity has a sideways part in the new
  *    frame. Grip removes up to `grip × dt` of it per step; anything left is a slide
  *    (travel lags heading), capped at `maxSlipAngle`, and scrubs forward speed. Banking
- *    adds grip only when turning towards the low side; grass reduces grip.
+ *    adds grip (from the sideways slope of the ground under the car, `surfaceBankAt`) only
+ *    when turning towards the low side; grass reduces grip.
  * 4. Move (semi-implicit Euler).
  * 5. Outer wall: push back inside, remove the velocity into the wall, lose extra speed in
  *    proportion to how hard the hit was, scrape while touching, and turn the car parallel
@@ -35,7 +36,7 @@ import {
   wrapAngle,
 } from "../math/index.js";
 import { FIXED_DT } from "../sim/timestep.js";
-import { bankingAt, projectToTrack } from "../track/track.js";
+import { projectToTrack, surfaceBankAt } from "../track/track.js";
 import type { Track } from "../track/types.js";
 import { type CarInput, type CarParams, type CarState, Surface } from "./types.js";
 
@@ -58,6 +59,21 @@ export function grassFraction(lateral: number, track: Track, params: CarParams):
 }
 
 /**
+ * Turn rate asked for by full steering lock at `speed` (m/s), rad/s: the speed-sensitive
+ * maximum lock, the same for every input device, the AI and the server. Tight at low speed
+ * (`steeringRate`, faded out below `steeringMinSpeed` so the car cannot turn on the spot)
+ * and halved by `steeringFalloffSpeed`, so at racing speed full lock asks for about 1.3×
+ * the turn rate the proving oval's racing line needs (target K2, docs/game-design/cars.md).
+ * Holding full lock through a turn therefore tightens the line a little instead of
+ * swerving; grip (step 2 of `stepCar`) may still allow less.
+ */
+export function fullLockYawRate(params: CarParams, speed: number): number {
+  const speedAbs = abs(speed);
+  const lowSpeedFade = min(1, speedAbs / params.steeringMinSpeed);
+  return (params.steeringRate * lowSpeedFade) / (1 + speedAbs / params.steeringFalloffSpeed);
+}
+
+/**
  * One physics step. `dragFactor` scales air drag (1 = alone; less than 1 in a draft, see
  * ./draft.ts). A car on its own always passes 1, so drafting cannot change solo driving.
  */
@@ -76,7 +92,9 @@ export function stepCar(
 
   const here = projectToTrack(track, state.x, state.y);
   const onGrass = grassFraction(here.lateral, track, params);
-  const banking = abs(here.lateral) <= track.halfWidth ? bankingAt(track, here.s) : 0;
+  // Sideways slope of the ground under the car: the banking on the racing surface, fading
+  // to 0 across the curved apron, so the grip bonus has no step at the inner edge.
+  const banking = surfaceBankAt(track, here.s, here.lateral);
 
   // 1. Longitudinal ---------------------------------------------------------------------
   let speed = state.speed;
@@ -104,11 +122,8 @@ export function stepCar(
 
   // 2. Steering -------------------------------------------------------------------------
   const speedAbs = abs(speed);
-  const lowSpeedFade = min(1, speedAbs / params.steeringMinSpeed);
   // Positive steer is right, which is clockwise (negative yaw). Reversing flips it.
-  const requestedYaw =
-    (-steer * sign(speed) * params.steeringRate * lowSpeedFade) /
-    (1 + speedAbs / params.steeringFalloffSpeed);
+  const requestedYaw = -steer * sign(speed) * fullLockYawRate(params, speedAbs);
 
   // Banking helps only when the turn pulls the car towards the low (left) side of the
   // track: the car's left, compared with the track's left, weighted by direction.

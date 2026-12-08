@@ -31,8 +31,17 @@ export interface TrackDef {
   readonly width: number;
   /** Start pose of the centreline. Distance 0 along the track is the start/finish line. */
   readonly start: { readonly x: number; readonly y: number; readonly heading: number };
-  /** Distance in metres over which banking blends between neighbouring segments. */
+  /**
+   * Distance in metres over which banking blends between neighbouring segments, centred
+   * on the boundary, along an eased curve. Must not be longer than any segment.
+   */
   readonly bankingTransition: number;
+  /**
+   * Width in metres of the paved apron inside the racing surface. Its surface curves from
+   * flat (meeting the infield) up to the banking at the inner edge, so there is no step in
+   * height or slope. Shape only: the apron still drives like grass (open question #30).
+   */
+  readonly apronWidth: number;
   /** Wall height in metres (used for rendering). */
   readonly wallHeight: number;
   readonly segments: readonly TrackSegmentDef[];
