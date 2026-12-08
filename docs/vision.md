@@ -53,4 +53,4 @@ Every feature should support at least one pillar and hurt none. Idea files rate 
 - Pick a final name (tracked in [open-questions.md](../roadmap/open-questions.md)).
 - Is mobile browser (touch) a launch target or post-launch?
 - Free-to-play with cosmetics, paid on PC, or both? (affects [economy.md](game-design/economy.md))
-- Art direction: stylised low-poly vs. clean semi-realistic? (see [style-guide.md](art-and-audio/style-guide.md))
+- ~~Art direction~~ → decided: stylised low-poly (see [style-guide.md](art-and-audio/style-guide.md)).

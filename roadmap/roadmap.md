@@ -13,7 +13,9 @@ flowchart LR
 - [x] Draft vision, game-design and systems docs
 - [x] ADR 0001 (Proposed)
 - [ ] Owner answers the top [open questions](open-questions.md)
-- [ ] ADR 0001 accepted (at least renderer + language)
+- [x] Renderer, physics and monorepo tooling decided (ADRs [0002](../docs/decisions/0002-renderer-threejs.md), [0003](../docs/decisions/0003-custom-physics-in-shared.md), [0004](../docs/decisions/0004-monorepo-pnpm-workspaces.md))
+- [x] Art direction: stylised low-poly
+- [ ] TypeScript confirmed (ADR 0001)
 
 **Exit:** stack for M1 agreed; next prompt in [`prompts/`](../prompts/README.md) ready.
 

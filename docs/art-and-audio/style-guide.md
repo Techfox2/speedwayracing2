@@ -8,7 +8,7 @@
 - Low-to-mid poly cars with crisp paint and decals; environments with clear depth cues.
 - Motion sells speed: speed lines, camera shake on contact, light streaks at night, heat haze.
 
-Questions: stylised low-poly vs clean semi-realistic? (see [vision.md](../vision.md))
+**Decided (2026-12-08): stylised low-poly.** It's cheaper to make, runs well in browsers, looks clean on PC, and is easier to keep original. Recorded in [open-questions.md](../../roadmap/open-questions.md#answered).
 
 ## Colour palette ideas – Draft
 
@@ -35,6 +35,6 @@ Questions: stylised low-poly vs clean semi-realistic? (see [vision.md](../vision
 
 ## Open questions
 
-- Final art direction and accent colour.
+- Accent colour and final palette (art direction itself is decided: stylised low-poly).
 - Logo and name (wait for final name).
 - Fonts: which openly licensed font families?

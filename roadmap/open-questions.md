@@ -7,10 +7,8 @@ Undecided questions that block or shape work. Each has options and who/what deci
 | # | Question | Options | Decides | Needed by |
 |---|---|---|---|---|
 | 1 | **Pick a final name** | Brainstorm list; check trademarks and domain/store availability | Owner | Before M2 public release (working title until then) |
-| 2 | Renderer | Three.js / Babylon.js | Owner, via ADR | M1 |
-| 3 | Physics approach | Custom deterministic-friendly physics in `shared/` / engine physics library | Owner, via ADR | M1 |
-| 4 | Art direction | Stylised low-poly / clean semi-realistic | Owner | M1 (placeholders OK) |
-| 5 | Monorepo tooling | npm workspaces / pnpm workspaces / + Turborepo | Owner, via ADR | M1 |
+| 21 | Confirm TypeScript for all packages (ADR 0001) | Yes / other | Owner | M1 |
+| 22 | Floating-point approach for replayable physics | Avoid/replace engine-dependent maths / tolerance check / fixed-point | Owner, via [ADR 0003](../docs/decisions/0003-custom-physics-in-shared.md) | Before replays and ranked rely on it |
 | 6 | Default race length | Laps per track type; target minutes | Playtests | M1 |
 
 ## Before web release (M2)
@@ -44,4 +42,9 @@ Undecided questions that block or shape work. Each has options and who/what deci
 
 ## Answered
 
-*(none yet)*
+| # | Question | Decision | Date | Record |
+|---|---|---|---|---|
+| 2 | Renderer | **Three.js** – lighter, most tutorials and examples, enough for an arcade oval racer; Babylon.js only pays off for its built-in physics and editor tools | 2026-12-08 | [ADR 0002](../docs/decisions/0002-renderer-threejs.md) |
+| 3 | Physics approach | **Own simple car physics in `shared/`** – arcade handling needs no physics engine; predictable rules let the server re-run ranked races | 2026-12-08 | [ADR 0003](../docs/decisions/0003-custom-physics-in-shared.md) |
+| 4 | Art direction | **Stylised low-poly** – cheaper to make, runs well in browsers, clean on PC, easier to keep original | 2026-12-08 | [style-guide.md](../docs/art-and-audio/style-guide.md) |
+| 5 | Monorepo tooling | **pnpm workspaces, no Turborepo for now** – add Turborepo later if builds get slow | 2026-12-08 | [ADR 0004](../docs/decisions/0004-monorepo-pnpm-workspaces.md) |

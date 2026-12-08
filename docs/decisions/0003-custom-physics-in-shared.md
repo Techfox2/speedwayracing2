@@ -1,0 +1,43 @@
+# 0003 – Custom arcade car physics in `shared/`
+
+- **Status:** Accepted
+- **Date:** 2026-12-08
+- **Deciders:** Project owner
+- **Related:** [ADR 0001](0001-tech-stack.md), [ADR 0002](0002-renderer-threejs.md), [anti-cheat.md](../systems/anti-cheat.md), [multiplayer.md](../systems/multiplayer.md), [ranked.md](../systems/ranked.md)
+
+## Context
+
+Ranked results and time-trial records must be checked on the server ([anti-cheat.md](../systems/anti-cheat.md)). The plan is for the server to re-run a race from player inputs, or to run it live ([multiplayer.md](../systems/multiplayer.md)). That only works if client and server run the **same physics code** with **predictable results**. Arcade speedway handling (throttle, steering, grip, banking, drafting, simple car contact) is far simpler than what general physics engines are built for.
+
+## Options considered
+
+### Option A – Our own simple car physics in `shared/`
+- Pros: the same TypeScript code runs in the browser, the desktop app and Node; we control every rule, so a race can be replayed predictably; small and fast, so the server can afford many races at once; handling stays easy to tune for arcade feel.
+- Cons: we have to write and tune car handling and contact ourselves.
+
+### Option B – A physics engine (e.g. a WebAssembly rigid-body library or an engine plugin)
+- Pros: realistic collisions without writing them.
+- Cons: more than we need; harder to keep identical between client and server; adds weight to the download and the server; arcade feel usually ends up fighting the engine.
+
+## Decision
+
+Write our own simple, predictable car physics as pure code in `shared/`. The client uses it for local play and prediction; the server uses the same code to run or re-run races.
+
+## Consequences
+
+Rules for the physics code:
+- **Fixed timestep** (e.g. 60 Hz), separate from the render frame rate. The renderer interpolates between steps.
+- **Pure functions:** next state = step(state, inputs, constants). No reading the clock, no global randomness (any randomness takes a seed), no I/O.
+- **Physics constants** (per car class, track banking, draft strength) live in `shared/` and are versioned with the game data.
+- **Floating-point caution:** basic arithmetic on JavaScript numbers gives the same result in every engine, but functions such as `Math.sin`, `Math.cos`, `Math.exp` and `Math.pow` can differ in the last bits between browsers and Node. Choose one of these and decide in the first physics prompt:
+  1. Avoid those functions in the step, or use our own versions (lookup tables or polynomial approximations).
+  2. Compare against the server with a small tolerance and accept tiny drift.
+  3. Use fixed-point numbers.
+  Re-simulation tests in `tests/` must cover this.
+- Car contact is simplified (arcade bump and push), not rigid-body simulation.
+- The client never sends "my position/time" as truth for ranked; it sends inputs (see [anti-cheat.md](../systems/anti-cheat.md)).
+
+## Open questions
+
+- Which of the floating-point strategies above? (Decide before replays and ranked rely on it; the M1 prototype can start with plain maths plus a test harness.)
+- How detailed is car-to-car contact in M1?

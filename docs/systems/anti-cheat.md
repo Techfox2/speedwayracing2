@@ -45,5 +45,5 @@ Client-side anti-tamper (obfuscation, integrity checks) is a small extra, never 
 ## Open questions
 
 - Full server simulation for ranked from day one, or validation first?
-- Is deterministic physics needed for replay re-simulation? (affects engine choice, see [ADR 0001](../decisions/0001-tech-stack.md))
+- Floating-point approach for replay re-simulation (physics itself is our own code in `shared/`, see [ADR 0003](../decisions/0003-custom-physics-in-shared.md)).
 - Who reviews reports (owner, moderators, automated only)?

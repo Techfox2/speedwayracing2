@@ -50,7 +50,10 @@ Planning documents for the game. Everything here is a **Draft** unless it says o
 |---|---|
 | [README.md](decisions/README.md) | How ADRs work: numbering and statuses |
 | [_template.md](decisions/_template.md) | Copy this to write a new ADR |
-| [0001-tech-stack.md](decisions/0001-tech-stack.md) | **Proposed:** TypeScript + web renderer, Tauri/Electron, Node/Postgres or Supabase |
+| [0001-tech-stack.md](decisions/0001-tech-stack.md) | **Proposed:** overall stack; still open: TypeScript confirmation, Tauri/Electron, Node/Postgres or Supabase |
+| [0002-renderer-threejs.md](decisions/0002-renderer-threejs.md) | **Accepted:** Three.js as the client renderer |
+| [0003-custom-physics-in-shared.md](decisions/0003-custom-physics-in-shared.md) | **Accepted:** own predictable arcade physics in `shared/` |
+| [0004-monorepo-pnpm-workspaces.md](decisions/0004-monorepo-pnpm-workspaces.md) | **Accepted:** pnpm workspaces, no Turborepo yet |
 
 ## Art and audio – [`art-and-audio/`](art-and-audio/)
 

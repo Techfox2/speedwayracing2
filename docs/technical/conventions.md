@@ -17,6 +17,11 @@
 
 The game's name is never hard-coded; read it from the name constant in `shared/` (see [CLAUDE.md](../../CLAUDE.md)).
 
+## Package management
+
+- **pnpm workspaces** ([ADR 0004](../decisions/0004-monorepo-pnpm-workspaces.md)); pnpm and Node versions pinned; lockfile committed.
+- Internal packages depend on each other with `workspace:` and use a neutral package scope (never the working title).
+
 ## Branching
 
 - `main` is always releasable.
@@ -44,6 +49,5 @@ The game's name is never hard-coded; read it from the name constant in `shared/`
 
 ## Open questions
 
-- Package manager and monorepo tool.
 - Formatter/linter choice.
 - Versioning scheme for releases (SemVer for client? date-based?).

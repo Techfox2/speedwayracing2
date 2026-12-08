@@ -1,6 +1,6 @@
 # Architecture
 
-> **Status: Draft.** Based on the **Proposed** [ADR 0001](../decisions/0001-tech-stack.md). Nothing here is built yet.
+> **Status: Draft.** Based on [ADR 0001](../decisions/0001-tech-stack.md) (Proposed) and the Accepted ADRs [0002](../decisions/0002-renderer-threejs.md) (Three.js), [0003](../decisions/0003-custom-physics-in-shared.md) (own physics in `shared/`) and [0004](../decisions/0004-monorepo-pnpm-workspaces.md) (pnpm workspaces). Nothing here is built yet.
 
 ## Overview
 
@@ -36,7 +36,7 @@ flowchart LR
 
 | Part | Folder | Responsibility | Does NOT do |
 |---|---|---|---|
-| Client | `client/` | Rendering, input, audio, UI, local prediction, offline modes vs AI | Decide ranked/XP results |
+| Client | `client/` | Rendering (Three.js), input, audio, UI, local prediction, offline modes vs AI | Decide ranked/XP results; own the physics |
 | Desktop wrapper | `desktop/` | Package the client for Windows/macOS/Linux; native features (Steam, files, window) | Contain game logic |
 | Shared | `shared/` | Types, constants, pure functions (XP curve, rating update, tier lookup, physics step, lap validation) | Network, rendering, storage |
 | API | `server/` | Accounts, profiles, inventory, XP, leaderboards, seasons | Real-time race simulation |
@@ -71,6 +71,5 @@ Quick race, career and time trial vs AI run fully in the client. Rewards from th
 
 ## Open questions
 
-- Monorepo tooling (npm/pnpm workspaces?) — decided with ADR 0001.
 - Is the race server a separate service from the API, or one process at first?
 - Hosted backend (Supabase) vs self-managed Node + Postgres — affects how the race server is hosted.

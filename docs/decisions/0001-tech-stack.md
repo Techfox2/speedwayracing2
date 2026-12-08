@@ -3,6 +3,7 @@
 - **Status:** Proposed
 - **Date:** 2026-12-08
 - **Deciders:** Project owner
+- **Update 2026-12-08:** renderer, physics and monorepo tooling are decided in [ADR 0002](0002-renderer-threejs.md), [ADR 0003](0003-custom-physics-in-shared.md) and [ADR 0004](0004-monorepo-pnpm-workspaces.md) (all Accepted). This ADR stays **Proposed** for the remaining choices: confirming TypeScript, the PC wrapper and the backend.
 - **Related:** [architecture.md](../technical/architecture.md), [platforms.md](../technical/platforms.md), [multiplayer.md](../systems/multiplayer.md), [anti-cheat.md](../systems/anti-cheat.md)
 
 ## Context
@@ -15,16 +16,18 @@ No packages are installed and no `package.json` exists yet: this ADR is a propos
 
 | Layer | Proposal | Status of the choice |
 |---|---|---|
-| Language | **TypeScript** everywhere (client, server, shared) | Proposed |
-| Client renderer | **Three.js** or **Babylon.js** | **Open** |
+| Language | **TypeScript** everywhere (client, server, shared) | Proposed (ADRs 0002–0004 assume it) |
+| Client renderer | **Three.js** | **Accepted** – [ADR 0002](0002-renderer-threejs.md) |
 | PC packaging | **Tauri** or **Electron** wrapping the web client | **Open** |
 | Backend | **Node.js/TypeScript + PostgreSQL**, or a hosted service such as **Supabase** | **Open** |
 | Shared package | `shared/`: types and pure game rules (XP curve, rank tiers, rating maths, physics constants, lap validation) used by client and server | Proposed |
+| Physics | Custom arcade car physics in `shared/`, no physics engine | **Accepted** – [ADR 0003](0003-custom-physics-in-shared.md) |
+| Monorepo tooling | pnpm workspaces, no Turborepo for now | **Accepted** – [ADR 0004](0004-monorepo-pnpm-workspaces.md) |
 | Real-time transport | WebSocket first | Proposed (detailed in a later netcode ADR) |
 
 ## Options for the open choices
 
-### Renderer: Three.js vs Babylon.js
+### Renderer: Three.js vs Babylon.js *(decided: Three.js, ADR 0002)*
 
 | | Three.js | Babylon.js |
 |---|---|---|
@@ -63,13 +66,14 @@ Either way, the **real-time race server** is likely a separate Node/TypeScript s
 - One language lets `shared/` rules run identically on client and server — key for anti-cheat.
 - Web-first delivery means PC wrapper choice can wait until M6, but the client must avoid browser-only assumptions that break in a wrapper.
 - A monorepo with workspaces (`client`, `server`, `shared`, `desktop`, `tools`) becomes the natural layout.
-- Follow-up ADRs needed: renderer, PC wrapper, backend/hosting, netcode model, rating algorithm, monorepo/tooling.
+- Follow-up ADRs: renderer (0002, done), physics (0003, done), monorepo tooling (0004, done); still needed: PC wrapper, backend/hosting, netcode model, rating algorithm.
 
 ## Open questions
 
-1. Three.js or Babylon.js? (decide before M1)
-2. Custom physics in `shared/` or an engine/physics library? Does replay re-simulation require determinism?
+1. ~~Three.js or Babylon.js?~~ → Three.js ([ADR 0002](0002-renderer-threejs.md)).
+2. ~~Custom physics in `shared/` or an engine/physics library?~~ → custom physics ([ADR 0003](0003-custom-physics-in-shared.md)); the floating-point approach for replays is still open there.
 3. Tauri or Electron? (decide before M6; test WebGL and gamepad on all three OSes)
 4. Node + Postgres or Supabase (or both: Supabase for auth/data, Node for race servers)? (decide before M4)
-5. Package manager and monorepo tool (npm/pnpm workspaces, Turborepo?).
+5. ~~Package manager and monorepo tool?~~ → pnpm workspaces, no Turborepo yet ([ADR 0004](0004-monorepo-pnpm-workspaces.md)).
+7. Confirm TypeScript as the language for all packages, so this ADR can be Accepted (or split).
 6. Hosting for web client and game servers.

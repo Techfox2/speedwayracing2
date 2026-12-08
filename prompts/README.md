@@ -15,4 +15,4 @@ Each prompt should say: goal, what to read first (always [`CLAUDE.md`](../CLAUDE
 | # | Prompt | Status |
 |---|---|---|
 | 00 | [Set up the project folder structure](00-setup-folder-structure.md) | Done (M0) |
-| 01 | *(to write: scaffold monorepo + client/shared per accepted ADR 0001)* | Not written |
+| 01 | *(to write: scaffold pnpm monorepo + Three.js client + `shared/` physics skeleton, per ADRs 0002–0004)* | Not written |
