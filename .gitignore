@@ -1,0 +1,69 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+.yarn/*
+!.yarn/releases
+bower_components/
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Build output
+dist/
+build/
+out/
+.cache/
+.parcel-cache/
+.vite/
+.turbo/
+.next/
+coverage/
+*.tsbuildinfo
+
+# Packaged PC builds (Tauri / Electron)
+desktop/**/target/
+src-tauri/target/
+release/
+*.exe
+*.msi
+*.dmg
+*.pkg
+*.app/
+*.AppImage
+*.deb
+*.rpm
+*.snap
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
+ehthumbs.db
+*~
+
+# Editor files
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+.idea/
+*.swp
+*.swo
+*.sublime-workspace
+
+# Asset tool backups and temp files
+*.blend1
+*.blend2
+*.psd~
+*.kra~
+*.tmp

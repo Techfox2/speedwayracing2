@@ -1,0 +1,31 @@
+# Architecture Decision Records (ADRs)
+
+An ADR records one significant decision: the context, the options, the choice and its consequences. ADRs are how the project remembers *why* something is the way it is.
+
+## When to write one
+
+Any big or hard-to-reverse technical choice, for example: renderer/engine, PC packaging, backend and database, netcode model, rating algorithm, monorepo tooling, a major new dependency, a change to a convention.
+
+**Not here:** game-design ideas (→ [`ideas/`](../../ideas/README.md)), feature specs (→ `docs/game-design/`, `docs/systems/`).
+
+## Numbering and naming
+
+- File name: `NNNN-short-slug.md`, four digits, next free number: `0002-renderer.md`.
+- Numbers are never reused. Start from [`_template.md`](_template.md).
+
+## Statuses
+
+| Status | Meaning |
+|---|---|
+| **Proposed** | Written for discussion; not yet agreed. Code should not depend on it heavily. |
+| **Accepted** | Agreed; code follows it. |
+| **Superseded** | Replaced by a later ADR. Add "Superseded by NNNN" at the top; never delete the old ADR. |
+| **Rejected** (optional) | Considered and declined; kept for the record. |
+
+Accepted ADRs are not edited for substance; a change of mind is a new ADR that supersedes the old one.
+
+## Index
+
+| ADR | Title | Status |
+|---|---|---|
+| [0001](0001-tech-stack.md) | Tech stack for client, PC packaging and backend | Proposed |

@@ -1,0 +1,18 @@
+# Prompts
+
+Saved prompts for future AI coding sessions, **numbered in the order they should run**. Each prompt is self-contained: open a new session on this repository and paste the prompt.
+
+**What belongs here:** prompts that create or change the project in a defined step. **What does not:** ideas (→ [`ideas/`](../ideas/README.md)), docs (→ [`docs/`](../docs/README.md)).
+
+## Naming
+
+`NN-short-slug.md`, two digits, lowercase-hyphen: `01-scaffold-monorepo.md`. Don't renumber prompts that have already run; insert with a new number if needed.
+
+Each prompt should say: goal, what to read first (always [`CLAUDE.md`](../CLAUDE.md)), what not to do, the deliverables, and how to finish (commit/push, update roadmap/changelog).
+
+## Index
+
+| # | Prompt | Status |
+|---|---|---|
+| 00 | [Set up the project folder structure](00-setup-folder-structure.md) | Done (M0) |
+| 01 | *(to write: scaffold monorepo + client/shared per accepted ADR 0001)* | Not written |

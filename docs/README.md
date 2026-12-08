@@ -1,0 +1,60 @@
+# Docs index
+
+Planning documents for the game. Everything here is a **Draft** unless it says otherwise. Code does not live here.
+
+**What belongs here:** design, systems, technical plans, decisions, style guides. **What does not:** unsorted ideas (→ [`../ideas/`](../ideas/README.md)), schedule and milestones (→ [`../roadmap/`](../roadmap/README.md)), code.
+
+**Naming:** lowercase, hyphen-separated file names (`game-modes.md`). ADRs use `NNNN-short-slug.md`. Each doc ends with an **Open questions** section.
+
+## Overview
+
+| Doc | Summary |
+|---|---|
+| [vision.md](vision.md) | Elevator pitch, target players, platforms, what makes it fun, design pillars |
+
+## Game design – [`game-design/`](game-design/)
+
+| Doc | Summary |
+|---|---|
+| [core-loop.md](game-design/core-loop.md) | Race → rewards → upgrade/level → race again |
+| [controls.md](game-design/controls.md) | Keyboard, gamepad, touch; rebinding and accessibility |
+| [cars.md](game-design/cars.md) | Car classes, stats, upgrades, unlocks |
+| [tracks.md](game-design/tracks.md) | Track types, lengths, banking, night and weather, environment themes |
+| [game-modes.md](game-design/game-modes.md) | Quick race, career/season, time trial, ranked, private lobby |
+| [ai-opponents.md](game-design/ai-opponents.md) | AI difficulty, drafting and overtaking behaviour |
+| [economy.md](game-design/economy.md) | Currencies, earn rates, what can and cannot be bought |
+
+## Systems – [`systems/`](systems/)
+
+| Doc | Summary |
+|---|---|
+| [ranked.md](systems/ranked.md) | Rating model, tiers, placements, seasons, decay, matchmaking, anti-smurf, rewards |
+| [leveling.md](systems/leveling.md) | XP sources, XP curve, level cap, prestige, unlocks, boosts; why level ≠ rank |
+| [progression.md](systems/progression.md) | How leveling, cars, cosmetics and ranked rewards fit together |
+| [multiplayer.md](systems/multiplayer.md) | Lobbies, netcode approach, server authority, regions |
+| [accounts-and-saves.md](systems/accounts-and-saves.md) | Guest vs account, cloud saves, cross-play web ↔ PC |
+| [anti-cheat.md](systems/anti-cheat.md) | Server-side result validation, replay checks, reporting |
+
+## Technical – [`technical/`](technical/)
+
+| Doc | Summary |
+|---|---|
+| [architecture.md](technical/architecture.md) | Client / server / shared, data flow (Mermaid) |
+| [platforms.md](technical/platforms.md) | Web vs PC builds, performance targets, minimum specs, store notes |
+| [data-model.md](technical/data-model.md) | Planned entities and fields (prose and tables, no SQL) |
+| [conventions.md](technical/conventions.md) | Naming, branching, commits, code style for when code starts |
+
+## Decisions – [`decisions/`](decisions/README.md)
+
+| Doc | Summary |
+|---|---|
+| [README.md](decisions/README.md) | How ADRs work: numbering and statuses |
+| [_template.md](decisions/_template.md) | Copy this to write a new ADR |
+| [0001-tech-stack.md](decisions/0001-tech-stack.md) | **Proposed:** TypeScript + web renderer, Tauri/Electron, Node/Postgres or Supabase |
+
+## Art and audio – [`art-and-audio/`](art-and-audio/)
+
+| Doc | Summary |
+|---|---|
+| [style-guide.md](art-and-audio/style-guide.md) | Original visual direction, palette ideas, UI tone |
+| [audio-guide.md](art-and-audio/audio-guide.md) | Engine sounds, music direction, SFX list |

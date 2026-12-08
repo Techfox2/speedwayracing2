@@ -1,0 +1,79 @@
+# Roadmap
+
+> **Status: Draft.** Order is fixed-ish; dates are not set. Each milestone lists its goal, scope and exit criteria. Link `ideas/planned/` files under the milestone they belong to.
+
+```mermaid
+flowchart LR
+    M0[M0 Setup] --> M1[M1 Playable prototype] --> M2[M2 Web release] --> M3[M3 Leveling] --> M4[M4 Accounts and online] --> M5[M5 Ranked season 1] --> M6[M6 PC release]
+```
+
+## M0 – Setup *(current)*
+**Goal:** repository structure, planning docs, tech-stack proposal.
+- [x] Folder structure and READMEs
+- [x] Draft vision, game-design and systems docs
+- [x] ADR 0001 (Proposed)
+- [ ] Owner answers the top [open questions](open-questions.md)
+- [ ] ADR 0001 accepted (at least renderer + language)
+
+**Exit:** stack for M1 agreed; next prompt in [`prompts/`](../prompts/README.md) ready.
+
+## M1 – Playable prototype
+**Goal:** one car, one oval, AI opponents — prove the driving is fun.
+- [ ] Client project scaffold (web), `shared/` package scaffold
+- [ ] One car with arcade physics (constants in `shared/`)
+- [ ] One original oval track with banking
+- [ ] Basic AI (follow line, draft, pass) — 5–11 opponents
+- [ ] Laps, positions, finish, results screen
+- [ ] Keyboard + gamepad input
+- [ ] Placeholder art and audio (original or credited)
+
+**Exit:** a 3–5 minute race against AI that playtesters want to replay.
+
+## M2 – Web release
+**Goal:** a polished free web version with offline modes.
+- [ ] Quick race, time trial (local), 3 tracks × day/night, 3+ cars
+- [ ] Settings, rebinding, graphics presets
+- [ ] Performance targets met (see [platforms.md](../docs/technical/platforms.md))
+- [ ] Hosting + deploy pipeline
+- [ ] First changelog entry
+
+**Exit:** public web build live; basic analytics on retention.
+
+## M3 – Leveling
+**Goal:** reasons to keep playing.
+- [ ] XP, levels and unlocks (see [leveling.md](../docs/systems/leveling.md)), local saves for guests
+- [ ] Credits, garage upgrades, cosmetics (see [economy.md](../docs/game-design/economy.md))
+- [ ] Career/season mode vs AI
+- [ ] Daily challenges
+
+**Exit:** players come back on day 2/day 7 at target rates.
+
+## M4 – Accounts and online
+**Goal:** accounts, cloud saves, online racing.
+- [ ] Backend per ADR (accounts, profiles, cloud saves, server-side XP)
+- [ ] Guest → account upgrade with progress merge
+- [ ] Casual online races and private lobbies (see [multiplayer.md](../docs/systems/multiplayer.md))
+- [ ] Server-validated time-trial leaderboards (see [anti-cheat.md](../docs/systems/anti-cheat.md))
+
+**Exit:** stable online races with real players; results checked on the server.
+
+## M5 – Ranked season 1
+**Goal:** fair competitive play.
+- [ ] Rating model ADR and implementation (see [ranked.md](../docs/systems/ranked.md))
+- [ ] Placements, tiers, matchmaking, season rewards
+- [ ] Reporting, review queue, sanctions
+- [ ] Season 1 launch with track rotation
+
+**Exit:** season 1 runs end-to-end, including rewards and soft reset.
+
+## M6 – PC release
+**Goal:** Windows build, then macOS and Linux.
+- [ ] PC wrapper ADR (Tauri vs Electron) and packaging in `desktop/`
+- [ ] Higher graphics presets, vibration, PC settings
+- [ ] Store page (Steam and/or itch.io), achievements, cloud saves
+- [ ] Code signing; macOS notarisation; Linux build
+
+**Exit:** PC build on sale/available with cross-progression and cross-play.
+
+## After M6 (unordered)
+Content updates on a seasonal cadence; ideas from [`ideas/planned/`](../ideas/planned/).

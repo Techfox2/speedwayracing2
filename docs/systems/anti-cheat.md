@@ -1,0 +1,49 @@
+# Anti-cheat
+
+> **Status: Draft.** Core rule: **never trust the client for results.**
+
+## Threats
+
+| Threat | Example | Affects |
+|---|---|---|
+| Result tampering | Sending a fake finishing position or lap time | Ranked, XP, leaderboards |
+| Speed / physics hacks | Editing car stats or physics in memory | Ranked, time trials |
+| Packet manipulation | Sending impossible inputs/positions | Online races |
+| Track cutting | Driving across the infield | Lap times |
+| Bots / automation | Scripts grinding XP | Economy, leaderboards |
+| Account abuse | Smurfing, boosting, win trading | Ranked (see [ranked.md](ranked.md)) |
+
+## Layers of defence – Draft
+
+```mermaid
+flowchart LR
+    I[Client inputs / results] --> V1[Schema & rate checks]
+    V1 --> V2[Physics plausibility checks with shared rules]
+    V2 --> V3[Server simulation or replay re-sim]
+    V3 --> V4[Statistical outlier detection]
+    V4 --> OK[Accept: award XP / rating]
+    V2 -->|fail| X[Reject, flag]
+    V3 -->|fail| X
+    V4 -->|suspicious| Q[Review queue]
+```
+
+1. **Server authority.** In ranked, the server simulates or decides the race (see [multiplayer.md](multiplayer.md)).
+2. **Shared rules.** Physics constants, max speeds, checkpoint order and lap validity live in `shared/` and the server checks results against them.
+3. **Checkpoints/sectors.** Laps count only if all checkpoints are crossed in order within plausible times.
+4. **Replay validation.** Time-trial records upload an input replay; the server re-simulates it before the time appears on a leaderboard.
+5. **Outlier detection.** Flag sudden skill jumps, impossible sector times, abnormal win rates.
+6. **Rate limits.** Limit result submissions and XP per hour.
+
+Client-side anti-tamper (obfuscation, integrity checks) is a small extra, never the main defence — the browser client can always be modified.
+
+## Reporting and review
+
+- In-game report button after a race (reason + automatic replay attachment).
+- Review queue for flagged races (admin tool, later in `tools/`).
+- Penalties: invalidate result → warning → season ranked ban → account ban. Affected players' rating changes can be reversed.
+
+## Open questions
+
+- Full server simulation for ranked from day one, or validation first?
+- Is deterministic physics needed for replay re-simulation? (affects engine choice, see [ADR 0001](../decisions/0001-tech-stack.md))
+- Who reviews reports (owner, moderators, automated only)?
