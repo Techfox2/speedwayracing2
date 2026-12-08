@@ -19,4 +19,5 @@ Each prompt should say: goal, what to read first (always [`CLAUDE.md`](../CLAUDE
 | 02 | [Handling pass, laps and race flow, gamepad](02-handling-race-gamepad.md) | Done (M1) |
 | 03 | [Several cars, contact, drafting and AI opponents](03-multi-car-drafting-ai.md) | Done (M1) |
 | 04 | [More detailed 3D models for cars, track and scenery](04-detailed-3d-models.md) | Done (M1 art) |
-| 05 | *(to write: placeholder audio made in code or licensed, a hosted playtest build, a how-to-play screen, playtest fixes)* | Not written |
+| 05 | [Set the design language and apply it](05-design-language.md) | Ready to run |
+| 06 | *(to write after playtest 01: playtest fixes and tuning, placeholder audio, a hosted playtest build, a how-to-play screen)* | Not written |

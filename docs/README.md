@@ -44,6 +44,14 @@ Planning documents for the game. Everything here is a **Draft** unless it says o
 | [data-model.md](technical/data-model.md) | Planned entities and fields (prose and tables, no SQL) |
 | [conventions.md](technical/conventions.md) | Naming, branching, commits, code style for when code starts |
 
+## Playtests – [`playtests/`](playtests/README.md)
+
+| Doc | Summary |
+|---|---|
+| [README.md](playtests/README.md) | How to run a playtest and log it |
+| [_template.md](playtests/_template.md) | Copy this to log a new playtest |
+| [2026-12-08-playtest-01.md](playtests/2026-12-08-playtest-01.md) | First playtest (build `865130a`): questions on feel, AI, race length and looks |
+
 ## Decisions – [`decisions/`](decisions/README.md)
 
 | Doc | Summary |
