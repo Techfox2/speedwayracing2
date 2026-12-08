@@ -1,9 +1,10 @@
 import {
+  DEFAULT_AI_DIFFICULTY,
   DEFAULT_LAP_COUNT,
+  DEFAULT_OPPONENT_COUNT,
   DEFAULT_RACE_CONFIG,
   FIXED_DT,
   GAME_NAME,
-  type LapCount,
   raceSeconds,
   resolveRaceConfig,
   Surface,
@@ -12,6 +13,7 @@ import { advanceClock } from "./game/fixed-step.js";
 import { interpolateCar } from "./game/interpolate.js";
 import { RateMeter } from "./game/rate-meter.js";
 import { RaceSession } from "./game/session.js";
+import { carNumber } from "./game/standings.js";
 import { DebugHud } from "./hud/debug-hud.js";
 import { RaceHud } from "./hud/race-hud.js";
 import { createGamepadInput } from "./input/gamepad.js";
@@ -21,13 +23,15 @@ import { createBrowserPlatform } from "./platform/platform.js";
 import { GameRenderer } from "./render/scene.js";
 import { PauseOverlay } from "./ui/pause-overlay.js";
 import { ResultsScreen } from "./ui/results-screen.js";
-import { StartScreen } from "./ui/start-screen.js";
+import { type RaceChoices, StartScreen } from "./ui/start-screen.js";
 import "./style.css";
 
 /** The results screen appears this long after the player crosses the line, s. */
 const RESULTS_DELAY_SECONDS = 1.5;
 /** Longest frame step the camera smoothing sees, so it does not jump after a hitch. */
 const CAMERA_MAX_FRAME_SECONDS = 0.1;
+/** Weight of the newest sample in the average race step time (debug overlay). */
+const STEP_TIME_SMOOTHING = 0.02;
 
 type Screen = "start" | "race" | "results";
 
@@ -43,19 +47,42 @@ const fps = new RateMeter();
 const stepsPerSecond = new RateMeter();
 
 let screen: Screen = "start";
-let laps: LapCount = DEFAULT_LAP_COUNT;
+let choices: RaceChoices = {
+  laps: DEFAULT_LAP_COUNT,
+  opponents: DEFAULT_OPPONENT_COUNT,
+  difficulty: DEFAULT_AI_DIFFICULTY,
+};
 let session = newSession();
 let paused = false;
 let accumulator = 0;
 let timeScale = 1;
+let stepMicroseconds = 0;
 let lastFrame = platform.now();
 
+/**
+ * A new race with the current choices and a fresh random seed. The seed is the one value
+ * the client may take from Math.random: everything after it is deterministic (ADR 0007).
+ */
 function newSession(): RaceSession {
-  return new RaceSession({ ...DEFAULT_RACE_CONFIG, laps }, track, params);
+  const seed = Math.floor(Math.random() * 2 ** 32);
+  const config = {
+    ...DEFAULT_RACE_CONFIG,
+    laps: choices.laps,
+    opponents: choices.opponents,
+    aiDifficulty: choices.difficulty,
+    seed,
+  };
+  const next = new RaceSession(config, track, params);
+  renderer.setCars(
+    next.race.cars.map((c) => ({
+      number: c.driver.kind === "human" ? undefined : carNumber(c.id),
+    })),
+  );
+  return next;
 }
 
-const startScreen = new StartScreen(platform.root, GAME_NAME, track.def.name, laps, startRace);
-const resultsScreen = new ResultsScreen(platform.root, () => startRace(laps), showStart);
+const startScreen = new StartScreen(platform.root, GAME_NAME, track.def.name, choices, startRace);
+const resultsScreen = new ResultsScreen(platform.root, () => startRace(choices), showStart);
 
 const sources: InputSource[] = [
   createKeyboardInput(platform.inputTarget),
@@ -74,6 +101,12 @@ if (import.meta.env.MODE === "e2e") {
         phase: session.race.phase,
         lapsCompleted: session.player.progress.lapsCompleted,
         result: screen === "results" ? session.result() : undefined,
+        cars: session.race.cars.length,
+        position: session.hud().position,
+        classification: screen === "results" ? session.classification() : undefined,
+        allResults: screen === "results" ? session.allResults() : undefined,
+        seed: session.config.seed,
+        stepMicroseconds,
       }),
       setTimeScale: (scale) => {
         timeScale = scale;
@@ -90,7 +123,7 @@ function setScreen(next: Screen): void {
   raceHud.hide();
   if (next === "start") startScreen.show();
   if (next === "race") raceHud.show();
-  if (next === "results") resultsScreen.show(session.result());
+  if (next === "results") resultsScreen.show(session.classification(), session.result());
 }
 
 function setPaused(value: boolean, reason?: string): void {
@@ -101,8 +134,8 @@ function setPaused(value: boolean, reason?: string): void {
   else pauseOverlay.hide();
 }
 
-function startRace(chosen: LapCount): void {
-  laps = chosen;
+function startRace(chosen: RaceChoices): void {
+  choices = chosen;
   session = newSession();
   setPaused(false);
   setScreen("race");
@@ -121,6 +154,17 @@ platform.onVisibilityChange((hidden) => {
 });
 platform.onBlur(() => input.releaseAll());
 
+/** One race step with the player's input, timed for the debug overlay. */
+function timedStep(): void {
+  const started = platform.now();
+  session.step(input.sample(FIXED_DT, { speed: session.current.speed }));
+  const micros = (platform.now() - started) * 1000;
+  stepMicroseconds =
+    stepMicroseconds === 0
+      ? micros
+      : stepMicroseconds + (micros - stepMicroseconds) * STEP_TIME_SMOOTHING;
+}
+
 function frame(): void {
   const now = platform.now();
   const frameSeconds = (now - lastFrame) / 1000;
@@ -128,6 +172,7 @@ function frame(): void {
 
   const actions = input.consumeActions();
   if (actions.has("toggleDebug")) debugHud.toggle();
+  if (actions.has("toggleStandings")) raceHud.toggleStandings();
 
   let alpha = 1;
   let steps = 0;
@@ -135,6 +180,15 @@ function frame(): void {
     startScreen.handle(actions);
   } else if (screen === "results") {
     resultsScreen.handle(actions);
+    // The other cars race on behind the results until they have all taken the flag.
+    if (screen === "results" && session.race.phase !== "finished") {
+      const clock = advanceClock(accumulator, frameSeconds * timeScale);
+      accumulator = clock.accumulator;
+      alpha = clock.alpha;
+      steps = clock.steps;
+      for (let i = 0; i < steps; i++) timedStep();
+      resultsScreen.update(session.classification(), session.result());
+    }
   } else {
     if (actions.has("forcePause")) setPaused(true, "Controller disconnected");
     else if (actions.has("pause")) setPaused(!paused);
@@ -143,9 +197,7 @@ function frame(): void {
       accumulator = clock.accumulator;
       alpha = clock.alpha;
       steps = clock.steps;
-      for (let i = 0; i < steps; i++) {
-        session.step(input.sample(FIXED_DT, { speed: session.current.speed }));
-      }
+      for (let i = 0; i < steps; i++) timedStep();
       const sinceFinish = session.secondsSinceFinish;
       if (sinceFinish !== undefined && sinceFinish >= RESULTS_DELAY_SECONDS) setScreen("results");
     }
@@ -153,9 +205,14 @@ function frame(): void {
   stepsPerSecond.tick(now, steps);
   fps.tick(now);
 
-  const pose = interpolateCar(session.prev, session.current, alpha);
-  renderer.render(pose, Math.min(frameSeconds, CAMERA_MAX_FRAME_SECONDS));
-  if (screen === "race") raceHud.update(session.hud(), pose.speed, raceSeconds(session.race));
+  const poses = session.cars.map((car, i) =>
+    interpolateCar(session.prevCars[i] ?? car, car, alpha),
+  );
+  const pose = poses[session.playerIndex] ?? interpolateCar(session.prev, session.current, alpha);
+  renderer.render(poses, session.playerIndex, Math.min(frameSeconds, CAMERA_MAX_FRAME_SECONDS));
+  if (screen === "race") {
+    raceHud.update(session.hud(), pose.speed, raceSeconds(session.race), session.standings());
+  }
   debugHud.update({
     speed: pose.speed,
     lateralSpeed: session.current.lateralSpeed,
@@ -165,6 +222,9 @@ function frame(): void {
     wallContact: session.current.wallContact,
     nextCheckpoint: session.player.progress.nextCheckpoint,
     checkpoints: track.checkpoints.length,
+    seed: session.config.seed,
+    stepMicroseconds,
+    cars: session.race.cars.length,
   });
   platform.requestFrame(frame);
 }

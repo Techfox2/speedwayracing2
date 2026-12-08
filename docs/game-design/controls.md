@@ -32,11 +32,14 @@
 | Menus: confirm | Enter or Space | A (or Start) |
 | Menus: back | Esc or Backspace | B |
 | Debug overlay | F3 | Back / Select |
+| Show / hide standings (prompt 03) | L | Y |
+| Menus: move between rows (prompt 03) | ↑/↓ (also W/S) | D-pad up/down |
 
 - **Keyboard and gamepad work at the same time.** For each control the stronger input wins: the larger steering deflection, and the higher throttle and brake.
 - **Gamepad defaults** live in one place, `GAMEPAD_SETTINGS` in `client/src/input/gamepad.ts`: stick dead zone 0.12, sensitivity 1, response exponent 1.5 (finer near the centre), trigger dead zone 0.05. There is no settings UI yet.
 - The **active pad** is the last standard-mapping pad that was touched. If it disconnects during a race, the game pauses with "Controller disconnected". Pads that do not report the standard mapping are ignored for now.
-- **Debug overlay (F3):** speed, sideways slide speed, physics steps per second, frames per second, surface (track/grass/wall) and the next checkpoint gate. Hidden by default.
+- **Debug overlay (F3):** speed, sideways slide speed, physics steps per second, frames per second, surface (track/grass/wall), the next checkpoint gate, the race seed and the average time of one race step. Hidden by default.
+- **Standings list (L / Y):** shown by default during a race; the choice lasts until the page is reloaded.
 - **Keyboard steering ramp:** 4/s when slow, falling to 1/s at 70 m/s and above; returning to centre at 7/s. See [cars.md](cars.md) (H3).
 
 ## Assists – Draft

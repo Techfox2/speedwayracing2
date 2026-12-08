@@ -35,6 +35,13 @@ Flow: queue → match found → load track → countdown → race → results �
 - Server reconciliation on mismatch; lag compensation for contact.
 - Transport: WebSocket first (simple, works everywhere); WebTransport/WebRTC data channels later if needed for latency.
 
+### What M1 already gives online play (prompt 03)
+
+- **Contact and AI are deterministic and seeded.** A race is fully defined by its `RaceConfig` (track, car class, laps, opponents, AI difficulty, **seed**, player grid slot) plus the human inputs per step. Drafting, car-to-car contact and the AI all run inside the shared race step (`stepRace` in `shared/src/race/race.ts`), in a fixed order, as pure code. A server can re-run a race with `simulateRace(config, humanInputs)`. Tests pin this with a 12-car determinism test and a multi-car golden hash (`shared/src/race/multi-car.test.ts`).
+- The AI uses one integer random generator (`shared/src/ai/random.ts`, a stream per car derived from the race seed), never `Math.random` (see [ADR 0007](../decisions/0007-ai-in-shared.md)). This is how AI could fill empty casual slots on a server.
+- Floating-point maths is still plain JavaScript through `shared/src/math/` (open question #22), so cross-engine replays are not yet guaranteed bit-identical.
+- Cost: one 12-car race step takes about 40 µs in Node and about 0.1 ms in the browser. That leaves room for many races per server core.
+
 ## Regions – Draft
 
 - Start with **one or two regions** (e.g. EU + NA) depending on player numbers.

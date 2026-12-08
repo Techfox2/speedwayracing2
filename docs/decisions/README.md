@@ -34,3 +34,4 @@ Accepted ADRs are not edited for substance; a change of mind is a new ADR that s
 | [0004](0004-monorepo-pnpm-workspaces.md) | Monorepo tooling: pnpm workspaces (no Turborepo yet) | Accepted |
 | [0005](0005-build-test-lint-tooling.md) | Build, test and lint tooling: Vite, Vitest, Biome | Accepted |
 | [0006](0006-e2e-tests-playwright.md) | End-to-end browser tests with Playwright | Proposed |
+| [0007](0007-ai-in-shared.md) | AI opponents as pure seeded code in `shared/` | Accepted |

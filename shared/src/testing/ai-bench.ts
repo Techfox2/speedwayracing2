@@ -1,0 +1,186 @@
+/**
+ * The AI benchmark: whole races between AI cars (and optionally the prompt-02 test driver)
+ * over many seeds. The AI tests (targets A1–A5, docs/game-design/ai-opponents.md) check
+ * its numbers and `pnpm bench:ai` prints them. Not part of the public API of @game/shared.
+ */
+import type { AiDifficulty } from "../ai/skill.js";
+import { abs, max, min } from "../math/index.js";
+import {
+  type LapCount,
+  type RaceConfig,
+  resolveRaceConfig,
+  SOLO_RACE_CONFIG,
+} from "../race/config.js";
+import {
+  createRace,
+  type DriverSpec,
+  positionEntries,
+  type RaceResult,
+  type RaceState,
+  racePositions,
+  raceResults,
+  stepRace,
+} from "../race/race.js";
+import { STEPS_PER_SECOND } from "../sim/timestep.js";
+import { driverInput, laneSetup } from "./driver.js";
+
+/** The prompt-02 best solo bench driver: centre lane, lift to 95% from 1.5 s before a turn. */
+export const BENCH_DRIVER = laneSetup("centre", {
+  kind: "lift",
+  turnThrottle: 0.95,
+  anticipationSeconds: 1.5,
+});
+
+/** Overtakes are counted from positions sampled this often (steps), so side-by-side swaps are not counted many times. */
+const OVERTAKE_SAMPLE_STEPS = STEPS_PER_SECOND;
+/** Safety limit on race length. */
+const MAX_RACE_SECONDS = 1200;
+
+export interface RaceStats {
+  readonly seed: number;
+  readonly results: readonly RaceResult[];
+  /** Grid slot → driver spec, as raced. */
+  readonly drivers: readonly DriverSpec[];
+  /** Winner's time to last finisher's time, s (finishers on the lead lap and lapped). */
+  readonly spreadSeconds: number;
+  /** Position changes between pairs of cars (sampled once a second, after lap 1 starts). */
+  readonly overtakes: number;
+  /** Contact events per car per lap. */
+  readonly contactsPerCarLap: number;
+  /** Laps (of all cars) in which a car touched the grass / the wall at least once. */
+  readonly grassLaps: number;
+  readonly wallLaps: number;
+  readonly laps: number;
+  readonly dnfs: number;
+  readonly invalidLaps: number;
+}
+
+export interface RaceSetup {
+  readonly seed: number;
+  readonly laps: LapCount;
+  readonly drivers: readonly DriverSpec[];
+}
+
+/** Runs one race; any "human" slots are driven by BENCH_DRIVER. */
+export function runRace(setup: RaceSetup): RaceStats {
+  const config: RaceConfig = {
+    ...SOLO_RACE_CONFIG,
+    laps: setup.laps,
+    opponents: setup.drivers.length - 1,
+    seed: setup.seed,
+  };
+  const { track, params } = resolveRaceConfig(config);
+  let race: RaceState = createRace(config, track, setup.drivers);
+  const n = race.cars.length;
+  const lapGrass = new Array<boolean>(n).fill(false);
+  const lapWall = new Array<boolean>(n).fill(false);
+  let grassLaps = 0;
+  let wallLaps = 0;
+  let overtakes = 0;
+  let last: number[] | undefined;
+  const maxSteps = MAX_RACE_SECONDS * STEPS_PER_SECOND;
+  while (race.phase !== "finished" && race.step < maxSteps) {
+    const human = race.cars
+      .filter((c) => c.driver.kind === "human")
+      .map((c) => driverInput(c.car, track, BENCH_DRIVER));
+    const prevLaps = race.cars.map((c) => c.progress.laps.length);
+    race = stepRace(race, human, track, params);
+    race.cars.forEach((c, i) => {
+      if (c.finished) return;
+      if (abs(c.point.lateral) > track.halfWidth) lapGrass[i] = true;
+      if (c.car.wallContact) lapWall[i] = true;
+      if (c.progress.laps.length > (prevLaps[i] ?? 0)) {
+        if (lapGrass[i]) grassLaps++;
+        if (lapWall[i]) wallLaps++;
+        lapGrass[i] = false;
+        lapWall[i] = false;
+      }
+    });
+    if (race.phase === "racing" && race.step % OVERTAKE_SAMPLE_STEPS === 0) {
+      const positions = racePositions(positionEntries(race, track));
+      if (last !== undefined) {
+        for (let i = 0; i < n; i++) {
+          for (let j = i + 1; j < n; j++) {
+            const before = (last[i] as number) < (last[j] as number);
+            const now = (positions[i] as number) < (positions[j] as number);
+            const finished = race.cars[i]?.finished || race.cars[j]?.finished;
+            if (before !== now && !finished) overtakes++;
+          }
+        }
+      }
+      last = positions;
+    }
+  }
+  const results = raceResults(race, track);
+  const times = results.flatMap((r) => (r.totalSeconds === undefined ? [] : [r.totalSeconds]));
+  const laps = results.reduce((sum, r) => sum + r.laps.length, 0);
+  const contacts = race.cars.reduce((sum, c) => sum + c.contacts, 0);
+  return {
+    seed: setup.seed,
+    results,
+    drivers: setup.drivers,
+    spreadSeconds: times.length > 0 ? times.reduce(max) - times.reduce(min) : 0,
+    overtakes,
+    // A car's count goes up for every contact it is part of.
+    contactsPerCarLap: laps > 0 ? contacts / laps : 0,
+    grassLaps,
+    wallLaps,
+    laps,
+    dnfs: results.filter((r) => r.dnf).length,
+    invalidLaps: results.reduce((sum, r) => sum + r.laps.filter((l) => !l.valid).length, 0),
+  };
+}
+
+/** `count` AI cars of one difficulty, plus the bench driver at the back if `withPlayer`. */
+export function field(difficulty: AiDifficulty, count: number, withPlayer = false): DriverSpec[] {
+  const ai: DriverSpec[] = Array.from({ length: count }, () => difficulty);
+  return withPlayer ? [...ai, "human"] : ai;
+}
+
+/** Alternating Easy and Medium AI (Medium on pole for even seeds, Easy for odd). */
+export function mixedField(count: number, seed: number): DriverSpec[] {
+  const first: AiDifficulty = seed % 2 === 0 ? "medium" : "easy";
+  const second: AiDifficulty = first === "medium" ? "easy" : "medium";
+  return Array.from({ length: count }, (_, i) => (i % 2 === 0 ? first : second));
+}
+
+export interface BenchSummary {
+  readonly name: string;
+  readonly races: number;
+  readonly spreadSeconds: number;
+  readonly overtakesPerRace: number;
+  readonly contactsPerCarLap: number;
+  /** Share of laps (all cars) with grass / wall contact. */
+  readonly grassLapShare: number;
+  readonly wallLapShare: number;
+  readonly dnfs: number;
+  readonly invalidLaps: number;
+}
+
+export function summarise(name: string, stats: readonly RaceStats[]): BenchSummary {
+  const mean = (f: (s: RaceStats) => number) =>
+    stats.reduce((sum, s) => sum + f(s), 0) / max(1, stats.length);
+  const laps = stats.reduce((sum, s) => sum + s.laps, 0);
+  return {
+    name,
+    races: stats.length,
+    spreadSeconds: mean((s) => s.spreadSeconds),
+    overtakesPerRace: mean((s) => s.overtakes),
+    contactsPerCarLap: mean((s) => s.contactsPerCarLap),
+    grassLapShare: stats.reduce((sum, s) => sum + s.grassLaps, 0) / max(1, laps),
+    wallLapShare: stats.reduce((sum, s) => sum + s.wallLaps, 0) / max(1, laps),
+    dnfs: stats.reduce((sum, s) => sum + s.dnfs, 0),
+    invalidLaps: stats.reduce((sum, s) => sum + s.invalidLaps, 0),
+  };
+}
+
+/** Seeds 1..count. */
+export function seeds(count: number, first = 1): number[] {
+  return Array.from({ length: count }, (_, i) => first + i);
+}
+
+/** Position of the first car driven by `spec` in a race (1 = winner). */
+export function positionOf(stats: RaceStats, spec: DriverSpec): number {
+  const slot = stats.drivers.indexOf(spec);
+  return stats.results.find((r) => r.carId === slot)?.position ?? Number.NaN;
+}

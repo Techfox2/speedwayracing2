@@ -25,6 +25,8 @@ mkdirSync(outDir, { recursive: true });
 const PORT = 4173;
 const URL = `http://localhost:${PORT}/`;
 const LAPS = 3;
+const OPPONENTS = 7;
+const DIFFICULTY = "medium";
 /** Game clock multiplier, so the 3-lap race takes about 30 s instead of 80 s. */
 const TIME_SCALE = 3;
 
@@ -67,7 +69,9 @@ try {
   await page.goto(URL);
   await page.waitForFunction(() => window.__gameE2E !== undefined);
   await page.locator('[data-screen="start"]').waitFor({ state: "visible" });
-  await page.click(`[data-laps="${LAPS}"]`);
+  await page.click(`[data-option="laps"] [data-value="${LAPS}"]`);
+  await page.click(`[data-option="opponents"] [data-value="${OPPONENTS}"]`);
+  await page.click(`[data-option="difficulty"] [data-value="${DIFFICULTY}"]`);
   await page.evaluate((scale) => {
     window.__gameE2E.setAutopilot(true);
     window.__gameE2E.setTimeScale(scale);
@@ -92,34 +96,80 @@ try {
     if (!seen.includes(n)) fail(`countdown never showed ${n}: ${seen}`);
   console.log(`countdown seen: ${seen.join(" ")}`);
 
-  // Racing: wait for lap 2, take the HUD screenshot, then wait for the results.
+  // Racing in the pack: the HUD shows "P x / 8" and the standings list 8 cars.
+  await page.waitForTimeout(7000 / TIME_SCALE);
+  const cars = OPPONENTS + 1;
+  const position = await page.locator('[data-field="position"]').textContent();
+  if (!new RegExp(`^P[1-${cars}] / ${cars}$`).test(position ?? ""))
+    fail(`HUD position shows "${position}"`);
+  const standingRows = await page.locator('[data-field="standings"] li').count();
+  if (standingRows !== cars) fail(`standings list ${standingRows} cars, expected ${cars}`);
+  if ((await page.locator('[data-field="standings"] li.player').count()) !== 1)
+    fail("player not highlighted in the standings");
+  await page.screenshot({ path: join(outDir, "race-pack.png") });
+  console.log(`mid-race: ${position}, ${standingRows} cars in the standings`);
+
+  // Lap 2: the lap counter moves on.
   await page.waitForFunction(() => window.__gameE2E.view().lapsCompleted >= 1, null, {
     timeout: 60_000,
   });
-  await page.waitForTimeout(2500 / TIME_SCALE);
+  await page.waitForTimeout(1500 / TIME_SCALE);
   const lapText = await page.locator('[data-field="lap"]').textContent();
   if (lapText !== `2/${LAPS}`) fail(`HUD lap counter shows ${lapText}, expected 2/${LAPS}`);
-  await page.screenshot({ path: join(outDir, "race-hud.png") });
 
+  // Results: wait until every car has taken the flag.
   await page.locator('[data-screen="results"]').waitFor({ state: "visible", timeout: 120_000 });
+  await page.waitForFunction(() => window.__gameE2E.view().phase === "finished", null, {
+    timeout: 120_000,
+  });
+  await page.waitForTimeout(200);
   const view = await page.evaluate(() => window.__gameE2E.view());
   const result = view.result ?? fail("no result");
   if (result.laps.length !== LAPS) fail(`expected ${LAPS} laps, got ${result.laps.length}`);
-  if (!result.laps.every((l) => l.valid)) fail("a lap was invalid");
-  const rows = await page.locator('[data-field="laps"] li').count();
-  if (rows !== LAPS) fail(`results list shows ${rows} laps`);
+  const all = view.allResults ?? fail("no classification");
+  if (all.length !== cars) fail(`classification has ${all.length} cars, expected ${cars}`);
+  for (const r of all) {
+    if (r.dnf) fail(`car ${r.carId} did not finish`);
+    if (!r.laps.every((l) => l.valid)) fail(`car ${r.carId} has an invalid lap`);
+  }
+  const tableRows = await page.locator('[data-field="classification"] tbody tr').count();
+  if (tableRows !== cars) fail(`results table shows ${tableRows} cars, expected ${cars}`);
+  if ((await page.locator('[data-field="classification"] tr.player').count()) !== 1)
+    fail("player row not highlighted");
+  if ((await page.locator('[data-field="laps"] li').count()) !== LAPS)
+    fail("player lap list incomplete");
   if ((await page.locator('[data-field="laps"] li.best').count()) !== 1)
     fail("best lap not highlighted");
   await page.screenshot({ path: join(outDir, "results.png") });
   console.log(
-    `results: total ${result.totalSeconds.toFixed(3)} s, laps ${result.laps
-      .map((l) => l.seconds.toFixed(3))
-      .join(" / ")}, best lap ${result.bestLapIndex + 1}`,
+    `results: player P${result.position} of ${cars}, total ${result.totalSeconds.toFixed(3)} s, ` +
+      `laps ${result.laps.map((l) => l.seconds.toFixed(3)).join(" / ")}; ` +
+      `classification: ${view.classification.map((r) => `${r.position}. ${r.label} ${r.time}`).join(", ")}`,
+  );
+  console.log(
+    `browser step time, ${cars} cars: ${view.stepMicroseconds.toFixed(0)} µs (seed ${view.seed})`,
   );
 
-  // "Race again" restarts with a fresh countdown.
+  // "Race again" restarts with a fresh countdown, the same settings and a new seed.
   await page.click('[data-action="again"]');
   await page.waitForFunction(() => window.__gameE2E.view().phase === "countdown");
+  const again = await page.evaluate(() => window.__gameE2E.view());
+  if (again.cars !== cars) fail(`race again has ${again.cars} cars`);
+  if (again.seed === view.seed) fail("race again reused the seed");
+
+  // Step time with 12 cars: back to start, 11 opponents, run for a few seconds.
+  await page.goto(URL);
+  await page.waitForFunction(() => window.__gameE2E !== undefined);
+  await page.click('[data-option="opponents"] [data-value="11"]');
+  await page.click(`[data-option="difficulty"] [data-value="${DIFFICULTY}"]`);
+  await page.evaluate(() => {
+    window.__gameE2E.setAutopilot(true);
+  });
+  await page.click('[data-action="start"]');
+  await page.waitForTimeout(9000);
+  const twelve = await page.evaluate(() => window.__gameE2E.view());
+  if (twelve.cars !== 12) fail(`expected 12 cars, got ${twelve.cars}`);
+  console.log(`browser step time, 12 cars: ${twelve.stepMicroseconds.toFixed(0)} µs`);
 
   if (errors.length > 0) fail(`console errors:\n${errors.join("\n")}`);
   console.log("e2e race flow: OK (no console errors)");

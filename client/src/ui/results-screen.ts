@@ -1,16 +1,28 @@
 import type { RaceResult } from "@game/shared";
+import type { ClassificationRow } from "../game/standings.js";
 import { formatLapTime } from "../hud/format.js";
 import type { InputAction } from "../input/input-source.js";
 import { el, setVisible } from "./dom.js";
 
-/** After the race: total time, every lap (best highlighted), race again or back to start. */
+function ordinal(n: number): string {
+  const tens = n % 100;
+  if (tens >= 11 && tens <= 13) return `${n}th`;
+  return `${n}${["th", "st", "nd", "rd"][n % 10] ?? "th"}`;
+}
+
+/**
+ * After the race: the full classification (the player's row highlighted), the player's
+ * laps, race again (same settings, new seed) or back to start. Cars still on track when
+ * the player finishes show "Running" until they take the flag.
+ */
 export class ResultsScreen {
   private readonly root: HTMLElement;
-  private readonly total: HTMLElement;
-  private readonly best: HTMLElement;
+  private readonly heading: HTMLElement;
+  private readonly table: HTMLTableSectionElement;
   private readonly list: HTMLOListElement;
   private readonly buttons: HTMLButtonElement[];
   private selected = 0;
+  private shown = "";
 
   constructor(
     container: HTMLElement,
@@ -19,14 +31,18 @@ export class ResultsScreen {
   ) {
     this.root = el("div", "screen results-screen");
     this.root.dataset.screen = "results";
-    const panel = el("div", "panel");
-    panel.append(el("h2", "title", "Race complete"));
-    const summary = el("div", "summary");
-    this.total = el("b", "total");
-    this.total.dataset.field = "total";
-    this.best = el("b", "best");
-    this.best.dataset.field = "best";
-    summary.append(el("span", "", "Total"), this.total, el("span", "", "Best lap"), this.best);
+    const panel = el("div", "panel wide");
+    this.heading = el("h2", "title", "Race complete");
+    this.heading.dataset.field = "heading";
+    const table = el("table", "classification");
+    table.dataset.field = "classification";
+    const head = el("thead");
+    const headRow = el("tr");
+    for (const text of ["Pos", "Car", "Time", "Best lap"]) headRow.append(el("th", "", text));
+    head.append(headRow);
+    this.table = el("tbody");
+    table.append(head, this.table);
+    const lapsLabel = el("p", "label laps-label", "Your laps");
     this.list = el("ol", "laps");
     this.list.dataset.field = "laps";
     const again = el("button", "primary", "Race again");
@@ -40,17 +56,43 @@ export class ResultsScreen {
     const row = el("div", "buttons");
     row.append(again, back);
     const hint = el("p", "hint", "Enter / Ⓐ race again · Esc / Ⓑ back to start");
-    panel.append(summary, this.list, row, hint);
+    panel.append(this.heading, table, lapsLabel, this.list, row, hint);
     this.root.append(panel);
     container.append(this.root);
     setVisible(this.root, false);
   }
 
-  show(result: RaceResult): void {
-    this.total.textContent = formatLapTime(result.totalSeconds);
-    this.best.textContent = formatLapTime(result.bestLapSeconds);
+  show(rows: readonly ClassificationRow[], player: RaceResult): void {
+    this.shown = "";
+    this.update(rows, player);
+    this.focus(0);
+    setVisible(this.root, true);
+  }
+
+  /** Refreshes the tables (cheap when nothing changed). */
+  update(rows: readonly ClassificationRow[], player: RaceResult): void {
+    const key = JSON.stringify(rows);
+    if (key === this.shown) return;
+    this.shown = key;
+    this.heading.textContent = player.dnf
+      ? "Race over"
+      : `You finished ${ordinal(player.position)} of ${rows.length}`;
+    this.table.replaceChildren(
+      ...rows.map((r) => {
+        const tr = el("tr", r.isPlayer ? "player" : "");
+        tr.dataset.car = String(r.carId);
+        tr.dataset.finished = String(r.finished);
+        tr.append(
+          el("td", "pos", String(r.position)),
+          el("td", "car", r.label),
+          el("td", "time", r.time),
+          el("td", "best", formatLapTime(r.bestLap)),
+        );
+        return tr;
+      }),
+    );
     this.list.replaceChildren(
-      ...result.laps.map((lap, i) => {
+      ...player.laps.map((lap, i) => {
         const item = el("li", "lap");
         item.append(el("span", "lap-name", `Lap ${i + 1}`));
         item.append(el("span", "lap-time", formatLapTime(lap.seconds)));
@@ -58,15 +100,13 @@ export class ResultsScreen {
           item.classList.add("invalid");
           item.append(el("span", "tag", "not counted"));
         }
-        if (i === result.bestLapIndex) {
+        if (i === player.bestLapIndex) {
           item.classList.add("best");
           item.append(el("span", "tag", "best"));
         }
         return item;
       }),
     );
-    this.focus(0);
-    setVisible(this.root, true);
   }
 
   hide(): void {

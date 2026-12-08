@@ -70,6 +70,8 @@ export const STOCK_OFF_TRACK_GRIP_FACTOR = 0.5;
 // --- Body and wall (H2, H5) ---------------------------------------------------------
 /** Half the car's width, m. */
 export const STOCK_HALF_WIDTH = 1;
+/** Half the car's length, m (the placeholder mesh is 4.6 m long). */
+export const STOCK_HALF_LENGTH = 2.3;
 /**
  * Speed lost per m/s of speed into the wall, on the first step of a contact only. A 30°
  * hit at 70 m/s (35 m/s into the wall) costs ~35 m/s on top of the hit loss; a 2° brush
@@ -95,6 +97,28 @@ export const STOCK_WALL_SCRAPE_DRAG = 0.03;
  * the wall over a few steps (~94% after 4 steps) instead of snapping (H5).
  */
 export const STOCK_WALL_ALIGN_FRACTION = 0.5;
+
+// --- Drafting (D1–D4) ---------------------------------------------------------------
+/**
+ * Air drag removed for a car right behind another. At racing speed drag is ~9–11 m/s², so
+ * a close draft frees ~3 m/s² of acceleration: enough to close a 1–2 car-length gap and
+ * pull alongside on a 400 m straight (D1).
+ */
+export const STOCK_DRAFT_STRENGTH = 0.35;
+/** The draft reaches this far behind the car's rear, m (about 6 car lengths). */
+export const STOCK_DRAFT_LENGTH = 28;
+/** Half-width of the draft zone, m: a car offset by a full lane (~6 m) gets nothing. */
+export const STOCK_DRAFT_HALF_WIDTH = 2.5;
+/** The lead car of a close pair gets this share of the trailing car's gain (D3). */
+export const STOCK_DRAFT_LEAD_SHARE = 0.15;
+
+// --- Car contact (simple bump and push) ----------------------------------------------
+/** Little bounce: cars mostly stay together after a nudge. */
+export const STOCK_CONTACT_RESTITUTION = 0.2;
+/** Speed lost by each car per m/s of closing speed (a hard hit costs both). */
+export const STOCK_CONTACT_BUMP_LOSS = 0.15;
+/** Two cars rubbing side by side both slow by this much, m/s². */
+export const STOCK_CONTACT_RUB_DRAG = 4;
 
 /**
  * Drag coefficient chosen so that, at full throttle on the racing surface, engine
@@ -163,4 +187,12 @@ export const STOCK_CAR: CarParams = {
   wallFriction: STOCK_WALL_FRICTION,
   wallScrapeDrag: STOCK_WALL_SCRAPE_DRAG,
   wallAlignFraction: STOCK_WALL_ALIGN_FRACTION,
+  halfLength: STOCK_HALF_LENGTH,
+  draftStrength: STOCK_DRAFT_STRENGTH,
+  draftLength: STOCK_DRAFT_LENGTH,
+  draftHalfWidth: STOCK_DRAFT_HALF_WIDTH,
+  draftLeadShare: STOCK_DRAFT_LEAD_SHARE,
+  contactRestitution: STOCK_CONTACT_RESTITUTION,
+  contactBumpLoss: STOCK_CONTACT_BUMP_LOSS,
+  contactRubDrag: STOCK_CONTACT_RUB_DRAG,
 };

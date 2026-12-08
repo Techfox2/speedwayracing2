@@ -1,24 +1,37 @@
 import type { RaceHudData } from "../game/session.js";
+import type { StandingRow } from "../game/standings.js";
 import { el, setVisible } from "../ui/dom.js";
 import { formatLapTime, formatSpeed } from "./format.js";
 
 /** "GO!" stays on screen this long after the countdown, s. */
 const GO_SECONDS = 1;
 
-/** Race HUD (plain HTML): lap counter, lap times, speed, countdown and wrong-way warning. */
+/**
+ * Race HUD (plain HTML): position, lap counter, lap times, speed, draft meter, countdown,
+ * wrong-way warning, and a compact standings list (L / gamepad Y hides it).
+ */
 export class RaceHud {
   private readonly root: HTMLElement;
+  private readonly position: HTMLElement;
   private readonly lap: HTMLElement;
   private readonly current: HTMLElement;
   private readonly last: HTMLElement;
   private readonly best: HTMLElement;
   private readonly speed: HTMLElement;
+  private readonly draft: HTMLElement;
+  private readonly draftFill: HTMLElement;
   private readonly countdown: HTMLElement;
   private readonly wrongWay: HTMLElement;
+  private readonly standings: HTMLOListElement;
+  private standingsKey = "";
+  standingsVisible = true;
 
   constructor(container: HTMLElement) {
     this.root = el("div", "race-hud");
     const panel = el("div", "hud-panel");
+    this.position = el("div", "position");
+    this.position.dataset.field = "position";
+    panel.append(this.position);
     const row = (label: string, field: string) => {
       const r = el("div", "row");
       const value = el("b");
@@ -33,11 +46,19 @@ export class RaceHud {
     this.best = row("Best", "best");
     this.speed = el("div", "speedo");
     this.speed.dataset.field = "speed";
+    this.draft = el("div", "draft-meter");
+    this.draft.dataset.field = "draft";
+    const bar = el("div", "bar");
+    this.draftFill = el("div", "fill");
+    bar.append(this.draftFill);
+    this.draft.append(el("span", "", "Draft"), bar);
     this.countdown = el("div", "countdown");
     this.countdown.dataset.field = "countdown";
     this.wrongWay = el("div", "wrong-way", "WRONG WAY");
     this.wrongWay.dataset.field = "wrong-way";
-    this.root.append(panel, this.speed, this.countdown, this.wrongWay);
+    this.standings = el("ol", "standings");
+    this.standings.dataset.field = "standings";
+    this.root.append(this.standings, panel, this.draft, this.speed, this.countdown, this.wrongWay);
     container.append(this.root);
     setVisible(this.root, false);
   }
@@ -50,16 +71,47 @@ export class RaceHud {
     setVisible(this.root, false);
   }
 
-  update(data: RaceHudData, speed: number, raceSeconds: number): void {
+  toggleStandings(): void {
+    this.standingsVisible = !this.standingsVisible;
+  }
+
+  update(
+    data: RaceHudData,
+    speed: number,
+    raceSeconds: number,
+    standings: readonly StandingRow[],
+  ): void {
+    this.position.textContent = `P${data.position} / ${data.cars}`;
     this.lap.textContent = `${data.lap}/${data.laps}`;
     this.current.textContent = formatLapTime(data.currentLap);
     this.last.textContent = formatLapTime(data.lastLap);
     this.last.classList.toggle("invalid", !data.lastLapValid);
     this.best.textContent = formatLapTime(data.bestLap);
     this.speed.textContent = formatSpeed(speed);
+    this.draftFill.style.width = `${Math.round(data.draft * 100)}%`;
+    this.draft.classList.toggle("active", data.draft > 0.05);
     const go = data.countdown === 0 && raceSeconds < GO_SECONDS;
     this.countdown.textContent = data.countdown > 0 ? String(data.countdown) : go ? "GO!" : "";
     setVisible(this.countdown, data.countdown > 0 || go);
     setVisible(this.wrongWay, data.wrongWay);
+    setVisible(this.standings, this.standingsVisible && data.cars > 1);
+    if (this.standingsVisible) this.renderStandings(standings);
+  }
+
+  private renderStandings(rows: readonly StandingRow[]): void {
+    const key = rows.map((r) => `${r.carId}:${r.gap}`).join("|");
+    if (key === this.standingsKey) return;
+    this.standingsKey = key;
+    this.standings.replaceChildren(
+      ...rows.map((r) => {
+        const li = el("li", r.isPlayer ? "player" : "");
+        li.append(
+          el("span", "pos", String(r.position)),
+          el("span", "car", r.label),
+          el("span", "gap", r.gap),
+        );
+        return li;
+      }),
+    );
   }
 }

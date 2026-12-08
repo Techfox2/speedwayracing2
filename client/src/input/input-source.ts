@@ -7,7 +7,11 @@ export type InputAction =
   | "back"
   | "left"
   | "right"
+  | "up"
+  | "down"
   | "toggleDebug"
+  /** Show or hide the standings list during a race. */
+  | "toggleStandings"
   /** The active gamepad was disconnected: the game must pause (not toggle). */
   | "forcePause";
 

@@ -14,6 +14,7 @@
     "format": "biome check --write .",
     "typecheck": "pnpm -r typecheck",
     "bench:handling": "pnpm --filter @game/shared build && node shared/scripts/bench-handling.mjs",
+    "bench:ai": "pnpm --filter @game/shared build && node shared/scripts/bench-ai.mjs",
     "e2e": "pnpm --filter @game/client build:e2e && node tests/e2e/race-flow.e2e.mjs"
   },
   "devDependencies": {

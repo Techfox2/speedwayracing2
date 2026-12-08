@@ -21,6 +21,11 @@ export const KEY_ACTIONS: Readonly<Record<string, readonly InputAction[]>> = {
   KeyA: ["left"],
   ArrowRight: ["right"],
   KeyD: ["right"],
+  ArrowUp: ["up"],
+  KeyW: ["up"],
+  ArrowDown: ["down"],
+  KeyS: ["down"],
+  KeyL: ["toggleStandings"],
   F3: ["toggleDebug"],
 };
 

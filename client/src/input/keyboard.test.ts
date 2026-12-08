@@ -16,7 +16,8 @@ describe("keyboard input", () => {
     target.dispatchEvent(key("keydown", "Escape"));
     target.dispatchEvent(key("keydown", "Escape", true)); // auto-repeat: ignored
     expect(kb.sample(FIXED_DT, { speed: 0 }).throttle).toBe(1);
-    expect([...kb.consumeActions()].sort()).toEqual(["back", "pause"]);
+    // ↑ also moves up in menus; screens ignore actions they do not use.
+    expect([...kb.consumeActions()].sort()).toEqual(["back", "pause", "up"]);
     expect(kb.consumeActions().size).toBe(0);
     target.dispatchEvent(key("keyup", "ArrowUp"));
     expect(kb.sample(FIXED_DT, { speed: 0 }).throttle).toBe(0);

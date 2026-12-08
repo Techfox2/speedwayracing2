@@ -89,8 +89,10 @@ export interface CarParams {
   readonly offTrackSpeedDrag: number;
   /** Grip multiplier with the whole car on grass (0..1). */
   readonly offTrackGripFactor: number;
-  /** Half the car's width, m (used for wall contact and partial grass). */
+  /** Half the car's width, m (used for wall contact, partial grass and car contact). */
   readonly halfWidth: number;
+  /** Half the car's length, m (car contact and the draft zone). */
+  readonly halfLength: number;
   /** Extra speed lost per m/s of speed into the wall on impact (0 = none). */
   readonly wallImpactLoss: number;
   /**
@@ -114,4 +116,19 @@ export interface CarParams {
    * (1 = snap parallel at once; smaller = turns parallel over several steps).
    */
   readonly wallAlignFraction: number;
+  // --- Several cars (prompt 03) ----------------------------------------------------
+  /** Largest air-drag reduction for a car right behind another (0..1, e.g. 0.3 = 30% less drag). */
+  readonly draftStrength: number;
+  /** Length of the draft zone behind a car, measured from its rear, m. */
+  readonly draftLength: number;
+  /** Half-width of the draft zone at its widest, m; the effect fades to 0 at the edge. */
+  readonly draftHalfWidth: number;
+  /** Drag reduction for the LEAD car of a close pair, as a fraction of the trailing car's. */
+  readonly draftLeadShare: number;
+  /** Fraction of the closing speed bounced back when cars hit (0 = no bounce, 1 = elastic). */
+  readonly contactRestitution: number;
+  /** Extra speed each car loses per m/s of closing speed in a hit. */
+  readonly contactBumpLoss: number;
+  /** Deceleration of each of two cars rubbing side by side, m/s². */
+  readonly contactRubDrag: number;
 }

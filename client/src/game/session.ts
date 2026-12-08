@@ -6,6 +6,7 @@ import {
   countdownValue,
   createRace,
   currentLapSeconds,
+  playerSlot,
   type RaceCar,
   type RaceConfig,
   type RaceResult,
@@ -15,6 +16,13 @@ import {
   stepRace,
   type Track,
 } from "@game/shared";
+import { formatLapTime } from "../hud/format.js";
+import {
+  type ClassificationRow,
+  classification,
+  type StandingRow,
+  standings,
+} from "./standings.js";
 
 /** What the race HUD shows. Times in seconds; undefined = no time yet. */
 export interface RaceHudData {
@@ -29,16 +37,23 @@ export interface RaceHudData {
   readonly bestLap: number | undefined;
   readonly wrongWay: boolean;
   readonly finished: boolean;
+  /** Race position (1 = leading) and number of cars. */
+  readonly position: number;
+  readonly cars: number;
+  /** How much the player is drafting a car ahead, 0..1. */
+  readonly draft: number;
 }
 
 /**
- * The player's race: wraps the shared race state (all rules live in @game/shared) and
- * keeps the previous car state for render interpolation. One car for now.
+ * The player's race: wraps the shared race state (all rules, AI included, live in
+ * @game/shared) and keeps the previous car states for render interpolation.
  */
 export class RaceSession {
   race: RaceState;
-  prev: CarState;
-  current: CarState;
+  /** Every car's state before and after the last step (index = grid slot). */
+  prevCars: readonly CarState[];
+  cars: readonly CarState[];
+  readonly playerIndex: number;
 
   constructor(
     readonly config: RaceConfig,
@@ -46,25 +61,36 @@ export class RaceSession {
     readonly params: CarParams,
   ) {
     this.race = createRace(config, track);
-    this.current = this.player.car;
-    this.prev = this.current;
+    this.playerIndex = playerSlot(config);
+    this.cars = this.race.cars.map((c) => c.car);
+    this.prevCars = this.cars;
   }
 
   get player(): RaceCar {
-    const car = this.race.cars[0];
-    if (car === undefined) throw new Error("race has no cars");
+    const car = this.race.cars[this.playerIndex];
+    if (car === undefined) throw new Error("race has no player car");
     return car;
   }
 
+  /** The player's car now and before the last step. */
+  get current(): CarState {
+    return this.player.car;
+  }
+
+  get prev(): CarState {
+    return this.prevCars[this.playerIndex] ?? this.current;
+  }
+
   step(input: CarInput): void {
-    this.prev = this.current;
+    this.prevCars = this.cars;
     this.race = stepRace(this.race, [input], this.track, this.params);
-    this.current = this.player.car;
+    this.cars = this.race.cars.map((c) => c.car);
   }
 
   /** Seconds since the player finished, or undefined while still racing. */
   get secondsSinceFinish(): number | undefined {
-    const { finishStep } = this.player;
+    const { finishStep, dnf } = this.player;
+    if (dnf) return 0;
     return finishStep === undefined ? undefined : (this.race.step - finishStep) / STEPS_PER_SECOND;
   }
 
@@ -83,11 +109,27 @@ export class RaceSession {
       bestLap: result.bestLapSeconds,
       wrongWay: carWrongWay(car),
       finished: car.finished,
+      position: result.position,
+      cars: this.race.cars.length,
+      draft: car.draft,
     };
   }
 
+  standings(): StandingRow[] {
+    return standings(this.race, this.track);
+  }
+
+  classification(): ClassificationRow[] {
+    return classification(this.race, this.track, formatLapTime);
+  }
+
+  /** Raw results of every car, in race order. */
+  allResults(): RaceResult[] {
+    return raceResults(this.race, this.track);
+  }
+
   result(): RaceResult {
-    const result = raceResults(this.race, this.track).find((r) => r.carId === this.player.id);
+    const result = raceResults(this.race, this.track).find((r) => r.carId === this.playerIndex);
     if (result === undefined) throw new Error("no result for the player");
     return result;
   }
