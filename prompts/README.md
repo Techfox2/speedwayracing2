@@ -17,4 +17,5 @@ Each prompt should say: goal, what to read first (always [`CLAUDE.md`](../CLAUDE
 | 00 | [Set up the project folder structure](00-setup-folder-structure.md) | Done (M0) |
 | 01 | [Scaffold the monorepo, the `shared/` physics core and a drivable Three.js client](01-scaffold-monorepo-physics-client.md) | Done (M1 scaffold) |
 | 02 | [Handling pass, laps and race flow, gamepad](02-handling-race-gamepad.md) | Done (M1) |
-| 03 | *(to write: AI opponents on the oval, drafting, simple car contact, multi-car grid and live positions)* | Not written |
+| 03 | [Several cars, contact, drafting and AI opponents](03-multi-car-drafting-ai.md) | Ready to run (M1) |
+| 04 | *(to write: placeholder audio, shareable playtest build, how-to-play, playtest fixes)* | Not written |
