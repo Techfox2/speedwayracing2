@@ -1,0 +1,15 @@
+const MS_TO_KMH = 3.6;
+
+export function formatSpeed(metresPerSecond: number): string {
+  return `${Math.round(Math.abs(metresPerSecond) * MS_TO_KMH)} km/h`;
+}
+
+/** m:ss.mmm, or a dash when there is no time yet. */
+export function formatLapTime(seconds: number | undefined): string {
+  if (seconds === undefined) return "–:––.–––";
+  const totalMs = Math.round(seconds * 1000);
+  const minutes = Math.floor(totalMs / 60000);
+  const secs = Math.floor((totalMs % 60000) / 1000);
+  const ms = totalMs % 1000;
+  return `${minutes}:${String(secs).padStart(2, "0")}.${String(ms).padStart(3, "0")}`;
+}

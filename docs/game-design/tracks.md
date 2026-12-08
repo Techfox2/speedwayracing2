@@ -27,9 +27,11 @@ Ranked uses a **fixed rotation** of tracks and conditions so results are compara
 
 Desert, coastal, city at night, mountain, industrial, winter. Themes change scenery and lighting, not the racing surface, unless the mode says so.
 
-## Track data (for later code)
+## Track data
 
-Each track will need: centre line spline, width, banking per segment, pit lane (if pit stops exist), start/finish line, checkpoints/sectors for validation, AI racing lines, spawn grid. Built with a track editor in [`tools/`](../../tools/README.md).
+**Implemented (M1):** tracks are data (`TrackDef` in `shared/src/track/`): a start pose, a list of straight and arc segments with banking per segment, a width, and a banking blend distance. The placeholder **Proving Oval** (two 400 m straights, two 150 m-radius turns banked 18°, straights 4°, 18 m wide, run counter-clockwise) is the only track so far. The outer wall sits at the outer edge; inside the inner edge is grass.
+
+Each track will eventually need: centre line spline, width, banking per segment, pit lane (if pit stops exist), start/finish line, checkpoints/sectors for validation, AI racing lines, spawn grid. Built with a track editor in [`tools/`](../../tools/README.md).
 
 ## Questions this doc must answer
 

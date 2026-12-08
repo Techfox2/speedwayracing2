@@ -1,0 +1,77 @@
+/**
+ * Track data. A track is a closed centreline made of segments, plus a width and banking.
+ * Coordinates are 2D metres on the ground plane: x to the east, y to the north.
+ * Headings are radians, counter-clockwise from +x. "Lateral" offsets are measured to the
+ * RIGHT of the direction of travel (on a counter-clockwise oval, right = outside).
+ */
+
+export type TrackSegmentDef =
+  | {
+      readonly kind: "straight";
+      /** Length in metres. */
+      readonly length: number;
+      /** Banking angle in radians (outside edge higher). */
+      readonly banking: number;
+    }
+  | {
+      readonly kind: "arc";
+      /** Centreline radius in metres. */
+      readonly radius: number;
+      /** Turned angle in radians: positive = left (counter-clockwise), negative = right. */
+      readonly angle: number;
+      /** Banking angle in radians (outside edge higher). */
+      readonly banking: number;
+    };
+
+export interface TrackDef {
+  readonly id: string;
+  /** Display name (original, fictional). */
+  readonly name: string;
+  /** Racing surface width in metres. The outer wall sits at the outer edge. */
+  readonly width: number;
+  /** Start pose of the centreline. Distance 0 along the track is the start/finish line. */
+  readonly start: { readonly x: number; readonly y: number; readonly heading: number };
+  /** Distance in metres over which banking blends between neighbouring segments. */
+  readonly bankingTransition: number;
+  /** Wall height in metres (used for rendering). */
+  readonly wallHeight: number;
+  readonly segments: readonly TrackSegmentDef[];
+}
+
+export interface Pose {
+  readonly x: number;
+  readonly y: number;
+  readonly heading: number;
+}
+
+/** A segment with its precomputed start pose and position along the track. */
+export interface BuiltSegment {
+  readonly def: TrackSegmentDef;
+  /** Distance along the track where this segment starts. */
+  readonly s0: number;
+  readonly length: number;
+  readonly start: Pose;
+  /** Arc only: centre, start angle (from centre to start point) and turn direction (+1 left, -1 right). */
+  readonly cx: number;
+  readonly cy: number;
+  readonly a0: number;
+  readonly dir: number;
+}
+
+/** A track ready for use by physics and rendering. Create with `buildTrack`. */
+export interface Track {
+  readonly def: TrackDef;
+  readonly length: number;
+  readonly halfWidth: number;
+  readonly segments: readonly BuiltSegment[];
+}
+
+export interface TrackProjection {
+  /** Distance along the track of the nearest centreline point, in [0, length). */
+  readonly s: number;
+  /** Signed offset from the centreline: positive = right of travel direction (outside). */
+  readonly lateral: number;
+  /** Heading of the centreline at that point. */
+  readonly heading: number;
+  readonly segmentIndex: number;
+}

@@ -15,4 +15,5 @@ Each prompt should say: goal, what to read first (always [`CLAUDE.md`](../CLAUDE
 | # | Prompt | Status |
 |---|---|---|
 | 00 | [Set up the project folder structure](00-setup-folder-structure.md) | Done (M0) |
-| 01 | *(to write: scaffold pnpm monorepo + Three.js client + `shared/` physics skeleton, per ADRs 0002–0004)* | Not written |
+| 01 | [Scaffold the monorepo, the `shared/` physics core and a drivable Three.js client](01-scaffold-monorepo-physics-client.md) | Done (M1 scaffold) |
+| 02 | *(to write: likely laps/positions/results, gamepad, first AI opponents with drafting)* | Not written |

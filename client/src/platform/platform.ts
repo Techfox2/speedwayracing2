@@ -1,0 +1,60 @@
+/**
+ * Platform layer: the only place that touches browser globals (window, document,
+ * performance). The PC wrapper (desktop/, later) can supply its own implementation of this
+ * interface and reuse the rest of the client unchanged. Storage will be added here later.
+ */
+export interface Viewport {
+  readonly width: number;
+  readonly height: number;
+  readonly pixelRatio: number;
+}
+
+export interface Platform {
+  /** Milliseconds from a monotonic clock. */
+  now(): number;
+  requestFrame(callback: () => void): void;
+  viewport(): Viewport;
+  /** Element the game renders into and puts its overlays in. */
+  readonly root: HTMLElement;
+  /** Where keyboard events are read from. */
+  readonly inputTarget: EventTarget;
+  setTitle(title: string): void;
+  /** Calls back on resize; returns an unsubscribe function. */
+  onResize(callback: () => void): () => void;
+  /** Calls back when the page is hidden (tab switch, minimise) or shown again. */
+  onVisibilityChange(callback: (hidden: boolean) => void): () => void;
+  /** Calls back when the window loses focus (keys may be released without events). */
+  onBlur(callback: () => void): () => void;
+}
+
+/** Device pixel ratio is capped to keep fill-rate reasonable on high-DPI laptops. */
+const MAX_PIXEL_RATIO = 2;
+
+export function createBrowserPlatform(rootSelector: string): Platform {
+  const root = document.querySelector<HTMLElement>(rootSelector);
+  if (!root) throw new Error(`Root element ${rootSelector} not found`);
+  const listen = (target: EventTarget, type: string, fn: () => void) => {
+    target.addEventListener(type, fn);
+    return () => target.removeEventListener(type, fn);
+  };
+  return {
+    root,
+    inputTarget: window,
+    now: () => performance.now(),
+    requestFrame: (callback) => {
+      requestAnimationFrame(() => callback());
+    },
+    viewport: () => ({
+      width: window.innerWidth,
+      height: window.innerHeight,
+      pixelRatio: Math.min(window.devicePixelRatio || 1, MAX_PIXEL_RATIO),
+    }),
+    setTitle: (title) => {
+      document.title = title;
+    },
+    onResize: (callback) => listen(window, "resize", callback),
+    onVisibilityChange: (callback) =>
+      listen(document, "visibilitychange", () => callback(document.visibilityState === "hidden")),
+    onBlur: (callback) => listen(window, "blur", callback),
+  };
+}

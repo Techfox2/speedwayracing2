@@ -7,21 +7,21 @@ flowchart LR
     M0[M0 Setup] --> M1[M1 Playable prototype] --> M2[M2 Web release] --> M3[M3 Leveling] --> M4[M4 Accounts and online] --> M5[M5 Ranked season 1] --> M6[M6 PC release]
 ```
 
-## M0 – Setup *(current)*
+## M0 – Setup *(done)*
 **Goal:** repository structure, planning docs, tech-stack proposal.
 - [x] Folder structure and READMEs
 - [x] Draft vision, game-design and systems docs
 - [x] ADR 0001 (Proposed)
-- [ ] Owner answers the top [open questions](open-questions.md)
+- [x] Owner answers the top [open questions](open-questions.md) (renderer, physics, art, tooling, TypeScript)
 - [x] Renderer, physics and monorepo tooling decided (ADRs [0002](../docs/decisions/0002-renderer-threejs.md), [0003](../docs/decisions/0003-custom-physics-in-shared.md), [0004](../docs/decisions/0004-monorepo-pnpm-workspaces.md))
 - [x] Art direction: stylised low-poly
-- [ ] TypeScript confirmed (ADR 0001)
+- [x] TypeScript confirmed (ADR 0001)
 
 **Exit:** stack for M1 agreed; next prompt in [`prompts/`](../prompts/README.md) ready.
 
-## M1 – Playable prototype
+## M1 – Playable prototype *(current)*
 **Goal:** one car, one oval, AI opponents — prove the driving is fun.
-- [ ] Client project scaffold (web), `shared/` package scaffold
+- [x] Client project scaffold (web), `shared/` package scaffold ([prompt 01](../prompts/01-scaffold-monorepo-physics-client.md), [ADR 0005](../docs/decisions/0005-build-test-lint-tooling.md))
 - [ ] One car with arcade physics (constants in `shared/`)
 - [ ] One original oval track with banking
 - [ ] Basic AI (follow line, draft, pass) — 5–11 opponents

@@ -7,8 +7,7 @@ Undecided questions that block or shape work. Each has options and who/what deci
 | # | Question | Options | Decides | Needed by |
 |---|---|---|---|---|
 | 1 | **Pick a final name** | Brainstorm list; check trademarks and domain/store availability | Owner | Before M2 public release (working title until then) |
-| 21 | Confirm TypeScript for all packages (ADR 0001) | Yes / other | Owner | M1 |
-| 22 | Floating-point approach for replayable physics | Avoid/replace engine-dependent maths / tolerance check / fixed-point | Owner, via [ADR 0003](../docs/decisions/0003-custom-physics-in-shared.md) | Before replays and ranked rely on it |
+| 22 | Floating-point approach for replayable physics (M1 uses plain maths behind `shared/src/math/`) | Avoid/replace engine-dependent maths / tolerance check / fixed-point | Owner, via [ADR 0003](../docs/decisions/0003-custom-physics-in-shared.md) | Before replays and ranked rely on it |
 | 6 | Default race length | Laps per track type; target minutes | Playtests | M1 |
 
 ## Before web release (M2)
@@ -48,3 +47,7 @@ Undecided questions that block or shape work. Each has options and who/what deci
 | 3 | Physics approach | **Own simple car physics in `shared/`** – arcade handling needs no physics engine; predictable rules let the server re-run ranked races | 2026-12-08 | [ADR 0003](../docs/decisions/0003-custom-physics-in-shared.md) |
 | 4 | Art direction | **Stylised low-poly** – cheaper to make, runs well in browsers, clean on PC, easier to keep original | 2026-12-08 | [style-guide.md](../docs/art-and-audio/style-guide.md) |
 | 5 | Monorepo tooling | **pnpm workspaces, no Turborepo for now** – add Turborepo later if builds get slow | 2026-12-08 | [ADR 0004](../docs/decisions/0004-monorepo-pnpm-workspaces.md) |
+| 21 | Language for all packages | **TypeScript** (strict) | 2026-12-08 | [ADR 0001](../docs/decisions/0001-tech-stack.md), prompt 01 |
+| 23 | Package name scope | **`@game/`** (neutral, never the working title) | 2026-12-08 | [ADR 0004](../docs/decisions/0004-monorepo-pnpm-workspaces.md) |
+| 24 | Node version to pin | **Node 26.14.0** (Active LTS) in `.nvmrc` and `engines`; pnpm 12.26.0 via `packageManager` | 2026-12-08 | [ADR 0004](../docs/decisions/0004-monorepo-pnpm-workspaces.md) |
+| 25 | Formatter and linter (plus build tool and test runner) | **Biome**; Vite for builds, Vitest for tests | 2026-12-08 | [ADR 0005](../docs/decisions/0005-build-test-lint-tooling.md) |
