@@ -20,7 +20,9 @@ The game's name is never hard-coded; read it from the name constant in `shared/`
 ## Package management
 
 - **pnpm workspaces** ([ADR 0004](../decisions/0004-monorepo-pnpm-workspaces.md)); pnpm and Node versions pinned; lockfile committed.
-- Internal packages depend on each other with `workspace:` and use a neutral package scope (never the working title).
+- Internal packages depend on each other with `workspace:*` and use the neutral scope **`@game/`** (`@game/shared`, `@game/client`) — never the working title.
+- Node is pinned in `.nvmrc` and `engines` (26.14.0, Active LTS); pnpm in `packageManager` (Corepack).
+- Root commands: `pnpm dev`, `pnpm build`, `pnpm test`, `pnpm lint`, `pnpm format`, `pnpm typecheck`. All of lint, typecheck, test and build must pass before a commit.
 
 ## Branching
 
@@ -34,11 +36,13 @@ The game's name is never hard-coded; read it from the name constant in `shared/`
 - Optional prefix: `feat:`, `fix:`, `docs:`, `chore:`, `refactor:`, `test:`.
 - Body explains *why*, links the idea/roadmap item or ADR.
 
-## Code style (once code exists)
+## Code style
 
-- TypeScript strict mode everywhere.
-- Formatter and linter chosen in the tooling ADR (e.g. Prettier + ESLint, or Biome); enforced in CI.
-- `shared/` code is pure: no I/O, no rendering, no randomness without a passed-in seed — so client and server compute the same answer.
+- TypeScript strict mode everywhere (`tsconfig.base.json`, plus `noUncheckedIndexedAccess` and `exactOptionalPropertyTypes`).
+- **Biome** formats and lints ([ADR 0005](../decisions/0005-build-test-lint-tooling.md)): 2-space indent, 100-column lines, recommended rules. Run `pnpm format` to fix formatting. CI enforcement comes with the CI ADR.
+- Relative imports inside `shared/` use `.js` extensions (Node ESM resolution), e.g. `import { stepCar } from "./physics.js"`.
+- `shared/` code is pure: no I/O, no rendering, no clock reads, no randomness without a passed-in seed — so client and server compute the same answer.
+- Simulation code in `shared/src` never calls `Math.*` directly; it uses `shared/src/math/` (lint-enforced, [ADR 0003](../decisions/0003-custom-physics-in-shared.md)).
 - Unit tests sit next to the code (`*.test.ts`); cross-package tests in `tests/`.
 - No magic numbers for game rules — use named constants in `shared/`.
 
@@ -49,5 +53,4 @@ The game's name is never hard-coded; read it from the name constant in `shared/`
 
 ## Open questions
 
-- Formatter/linter choice.
 - Versioning scheme for releases (SemVer for client? date-based?).

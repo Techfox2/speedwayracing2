@@ -1,0 +1,182 @@
+import { describe, expect, it } from "vitest";
+import { degToRad, PI } from "../math/index.js";
+import { STEPS_PER_SECOND } from "../sim/timestep.js";
+import { PROVING_OVAL } from "../track/proving-oval.js";
+import { buildTrack, projectToTrack } from "../track/track.js";
+import type { TrackDef } from "../track/types.js";
+import { stepCar } from "./physics.js";
+import { createCarState } from "./state.js";
+import { STOCK_CAR } from "./stock.js";
+import { type CarInput, type CarState, NEUTRAL_INPUT, Surface } from "./types.js";
+
+const oval = buildTrack(PROVING_OVAL);
+
+// A test-only oval with very long straights, for top-speed checks.
+const LONG_OVAL: TrackDef = {
+  ...PROVING_OVAL,
+  id: "test-long-oval",
+  name: "Test long oval",
+  segments: [
+    { kind: "straight", length: 10_000, banking: 0 },
+    { kind: "arc", radius: 150, angle: PI, banking: degToRad(18) },
+    { kind: "straight", length: 20_000, banking: 0 },
+    { kind: "arc", radius: 150, angle: PI, banking: degToRad(18) },
+    { kind: "straight", length: 10_000, banking: 0 },
+  ],
+};
+const longOval = buildTrack(LONG_OVAL);
+
+const FULL_THROTTLE: CarInput = { steer: 0, throttle: 1, brake: 0 };
+const FULL_BRAKE: CarInput = { steer: 0, throttle: 0, brake: 1 };
+
+function run(state: CarState, input: CarInput, steps: number, track = oval): CarState[] {
+  const out: CarState[] = [];
+  let s = state;
+  for (let i = 0; i < steps; i++) {
+    s = stepCar(s, input, STOCK_CAR, track);
+    out.push(s);
+  }
+  return out;
+}
+
+function last(states: CarState[]): CarState {
+  const s = states[states.length - 1];
+  if (!s) throw new Error("no states");
+  return s;
+}
+
+function withSpeed(state: CarState, speed: number): CarState {
+  return {
+    ...state,
+    speed,
+    vx: speed * Math.cos(state.heading),
+    vy: speed * Math.sin(state.heading),
+  };
+}
+
+describe("stepCar – longitudinal", () => {
+  it("accelerates under full throttle", () => {
+    const start = createCarState(oval, 0);
+    const after2s = last(run(start, FULL_THROTTLE, 2 * STEPS_PER_SECOND));
+    expect(after2s.speed).toBeGreaterThan(15);
+    expect(after2s.x).toBeGreaterThan(start.x);
+  });
+
+  it("never exceeds top speed and gets close to it on a long straight", () => {
+    const states = run(
+      createCarState(longOval, 0),
+      FULL_THROTTLE,
+      120 * STEPS_PER_SECOND,
+      longOval,
+    );
+    const maxSpeed = Math.max(...states.map((s) => s.speed));
+    expect(maxSpeed).toBeLessThanOrEqual(STOCK_CAR.topSpeed);
+    expect(last(states).speed).toBeGreaterThan(0.97 * STOCK_CAR.topSpeed);
+  });
+
+  it("brakes to a stop, then reverses slowly when the brake is held", () => {
+    const moving = withSpeed(createCarState(oval, 0), 40);
+    const braking = run(moving, FULL_BRAKE, 2 * STEPS_PER_SECOND);
+    for (let i = 1; i < braking.length; i++) {
+      const prev = braking[i - 1];
+      const cur = braking[i];
+      if (prev && cur && prev.speed > 0) expect(cur.speed).toBeLessThan(prev.speed);
+    }
+    const reversing = last(run(last(braking), FULL_BRAKE, 10 * STEPS_PER_SECOND));
+    expect(reversing.speed).toBeLessThan(0);
+    expect(reversing.speed).toBeGreaterThanOrEqual(-STOCK_CAR.reverseTopSpeed);
+  });
+
+  it("coasts down without input", () => {
+    const moving = withSpeed(createCarState(oval, 0), 30);
+    expect(last(run(moving, NEUTRAL_INPUT, STEPS_PER_SECOND)).speed).toBeLessThan(30);
+  });
+
+  it("ignores out-of-range and non-numeric inputs", () => {
+    const start = createCarState(oval, 0);
+    const bad = stepCar(start, { steer: 5, throttle: Number.NaN, brake: -3 }, STOCK_CAR, oval);
+    expect(bad.speed).toBe(0);
+    const big = stepCar(start, { steer: 0, throttle: 50, brake: 0 }, STOCK_CAR, oval);
+    const full = stepCar(start, FULL_THROTTLE, STOCK_CAR, oval);
+    expect(big).toEqual(full);
+  });
+});
+
+describe("stepCar – surface", () => {
+  it("is slower on the infield grass than on the track", () => {
+    const onTrack = withSpeed(createCarState(oval, 0), 40);
+    const onGrass = withSpeed(createCarState(oval, 0, -oval.halfWidth - 20), 40);
+    expect(stepCar(onGrass, NEUTRAL_INPUT, STOCK_CAR, oval).surface).toBe(Surface.Grass);
+    const trackAfter = last(run(onTrack, NEUTRAL_INPUT, STEPS_PER_SECOND));
+    const grassAfter = last(run(onGrass, NEUTRAL_INPUT, STEPS_PER_SECOND));
+    expect(grassAfter.speed).toBeLessThan(trackAfter.speed - 5);
+
+    const grassFlatOut = last(run(onGrass, FULL_THROTTLE, 3 * STEPS_PER_SECOND));
+    expect(grassFlatOut.speed).toBeLessThan(0.5 * STOCK_CAR.topSpeed);
+  });
+});
+
+describe("stepCar – steering and grip", () => {
+  it("turns right with positive steer and left with negative steer", () => {
+    const moving = withSpeed(createCarState(oval, 0), 20);
+    expect(stepCar(moving, { ...NEUTRAL_INPUT, steer: 1 }, STOCK_CAR, oval).heading).toBeLessThan(
+      0,
+    );
+    expect(
+      stepCar(moving, { ...NEUTRAL_INPUT, steer: -1 }, STOCK_CAR, oval).heading,
+    ).toBeGreaterThan(0);
+  });
+
+  it("cannot turn when stopped", () => {
+    const stopped = createCarState(oval, 0);
+    expect(stepCar(stopped, { ...NEUTRAL_INPUT, steer: 1 }, STOCK_CAR, oval).heading).toBe(0);
+  });
+
+  it("limits sideways acceleration to the grip, and banking adds grip", () => {
+    const speed = 70;
+    const left: CarInput = { steer: -1, throttle: 1, brake: 0 };
+    const straight = stepCar(withSpeed(createCarState(oval, 100), speed), left, STOCK_CAR, oval);
+    const turnMid = 200 + (PI * 150) / 2;
+    const banked = stepCar(withSpeed(createCarState(oval, turnMid), speed), left, STOCK_CAR, oval);
+
+    const flatGrip = STOCK_CAR.lateralGrip + STOCK_CAR.bankingGripGain * Math.sin(degToRad(4));
+    expect(Math.abs(straight.yawRate) * speed).toBeLessThanOrEqual(flatGrip + 1e-9);
+    expect(Math.abs(banked.yawRate)).toBeGreaterThan(Math.abs(straight.yawRate));
+  });
+
+  it("loses speed when asking for more turn than the grip allows (understeer)", () => {
+    const moving = withSpeed(createCarState(oval, 100), 70);
+    const coast = stepCar(moving, NEUTRAL_INPUT, STOCK_CAR, oval);
+    const scrub = stepCar(moving, { ...NEUTRAL_INPUT, steer: 1 }, STOCK_CAR, oval);
+    expect(scrub.speed).toBeLessThan(coast.speed);
+  });
+});
+
+describe("stepCar – outer wall", () => {
+  it("stops a car driving straight into the wall", () => {
+    const start = createCarState(oval, 50);
+    const headOn = withSpeed({ ...start, heading: -Math.PI / 2 }, 30);
+    const states = run(headOn, NEUTRAL_INPUT, STEPS_PER_SECOND);
+    const hit = states.find((s) => s.wallContact);
+    expect(hit?.speed).toBeLessThan(1);
+  });
+
+  it("stops the car going through the wall and costs speed", () => {
+    // On the front straight, heading 30 degrees towards the outside (south) at 40 m/s.
+    const start = createCarState(oval, 50);
+    const aimed = withSpeed({ ...start, heading: -degToRad(30) }, 40);
+    const states = run(aimed, NEUTRAL_INPUT, 2 * STEPS_PER_SECOND);
+    let touched = false;
+    for (const s of states) {
+      const p = projectToTrack(oval, s.x, s.y);
+      expect(p.lateral).toBeLessThanOrEqual(oval.halfWidth - STOCK_CAR.halfWidth + 1e-9);
+      touched ||= s.wallContact;
+    }
+    expect(touched).toBe(true);
+    const firstHit = states.find((s) => s.wallContact);
+    // More speed is lost than just the part pointing into the wall.
+    expect(firstHit?.speed).toBeLessThan(40 * Math.cos(degToRad(30)));
+    // After the hit the car slides along the wall, roughly parallel to it.
+    expect(Math.abs(last(states).heading)).toBeLessThan(degToRad(5));
+  });
+});

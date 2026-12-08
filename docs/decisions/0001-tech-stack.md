@@ -3,24 +3,25 @@
 - **Status:** Proposed
 - **Date:** 2026-12-08
 - **Deciders:** Project owner
-- **Update 2026-12-08:** renderer, physics and monorepo tooling are decided in [ADR 0002](0002-renderer-threejs.md), [ADR 0003](0003-custom-physics-in-shared.md) and [ADR 0004](0004-monorepo-pnpm-workspaces.md) (all Accepted). This ADR stays **Proposed** for the remaining choices: confirming TypeScript, the PC wrapper and the backend.
+- **Update 2026-12-08:** renderer, physics and monorepo tooling are decided in [ADR 0002](0002-renderer-threejs.md), [ADR 0003](0003-custom-physics-in-shared.md) and [ADR 0004](0004-monorepo-pnpm-workspaces.md) (all Accepted). TypeScript was confirmed on 2026-12-08 (prompt 01) and tooling is in [ADR 0005](0005-build-test-lint-tooling.md). This ADR stays **Proposed** only for the remaining choices: the **PC wrapper** and the **backend**.
 - **Related:** [architecture.md](../technical/architecture.md), [platforms.md](../technical/platforms.md), [multiplayer.md](../systems/multiplayer.md), [anti-cheat.md](../systems/anti-cheat.md)
 
 ## Context
 
 The game must run in the **web browser** and on **PC** (Windows first, then macOS and Linux), receive ongoing content updates, and support **accounts, ranked matchmaking, leaderboards, XP and progression**. Ranked and XP results must be checked on the server, so game rules must be shareable between client and server. The team wants **one codebase** for web and PC.
 
-No packages are installed and no `package.json` exists yet: this ADR is a proposal to discuss, not a locked stack.
+When this ADR was written no packages were installed. Since prompt 01 the repo has a pnpm workspace with `@game/shared` and `@game/client`; the PC wrapper and backend are still undecided.
 
 ## Proposal
 
 | Layer | Proposal | Status of the choice |
 |---|---|---|
-| Language | **TypeScript** everywhere (client, server, shared) | Proposed (ADRs 0002–0004 assume it) |
+| Language | **TypeScript** everywhere (client, server, shared) | **Accepted** (2026-12-08, prompt 01) |
 | Client renderer | **Three.js** | **Accepted** – [ADR 0002](0002-renderer-threejs.md) |
 | PC packaging | **Tauri** or **Electron** wrapping the web client | **Open** |
 | Backend | **Node.js/TypeScript + PostgreSQL**, or a hosted service such as **Supabase** | **Open** |
-| Shared package | `shared/`: types and pure game rules (XP curve, rank tiers, rating maths, physics constants, lap validation) used by client and server | Proposed |
+| Shared package | `shared/` (`@game/shared`): types and pure game rules (XP curve, rank tiers, rating maths, physics constants, lap validation) used by client and server | **Accepted** – exists since prompt 01 |
+| Build / test / lint | Vite, Vitest, Biome | **Accepted** – [ADR 0005](0005-build-test-lint-tooling.md) |
 | Physics | Custom arcade car physics in `shared/`, no physics engine | **Accepted** – [ADR 0003](0003-custom-physics-in-shared.md) |
 | Monorepo tooling | pnpm workspaces, no Turborepo for now | **Accepted** – [ADR 0004](0004-monorepo-pnpm-workspaces.md) |
 | Real-time transport | WebSocket first | Proposed (detailed in a later netcode ADR) |
@@ -75,5 +76,5 @@ Either way, the **real-time race server** is likely a separate Node/TypeScript s
 3. Tauri or Electron? (decide before M6; test WebGL and gamepad on all three OSes)
 4. Node + Postgres or Supabase (or both: Supabase for auth/data, Node for race servers)? (decide before M4)
 5. ~~Package manager and monorepo tool?~~ → pnpm workspaces, no Turborepo yet ([ADR 0004](0004-monorepo-pnpm-workspaces.md)).
-7. Confirm TypeScript as the language for all packages, so this ADR can be Accepted (or split).
+7. ~~Confirm TypeScript~~ → confirmed 2026-12-08. Remaining before this ADR can be Accepted: questions 3 and 4 (PC wrapper, backend).
 6. Hosting for web client and game servers.

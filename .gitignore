@@ -67,3 +67,8 @@ ehthumbs.db
 *.psd~
 *.kra~
 *.tmp
+
+# Vite / Vitest
+*.local
+vite.config.*.timestamp-*
+.vitest/

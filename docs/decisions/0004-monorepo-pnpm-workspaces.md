@@ -34,7 +34,11 @@ Use **pnpm workspaces** without Turborepo for now. Add Turborepo (or similar) la
 - Commit the lockfile (`pnpm-lock.yaml`).
 - Package names use a neutral scope, never the working title (see the working-title rule in [CLAUDE.md](../../CLAUDE.md)).
 
+## Implementation status (prompt 01)
+
+Done: root `package.json` with `packageManager: pnpm@12.26.0`, `pnpm-workspace.yaml` (`client`, `shared`), `.nvmrc` and `engines` pinned to Node 26.14.0 (Active LTS on 2026-12-08), committed `pnpm-lock.yaml`.
+
 ## Open questions
 
-- Package name scope (e.g. a neutral `@game/` placeholder)?
-- Node LTS version to pin.
+- ~~Package name scope~~ → `@game/` (decided in prompt 01).
+- ~~Node LTS version to pin~~ → Node 26 (Active LTS), `26.14.0`.

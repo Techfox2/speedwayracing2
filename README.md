@@ -1,6 +1,6 @@
 # Project Speedway
 
-> **Working title.** "Project Speedway" is a placeholder. This file is the **one place** where the name is defined. Every other document says "the game". When a final name is picked (see [roadmap/open-questions.md](roadmap/open-questions.md)), change it here — and later in the single name constant in `shared/` once code exists.
+> **Working title.** "Project Speedway" is a placeholder. This file is the **one place** where the name is defined. Every other document says "the game". When a final name is picked (see [roadmap/open-questions.md](roadmap/open-questions.md)), change it here and in the single code constant `GAME_NAME` in [`shared/src/game-info.ts`](shared/src/game-info.ts).
 
 An original arcade **oval / speedway racing game** for the **web browser** and **PC** (Windows first, then macOS and Linux). Short, readable races on ovals and short tracks, with ongoing content updates, a **player leveling system** (rewards time played) and a separate **ranked system** (measures skill).
 
@@ -8,7 +8,55 @@ The game is inspired by the feel of simple browser speedway racers but is an ori
 
 ## Status
 
-**Milestone M0 – setup.** The repository holds planning documents and an empty folder structure. No game, engine or server code has been written yet. The tech stack is a proposal ([ADR 0001](docs/decisions/0001-tech-stack.md)), not a decision.
+**Milestone M1 – playable prototype (in progress).** A pnpm workspace with `@game/shared` (pure car physics and track geometry) and `@game/client` (Three.js web client) lets you drive one placeholder car around one placeholder oval. Server, desktop wrapper and tools are not started. Decisions so far: [ADRs 0001–0005](docs/decisions/README.md).
+
+## Getting started
+
+You need **Node 26** (Active LTS; the exact version is in `.nvmrc`) and **pnpm**, which Corepack (bundled with Node) installs at the version pinned in `package.json`.
+
+1. Install Node 26, for example with nvm:
+
+```bash
+nvm install && nvm use
+```
+
+2. Enable Corepack so the pinned pnpm version is used:
+
+```bash
+corepack enable
+```
+
+3. Install dependencies:
+
+```bash
+pnpm install
+```
+
+4. Start the game in a browser (drive with W/A/S/D or the arrow keys, Esc/P to pause):
+
+```bash
+pnpm dev
+```
+
+5. Run the checks (all four must pass before committing):
+
+```bash
+pnpm lint
+```
+
+```bash
+pnpm typecheck
+```
+
+```bash
+pnpm test
+```
+
+```bash
+pnpm build
+```
+
+`pnpm format` fixes formatting. Package details: [`shared/README.md`](shared/README.md), [`client/README.md`](client/README.md).
 
 ## How the repository is organised
 
@@ -18,9 +66,9 @@ The game is inspired by the feel of simple browser speedway racers but is an ori
 | [`ideas/`](ideas/README.md) | Idea pipeline: inbox → backlog → planned → shipped / rejected |
 | [`roadmap/`](roadmap/README.md) | Milestones, open questions, player-facing changelog |
 | [`prompts/`](prompts/README.md) | Saved, numbered prompts for future AI coding sessions |
-| [`client/`](client/README.md) | Game client for web and PC (empty for now) |
+| [`client/`](client/README.md) | Game client for web and PC (`@game/client`: Vite + Three.js) |
 | [`server/`](server/README.md) | Backend: accounts, ranked, leaderboards, progression (empty for now) |
-| [`shared/`](shared/README.md) | Types and game rules shared by client and server (empty for now) |
+| [`shared/`](shared/README.md) | Types and game rules shared by client and server (`@game/shared`: physics, tracks) |
 | [`desktop/`](desktop/README.md) | PC packaging wrapper, Tauri or Electron (empty for now) |
 | [`tools/`](tools/README.md) | Dev tools: track editor, balancing sheets, scripts (empty for now) |
 | [`tests/`](tests/README.md) | Cross-package and end-to-end tests (empty for now) |
@@ -32,6 +80,6 @@ AI coding sessions should read [`CLAUDE.md`](CLAUDE.md) first.
 
 1. Read [docs/vision.md](docs/vision.md) — what the game is and its design pillars.
 2. Read [roadmap/roadmap.md](roadmap/roadmap.md) — what is being built, in what order.
-3. Answer the items in [roadmap/open-questions.md](roadmap/open-questions.md), starting with the tech stack ([ADR 0001](docs/decisions/0001-tech-stack.md)).
+3. Check the remaining items in [roadmap/open-questions.md](roadmap/open-questions.md).
 4. Drop new ideas into [ideas/inbox.md](ideas/inbox.md).
-5. When ready to code, run the next prompt in [prompts/](prompts/README.md).
+5. To continue building, run the next prompt in [prompts/](prompts/README.md).

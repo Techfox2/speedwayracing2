@@ -23,6 +23,8 @@ Ranked queues are **per class** (or one fixed class per season) so cars in a rac
 | Draft | How much the car gains from slipstream and how much it gives |
 | Durability | How much contact slows it (if damage exists) |
 
+**Implemented (M1):** the placeholder `stock` class lives in `shared/src/car/stock.ts` as named constants (top speed 75 m/s ≈ 270 km/h, acceleration, braking, grip, banking grip, steering, grass and wall behaviour). Physics model: [ADR 0003](../decisions/0003-custom-physics-in-shared.md).
+
 ## Upgrades – Draft
 
 - **Outside ranked:** cars can be upgraded with currency in a few steps per stat (e.g. 5 levels each).

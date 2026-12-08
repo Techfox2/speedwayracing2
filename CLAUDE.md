@@ -2,7 +2,7 @@
 
 ## Project summary
 
-An original arcade oval/speedway racing game for the web browser and PC (Windows first, then macOS and Linux). It has ongoing content updates, a **player leveling system** (time played) and a separate **ranked system** (skill). One TypeScript codebase is proposed for web and PC, with a backend for accounts, ranked, leaderboards and progression — see [ADR 0001](docs/decisions/0001-tech-stack.md) (status: Proposed).
+An original arcade oval/speedway racing game for the web browser and PC (Windows first, then macOS and Linux). It has ongoing content updates, a **player leveling system** (time played) and a separate **ranked system** (skill). One TypeScript codebase for web and PC (pnpm workspace: `@game/shared`, `@game/client`; Three.js, Vite, Vitest, Biome), with a backend still to be chosen — see [ADR 0001](docs/decisions/0001-tech-stack.md) and ADRs 0002–0005.
 
 **Working-title rule:** the name "Project Speedway" is a placeholder defined only in the root [`README.md`](README.md). In documents, write "the game". In code, read the name from one constant in `shared/` — never hard-code it in UI strings, file names, package names or URLs.
 
@@ -26,6 +26,7 @@ An original arcade oval/speedway racing game for the web browser and PC (Windows
 2. Read the relevant `docs/systems/` or `docs/game-design/` file. If the doc and the request disagree, ask — don't silently pick one.
 3. Check `roadmap/open-questions.md`. Don't decide an open question in code; raise it.
 4. Follow `docs/technical/conventions.md`.
+5. Before committing, run `pnpm lint`, `pnpm typecheck`, `pnpm test` and `pnpm build` from the repo root; all must pass. If you changed physics on purpose, update the golden hash in `shared/src/sim/simulate.test.ts` as its comment explains.
 
 ## Rules
 

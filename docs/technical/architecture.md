@@ -44,6 +44,58 @@ flowchart LR
 | Race server | `server/` | Runs/validates online races; reports results to API | Long-term storage |
 | Database | (hosted) | Persistent data (see [data-model.md](data-model.md)) | — |
 
+## Package layout (as built)
+
+```mermaid
+flowchart LR
+    subgraph shared["@game/shared (shared/src)"]
+        MATH["math/ – the only Math.* access"]
+        TRACK["track/ – TrackDef, buildTrack, projection, banking"]
+        CAR["car/ – CarState, CarParams, stock class, stepCar"]
+        SIM["sim/ – timestep, simulate, hashCarState"]
+    end
+    subgraph client["@game/client (client/src)"]
+        PLAT["platform/ – browser globals"]
+        INPUT["input/ – keyboard → CarInput"]
+        GAME["game/ – fixed-step clock, session, interpolation"]
+        REND["render/ – Three.js scene, track mesh, car, camera"]
+        HUD["hud/ – debug overlay"]
+    end
+    TRACK --> MATH
+    CAR --> TRACK
+    CAR --> MATH
+    SIM --> CAR
+    GAME --> CAR
+    GAME --> SIM
+    INPUT --> GAME
+    GAME --> REND
+    REND --> TRACK
+    GAME --> HUD
+    PLAT --> INPUT
+    PLAT --> REND
+```
+
+The client imports `@game/shared` as TypeScript source (custom `source` export condition); Node consumers use the compiled `shared/dist/` ([ADR 0005](../decisions/0005-build-test-lint-tooling.md)). `server/`, `desktop/` and `tools/` are still empty.
+
+## Game loop: fixed step + interpolation
+
+```mermaid
+sequenceDiagram
+    participant F as Display frame (any rate)
+    participant C as Fixed-step clock
+    participant P as stepCar (60 Hz)
+    participant R as Renderer
+    F->>C: frame time (clamped to 0.25 s)
+    C->>P: run N whole steps of 1/60 s (input sampled per step)
+    C-->>F: leftover time → alpha (0..1)
+    F->>R: draw interpolate(previous state, current state, alpha)
+```
+
+- Physics always advances in whole steps of `FIXED_DT` (1/60 s, from `shared`), whatever the display rate, so a race replays identically from its inputs.
+- The renderer draws between the last two physics states using `alpha`, so motion is smooth at 30, 60 or 144 fps.
+- Frame gaps longer than 0.25 s (tab switch, debugger) are dropped rather than caught up; the game pauses when the tab is hidden.
+- Input is sampled once per physics step, so keyboard steering smoothing is frame-rate independent.
+
 ## Data flow: a ranked race
 
 ```mermaid

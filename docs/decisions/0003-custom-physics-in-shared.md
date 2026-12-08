@@ -37,6 +37,13 @@ Rules for the physics code:
 - Car contact is simplified (arcade bump and push), not rigid-body simulation.
 - The client never sends "my position/time" as truth for ranked; it sends inputs (see [anti-cheat.md](../systems/anti-cheat.md)).
 
+## Implementation status (M1, prompt 01)
+
+- The physics lives in `shared/src/car/physics.ts` (`stepCar`), track geometry in `shared/src/track/`, the replay runner and state hash in `shared/src/sim/`.
+- **M1 uses plain JavaScript maths**, but every `Math.*` call the simulation needs goes through one module, `shared/src/math/index.ts`. Biome's `noRestrictedGlobals` rule fails the lint if any other file in `shared/src` (tests excepted) uses `Math`. Switching to strategy 1, 2 or 3 means changing only that module.
+- Determinism tests compare state hashes of repeated runs, and a golden-hash test catches accidental physics changes.
+- **The final floating-point strategy is still open** (open question #22).
+
 ## Open questions
 
 - Which of the floating-point strategies above? (Decide before replays and ranked rely on it; the M1 prototype can start with plain maths plus a test harness.)

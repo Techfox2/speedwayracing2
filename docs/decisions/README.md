@@ -28,7 +28,8 @@ Accepted ADRs are not edited for substance; a change of mind is a new ADR that s
 
 | ADR | Title | Status |
 |---|---|---|
-| [0001](0001-tech-stack.md) | Tech stack for client, PC packaging and backend | Proposed (partly decided by 0002–0004) |
+| [0001](0001-tech-stack.md) | Tech stack for client, PC packaging and backend | Proposed (TypeScript accepted; PC wrapper and backend open) |
 | [0002](0002-renderer-threejs.md) | Client renderer: Three.js | Accepted |
 | [0003](0003-custom-physics-in-shared.md) | Custom arcade car physics in `shared/` | Accepted |
 | [0004](0004-monorepo-pnpm-workspaces.md) | Monorepo tooling: pnpm workspaces (no Turborepo yet) | Accepted |
+| [0005](0005-build-test-lint-tooling.md) | Build, test and lint tooling: Vite, Vitest, Biome | Accepted |
