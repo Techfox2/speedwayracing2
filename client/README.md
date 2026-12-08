@@ -4,13 +4,15 @@ The **game client** for web and PC: rendering, input, audio, UI/HUD, camera, and
 
 ## What exists (M1)
 
-A Vite + Three.js (0.187.0, WebGL 2) web app where you drive one placeholder car around the placeholder oval:
+A Vite + Three.js (0.187.0, WebGL 2) web app with a solo race on the placeholder oval:
 
-- **Fixed-step game loop:** physics runs `stepCar` from `@game/shared` at exactly 60 steps/s; rendering runs at the display rate and interpolates between the last two physics states. Long frame gaps are clamped (0.25 s) and the game pauses when the tab is hidden.
+- **Screens (plain HTML/CSS):** start screen (choose 3, 5 or 10 laps), 3-2-1 countdown, race HUD (lap X/N, current/last/best lap, speed, wrong-way warning), pause overlay, results screen (total, every lap with the best highlighted, race again / back to start).
+- **Fixed-step game loop:** the race advances with `stepRace` from `@game/shared` at exactly 60 steps/s; rendering runs at the display rate and interpolates between the last two physics states. Long frame gaps are clamped (0.25 s) and the game pauses when the tab is hidden.
 - **Scene:** low-poly, flat-shaded track built from the shared track data (banking visible in the turns, edge lines, start line, outer wall), infield and outfield, a grandstand and trees, a box-built car. Everything is made in code; no downloaded assets.
 - **Chase camera** with light smoothing.
-- **Keyboard input** (W/S/A/D or arrows; Esc/P pause) with steering smoothing, behind an `InputSource` interface so gamepad can slot in next.
-- **Debug HUD:** speed, lap timer (starts at the start line) and last lap, steps/s, FPS, surface.
+- **Input:** keyboard (speed-sensitive steering ramp) and gamepad (standard mapping; stick unsmoothed), combined so the stronger input wins. Pauses if the active pad disconnects. Bindings: [controls.md](../docs/game-design/controls.md).
+- **Debug overlay (F3 / pad Back):** speed, slide, steps/s, FPS, surface, next checkpoint gate.
+- **E2E hooks** (`src/e2e/`): a scripted driver and time scale for Playwright, compiled only by `pnpm --filter @game/client build:e2e` (`vite build --mode e2e`), never into the production build.
 
 The client never decides results: physics and rules come from `@game/shared`, and later the server re-checks them.
 
@@ -45,10 +47,12 @@ client/
 └── src/
     ├── main.ts           # wires platform, input, session, renderer and HUD; runs the loop
     ├── platform/         # the ONLY place touching window/document/performance
-    ├── input/            # keyboard → CarInput, steering smoothing (+ tests)
-    ├── game/             # fixed-step clock, interpolation, driving session, rate meter (+ tests)
+    ├── input/            # keyboard, gamepad, combined input, steering smoothing (+ tests)
+    ├── game/             # fixed-step clock, interpolation, race session, rate meter (+ tests)
     ├── render/           # Three.js scene, track mesh, car mesh, scenery, chase camera, palette
-    ├── hud/              # debug HUD and formatting (+ tests)
+    ├── hud/              # race HUD, debug overlay and formatting (+ tests)
+    ├── ui/               # start, results and pause screens
+    ├── e2e/              # test-only hooks (e2e build only)
     └── style.css
 ```
 

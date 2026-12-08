@@ -29,10 +29,12 @@ flowchart LR
 
 1. **Server authority.** In ranked, the server simulates or decides the race (see [multiplayer.md](multiplayer.md)).
 2. **Shared rules.** Physics constants, max speeds, checkpoint order and lap validity live in `shared/` and the server checks results against them.
-3. **Checkpoints/sectors.** Laps count only if all checkpoints are crossed in order within plausible times.
-4. **Replay validation.** Time-trial records upload an input replay; the server re-simulates it before the time appears on a leaderboard.
+3. **Checkpoints/sectors.** Laps count only if all checkpoints are crossed in order within plausible times. *Implemented (prompt 02)* in `shared/src/race/laps.ts`, the gate order part: infield cuts, skipped gates and reversing over the line do not count; plausible sector times come later. See [tracks.md](../game-design/tracks.md#track-data).
+4. **Replay validation.** Time-trial records upload an input replay; the server re-simulates it before the time appears on a leaderboard. *Prepared (prompt 02):* `simulateRace(config, inputs)` in `shared/` re-runs a whole race (countdown, laps, results) from its config and per-step inputs. The client's race state is built only from the same pure functions, so a server can recompute the results instead of trusting them.
 5. **Outlier detection.** Flag sudden skill jumps, impossible sector times, abnormal win rates.
 6. **Rate limits.** Limit result submissions and XP per hour.
+
+The end-to-end test hook (a scripted driver, `client/src/e2e/`) is only compiled into the `--mode e2e` build and is absent from the production build, so it is not a ready-made bot in the shipped client.
 
 Client-side anti-tamper (obfuscation, integrity checks) is a small extra, never the main defence — the browser client can always be modified.
 

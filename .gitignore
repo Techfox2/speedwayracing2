@@ -14,6 +14,7 @@ pnpm-debug.log*
 
 # Build output
 dist/
+dist-e2e/
 build/
 out/
 .cache/
@@ -68,7 +69,8 @@ ehthumbs.db
 *.kra~
 *.tmp
 
-# Vite / Vitest
+# Vite / Vitest / Playwright
+tests/e2e/output/
 *.local
 vite.config.*.timestamp-*
 .vitest/

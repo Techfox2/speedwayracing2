@@ -3,6 +3,8 @@
  * performance). The PC wrapper (desktop/, later) can supply its own implementation of this
  * interface and reuse the rest of the client unchanged. Storage will be added here later.
  */
+import type { GamepadLike } from "../input/gamepad.js";
+
 export interface Viewport {
   readonly width: number;
   readonly height: number;
@@ -18,6 +20,8 @@ export interface Platform {
   readonly root: HTMLElement;
   /** Where keyboard events are read from. */
   readonly inputTarget: EventTarget;
+  /** Connected gamepads, polled once per frame (empty if the Gamepad API is missing). */
+  gamepads(): readonly (GamepadLike | null)[];
   setTitle(title: string): void;
   /** Calls back on resize; returns an unsubscribe function. */
   onResize(callback: () => void): () => void;
@@ -40,6 +44,7 @@ export function createBrowserPlatform(rootSelector: string): Platform {
   return {
     root,
     inputTarget: window,
+    gamepads: () => (typeof navigator.getGamepads === "function" ? navigator.getGamepads() : []),
     now: () => performance.now(),
     requestFrame: (callback) => {
       requestAnimationFrame(() => callback());

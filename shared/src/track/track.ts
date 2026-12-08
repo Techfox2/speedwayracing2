@@ -44,6 +44,25 @@ function poseOnSegment(seg: BuiltSegment, t: number): Pose {
   };
 }
 
+/** Fewest checkpoints a track may have: the line plus at least one gate on the way round. */
+const MIN_CHECKPOINTS = 2;
+
+function validateCheckpoints(def: TrackDef, length: number): void {
+  const cps = def.checkpoints;
+  if (cps.length < MIN_CHECKPOINTS || cps[0] !== 0) {
+    throw new Error(`Track ${def.id}: checkpoints must start with 0 and have a gate after it`);
+  }
+  for (let i = 1; i < cps.length; i++) {
+    const cp = cps[i] ?? 0;
+    const before = cps[i - 1] ?? 0;
+    if (!(cp > before && cp < length)) {
+      throw new Error(
+        `Track ${def.id}: checkpoint ${i} (${cp} m) is out of order or off the track`,
+      );
+    }
+  }
+}
+
 /** Precomputes segment poses and checks that the centreline closes into a loop. */
 export function buildTrack(def: TrackDef): Track {
   if (def.segments.length === 0) throw new Error(`Track ${def.id} has no segments`);
@@ -72,7 +91,8 @@ export function buildTrack(def: TrackDef): Track {
   if (gap > CLOSURE_TOLERANCE) {
     throw new Error(`Track ${def.id} does not close: end is ${gap} m from the start`);
   }
-  return { def, length: s, halfWidth: def.width / 2, segments };
+  validateCheckpoints(def, s);
+  return { def, length: s, halfWidth: def.width / 2, segments, checkpoints: def.checkpoints };
 }
 
 function segmentIndexAt(track: Track, s: number): number {
@@ -118,6 +138,15 @@ export function bankingAt(track: Track, s: number): number {
     return lerp(seg.def.banking, next.def.banking, 0.5 - toEnd / (2 * half));
   }
   return seg.def.banking;
+}
+
+/**
+ * Signed curvature (1/m) of the centreline at distance `s`: positive for a left turn,
+ * negative for a right turn, 0 on a straight.
+ */
+export function curvatureAt(track: Track, s: number): number {
+  const seg = segmentAt(track, segmentIndexAt(track, wrapPositive(s, track.length)));
+  return seg.def.kind === "arc" ? seg.dir / seg.def.radius : 0;
 }
 
 interface Candidate {

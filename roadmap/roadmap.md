@@ -22,11 +22,11 @@ flowchart LR
 ## M1 – Playable prototype *(current)*
 **Goal:** one car, one oval, AI opponents — prove the driving is fun.
 - [x] Client project scaffold (web), `shared/` package scaffold ([prompt 01](../prompts/01-scaffold-monorepo-physics-client.md), [ADR 0005](../docs/decisions/0005-build-test-lint-tooling.md))
-- [ ] One car with arcade physics (constants in `shared/`)
-- [ ] One original oval track with banking
+- [x] One car with arcade physics (constants in `shared/`), tuned against handling targets H1–H8 ([prompt 02](../prompts/02-handling-race-gamepad.md))
+- [x] One original oval track with banking (Proving Oval, with checkpoints)
 - [ ] Basic AI (follow line, draft, pass) — 5–11 opponents
-- [ ] Laps, positions, finish, results screen
-- [ ] Keyboard + gamepad input
+- [x] Laps, positions, finish, results screen (solo; lap validation, countdown, wrong-way warning)
+- [x] Keyboard + gamepad input (no rebinding yet)
 - [ ] Placeholder art and audio (original or credited)
 
 **Exit:** a 3–5 minute race against AI that playtesters want to replay.

@@ -18,4 +18,6 @@ One line per idea: `YYYY-MM-DD – idea – #tags`. Unsorted; anyone can append 
 - 2026-12-08 – *(example)* Spotter audio calls ("car inside", "clear") with subtitles – #ui #tech
 
 ## New ideas
-
+- 2026-12-08 – Support gamepads without the standard mapping (common on Linux/Firefox) with a per-pad mapping table – #controls #pc
+- 2026-12-08 – "Lift" coaching hint on the HUD (e.g. a small marker when the car starts sliding in a turn) to teach lifting – #ui #cars
+- 2026-12-08 – Sector times (split each lap at the checkpoint gates) on the HUD and results screen – #ui #tracks

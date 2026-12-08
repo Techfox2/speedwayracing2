@@ -6,7 +6,7 @@ import { buildTrack, projectToTrack } from "../track/track.js";
 import type { TrackDef } from "../track/types.js";
 import { stepCar } from "./physics.js";
 import { createCarState } from "./state.js";
-import { STOCK_CAR } from "./stock.js";
+import { STOCK_CAR, STOCK_GRASS_TOP_SPEED } from "./stock.js";
 import { type CarInput, type CarState, NEUTRAL_INPUT, Surface } from "./types.js";
 
 const oval = buildTrack(PROVING_OVAL);
@@ -111,8 +111,9 @@ describe("stepCar – surface", () => {
     const grassAfter = last(run(onGrass, NEUTRAL_INPUT, STEPS_PER_SECOND));
     expect(grassAfter.speed).toBeLessThan(trackAfter.speed - 5);
 
+    // Flat out on the grass never gets past the grass top speed (≈ half the track's).
     const grassFlatOut = last(run(onGrass, FULL_THROTTLE, 3 * STEPS_PER_SECOND));
-    expect(grassFlatOut.speed).toBeLessThan(0.5 * STOCK_CAR.topSpeed);
+    expect(grassFlatOut.speed).toBeLessThanOrEqual(STOCK_GRASS_TOP_SPEED + 1e-6);
   });
 });
 
@@ -132,7 +133,7 @@ describe("stepCar – steering and grip", () => {
     expect(stepCar(stopped, { ...NEUTRAL_INPUT, steer: 1 }, STOCK_CAR, oval).heading).toBe(0);
   });
 
-  it("limits sideways acceleration to the grip, and banking adds grip", () => {
+  it("limits the turn rate to what the grip allows (plus slide room), and banking adds grip", () => {
     const speed = 70;
     const left: CarInput = { steer: -1, throttle: 1, brake: 0 };
     const straight = stepCar(withSpeed(createCarState(oval, 100), speed), left, STOCK_CAR, oval);
@@ -140,7 +141,8 @@ describe("stepCar – steering and grip", () => {
     const banked = stepCar(withSpeed(createCarState(oval, turnMid), speed), left, STOCK_CAR, oval);
 
     const flatGrip = STOCK_CAR.lateralGrip + STOCK_CAR.bankingGripGain * Math.sin(degToRad(4));
-    expect(Math.abs(straight.yawRate) * speed).toBeLessThanOrEqual(flatGrip + 1e-9);
+    const maxYaw = (flatGrip * STOCK_CAR.slideYawFactor) / speed;
+    expect(Math.abs(straight.yawRate)).toBeLessThanOrEqual(maxYaw + 1e-9);
     expect(Math.abs(banked.yawRate)).toBeGreaterThan(Math.abs(straight.yawRate));
   });
 

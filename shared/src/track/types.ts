@@ -36,6 +36,12 @@ export interface TrackDef {
   /** Wall height in metres (used for rendering). */
   readonly wallHeight: number;
   readonly segments: readonly TrackSegmentDef[];
+  /**
+   * Checkpoint gates as distances along the centreline, in metres, in driving order.
+   * The first must be 0 (the start/finish line); a lap counts only if every gate is
+   * passed in order. Each gate spans the racing surface plus a small margin.
+   */
+  readonly checkpoints: readonly number[];
 }
 
 export interface Pose {
@@ -64,6 +70,8 @@ export interface Track {
   readonly length: number;
   readonly halfWidth: number;
   readonly segments: readonly BuiltSegment[];
+  /** Checkpoint distances, validated (copied from the definition). */
+  readonly checkpoints: readonly number[];
 }
 
 export interface TrackProjection {

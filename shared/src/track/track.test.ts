@@ -4,6 +4,7 @@ import { PROVING_OVAL } from "./proving-oval.js";
 import {
   bankingAt,
   buildTrack,
+  curvatureAt,
   distanceAlongTrack,
   isOnTrack,
   poseAt,
@@ -60,6 +61,12 @@ describe("proving oval", () => {
     expect(bankingAt(track, boundary)).toBeCloseTo(degToRad(11));
   });
 
+  it("reports curvature: zero on straights, 1/radius in the left turns", () => {
+    expect(curvatureAt(track, 100)).toBe(0);
+    expect(curvatureAt(track, 200 + 10)).toBeCloseTo(1 / 150);
+    expect(curvatureAt(track, track.length - 10)).toBe(0);
+  });
+
   it("detects start line crossings", () => {
     expect(startLineCrossing(track, track.length - 1, 0.5)).toBe(1);
     expect(startLineCrossing(track, 0.5, track.length - 1)).toBe(-1);
@@ -70,5 +77,14 @@ describe("proving oval", () => {
     expect(() => buildTrack({ ...PROVING_OVAL, segments: PROVING_OVAL.segments.slice(1) })).toThrow(
       /does not close/,
     );
+  });
+
+  it("rejects bad checkpoint lists", () => {
+    const bad = (checkpoints: number[]) => () => buildTrack({ ...PROVING_OVAL, checkpoints });
+    expect(bad([0])).toThrow(/checkpoints/);
+    expect(bad([10, 500])).toThrow(/checkpoints/);
+    expect(bad([0, 500, 400])).toThrow(/out of order/);
+    expect(bad([0, 500, 1e6])).toThrow(/off the track/);
+    expect(buildTrack(PROVING_OVAL).checkpoints).toEqual(PROVING_OVAL.checkpoints);
   });
 });
