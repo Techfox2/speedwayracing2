@@ -36,9 +36,9 @@ flowchart LR
 
 | Part | Folder | Responsibility | Does NOT do |
 |---|---|---|---|
-| Client | `client/` | Rendering (Three.js), input, audio, UI, local prediction, offline modes vs AI | Decide ranked/XP results; own the physics |
+| Client | `client/` | Rendering (Three.js), input, audio, UI, local prediction, running offline races | Decide ranked/XP results; own the physics or the AI |
 | Desktop wrapper | `desktop/` | Package the client for Windows/macOS/Linux; native features (Steam, files, window) | Contain game logic |
-| Shared | `shared/` | Types, constants, pure functions (XP curve, rating update, tier lookup, physics step, lap validation) | Network, rendering, storage |
+| Shared | `shared/` | Types, constants, pure functions (XP curve, rating update, tier lookup, physics step, drafting, contact, lap validation, seeded AI drivers) | Network, rendering, storage |
 | API | `server/` | Accounts, profiles, inventory, XP, leaderboards, seasons | Real-time race simulation |
 | Matchmaking | `server/` | Queues, lobby creation, region selection | Racing |
 | Race server | `server/` | Runs/validates online races; reports results to API | Long-term storage |
@@ -119,7 +119,7 @@ sequenceDiagram
 
 ## Offline / single-player
 
-Quick race, career and time trial vs AI run fully in the client. Rewards from these are reported to the API, which applies caps and plausibility checks (see [anti-cheat.md](../systems/anti-cheat.md)). Time-trial leaderboard entries need replay validation.
+Quick race, career and time trial vs AI run fully in the client, but the AI itself is pure seeded code in `shared/` ([ADR 0007](../decisions/0007-ai-in-shared.md)), so a race against AI can be re-run anywhere from its config and the player's inputs. Rewards from these are reported to the API, which applies caps and plausibility checks (see [anti-cheat.md](../systems/anti-cheat.md)). Time-trial leaderboard entries need replay validation.
 
 ## Open questions
 

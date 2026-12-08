@@ -25,7 +25,22 @@ function mixFloat64(hash: number, value: number): number {
  * (in practice). Field order is fixed: changing it changes every hash.
  */
 export function hashCarState(state: CarState): string {
+  return toHex(mixCarState(FNV_OFFSET_BASIS, state));
+}
+
+/** Hash of several car states in order (for multi-car races). */
+export function hashCarStates(states: readonly CarState[]): string {
   let h = FNV_OFFSET_BASIS;
+  for (const state of states) h = mixCarState(h, state);
+  return toHex(h);
+}
+
+function toHex(h: number): string {
+  return (h >>> 0).toString(16).padStart(8, "0");
+}
+
+function mixCarState(start: number, state: CarState): number {
+  let h = start;
   h = mixFloat64(h, state.x);
   h = mixFloat64(h, state.y);
   h = mixFloat64(h, state.heading);
@@ -36,5 +51,5 @@ export function hashCarState(state: CarState): string {
   h = mixFloat64(h, state.yawRate);
   h = mixByte(h, state.surface);
   h = mixByte(h, state.wallContact ? 1 : 0);
-  return (h >>> 0).toString(16).padStart(8, "0");
+  return h;
 }

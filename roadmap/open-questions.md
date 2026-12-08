@@ -10,6 +10,10 @@ Undecided questions that block or shape work. Each has options and who/what deci
 | 22 | Floating-point approach for replayable physics (M1 uses plain maths behind `shared/src/math/`) | Avoid/replace engine-dependent maths / tolerance check / fixed-point | Owner, via [ADR 0003](../docs/decisions/0003-custom-physics-in-shared.md) | Before replays and ranked rely on it |
 | 6 | Default race length | Laps per track type; target minutes. *Prototype (prompt 02):* the player picks 3, 5 or 10 laps; the default (3) is one placeholder constant, `DEFAULT_LAP_COUNT` in `shared/src/race/config.ts`, marked `TODO(open-question #6)`. A lap is ~25 s, so 3/5/10 laps ≈ 1.3/2.1/4.2 min. | Playtests | M1 |
 
+| 26 | Starting position in quick races | Always the back (prototype default, `DEFAULT_PLAYER_GRID_SLOT`) / random / by difficulty / qualifying | Playtests | M2 |
+| 27 | End of a race when the player finishes early | Wait for every car (current: the others keep racing behind the results, max 60 s after the winner, `FINISH_GRACE_SECONDS`) / end at once and project the order | Playtests | M2 |
+| 28 | Contact strength | Current bump and push (no damage) / softer / stronger push. Also: penalties for deliberate wrecking online? | Playtests, then ranked rules | M2 (feel), M5 (penalties) |
+
 ## Before web release (M2)
 
 | # | Question | Options | Decides | Needed by |

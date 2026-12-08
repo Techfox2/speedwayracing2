@@ -11,6 +11,7 @@ import {
   type LapCount,
   type RaceConfig,
   resolveRaceConfig,
+  SOLO_RACE_CONFIG,
 } from "./config.js";
 import {
   COUNTDOWN_STEPS,
@@ -24,7 +25,7 @@ import {
 } from "./race.js";
 import { simulateRace } from "./simulate-race.js";
 
-const { track, params } = resolveRaceConfig(DEFAULT_RACE_CONFIG);
+const { track, params } = resolveRaceConfig(SOLO_RACE_CONFIG);
 const FULL_THROTTLE: CarInput = { steer: 0, throttle: 1, brake: 0 };
 const cleanDriver = laneSetup("inside", {
   kind: "lift",
@@ -34,7 +35,7 @@ const cleanDriver = laneSetup("inside", {
 const MAX_STEPS = 10 * 60 * STEPS_PER_SECOND;
 
 function config(laps: LapCount): RaceConfig {
-  return { ...DEFAULT_RACE_CONFIG, laps };
+  return { ...SOLO_RACE_CONFIG, laps };
 }
 
 /** Runs a race to the end with the test driver; returns the final state and every input. */

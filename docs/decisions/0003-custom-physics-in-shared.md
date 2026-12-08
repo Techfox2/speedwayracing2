@@ -55,7 +55,15 @@ Tuned against the handling targets H1–H8 in [cars.md](../game-design/cars.md).
 - **Steering:** the falloff with speed stays in the physics (all devices). Keyboard smoothing (a speed-dependent ramp) stays in the client.
 - New: `curvatureAt` in the track module and checkpoint data on tracks (`TrackDef.checkpoints`), plus the pure race rules in `shared/src/race/`.
 
+## Changes in prompt 03 (several cars, contact, drafting)
+
+The solo golden hash is **unchanged** (`56323a2f`), and the handling bench gives the same numbers to the millisecond. A car on its own takes exactly the prompt-02 path.
+- **Race step order** (`stepRace`): AI inputs from the previous step's view → drafts from the current positions → every car's `stepCar` → contact pass → lap progress. Fixed order, by car index.
+- **Drafting** (`shared/src/car/draft.ts`): reduced air drag behind a car, fading smoothly in a box behind it; the lead car of a close pair gets a small share. `stepCar` takes a `dragFactor` (default 1). Top speed becomes `topSpeed / √dragFactor`, and a car above its top speed (after leaving a draft or a bump) is slowed by drag instead of being cut back at once.
+- **Contact** (`shared/src/car/contact.ts`), decided for M1: simple bump and push. Cars are capsules; overlaps are pushed apart (up to four passes); closing speed is exchanged with a small bounce and loss; rubbing side by side slows both cars; the outer wall is applied again afterwards. No damage, spins or flips (damage stays open in [cars.md](../game-design/cars.md)). Contacts are recorded in the race state.
+- Stats are per car class (see [cars.md](../game-design/cars.md)). A 12-car determinism test and a multi-car golden hash cover the whole multi-car step.
+
 ## Open questions
 
 - Which of the floating-point strategies above? (Decide before replays and ranked rely on it; the M1 prototype can start with plain maths plus a test harness.)
-- How detailed is car-to-car contact in M1?
+- ~~How detailed is car-to-car contact in M1?~~ **Decided in prompt 03:** simple bump and push, no damage (see above).

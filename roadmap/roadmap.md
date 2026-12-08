@@ -24,8 +24,8 @@ flowchart LR
 - [x] Client project scaffold (web), `shared/` package scaffold ([prompt 01](../prompts/01-scaffold-monorepo-physics-client.md), [ADR 0005](../docs/decisions/0005-build-test-lint-tooling.md))
 - [x] One car with arcade physics (constants in `shared/`), tuned against handling targets H1–H8 ([prompt 02](../prompts/02-handling-race-gamepad.md))
 - [x] One original oval track with banking (Proving Oval, with checkpoints)
-- [ ] Basic AI (follow line, draft, pass) — 5–11 opponents
-- [x] Laps, positions, finish, results screen (solo; lap validation, countdown, wrong-way warning)
+- [x] Basic AI (follow line, draft, pass) — 5–11 opponents, Easy and Medium, with drafting and simple car contact ([prompt 03](../prompts/03-multi-car-drafting-ai.md), [ADR 0007](../docs/decisions/0007-ai-in-shared.md); targets A1–A5 and D1–D4 pass)
+- [x] Laps, positions, finish, results screen (lap validation, countdown, wrong-way warning; since prompt 03 live positions for up to 12 cars, standings, chequered-flag finish and full classification)
 - [x] Keyboard + gamepad input (no rebinding yet)
 - [ ] Placeholder art and audio (original or credited)
 

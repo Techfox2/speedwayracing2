@@ -4,11 +4,20 @@
  *
  *   countdown (3, 2, 1; inputs ignored) → racing → finished (every car has finished)
  *
- * Each car also has its own `finished` flag: from then on it coasts to a stop.
+ * Each car also has its own `finished` flag: from then on it coasts to a stop. The first
+ * car to complete the race distance wins and the chequered flag is out: every other car
+ * finishes the next time it crosses the line, so lapped cars end a lap or more down
+ * ("+1 lap"). A car still running FINISH_GRACE_SECONDS after the winner is classified as
+ * not finished (DNF).
  *
  * Time is counted in physics steps from the creation of the race; the race clock starts
  * at "go" (step COUNTDOWN_STEPS).
  */
+import { type AiMemory, aiStep, createAiMemory } from "../ai/driver.js";
+import { deriveSeed } from "../ai/random.js";
+import { AI_SKILLS, type AiDifficulty } from "../ai/skill.js";
+import { type Contact, resolveContacts } from "../car/contact.js";
+import { computeDrafts } from "../car/draft.js";
 import { stepCar } from "../car/physics.js";
 import { createCarState } from "../car/state.js";
 import { type CarInput, type CarParams, type CarState, NEUTRAL_INPUT } from "../car/types.js";
@@ -16,7 +25,7 @@ import { ceil, max } from "../math/index.js";
 import { STEPS_PER_SECOND } from "../sim/timestep.js";
 import { projectToTrack } from "../track/track.js";
 import type { Track } from "../track/types.js";
-import type { RaceConfig } from "./config.js";
+import { carCount, playerSlot, type RaceConfig } from "./config.js";
 import {
   createLapProgress,
   isWrongWay,
@@ -36,17 +45,39 @@ export const GRID_COLUMN_OFFSET = 3;
 /** After finishing, a car coasts with this much brake until it is nearly stopped. */
 const COOL_DOWN_BRAKE = 0.3;
 const COOL_DOWN_STOP_SPEED = 1;
+/** After the winner finishes, the others have this long to cross the line, s. */
+export const FINISH_GRACE_SECONDS = 60;
+const FINISH_GRACE_STEPS = FINISH_GRACE_SECONDS * STEPS_PER_SECOND;
+/** Upper bound on cars in one race (used to key car pairs). */
+const MAX_CARS = 64;
 
 export type RacePhase = "countdown" | "racing" | "finished";
 
+/** Who drives a car: the player(s) through inputs, or the AI from its seed. */
+export type Driver =
+  | { readonly kind: "human" }
+  | { readonly kind: "ai"; readonly difficulty: AiDifficulty; readonly memory: AiMemory };
+
+/** Per grid slot: "human" or an AI difficulty (used to build races with mixed fields). */
+export type DriverSpec = "human" | AiDifficulty;
+
 export interface RaceCar {
+  /** Index in `cars`, which is also the grid slot (0 = pole). */
   readonly id: number;
+  readonly driver: Driver;
   readonly car: CarState;
   readonly point: TrackPoint;
   readonly progress: LapProgress;
+  /** The car has taken the flag (or is out of the race, see `dnf`). */
   readonly finished: boolean;
-  /** Step at which the car completed its last lap. */
+  /** Did not finish: still running when the grace time after the winner ran out. */
+  readonly dnf: boolean;
+  /** Step at which the car took the flag (undefined while racing and for a DNF). */
   readonly finishStep: number | undefined;
+  /** How much the car is drafting another car, 0..1 (for the HUD). */
+  readonly draft: number;
+  /** Number of contacts with other cars so far (a touch that lasts counts once). */
+  readonly contacts: number;
 }
 
 export interface RaceState {
@@ -55,6 +86,10 @@ export interface RaceState {
   /** Physics steps since the race was created. */
   readonly step: number;
   readonly cars: readonly RaceCar[];
+  /** Step at which the winner finished (the chequered flag came out), if it has. */
+  readonly flagStep: number | undefined;
+  /** Pairs of cars touching in the last step (for sound, vibration and statistics). */
+  readonly contacts: readonly Contact[];
 }
 
 function trackPoint(track: Track, car: CarState): TrackPoint {
@@ -70,57 +105,142 @@ function gridSlot(track: Track, i: number): CarState {
   return createCarState(track, s < 0 ? s + track.length : s, lateral);
 }
 
-export function createRace(config: RaceConfig, track: Track, carCount = 1): RaceState {
-  const cars: RaceCar[] = [];
-  for (let i = 0; i < carCount; i++) {
-    const car =
-      carCount === 1 ? createCarState(track, GRID_DISTANCE_AFTER_LINE) : gridSlot(track, i);
-    cars.push({
-      id: i,
-      car,
-      point: trackPoint(track, car),
-      progress: createLapProgress(COUNTDOWN_STEPS),
-      finished: false,
-      finishStep: undefined,
-    });
-  }
-  return { config, phase: "countdown", step: 0, cars };
-}
-
-function carInput(race: RaceState, car: RaceCar, input: CarInput | undefined): CarInput {
-  if (race.phase === "countdown") return NEUTRAL_INPUT; // inputs are ignored until "go"
-  const given = input ?? NEUTRAL_INPUT;
-  if (!car.finished) return given;
-  const rolling = car.car.speed > COOL_DOWN_STOP_SPEED;
-  return { steer: given.steer, throttle: 0, brake: rolling ? COOL_DOWN_BRAKE : 0 };
+/** Default drivers for a config: AI everywhere except the player's grid slot. */
+export function defaultDrivers(config: RaceConfig): DriverSpec[] {
+  const player = playerSlot(config);
+  return Array.from({ length: carCount(config) }, (_, i) =>
+    i === player ? "human" : config.aiDifficulty,
+  );
 }
 
 /**
- * Advances the race by one physics step. `inputs[i]` drives car i (missing = no input).
- * Finished cars keep rolling (cool-down, see carInput), but their laps and times no longer
- * change, also after the whole race has finished.
+ * A new race in its countdown. `drivers` (one entry per grid slot) overrides who drives
+ * each car; by default the player is in `config.playerGridSlot` and the rest are AI.
+ */
+export function createRace(
+  config: RaceConfig,
+  track: Track,
+  drivers: readonly DriverSpec[] = defaultDrivers(config),
+): RaceState {
+  const cars: RaceCar[] = drivers.map((spec, i) => {
+    const car =
+      drivers.length === 1 ? createCarState(track, GRID_DISTANCE_AFTER_LINE) : gridSlot(track, i);
+    const point = trackPoint(track, car);
+    const driver: Driver =
+      spec === "human"
+        ? { kind: "human" }
+        : {
+            kind: "ai",
+            difficulty: spec,
+            memory: createAiMemory(deriveSeed(config.seed, i), point.lateral, track),
+          };
+    return {
+      id: i,
+      driver,
+      car,
+      point,
+      progress: createLapProgress(COUNTDOWN_STEPS),
+      finished: false,
+      dnf: false,
+      finishStep: undefined,
+      draft: 0,
+      contacts: 0,
+    };
+  });
+  return { config, phase: "countdown", step: 0, cars, flagStep: undefined, contacts: [] };
+}
+
+function coolDown(car: RaceCar, steer: number): CarInput {
+  const rolling = car.car.speed > COOL_DOWN_STOP_SPEED;
+  return { steer, throttle: 0, brake: rolling ? COOL_DOWN_BRAKE : 0 };
+}
+
+function pairKey(a: number, b: number): number {
+  return a * MAX_CARS + b;
+}
+
+/**
+ * Advances the race by one physics step. `humanInputs[k]` drives the k-th human car (in
+ * grid order; missing = no input); AI cars compute their own input from their seed.
+ * Order per step: drafts from the current positions → every car's physics step → contact
+ * pass → lap progress. Finished cars keep rolling (cool-down), but their laps and times no
+ * longer change, also after the whole race has finished.
  */
 export function stepRace(
   race: RaceState,
-  inputs: readonly CarInput[],
+  humanInputs: readonly CarInput[],
   track: Track,
   params: CarParams,
 ): RaceState {
   const step = race.step + 1;
+  const countdown = race.phase === "countdown";
   const racing = race.phase === "racing";
-  const cars = race.cars.map((rc) => {
-    const car = stepCar(rc.car, carInput(race, rc, inputs[rc.id]), params, track);
-    const point = trackPoint(track, car);
-    if (!racing) return { ...rc, car, point };
-    if (rc.finished) return { ...rc, car, point };
-    const progress = updateLapProgress(rc.progress, track, rc.point, point, step);
-    const finished = progress.lapsCompleted >= race.config.laps;
-    return { ...rc, car, point, progress, finished, finishStep: finished ? step : undefined };
+  const views = race.cars.map((c) => ({ car: c.car, point: c.point }));
+
+  // 1. Inputs (AI memories advance here).
+  let human = 0;
+  const drivers: Driver[] = [];
+  const inputs = race.cars.map((rc): CarInput => {
+    const d = rc.driver;
+    if (d.kind === "human") {
+      const given = humanInputs[human++] ?? NEUTRAL_INPUT;
+      drivers.push(d);
+      if (countdown) return NEUTRAL_INPUT; // inputs are ignored until "go"
+      return rc.finished ? coolDown(rc, given.steer) : given;
+    }
+    if (countdown) {
+      drivers.push(d);
+      return NEUTRAL_INPUT;
+    }
+    const ai = aiStep(rc.id, views, d.memory, AI_SKILLS[d.difficulty], track, params, step);
+    drivers.push({ ...d, memory: ai.memory });
+    return rc.finished ? coolDown(rc, ai.input.steer) : ai.input;
   });
+
+  // 2. Drafts, physics, contact.
+  const drafts = computeDrafts(
+    race.cars.map((c) => c.car),
+    params,
+  );
+  const stepped = race.cars.map((rc, i) =>
+    stepCar(rc.car, inputs[i] ?? NEUTRAL_INPUT, params, track, drafts.dragFactor[i]),
+  );
+  const contact = resolveContacts(stepped, params, track);
+  const before = new Set(race.contacts.map((c) => pairKey(c.a, c.b)));
+  const newContacts = new Array<number>(race.cars.length).fill(0);
+  for (const c of contact.contacts) {
+    if (before.has(pairKey(c.a, c.b))) continue;
+    newContacts[c.a] = (newContacts[c.a] ?? 0) + 1;
+    newContacts[c.b] = (newContacts[c.b] ?? 0) + 1;
+  }
+
+  // 3. Laps and the flag.
+  const flagOut = race.flagStep !== undefined;
+  const timeUp = race.flagStep !== undefined && step >= race.flagStep + FINISH_GRACE_STEPS;
+  const cars = race.cars.map((rc, i): RaceCar => {
+    const car = contact.cars[i] as CarState;
+    const point = trackPoint(track, car);
+    const common = {
+      ...rc,
+      driver: drivers[i] as Driver,
+      car,
+      point,
+      draft: drafts.amount[i] ?? 0,
+      contacts: rc.contacts + (newContacts[i] ?? 0),
+    };
+    if (!racing || rc.finished) return common;
+    const progress = updateLapProgress(rc.progress, track, rc.point, point, step);
+    const crossed = progress.laps.length > rc.progress.laps.length;
+    const finished = progress.lapsCompleted >= race.config.laps || (flagOut && crossed);
+    if (!finished && timeUp) return { ...common, progress, finished: true, dnf: true };
+    return { ...common, progress, finished, finishStep: finished ? step : undefined };
+  });
+  const flagStep =
+    race.flagStep ?? (cars.some((c) => c.finishStep !== undefined) ? step : undefined);
   let phase: RacePhase = race.phase;
   if (phase === "countdown" && step >= COUNTDOWN_STEPS) phase = "racing";
   else if (phase === "racing" && cars.every((c) => c.finished)) phase = "finished";
-  return { config: race.config, phase, step, cars };
+  return { config: race.config, phase, step, cars, flagStep, contacts: contact.contacts };
 }
 
 /** Number to show during the countdown (3, 2, 1), or 0 once the race has started. */
@@ -147,29 +267,35 @@ export function carWrongWay(car: RaceCar): boolean {
 // --- Positions and results -------------------------------------------------------------
 
 export interface PositionEntry {
-  /** Step the car finished at, or undefined if still racing. */
+  /** Step the car took the flag at, or undefined if still racing (or a DNF). */
   readonly finishStep: number | undefined;
+  /** Out of the race without finishing (classified last). */
+  readonly dnf?: boolean;
   readonly lapsCompleted: number;
   /** Distance into the current lap, m (see lapDistance). */
   readonly lapDistance: number;
 }
 
 /**
- * Race positions (1 = leading) for any number of cars: finished cars first, by finishing
- * time; then by laps completed; then by distance into the current lap. Ties keep the
- * order of the input.
+ * Race positions (1 = leading) for any number of cars: by laps completed; on the same lap
+ * a car that has taken the flag is ahead of one still running, two finished cars by
+ * finishing time, two running cars by distance into the current lap. Cars that did not
+ * finish come last. Ties keep the order of the input.
  */
 export function racePositions(entries: readonly PositionEntry[]): number[] {
   const order = entries.map((_, i) => i);
   order.sort((a, b) => {
     const ea = entries[a] as PositionEntry;
     const eb = entries[b] as PositionEntry;
+    const da = ea.dnf === true;
+    const db = eb.dnf === true;
+    if (da !== db) return da ? 1 : -1;
+    if (ea.lapsCompleted !== eb.lapsCompleted) return eb.lapsCompleted - ea.lapsCompleted;
     const fa = ea.finishStep;
     const fb = eb.finishStep;
     if (fa !== undefined && fb !== undefined && fa !== fb) return fa - fb;
     if (fa !== undefined && fb === undefined) return -1;
     if (fa === undefined && fb !== undefined) return 1;
-    if (ea.lapsCompleted !== eb.lapsCompleted) return eb.lapsCompleted - ea.lapsCompleted;
     if (ea.lapDistance !== eb.lapDistance) return eb.lapDistance - ea.lapDistance;
     return a - b;
   });
@@ -183,6 +309,7 @@ export function racePositions(entries: readonly PositionEntry[]): number[] {
 export function positionEntries(race: RaceState, track: Track): PositionEntry[] {
   return race.cars.map((c) => ({
     finishStep: c.finishStep,
+    dnf: c.dnf,
     lapsCompleted: c.progress.lapsCompleted,
     lapDistance: lapDistance(track, c.progress, c.point),
   }));
@@ -196,7 +323,12 @@ export interface LapResult {
 export interface RaceResult {
   readonly carId: number;
   readonly position: number;
+  /** Took the flag. */
   readonly finished: boolean;
+  readonly dnf: boolean;
+  readonly lapsCompleted: number;
+  /** Laps behind the winner (0 = on the lead lap). */
+  readonly lapsDown: number;
   /** Time from "go" to the finish, s (undefined if the car has not finished). */
   readonly totalSeconds: number | undefined;
   /** Every lap attempt in order; invalid laps did not count towards the race distance. */
@@ -209,6 +341,7 @@ export interface RaceResult {
 /** Results for every car, ordered by position. */
 export function raceResults(race: RaceState, track: Track): RaceResult[] {
   const positions = racePositions(positionEntries(race, track));
+  const leaderLaps = race.cars.reduce((m, c) => max(m, c.progress.lapsCompleted), 0);
   const results = race.cars.map((c, i): RaceResult => {
     const laps = c.progress.laps.map((l) => ({
       seconds: l.steps / STEPS_PER_SECOND,
@@ -222,7 +355,10 @@ export function raceResults(race: RaceState, track: Track): RaceResult[] {
     return {
       carId: c.id,
       position: positions[i] ?? i + 1,
-      finished: c.finished,
+      finished: c.finished && !c.dnf,
+      dnf: c.dnf,
+      lapsCompleted: c.progress.lapsCompleted,
+      lapsDown: leaderLaps - c.progress.lapsCompleted,
       totalSeconds:
         c.finishStep === undefined
           ? undefined

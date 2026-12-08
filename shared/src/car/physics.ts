@@ -57,11 +57,16 @@ export function grassFraction(lateral: number, track: Track, params: CarParams):
   );
 }
 
+/**
+ * One physics step. `dragFactor` scales air drag (1 = alone; less than 1 in a draft, see
+ * ./draft.ts). A car on its own always passes 1, so drafting cannot change solo driving.
+ */
 export function stepCar(
   state: CarState,
   rawInput: CarInput,
   params: CarParams,
   track: Track,
+  dragFactor = 1,
 ): CarState {
   const dt = FIXED_DT;
   // Inputs may come from the network one day: never trust their range.
@@ -79,7 +84,7 @@ export function stepCar(
   const movingBackward = speed < -STOP_SPEED;
 
   let drive = 0; // pushes the speed in a direction
-  let decel = params.rollingResistance + params.dragCoefficient * speed * speed; // towards 0
+  let decel = params.rollingResistance + params.dragCoefficient * dragFactor * speed * speed;
   if (!movingBackward) drive += throttle * params.acceleration;
   else decel += throttle * params.braking; // throttle while reversing acts as a brake
   if (movingForward) {
@@ -90,7 +95,12 @@ export function stepCar(
   decel += onGrass * (params.offTrackDrag + params.offTrackSpeedDrag * abs(speed));
 
   speed = moveTowards(speed + drive * dt, 0, decel * dt);
-  speed = clamp(speed, -params.reverseTopSpeed, params.topSpeed);
+  // Top speed is where drag balances the engine; less drag in a draft raises it (exactly
+  // topSpeed when dragFactor is 1). A car already faster (it just left a draft, or was
+  // bumped) is not cut back at once: drag slows it down over the next seconds.
+  const draftTopSpeed = dragFactor === 1 ? params.topSpeed : params.topSpeed / sqrt(dragFactor);
+  const topSpeed = max(draftTopSpeed, state.speed);
+  speed = clamp(speed, -params.reverseTopSpeed, topSpeed);
 
   // 2. Steering -------------------------------------------------------------------------
   const speedAbs = abs(speed);
@@ -180,7 +190,7 @@ export function stepCar(
     x,
     y,
     heading,
-    speed: clamp(forward, -params.reverseTopSpeed, params.topSpeed),
+    speed: clamp(forward, -params.reverseTopSpeed, topSpeed),
     lateralSpeed: lateral,
     vx,
     vy,

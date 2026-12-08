@@ -4,6 +4,7 @@ import {
   Color,
   DirectionalLight,
   Fog,
+  type Group,
   HemisphereLight,
   PerspectiveCamera,
   Scene,
@@ -14,7 +15,7 @@ import type { CarPose } from "../game/interpolate.js";
 import type { Viewport } from "../platform/platform.js";
 import { buildCarMesh } from "./car-mesh.js";
 import { ChaseCamera } from "./chase-camera.js";
-import { PALETTE } from "./palette.js";
+import { AI_CAR_COLOURS, PALETTE } from "./palette.js";
 import { buildScenery } from "./scenery.js";
 import { buildTrackMeshes } from "./track-mesh.js";
 import { toWorld } from "./world.js";
@@ -28,13 +29,24 @@ const SUN_INTENSITY = 2.2;
 const HEMI_INTENSITY = 1.1;
 const AMBIENT_INTENSITY = 0.25;
 
-/** Owns the Three.js renderer, scene, car mesh and camera. */
+/** What the renderer needs to know about each car of a race. */
+export interface CarLook {
+  /** Number on the plates (AI cars), or undefined for the player's car. */
+  readonly number: number | undefined;
+}
+
+interface CarMesh {
+  readonly root: Group;
+  readonly body: Group;
+}
+
+/** Owns the Three.js renderer, scene, car meshes and camera. */
 export class GameRenderer {
   readonly renderer: WebGLRenderer;
   private readonly scene = new Scene();
   private readonly camera = new PerspectiveCamera(FIELD_OF_VIEW, 1, NEAR, FAR);
   private readonly chase = new ChaseCamera(this.camera);
-  private readonly car = buildCarMesh();
+  private cars: CarMesh[] = [];
   private readonly carPosition = new Vector3();
 
   constructor(
@@ -55,8 +67,36 @@ export class GameRenderer {
 
     this.scene.add(buildScenery(track));
     this.scene.add(buildTrackMeshes(track));
-    this.car.body.rotation.order = "YXZ";
-    this.scene.add(this.car.root);
+  }
+
+  /**
+   * Sets up the cars of a new race: the player's car in the player colour, AI cars in the
+   * AI colours (in grid order) with their numbers.
+   */
+  setCars(looks: readonly CarLook[]): void {
+    for (const car of this.cars) {
+      this.scene.remove(car.root);
+      car.root.traverse((node) => {
+        const mesh = node as { geometry?: { dispose(): void }; material?: unknown };
+        mesh.geometry?.dispose();
+        const material = mesh.material as
+          | { dispose(): void; map?: { dispose(): void } | null }
+          | undefined;
+        material?.map?.dispose();
+        material?.dispose();
+      });
+    }
+    let ai = 0;
+    this.cars = looks.map((look) => {
+      const colour =
+        look.number === undefined
+          ? PALETTE.carBody
+          : (AI_CAR_COLOURS[ai++ % AI_CAR_COLOURS.length] ?? PALETTE.carBody);
+      const mesh = buildCarMesh(colour, look.number);
+      mesh.body.rotation.order = "YXZ";
+      this.scene.add(mesh.root);
+      return mesh;
+    });
   }
 
   resize(viewport: Viewport): void {
@@ -66,23 +106,31 @@ export class GameRenderer {
     this.camera.updateProjectionMatrix();
   }
 
-  render(pose: CarPose, frameSeconds: number): void {
+  /** Draws every car at its pose; the camera follows car `follow` (the player). */
+  render(poses: readonly CarPose[], follow: number, frameSeconds: number): void {
+    poses.forEach((pose, i) => {
+      const car = this.cars[i];
+      if (car === undefined) return;
+      this.placeCar(car, pose);
+      if (i === follow) this.chase.update(car.root.position, pose.heading, frameSeconds);
+    });
+    this.renderer.render(this.scene, this.camera);
+  }
+
+  private placeCar(car: CarMesh, pose: CarPose): void {
     const projection = projectToTrack(this.track, pose.x, pose.y);
     const onTrack = Math.abs(projection.lateral) <= this.track.halfWidth;
     const height = surfaceHeight(this.track, projection.s, projection.lateral);
     toWorld(pose.x, pose.y, height, this.carPosition);
-    this.car.root.position.copy(this.carPosition);
-    this.car.root.rotation.y = pose.heading;
+    car.root.position.copy(this.carPosition);
+    car.root.rotation.y = pose.heading;
 
     // Tilt the body to sit on the banked surface: roll from the slope across the car,
     // pitch from the slope along it. The surface rises towards the track's right side.
     const bank = onTrack || projection.lateral > 0 ? bankingAt(this.track, projection.s) : 0;
     const relative = pose.heading - projection.heading;
-    this.car.body.rotation.x = -bank * Math.cos(relative);
-    this.car.body.rotation.z = -bank * Math.sin(relative);
-
-    this.chase.update(this.carPosition, pose.heading, frameSeconds);
-    this.renderer.render(this.scene, this.camera);
+    car.body.rotation.x = -bank * Math.cos(relative);
+    car.body.rotation.z = -bank * Math.sin(relative);
   }
 
   dispose(): void {

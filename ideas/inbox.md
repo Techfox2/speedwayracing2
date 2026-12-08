@@ -6,7 +6,7 @@ One line per idea: `YYYY-MM-DD – idea – #tags`. Unsorted; anyone can append 
 
 - 2026-12-08 – *(example)* Car livery editor: layers, shapes, decals, share liveries with friends – #cars #ui #social
 - 2026-12-08 – *(example)* Weekly time-trial leaderboard on a featured track with a cosmetic reward for the top 10% – #tracks #leveling
-- 2026-12-08 – *(example)* Drafting/slipstream mechanic with a visible "draft meter" and slingshot pass – #cars #tech
+- 2026-12-08 – *(example)* Drafting/slipstream mechanic with a visible "draft meter" and slingshot pass – #cars #tech — **partly built in prompt 03:** drafting physics and a HUD draft meter exist; no special slingshot effect beyond the draft itself
 - 2026-12-08 – *(example)* Pit stops in longer races (tyre wear + quick pit-lane mini-game) – #tracks #cars
 - 2026-12-08 – *(example)* Weather: rain races with lower grip and spray that hides cars ahead – #tracks #tech
 - 2026-12-08 – *(example)* Ranked seasons with exclusive season cosmetics by peak tier – #ranked #monetisation
@@ -21,3 +21,8 @@ One line per idea: `YYYY-MM-DD – idea – #tags`. Unsorted; anyone can append 
 - 2026-12-08 – Support gamepads without the standard mapping (common on Linux/Firefox) with a per-pad mapping table – #controls #pc
 - 2026-12-08 – "Lift" coaching hint on the HUD (e.g. a small marker when the car starts sliding in a turn) to teach lifting – #ui #cars
 - 2026-12-08 – Sector times (split each lap at the checkpoint gates) on the HUD and results screen – #ui #tracks
+- 2026-12-08 – AI defending: move to the inside before a turn when a car has a run (limited, never into a car alongside) – #ai
+- 2026-12-08 – Car-relative radar / "car alongside" indicator on the HUD (like a spotter, but visual) – #ui
+- 2026-12-08 – Qualifying lap or reverse-grid option to choose the starting position instead of always starting at the back – #modes
+- 2026-12-08 – Show the draft zone or a subtle wind-streak effect behind cars, so players see where the draft is – #ui #cars
+- 2026-12-08 – Remember HUD toggles (standings, debug) between sessions in local settings – #ui

@@ -30,6 +30,11 @@ export type ThrottlePlan =
       readonly turnThrottle: number;
       /** Seconds of travel before a turn at which the lift starts (default 1). */
       readonly anticipationSeconds?: number;
+      /**
+       * Optional speed the driver does not exceed in (or approaching) a turn, m/s: it eases
+       * off further when faster. Used where drafting changes the speed into the turns.
+       */
+      readonly turnSpeedCap?: number;
     };
 
 export interface DriverSetup {
@@ -46,6 +51,8 @@ const LOOKAHEAD_SECONDS = 0.45;
 const STEER_GAIN = 5;
 /** Default: start lifting this many seconds of travel before a turn. */
 const LIFT_ANTICIPATION_SECONDS = 1;
+/** Throttle per m/s above a turn speed cap. */
+const TURN_CAP_GAIN = 1;
 
 export function laneSetup(lane: Lane, plan: ThrottlePlan): DriverSetup {
   return { straightLateral: LANE_OFFSET[lane], turnLateral: LANE_OFFSET[lane], plan };
@@ -72,6 +79,10 @@ export function driverInput(state: CarState, track: Track, setup: DriverSetup): 
     const inTurn =
       curvatureAt(track, here.s) !== 0 || curvatureAt(track, here.s + anticipation) !== 0;
     if (inTurn) throttle = setup.plan.turnThrottle;
+    const cap = setup.plan.turnSpeedCap;
+    if (inTurn && cap !== undefined) {
+      throttle = min(throttle, clamp(1 + (cap - speed) * TURN_CAP_GAIN, 0, 1));
+    }
   }
   return { steer, throttle, brake: 0 };
 }

@@ -10,9 +10,16 @@ export interface DebugData {
   readonly wallContact: boolean;
   readonly nextCheckpoint: number;
   readonly checkpoints: number;
+  /** Seed of the current race (AI behaviour), and the average cost of one race step. */
+  readonly seed: number;
+  readonly stepMicroseconds: number;
+  readonly cars: number;
 }
 
-/** Developer overlay, hidden by default; F3 or the gamepad Back/Select button toggles it. */
+/**
+ * Developer overlay, hidden by default; F3 or the gamepad Back/Select button toggles it.
+ * Shows the race seed, so a race can be reproduced.
+ */
 export class DebugHud {
   private readonly root: HTMLElement;
   private readonly fields = new Map<string, HTMLElement>();
@@ -27,11 +34,14 @@ export class DebugHud {
       ["fps", "FPS"],
       ["surface", "Surface"],
       ["checkpoint", "Next gate"],
+      ["seed", "Seed"],
+      ["step", "Step"],
     ] as const) {
       const row = el("div", "row");
       const value = el("b");
       row.append(el("span", "", label), value);
       this.root.append(row);
+      value.dataset.debug = name;
       this.fields.set(name, value);
     }
     container.append(this.root);
@@ -60,5 +70,7 @@ export class DebugHud {
         ? "Line"
         : `${data.nextCheckpoint}/${data.checkpoints - 1}`,
     );
+    set("seed", String(data.seed));
+    set("step", `${data.stepMicroseconds.toFixed(0)} µs (${data.cars} cars)`);
   }
 }

@@ -56,6 +56,7 @@ Planning documents for the game. Everything here is a **Draft** unless it says o
 | [0004-monorepo-pnpm-workspaces.md](decisions/0004-monorepo-pnpm-workspaces.md) | **Accepted:** pnpm workspaces, no Turborepo yet |
 | [0005-build-test-lint-tooling.md](decisions/0005-build-test-lint-tooling.md) | **Accepted:** Vite, Vitest, Biome |
 | [0006-e2e-tests-playwright.md](decisions/0006-e2e-tests-playwright.md) | **Proposed:** end-to-end browser tests with Playwright |
+| [0007-ai-in-shared.md](decisions/0007-ai-in-shared.md) | **Accepted:** AI opponents as pure seeded code in `shared/` |
 
 ## Art and audio – [`art-and-audio/`](art-and-audio/)
 
