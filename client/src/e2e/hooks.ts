@@ -6,6 +6,7 @@
 import type { CarState, RaceResult, Track } from "@game/shared";
 import type { ClassificationRow } from "../game/standings.js";
 import type { InputSource } from "../input/input-source.js";
+import type { CameraView, RenderStats } from "../render/scene.js";
 import { createAutopilot } from "./autopilot.js";
 
 export interface E2EView {
@@ -29,6 +30,20 @@ export interface E2EHost {
   view(): E2EView;
   /** Multiplies the game clock (to run a race faster than real time). */
   setTimeScale(scale: number): void;
+  /** Fixed camera for screenshots, or null for the chase camera. */
+  setCamera(view: CameraView | null): void;
+  /** The player's car: world position and heading (Three.js axes), and distance along the lap. */
+  player(): PlayerView;
+  /** Draw calls, triangles and texture memory of the last frame. */
+  renderStats(): RenderStats & { readonly quality: string };
+}
+
+export interface PlayerView {
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+  readonly heading: number;
+  readonly s: number;
 }
 
 declare global {
@@ -37,6 +52,9 @@ declare global {
       setAutopilot(enabled: boolean): void;
       setTimeScale(scale: number): void;
       view(): E2EView;
+      setCamera(view: CameraView | null): void;
+      player(): PlayerView;
+      renderStats(): RenderStats & { readonly quality: string };
     };
   }
 }
@@ -50,6 +68,9 @@ export function installE2EHooks(host: E2EHost): InputSource {
     },
     setTimeScale: (scale) => host.setTimeScale(scale),
     view: () => host.view(),
+    setCamera: (view) => host.setCamera(view),
+    player: () => host.player(),
+    renderStats: () => host.renderStats(),
   };
   return autopilot;
 }

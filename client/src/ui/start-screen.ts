@@ -7,6 +7,7 @@ import {
   type OpponentCount,
 } from "@game/shared";
 import type { InputAction } from "../input/input-source.js";
+import { QUALITY_CHOICES, QUALITY_LABELS, type Quality } from "../render/quality.js";
 import { el, setVisible } from "./dom.js";
 
 /** What the player picks on the start screen. */
@@ -14,6 +15,8 @@ export interface RaceChoices {
   readonly laps: LapCount;
   readonly opponents: OpponentCount;
   readonly difficulty: AiDifficulty;
+  /** Graphics preset (visual only). */
+  readonly quality: Quality;
 }
 
 const DIFFICULTY_LABELS: Readonly<Record<AiDifficulty, string>> = {
@@ -37,11 +40,17 @@ const ROWS: readonly OptionRow<RaceChoices[keyof RaceChoices]>[] = [
     values: AI_DIFFICULTIES,
     text: (v) => DIFFICULTY_LABELS[v as AiDifficulty],
   },
+  {
+    key: "quality",
+    label: "Graphics",
+    values: QUALITY_CHOICES,
+    text: (v) => QUALITY_LABELS[v as Quality],
+  },
 ];
 
 /**
- * Title screen: laps, number of AI opponents and their difficulty, then start. Mouse,
- * keyboard (↑/↓ row, ←/→ value) or gamepad (D-pad).
+ * Title screen: laps, number of AI opponents, their difficulty and the graphics preset,
+ * then start. Mouse, keyboard (↑/↓ row, ←/→ value) or gamepad (D-pad).
  */
 export class StartScreen {
   private readonly root: HTMLElement;
@@ -55,6 +64,8 @@ export class StartScreen {
     trackName: string,
     initial: RaceChoices,
     private readonly onStart: (choices: RaceChoices) => void,
+    /** Called whenever a choice changes (the graphics preset applies at once). */
+    private readonly onChange: (choices: RaceChoices) => void = () => {},
   ) {
     this.choices = initial;
     this.root = el("div", "screen start-screen");
@@ -102,6 +113,7 @@ export class StartScreen {
   private select(key: keyof RaceChoices, value: RaceChoices[keyof RaceChoices]): void {
     this.choices = { ...this.choices, [key]: value };
     this.render();
+    this.onChange(this.choices);
   }
 
   private focus(row: number): void {

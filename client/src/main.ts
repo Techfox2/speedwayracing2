@@ -3,6 +3,7 @@ import {
   DEFAULT_LAP_COUNT,
   DEFAULT_OPPONENT_COUNT,
   DEFAULT_RACE_CONFIG,
+  distanceAlongTrack,
   FIXED_DT,
   GAME_NAME,
   raceSeconds,
@@ -20,7 +21,10 @@ import { createGamepadInput } from "./input/gamepad.js";
 import { combineInputs, type InputSource } from "./input/input-source.js";
 import { createKeyboardInput } from "./input/keyboard.js";
 import { createBrowserPlatform } from "./platform/platform.js";
+import { type GameModels, loadGameModels } from "./render/models.js";
+import { defaultQuality, type Quality } from "./render/quality.js";
 import { GameRenderer } from "./render/scene.js";
+import { LoadingOverlay } from "./ui/loading-overlay.js";
 import { PauseOverlay } from "./ui/pause-overlay.js";
 import { ResultsScreen } from "./ui/results-screen.js";
 import { type RaceChoices, StartScreen } from "./ui/start-screen.js";
@@ -38,8 +42,20 @@ type Screen = "start" | "race" | "results";
 const platform = createBrowserPlatform("#app");
 platform.setTitle(GAME_NAME);
 
+// The 3D models load first, behind a loading indicator; a missing or broken file shows an
+// error message instead of a blank screen.
+const loading = new LoadingOverlay(platform.root, GAME_NAME);
+let models: GameModels;
+try {
+  models = await loadGameModels((fraction) => loading.progress(fraction));
+} catch (error) {
+  loading.fail(error instanceof Error ? error.message : String(error), () => platform.reload());
+  throw error;
+}
+loading.hide();
+
 const { track, params } = resolveRaceConfig(DEFAULT_RACE_CONFIG);
-const renderer = new GameRenderer(track, platform.root);
+let renderer = new GameRenderer(track, platform.root, models, defaultQuality(platform.hardware()));
 const raceHud = new RaceHud(platform.root);
 const debugHud = new DebugHud(platform.root);
 const pauseOverlay = new PauseOverlay(platform.root);
@@ -51,6 +67,7 @@ let choices: RaceChoices = {
   laps: DEFAULT_LAP_COUNT,
   opponents: DEFAULT_OPPONENT_COUNT,
   difficulty: DEFAULT_AI_DIFFICULTY,
+  quality: renderer.quality,
 };
 let session = newSession();
 let paused = false;
@@ -73,15 +90,33 @@ function newSession(): RaceSession {
     seed,
   };
   const next = new RaceSession(config, track, params);
-  renderer.setCars(
-    next.race.cars.map((c) => ({
-      number: c.driver.kind === "human" ? undefined : carNumber(c.id),
-    })),
-  );
+  renderer.setCars(carLooks(next));
   return next;
 }
 
-const startScreen = new StartScreen(platform.root, GAME_NAME, track.def.name, choices, startRace);
+function carLooks(race: RaceSession) {
+  return race.race.cars.map((c) => ({
+    number: c.driver.kind === "human" ? undefined : carNumber(c.id),
+  }));
+}
+
+/** Rebuilds the renderer for another graphics preset (anti-aliasing needs a new canvas). */
+function applyQuality(quality: Quality): void {
+  if (renderer.quality === quality) return;
+  renderer.dispose();
+  renderer = new GameRenderer(track, platform.root, models, quality);
+  renderer.setCars(carLooks(session));
+  renderer.resize(platform.viewport());
+}
+
+const startScreen = new StartScreen(
+  platform.root,
+  GAME_NAME,
+  track.def.name,
+  choices,
+  startRace,
+  (chosen) => applyQuality(chosen.quality),
+);
 const resultsScreen = new ResultsScreen(platform.root, () => startRace(choices), showStart);
 
 const sources: InputSource[] = [
@@ -111,6 +146,12 @@ if (import.meta.env.MODE === "e2e") {
       setTimeScale: (scale) => {
         timeScale = scale;
       },
+      setCamera: (view) => renderer.setCameraOverride(view ?? undefined),
+      player: () => ({
+        ...renderer.followed,
+        s: distanceAlongTrack(track, session.current.x, session.current.y),
+      }),
+      renderStats: () => ({ ...renderer.stats(), quality: renderer.quality }),
     }),
   );
 }
@@ -136,7 +177,10 @@ function setPaused(value: boolean, reason?: string): void {
 
 function startRace(chosen: RaceChoices): void {
   choices = chosen;
+  applyQuality(chosen.quality);
   session = newSession();
+  playerContacts = 0;
+  playerOnWall = false;
   setPaused(false);
   setScreen("race");
 }
@@ -153,6 +197,18 @@ platform.onVisibilityChange((hidden) => {
   if (hidden && screen === "race") setPaused(true);
 });
 platform.onBlur(() => input.releaseAll());
+
+/** Contacts of the player's car so far, to shake the camera on each new one. */
+let playerContacts = 0;
+let playerOnWall = false;
+
+function shakeOnContact(): void {
+  const contacts = session.player.contacts;
+  const onWall = session.current.wallContact;
+  if (contacts > playerContacts || (onWall && !playerOnWall)) renderer.bump();
+  playerContacts = contacts;
+  playerOnWall = onWall;
+}
 
 /** One race step with the player's input, timed for the debug overlay. */
 function timedStep(): void {
@@ -198,6 +254,7 @@ function frame(): void {
       alpha = clock.alpha;
       steps = clock.steps;
       for (let i = 0; i < steps; i++) timedStep();
+      shakeOnContact();
       const sinceFinish = session.secondsSinceFinish;
       if (sinceFinish !== undefined && sinceFinish >= RESULTS_DELAY_SECONDS) setScreen("results");
     }

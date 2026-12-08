@@ -15,6 +15,7 @@
     "typecheck": "pnpm -r typecheck",
     "bench:handling": "pnpm --filter @game/shared build && node shared/scripts/bench-handling.mjs",
     "bench:ai": "pnpm --filter @game/shared build && node shared/scripts/bench-ai.mjs",
+    "models:build": "pnpm --filter @game/shared build && node tools/models/build-models.mjs",
     "e2e": "pnpm --filter @game/client build:e2e && node tests/e2e/race-flow.e2e.mjs"
   },
   "devDependencies": {

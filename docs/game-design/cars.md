@@ -85,6 +85,20 @@ Cars are capsules (half-width 1 m, half-length 2.3 m). Overlapping pairs are pus
 
 **Traffic makes throttle control matter more.** With a fixed lift (the prompt-02 driver), a line of cars was *slower* than a car alone: the lead car arrives at the turn faster and the fixed lift then overcooks it (it scrubs or runs wide). Only a driver who manages their speed into the turn gains from the draft. The same driver with a 72 m/s turn-speed cap also laps solo in 24.38 s, faster than the best fixed lift (24.76 s). H1 still holds (lifting beats flat out). A pull-out about 150 m before the turn gets alongside but not past: commit earlier or wait for the next straight.
 
+## 3D model (prompt 04)
+
+The stock car model (`assets/export/models/car_stock_01.glb`, built by `assets/source/models/car_stock_01.py`, see [ADR 0008](../decisions/0008-script-generated-gltf-models.md)) is an original, generic stock-car shape: no real car's body lines, badges or brand. It is exactly **4.6 × 2.0 m** like `STOCK_CAR` in `shared/` (the mirrors reach the full width, the splitter and spoiler the full length); a unit test checks this.
+
+| | Detailed level (near) | Far level |
+|---|---|---|
+| Triangles | 4,724 | 816 |
+| Parts | Shaped body with wheel arches and side skirts, greenhouse with an open driver window, cockpit with a driver (helmet, visor, suit, window net), splitter, air dam, spoiler, mirrors, roof fins, side exhaust, tow straps, headlight and tail-light stickers | Body, glass and wheels |
+| Wheels | Tyre (lathed, sidewall marking) and rim (5 spokes, hub, nut) as separate parts | Simple cylinder and disc |
+
+- **Liveries** are painted at runtime: body colour, a centre stripe, and the car number on the doors, roof and tail. AI cars use 11 colours; the player's car is orange with a dark stripe, so it is easy to spot. Liveries are colours, stripes and numbers only.
+- **Motion is visual only** and derived from the drawn poses (`client/src/render/car-motion.ts`): all wheels spin with speed, the front wheels steer by the angle that matches the yaw rate, the body rolls to the outside of a turn and pitches under acceleration and braking, and the brake lights glow when the car slows by more than 12 m/s². Nothing feeds back into the physics.
+- **Level of detail:** cars further than 45 m (High) or 16 m (Low) use the far level; the player's car always uses the detailed one.
+
 ## Upgrades – Draft
 
 - **Outside ranked:** cars can be upgraded with currency in a few steps per stat (e.g. 5 levels each).

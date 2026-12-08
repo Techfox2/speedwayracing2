@@ -4,6 +4,7 @@
  * interface and reuse the rest of the client unchanged. Storage will be added here later.
  */
 import type { GamepadLike } from "../input/gamepad.js";
+import type { HardwareHints } from "../render/quality.js";
 
 export interface Viewport {
   readonly width: number;
@@ -29,6 +30,24 @@ export interface Platform {
   onVisibilityChange(callback: (hidden: boolean) => void): () => void;
   /** Calls back when the window loses focus (keys may be released without events). */
   onBlur(callback: () => void): () => void;
+  /** GPU name, CPU cores and memory, for choosing the default graphics preset. */
+  hardware(): HardwareHints;
+  /** Reloads the page (after a loading error). */
+  reload(): void;
+}
+
+/** Reads the GPU's name from a throwaway WebGL context (undefined if unavailable). */
+function gpuName(): string | undefined {
+  try {
+    const gl = document.createElement("canvas").getContext("webgl2");
+    if (!gl) return undefined;
+    const info = gl.getExtension("WEBGL_debug_renderer_info");
+    const name = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+    gl.getExtension("WEBGL_lose_context")?.loseContext();
+    return name;
+  } catch {
+    return undefined;
+  }
 }
 
 /** Device pixel ratio is capped to keep fill-rate reasonable on high-DPI laptops. */
@@ -61,5 +80,11 @@ export function createBrowserPlatform(rootSelector: string): Platform {
     onVisibilityChange: (callback) =>
       listen(document, "visibilitychange", () => callback(document.visibilityState === "hidden")),
     onBlur: (callback) => listen(window, "blur", callback),
+    hardware: () => ({
+      gpu: gpuName(),
+      cores: navigator.hardwareConcurrency || undefined,
+      memoryGb: (navigator as { deviceMemory?: number }).deviceMemory,
+    }),
+    reload: () => window.location.reload(),
   };
 }

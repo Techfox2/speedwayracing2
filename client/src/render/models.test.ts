@@ -1,0 +1,125 @@
+import { PROVING_OVAL, STOCK_CAR } from "@game/shared";
+import { Box3, type Group, type Mesh, type Object3D, Vector3 } from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { describe, expect, it } from "vitest";
+// Inlined as data URLs so the test needs no file system access (no Node types in client/).
+import carData from "../../../assets/export/models/car_stock_01.glb?inline";
+import venueData from "../../../assets/export/models/venue_props_01.glb?inline";
+
+async function load(dataUrl: string): Promise<Group> {
+  const base64 = dataUrl.slice(dataUrl.indexOf(",") + 1);
+  const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+  const gltf = await new GLTFLoader().parseAsync(bytes.buffer, "");
+  return gltf.scene;
+}
+
+function node(root: Object3D, name: string): Object3D {
+  const found = root.getObjectByName(name);
+  if (!found) throw new Error(`missing node ${name}`);
+  return found;
+}
+
+function triangles(root: Object3D): number {
+  let count = 0;
+  root.traverse((n) => {
+    const mesh = n as Mesh;
+    if (!mesh.isMesh) return;
+    const g = mesh.geometry;
+    count += (g.index ? g.index.count : g.getAttribute("position").count) / 3;
+  });
+  return count;
+}
+
+function materialNames(root: Object3D): Set<string> {
+  const names = new Set<string>();
+  root.traverse((n) => {
+    const mesh = n as Mesh;
+    if (mesh.isMesh) names.add((mesh.material as { name: string }).name);
+  });
+  return names;
+}
+
+/** Size tolerance against the shared car dimensions, m. */
+const TOLERANCE = 0.02;
+
+describe("car_stock_01.glb", async () => {
+  const car = await load(carData);
+
+  it("detailed level matches the shared car's length and width", () => {
+    const size = new Box3().setFromObject(node(car, "car_lod0")).getSize(new Vector3());
+    // Three.js axes: X forward (length), Z sideways (width), Y up.
+    expect(Math.abs(size.x - 2 * STOCK_CAR.halfLength)).toBeLessThan(TOLERANCE);
+    expect(Math.abs(size.z - 2 * STOCK_CAR.halfWidth)).toBeLessThan(TOLERANCE);
+    expect(size.y).toBeGreaterThan(1.1);
+    expect(size.y).toBeLessThan(1.45);
+  });
+
+  it("far level fits the shared box (it has no mirrors, so it is a little narrower)", () => {
+    const size = new Box3().setFromObject(node(car, "car_lod1")).getSize(new Vector3());
+    expect(Math.abs(size.x - 2 * STOCK_CAR.halfLength)).toBeLessThan(TOLERANCE);
+    expect(size.z).toBeLessThanOrEqual(2 * STOCK_CAR.halfWidth + TOLERANCE);
+    expect(size.z).toBeGreaterThan(2 * STOCK_CAR.halfWidth - 0.1);
+  });
+
+  it("sits on the ground, centred on the car's origin", () => {
+    const box = new Box3().setFromObject(node(car, "car_lod0"));
+    expect(Math.abs(box.min.y)).toBeLessThan(0.01);
+    expect(Math.abs(box.max.x + box.min.x)).toBeLessThan(TOLERANCE);
+    expect(Math.abs(box.max.z + box.min.z)).toBeLessThan(TOLERANCE);
+  });
+
+  it("stays within the triangle budget (detailed < 10k, far level much cheaper)", () => {
+    const near = triangles(node(car, "car_lod0"));
+    const far = triangles(node(car, "car_lod1"));
+    expect(near).toBeLessThan(10_000);
+    expect(far).toBeLessThan(near / 3);
+  });
+
+  it("has the livery materials and four wheel pivots per level", () => {
+    for (const lod of ["lod0", "lod1"]) {
+      const names = materialNames(node(car, `car_${lod}`));
+      for (const m of ["paint", "stripe", "number", "taillight", "glass", "tyre", "rim"]) {
+        expect(names.has(m), `${lod} ${m}`).toBe(true);
+      }
+      for (const w of ["fl", "fr", "rl", "rr"]) node(car, `${lod}_wheel_${w}`);
+    }
+  });
+});
+
+describe("venue_props_01.glb", async () => {
+  const venue = await load(venueData);
+  const props = [
+    "grandstand",
+    "press_box",
+    "crowd_person",
+    "light_tower",
+    "garage_block",
+    "pit_stall",
+    "media_centre",
+    "team_truck",
+    "gantry",
+    "timing_pylon",
+    "billboard",
+    "flag_pole",
+    "tree_conifer",
+    "tree_broadleaf",
+    "bush",
+    "fence_post",
+    "footbridge",
+  ];
+
+  it("has every prop the venue layout places", () => {
+    for (const p of props) node(venue, p);
+  });
+
+  it("marks the grandstand's seat blocks for the crowd", () => {
+    const stand = node(venue, "grandstand");
+    const markers = stand.children.filter((c) => c.name.startsWith("seats_"));
+    expect(markers.length).toBe(16 * 3);
+  });
+
+  it("sizes the gantry to span the shared track width", () => {
+    const size = new Box3().setFromObject(node(venue, "gantry")).getSize(new Vector3());
+    expect(size.z).toBeGreaterThan(PROVING_OVAL.width + 4);
+  });
+});
