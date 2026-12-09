@@ -25,4 +25,5 @@ Each prompt should say: goal, what to read first (always [`CLAUDE.md`](../CLAUDE
 | 08 | [SRL Stock tracks: three new ovals and a track select](08-srl-stock-tracks.md) | Done (M1 → M2 tracks) |
 | 09 | [Handling with oversteer and spins](09-handling-oversteer-spins.md) | Ready to run |
 | 10 | [SRL Open: the open-wheel car](10-srl-open-car.md) | Ready to run after 09 |
-| 11 | *(to write: road courses, championship mode, audio, how-to-play)* | Not written |
+| 11 | [Make the standings list fit its slanted outline](11-hud-standings-slant.md) | Ready to run (independent of 09 and 10) |
+| 12 | *(to write: road courses, championship mode, audio, how-to-play)* | Not written |
