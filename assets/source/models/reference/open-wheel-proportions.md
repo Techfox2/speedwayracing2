@@ -34,12 +34,17 @@ Measurements for the planned **open-wheel car** of the SRL open-wheel series (se
 
 ## How to use it
 
-- **Size class:** these proportions match a compact, junior-formula-sized car. Modern top-level single-seaters are larger: roughly 5.0–5.6 m long with a 3.0–3.6 m wheelbase. Whether the SRL open-wheel car keeps these proportions or is scaled up toward a top-level car is an open question for the owner (below).
+- **Size class:** these proportions match a compact, junior-formula-sized car. Modern top-level single-seaters are larger: roughly 5.0–5.6 m long with a 3.0–3.6 m wheelbase. The owner chose to scale it up to about 5 m (see the decisions below).
 - **What to take from it:** the ratios (wheelbase to length, track to width, tyre size to height, low overall height, overhangs), and the layout: an exposed-wheel chassis with a narrow nose, front and rear wings, sidepods, cockpit ahead of the engine.
 - **What not to take:** any specific shape, surface detail or styling. Draw the nose, wings, sidepods, cockpit protection and engine cover fresh, following `docs/art-and-audio/design-language.md` (cel-shaded, outlines, shape rules) once it exists.
 - **Physics:** the physics size of the car (length, half-width, wheel positions) is defined in `shared/` and the model must match it, as the stock car does. The open-wheel car's physics class should take its size from the final chosen dimensions, not the other way round.
 
+## Owner's decisions (2026-12-09)
+
+- **Scale it up to about 5 m long**, a top-level single-seater size, not the compact reference size. Scaling the reference's length-wise proportions gives roughly: **length 5.0 m, wheelbase about 3.0 m, front overhang about 0.75 m, rear overhang about 1.25 m**. Don't scale the width the same way (that would make it 2.3 m wide): keep the **overall width about 2.0 m**, the **height about 0.95–1.0 m**, and grow the tyres to suit the bigger car. The model session confirms the final numbers and records them in `shared/`.
+- **No cockpit protection**: an open cockpit, with only a low roll hoop behind the driver's head.
+- **Character: grip-focused, in the spirit of top-level single-seater racing.** High grip that grows with speed (downforce), sharp and precise steering, hard braking, a smaller draft effect than the stock car, and costly contact. These go into the open-wheel physics class when it's built.
+
 ## Open questions
 
-- Keep these compact proportions (about 4.25 m long), or scale up to a top-level single-seater size (about 5–5.5 m)? Bigger looks more dramatic and fits 270+ km/h ovals; compact is closer to the reference.
-- Cockpit protection: an open cockpit with a roll hoop, a halo-style frame, or a windscreen? Pick something original that reads well in cel shading.
+- None for the proportions. Physics numbers for the open-wheel class (how much downforce, top speed, braking) get targets in the prompt that builds it.
