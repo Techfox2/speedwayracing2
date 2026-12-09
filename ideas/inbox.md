@@ -32,3 +32,7 @@ One line per idea: `YYYY-MM-DD – idea – #tags`. Unsorted; anyone can append 
 - 2026-12-08 – Animated crowd (stand up and wave as the leader passes) using the instanced spectators – #tracks
 - 2026-12-08 – Draw calls and triangles in the debug HUD – #tech
 - 2026-12-09 – Gravity drift on the banking: a slow car drifts down the slope unless it steers up it (left out of prompt 06: banking must not change a turn away from the corner, target H6, and the AI would need to correct for it) – #cars
+- 2026-12-09 – Night variant of the toon look: night sky bands, a moon disc, warm floodlight pools from the light towers and a night shadow level (design language open item; see open question #29) – #tracks #tech
+- 2026-12-09 – Cheaper crowd outlines far away (no hull beyond the stands nearest the camera) if High misses 60 fps; keeps the category rule by swapping to a flat crowd impostor at distance – #tech
+- 2026-12-09 – Livery editor: pick main, second and number colours from the palette and a number, previewed on the style-board car (cosmetic only) – #ui #cars
+- 2026-12-09 – Animated "speed strokes" from the SRL wordmark as the loading indicator (respecting reduced motion) – #ui

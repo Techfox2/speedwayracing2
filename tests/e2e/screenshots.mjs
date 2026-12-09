@@ -3,7 +3,7 @@
 // Needs an e2e build of the client first (it uses the test hooks in client/src/e2e/):
 //   pnpm --filter @game/client build:e2e
 //   node tests/e2e/screenshots.mjs [--quality low|high] [--out <folder>] [--root <repo>]
-//                                  [--query "look=b"] [--no-results]
+//                                  [--no-results]
 // Pictures go to tests/e2e/output/shots/<quality>/ by default (git-ignored).
 // Uses the Playwright library already installed on the machine (ADR 0006).
 import { spawn } from "node:child_process";
@@ -28,8 +28,6 @@ const { values: args } = parseArgs({
     quality: { type: "string" },
     out: { type: "string" },
     root: { type: "string", default: join(here, "..", "..") },
-    /** Extra URL query for the game (e.g. a look variant while the style is being chosen). */
-    query: { type: "string", default: "" },
     "no-results": { type: "boolean", default: false },
   },
 });
@@ -37,7 +35,7 @@ const root = resolve(args.root);
 const outDir = resolve(args.out ?? join(here, "output", "shots", args.quality ?? "default"));
 mkdirSync(outDir, { recursive: true });
 const PORT = 4173;
-const URL = `http://localhost:${PORT}/${args.query ? `?${args.query}` : ""}`;
+const URL = `http://localhost:${PORT}/`;
 const LAPS = 3;
 /** 11 opponents: a full 12-car grid. */
 const OPPONENTS = 11;

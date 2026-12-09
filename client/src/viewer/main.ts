@@ -25,7 +25,7 @@ import {
 } from "three";
 import { bake } from "../render/bake.js";
 import { CarKit, type CarVisual, liveryFor } from "../render/car-model.js";
-import { lookFromUrl, prepareLook } from "../render/look-assets.js";
+import { prepareLook } from "../render/look-assets.js";
 import { type GameModels, loadGameModels } from "../render/models.js";
 import { QUALITY_CHOICES, QUALITY_PRESETS, type Quality } from "../render/quality.js";
 import {
@@ -53,10 +53,7 @@ panel.style.cssText =
   "background:var(--ui-panel);color:var(--ui-text);font:13px var(--font-text);min-width:220px";
 app.append(panel);
 
-const [models, look] = await Promise.all([
-  loadGameModels() as Promise<GameModels>,
-  prepareLook(lookFromUrl(window.location.search)),
-]);
+const [models, look] = await Promise.all([loadGameModels() as Promise<GameModels>, prepareLook()]);
 const propNames = models.venue.children.map((c) => c.name);
 const modelNames = [...CAR_MODELS, ...propNames];
 let current = params.get("model") ?? "car near";

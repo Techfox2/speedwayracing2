@@ -34,8 +34,6 @@ export interface Platform {
   hardware(): HardwareHints;
   /** Reloads the page (after a loading error). */
   reload(): void;
-  /** The page's query string ("?look=b"), for dev-only switches. */
-  query(): string;
 }
 
 /** Reads the GPU's name from a throwaway WebGL context (undefined if unavailable). */
@@ -88,6 +86,5 @@ export function createBrowserPlatform(rootSelector: string): Platform {
       memoryGb: (navigator as { deviceMemory?: number }).deviceMemory,
     }),
     reload: () => window.location.reload(),
-    query: () => window.location.search,
   };
 }

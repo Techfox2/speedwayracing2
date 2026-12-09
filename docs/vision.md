@@ -6,6 +6,10 @@
 
 **Draft:** A fast, readable arcade oval racer you can start in a browser tab in seconds. Pack racing at high speed, drafting to slingshot past rivals, and a last-lap battle every race. Play a 3-minute race for fun, climb levels by playing, and prove your skill in ranked seasons — on the web or on PC, with the same account.
 
+## The world: the SRL
+
+The races belong to a made-up league, the **Simulated Racing League (SRL)**: the brand on the cars, signs and menus. It runs two series: **SRL Stock**, heavy stock cars pack-racing on ovals (in the game now), and **SRL Open**, light open-wheel cars (planned). The league is the game's world, **not its name** (the name is still open). Look and identity: [design-language.md](art-and-audio/design-language.md); series and tracks: [the SRL backlog idea](../ideas/backlog/2026-12-08-srl-series-and-track-roster.md).
+
 ## Target players
 
 | Group | What they want | What we give them |
@@ -53,4 +57,4 @@ Every feature should support at least one pillar and hurt none. Idea files rate 
 - Pick a final name (tracked in [open-questions.md](../roadmap/open-questions.md)).
 - Is mobile browser (touch) a launch target or post-launch?
 - Free-to-play with cosmetics, paid on PC, or both? (affects [economy.md](game-design/economy.md))
-- ~~Art direction~~ → decided: stylised low-poly (see [style-guide.md](art-and-audio/style-guide.md)).
+- ~~Art direction~~ → decided: stylised low-poly (2026-12-08), then a cel-shaded toon look with the owner's palette (2026-12-09; see [design-language.md](art-and-audio/design-language.md)).

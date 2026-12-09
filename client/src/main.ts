@@ -21,7 +21,7 @@ import { createGamepadInput } from "./input/gamepad.js";
 import { combineInputs, type InputSource } from "./input/input-source.js";
 import { createKeyboardInput } from "./input/keyboard.js";
 import { createBrowserPlatform } from "./platform/platform.js";
-import { lookFromUrl, prepareLook } from "./render/look-assets.js";
+import { prepareLook } from "./render/look-assets.js";
 import { type GameModels, loadGameModels } from "./render/models.js";
 import { defaultQuality, type Quality } from "./render/quality.js";
 import { GameRenderer, type LookAssets } from "./render/scene.js";
@@ -51,7 +51,7 @@ let look: LookAssets;
 try {
   [models, look] = await Promise.all([
     loadGameModels((fraction) => loading.progress(fraction)),
-    prepareLook(lookFromUrl(platform.query())),
+    prepareLook(),
   ]);
 } catch (error) {
   loading.fail(error instanceof Error ? error.message : String(error), () => platform.reload());

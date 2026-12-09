@@ -17,11 +17,10 @@ import {
 } from "three";
 import {
   LIGHT,
-  LOOKS,
-  type LookId,
   OUTLINE_FALLOFF,
   OUTLINE_LOW,
   SWATCH,
+  TOON,
   type ToonLook,
 } from "../theme/tokens.js";
 
@@ -29,7 +28,7 @@ import {
  * Cel shading for the whole scene (docs/art-and-audio/design-language.md, ADR 0009):
  *
  * - **Toon materials**: every lit mesh uses MeshToonMaterial with one shared tone ramp (2 or
- *   3 hard bands), lit by one sun and a flat ambient fill. Lit faces show the exact token
+ *   3 hard bands, `TOON`), lit by one sun and a flat ambient fill. Lit faces show the exact token
  *   colour; shadow sides and cast shadows show the same colour times `LIGHT.shadowLevel`.
  * - **Outlines**: an inverted hull baked into the mesh's own geometry (a second, reversed
  *   copy of its triangles that the vertex shader pushes out along smoothed normals by a fixed
@@ -80,7 +79,7 @@ export function categoryOf(mesh: Object3D): MeshCategory | undefined {
   return mesh.userData.category as MeshCategory | undefined;
 }
 
-// --- Look state (shared by every material) -----------------------------------------------
+// --- Shared state (one set of uniforms for every material) -------------------------------
 
 /** Shared shader uniforms: changing a value restyles every outlined mesh at once. */
 const outlineUniforms = {
@@ -90,22 +89,19 @@ const outlineUniforms = {
   uOutlineFalloff: { value: new Vector3(OUTLINE_FALLOFF.fullUntil, OUTLINE_FALLOFF.farAt, 0.45) },
   uOutlineCutoff: { value: 1e9 },
   uOutlineInk: { value: new Color(SWATCH.ink) },
-  uOutlineLocal: { value: 0 },
-  uOutlineDarken: { value: 0.35 },
 };
 
 const RAMP_SIZE = 256;
-/** The tone ramp every toon material samples (rewritten in place when the look changes). */
+/** The tone ramp every toon material samples. */
 export const TONE_RAMP = new DataTexture(new Uint8Array(RAMP_SIZE * 4), RAMP_SIZE, 1, RGBAFormat);
 TONE_RAMP.minFilter = NearestFilter;
 TONE_RAMP.magFilter = NearestFilter;
 TONE_RAMP.generateMipmaps = false;
 
-let currentLook: ToonLook = LOOKS.b;
 let lowPreset = false;
 let pixelRatio = 1;
 
-/** The band level for dot(normal, sun) under a look (also used by tests and the board). */
+/** The band level for dot(normal, sun) (also used by tests and the style board). */
 export function bandLevel(look: ToonLook, dotNL: number): number {
   let band = 0;
   for (const t of look.thresholds) if (dotNL > t) band++;
@@ -124,20 +120,7 @@ function writeRamp(look: ToonLook): void {
 
 function updateWidth(): void {
   const scale = lowPreset ? OUTLINE_LOW.widthScale : 1;
-  outlineUniforms.uOutlineWidth.value = currentLook.outlinePx * scale * pixelRatio;
-}
-
-/** Applies a toon variant to every material (tone bands, outline width and colour rule). */
-export function setLook(id: LookId): void {
-  currentLook = LOOKS[id];
-  writeRamp(currentLook);
-  outlineUniforms.uOutlineLocal.value = currentLook.outlineColour === "local" ? 1 : 0;
-  outlineUniforms.uOutlineDarken.value = currentLook.localDarken;
-  updateWidth();
-}
-
-export function look(): ToonLook {
-  return currentLook;
+  outlineUniforms.uOutlineWidth.value = TOON.outlinePx * scale * pixelRatio;
 }
 
 /** Quality preset rules for outlines (Low: thinner, and none on far props). */
@@ -155,7 +138,8 @@ export function setOutlineViewport(width: number, height: number, ratio: number)
   updateWidth();
 }
 
-setLook("b");
+writeRamp(TOON);
+updateWidth();
 
 /**
  * Light intensities from the tokens: lit faces show the token colour exactly
@@ -209,13 +193,11 @@ if (outlineFlag > 0.5) {
 const OUTLINE_FRAGMENT_HEAD = /* glsl */ `
 varying float vOutline;
 uniform vec3 uOutlineInk;
-uniform float uOutlineLocal;
-uniform float uOutlineDarken;
 `;
 
 const OUTLINE_FRAGMENT_BODY = /* glsl */ `
 if (vOutline > 0.5) {
-  gl_FragColor = vec4(mix(uOutlineInk, diffuseColor.rgb * uOutlineDarken, uOutlineLocal), 1.0);
+  gl_FragColor = vec4(uOutlineInk, 1.0);
 }
 `;
 

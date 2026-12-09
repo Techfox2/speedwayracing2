@@ -21,5 +21,5 @@ Each prompt should say: goal, what to read first (always [`CLAUDE.md`](../CLAUDE
 | 04 | [More detailed 3D models for cars, track and scenery](04-detailed-3d-models.md) | Done (M1 art) |
 | 05 | [Fix the banking snap and make keyboard steering direct](05-banking-transition-and-steering.md) | Done (playtest 01 fixes) |
 | 06 | [Make the banking hold the car](06-banking-grip.md) | Done (playtest 01 fix) |
-| 07 | [SRL design language: cel-shaded look, palette, decals and UI](07-srl-design-language-toon.md) | Ready to run |
+| 07 | [SRL design language: cel-shaded look, palette, decals and UI](07-srl-design-language-toon.md) | Done |
 | 08 | *(to write: SRL series and tracks, step 1, per [the SRL backlog idea](../ideas/backlog/2026-12-08-srl-series-and-track-roster.md); plus audio, how-to-play and the rest of playtest 01)* | Not written |

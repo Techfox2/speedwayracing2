@@ -13,6 +13,17 @@
 
 Ranked queues are **per class** (or one fixed class per season) so cars in a race are comparable.
 
+## Series (SRL)
+
+The races belong to a made-up league, the **Simulated Racing League (SRL)**, with two series. Each series is a car class with its own look ([design-language.md](../art-and-audio/design-language.md#the-two-series)). Names are placeholders; SRL is not the game's name.
+
+| Series | Car class | Status |
+|---|---|---|
+| **SRL Stock** (SRL Stock Series) | The stock car (`stock` in `shared/`): heavy, wide, drafting and contact matter | In the game |
+| **SRL Open** (SRL Open-Wheel Series) | Open-wheel car: about 5 m long, open cockpit, grip-focused ([proportions](../../assets/source/models/reference/open-wheel-proportions.md)) | Planned, not built |
+
+The rookie and super classes above are still ideas; the series and track roster are in the [SRL backlog idea](../../ideas/backlog/2026-12-08-srl-series-and-track-roster.md).
+
 ## Stats
 
 | Stat | What it affects |
@@ -124,13 +135,15 @@ Cars are capsules (half-width 1 m, half-length 2.3 m). Overlapping pairs are pus
 
 The stock car model (`assets/export/models/car_stock_01.glb`, built by `assets/source/models/car_stock_01.py`, see [ADR 0008](../decisions/0008-script-generated-gltf-models.md)) is an original, generic stock-car shape: no real car's body lines, badges or brand. It is exactly **4.6 × 2.0 m** like `STOCK_CAR` in `shared/` (the mirrors reach the full width, the splitter and spoiler the full length); a unit test checks this.
 
+Prompt 07 reworked it to the design language's shape rules (chamfered body edges, real proportions, printed headlights and grille as decals) and the cel-shaded look.
+
 | | Detailed level (near) | Far level |
 |---|---|---|
-| Triangles | 4,724 | 816 |
+| Triangles | 6,346 | 1,152 |
 | Parts | Shaped body with wheel arches and side skirts, greenhouse with an open driver window, cockpit with a driver (helmet, visor, suit, window net), splitter, air dam, spoiler, mirrors, roof fins, side exhaust, tow straps, headlight and tail-light stickers | Body, glass and wheels |
 | Wheels | Tyre (lathed, sidewall marking) and rim (5 spokes, hub, nut) as separate parts | Simple cylinder and disc |
 
-- **Liveries** are painted at runtime: body colour, a centre stripe, and the car number on the doors, roof and tail. AI cars use 11 colours; the player's car is orange with a dark stripe, so it is easy to spot. Liveries are colours, stripes and numbers only.
+- **Liveries** are painted at runtime from 12 palette schemes (main colour, second colour for the swoosh, rocker band and spoiler, number colour), with decals from one atlas drawn in code: race numbers on the doors and roof, hood and side sponsors, contingency stickers, series badges, windscreen banner, nose and tail stickers, tyre lettering. The player's car is the only yellow one and wears **00**, so it is the easiest to spot. All sponsors are made up. Details: [design-language.md](../art-and-audio/design-language.md#liveries).
 - **Motion is visual only** and derived from the drawn poses (`client/src/render/car-motion.ts`): all wheels spin with speed, the front wheels steer by the angle that matches the yaw rate, the body rolls to the outside of a turn and pitches under acceleration and braking, and the brake lights glow when the car slows by more than 12 m/s². Nothing feeds back into the physics.
 - **Level of detail:** cars further than 45 m (High) or 16 m (Low) use the far level; the player's car always uses the detailed one.
 

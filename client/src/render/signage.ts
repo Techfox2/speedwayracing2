@@ -1,10 +1,10 @@
 import { LEAGUE, SERIES } from "@game/shared";
 import { CanvasTexture, ClampToEdgeWrapping, SRGBColorSpace } from "three";
 import { css } from "../theme/colour.js";
-import { type FontPairingId, SWATCH, shade, TINT_WHITE, tint } from "../theme/tokens.js";
+import { SWATCH, shade, tint } from "../theme/tokens.js";
 import {
   type Cell,
-  displayFontFor,
+  displayFont,
   drawImageIn,
   drawSponsor,
   fitText,
@@ -21,7 +21,6 @@ import { seededRandom } from "./textures.js";
  */
 
 export interface SignageStyle {
-  readonly fonts: FontPairingId;
   readonly art: LeagueArt;
 }
 
@@ -63,7 +62,7 @@ export function drawGantrySign(
   w = 1024,
   h = 128,
 ) {
-  const font = displayFontFor(style.fonts);
+  const font = displayFont;
   ctx.fillStyle = INK;
   ctx.fillRect(0, 0, w, h);
   const cell = h / 4;
@@ -87,7 +86,7 @@ export function gantrySignTexture(trackName: string, style: SignageStyle): Canva
 
 /** The timing tower: league wordmark on top, then the running order in the display font. */
 export function drawTimingTower(ctx: Ctx, style: SignageStyle, w = 128, h = 512) {
-  const font = displayFontFor(style.fonts);
+  const font = displayFont;
   ctx.fillStyle = INK;
   ctx.fillRect(0, 0, w, h);
   ctx.fillStyle = css(SWATCH.periwinkle);
@@ -131,7 +130,7 @@ const BOARD_SPONSORS = [0, 4, 2, 10, 6, 14];
 
 /** One billboard: a sponsor (index < 6) or a league board. */
 function drawBoard(ctx: Ctx, i: number, cell: Cell, style: SignageStyle) {
-  const font = displayFontFor(style.fonts);
+  const font = displayFont;
   const { x, y, w, h } = cell;
   ctx.fillStyle = INK;
   ctx.fillRect(x, y, w, h);
@@ -175,6 +174,3 @@ export function drawBillboardAtlas(ctx: Ctx, style: SignageStyle) {
 export function billboardAtlasTexture(style: SignageStyle): CanvasTexture {
   return modelTexture(1024, 152 * 4, (ctx) => drawBillboardAtlas(ctx, style));
 }
-
-/** Plain white, for masks. */
-export const SIGN_WHITE = css(TINT_WHITE);

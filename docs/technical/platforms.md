@@ -31,7 +31,8 @@ Chosen on the start screen ("Graphics: Low / High"); there is no other graphics 
 
 | Setting | Low | High |
 |---|---|---|
-| Sun shadows | Off (soft blob under each car) | On, 2048² map following the camera |
+| Sun shadows | Off (hard blob under each car) | On, hard-edged, 2048² map following the camera |
+| Outlines (cel shading) | 75 % width, none beyond 260 m | Full width (2 px), thinning with distance |
 | Anti-aliasing | Off | On (MSAA) |
 | Pixel ratio | 1 | Up to 2 |
 | Detailed car model within | 16 m | 45 m |
@@ -57,6 +58,26 @@ Draw calls and triangles per frame from Three.js's renderer (shadow pass include
 Most triangles on High are the instanced crowd (about 10,000 spectators of 48 triangles); the crowd is split into three groups so stands out of view are skipped. Low draws fewer calls than the old box cars because each prop is merged or instanced.
 
 Download (production build): JavaScript 696 kB (184 kB gzipped; was 579 / 150 kB), models 139 kB + 364 kB (33 kB + 49 kB gzipped), CSS 5 kB, **about 0.7 MB in total**, well within the 15–20 MB budget.
+
+### Measured numbers (prompt 07, cel shading and outlines)
+
+Same views and machine, 12 cars, 1280×720 at device scale 2 (High's pixel ratio 2). "Before" is the build just before prompt 07. The outline hull ([ADR 0009](../decisions/0009-cel-shaded-rendering-and-outlines.md)) doubles the triangles of outlined meshes but adds no draw calls; the car's body, glass and decals now share one material.
+
+| View | Before, Low | After, Low | Before, High | After, High |
+|---|---|---|---|---|
+| Car front 3/4 | 46 calls, 193k tris | 45 calls, 388k tris | 144 calls, 622k tris | 111 calls, 1.46M tris |
+| Car rear 3/4 | 100 calls, 210k tris | 87 calls, 433k tris | 188 calls, 638k tris | 156 calls, 1.53M tris |
+| 12-car grid | 92 calls, 209k tris | 82 calls, 426k tris | 185 calls, 641k tris | 155 calls, 1.53M tris |
+| Chase view in a turn | 78 calls, 139k tris | 63 calls, 247k tris | 85 calls, 166k tris | 101 calls, 524k tris |
+| Start/finish with grandstands | 87 calls, 208k tris | 77 calls, 422k tris | 178 calls, 638k tris | 148 calls, 1.52M tris |
+| Wide venue | 96 calls, 223k tris | 86 calls, 453k tris | 89 calls, 721k tris | 79 calls, 1.50M tris |
+| Texture memory | 5.7 MB | 9.6 MB | 21.7 MB | 25.6 MB |
+
+Texture memory grows by the decal atlas (1024² with mipmaps) and the sign textures, which replace the old noise textures.
+
+**Frame time** (`node tests/e2e/frame-time.mjs`: chase camera, autopilot, 12 cars, 1280×720 at pixel ratio 1, software rendering, mean of two runs each): Low **70.5 → 74.3 ms** (14.2 → 13.5 fps, about 5 % slower), High **196 → 249 ms** (5.1 → 4.0 fps, about 27 % slower). Low stays within its budget relative to before; High's extra cost is mostly the doubled crowd (open question #32).
+
+Download (production build, prompt 07): JavaScript 728 kB (196 kB gzipped; was 679 / 177 kB), models 175 kB + 432 kB, fonts 206 kB (Saira Condensed Black, Atkinson Hyperlegible Regular and Bold), CSS 9 kB: **about 1.6 MB in total**, well within the 15–20 MB budget.
 
 Frame rate has not been measured on a real GPU yet: the test machine has none, and software rendering (SwiftShader, 1280×720, pixel ratio 1) gives 26 fps before, 17 fps on Low and 6 fps on High, which shows Low is clearly cheaper but says little about an integrated GPU. TODO(open-question #32): measure on a mid-range laptop and adjust High if it misses 60 fps.
 

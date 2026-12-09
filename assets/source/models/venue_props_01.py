@@ -178,20 +178,26 @@ def grandstand(mats):
 
 
 def press_box(mats):
+    """Glazed press box on top of the main grandstand, glass to the track (+Y)."""
     root = empty("press_box")
     mb = MeshBuilder()
     length, depth, height = 24.0, 5.0, 3.6
-    mb.box((0, -depth / 2, 0.3), (length, depth, 0.6), "building_trim")
+    mb.bevel_box((0, -depth / 2, 0.3), (length, depth, 0.6), 0.08, "building_trim")
     mb.box((0, -depth / 2 - 0.4, 0.6 + height / 2), (length, depth - 0.8, height),
            {"left": "glass", "*": "building_wall"})
-    # Mullions across the glass front.
+    # Slim mullions across the glass front (10 cm, a real curtain-wall profile).
     for k in range(13):
         x = -length / 2 + k * length / 12
-        mb.box((x, -0.38, 0.6 + height / 2), (0.15, 0.08, height), "building_trim")
-    mb.box((0, -depth / 2, 0.6 + height + 0.25), (length + 0.6, depth + 0.6, 0.5), "roof")
-    mb.box((0, 0.05, 0.6 + height + 0.25), (length + 0.6, 0.1, 0.5), "building_accent")
+        mb.box((x, -0.38, 0.6 + height / 2), (0.1, 0.08, height), "building_trim",
+               skip=("top", "bottom"))
+    # Roof slab with a chamfered edge and an accent fascia band on the front.
+    mb.bevel_box((0, -depth / 2, 0.6 + height + 0.2), (length + 0.6, depth + 0.6, 0.4), 0.1,
+                 "roof")
+    mb.bevel_box((0, 0.08, 0.6 + height + 0.2), (length + 0.6, 0.12, 0.44), 0.04,
+                 "building_accent")
     # Antenna mast and two small dishes on the roof.
-    mb.box((length / 2 - 2, -depth / 2, 0.6 + height + 2.5), (0.12, 0.12, 4.0), "metal")
+    mb.cylinder(0.06, 0.6 + height + 0.4, 0.6 + height + 4.4, 6, "metal",
+                translate(length / 2 - 2, -depth / 2, 0) @ rot_x(math.pi / 2), radius1=0.04)
     for x in (-6.0, -3.0):
         dish = translate(x, -depth / 2, 0.6 + height + 1.1) @ rot_x(math.radians(-60))
         mb.cylinder(0.6, 0.0, 0.15, 10, "metal", dish, radius1=0.15)
@@ -222,39 +228,49 @@ def crowd_person(mats):
 
 
 def light_tower(mats):
+    """Floodlight mast: tapered round pole on a chamfered footing, a lamp frame tilted
+    down towards the track (+Y) and a service platform under it."""
     root = empty("light_tower")
     mb = MeshBuilder()
     height = 32.0
-    mb.box((0, 0, 0.5), (2.0, 2.0, 1.0), "concrete")
-    mb.cylinder(0.55, 1.0, height, 8, "metal", rot_x(math.pi / 2), radius1=0.32)
+    mb.bevel_box((0, 0, 0), (1.0, 1.8, 1.8), 0.15, "concrete", translate(0, 0, 0.5) @ rot_y(-math.pi / 2))
+    mb.cylinder(0.45, 1.0, height, 8, "metal", rot_x(math.pi / 2), radius1=0.26)
     # Lamp frame facing the track (+Y), tilted down towards it.
     frame = translate(0, 0.6, height + 1.2) @ rot_x(math.radians(-25))
-    mb.box((0, 0, 0), (6.4, 0.3, 3.0), "metal_dark", frame)
+    mb.bevel_box((0, 0, 0), (6.4, 0.3, 3.0), 0.08, "metal_dark", frame)
     for row in range(3):
         for col in range(5):
             lamp = frame @ translate(-2.4 + col * 1.2, 0.2, -0.9 + row * 0.9)
-            mb.box((0, 0, 0), (0.9, 0.12, 0.6), {"left": "lamp", "*": "metal_dark"}, lamp)
-    # Service platform.
-    mb.box((0, 0, height - 0.4), (2.6, 2.6, 0.15), "metal_dark")
+            mb.box((0, 0, 0), (0.9, 0.12, 0.6), {"left": "lamp", "*": "metal_dark"}, lamp,
+                   skip=("right",))
+    # Service platform with a thin guard rail.
+    mb.bevel_box((0, 0, height - 0.4), (2.6, 2.6, 0.15), 0.03, "metal_dark")
+    for y in (-1.25, 1.25):
+        mb.box((0, y, height + 0.35), (2.6, 0.05, 0.05), "metal")
     finish(mb, "light_tower_body", mats, root)
     return root
 
 
 def garage_block(mats):
-    """Team garages: six roll-up doors on the front (+Y)."""
+    """Team garages: six roll-up doors on the front (+Y), a chamfered parapet and an
+    accent band over the doors."""
     root = empty("garage_block")
     mb = MeshBuilder()
     length, depth, height = 36.0, 12.0, 5.5
-    mb.box((0, -depth / 2, height / 2), (length, depth, height), "building_wall")
-    mb.box((0, -depth / 2, height + 0.3), (length + 0.4, depth + 0.4, 0.6), "building_trim")
-    mb.box((0, 0.12, height - 0.6), (length, 0.25, 0.8), "building_accent")
+    mb.box((0, -depth / 2, height / 2), (length, depth, height), "building_wall",
+           skip=("bottom",))
+    mb.bevel_box((0, -depth / 2, height + 0.3), (length + 0.4, depth + 0.4, 0.6), 0.12,
+                 "building_trim")
+    mb.bevel_box((0, 0.12, height - 0.6), (length, 0.25, 0.8), 0.05, "building_accent")
     bay = length / 6
     for k in range(6):
         x = -length / 2 + bay * (k + 0.5)
-        mb.box((x, 0.02, 1.9), (bay - 1.2, 0.08, 3.8), "door")
+        mb.box((x, 0.02, 1.9), (bay - 1.2, 0.08, 3.8), "door", skip=("bottom", "right"))
         for j in range(1, 6):
-            mb.box((x, 0.07, j * 0.63), (bay - 1.3, 0.04, 0.05), "metal_dark")
-        mb.box((x - bay / 2, 0.15, height / 2), (0.4, 0.3, height), "building_trim")
+            mb.box((x, 0.07, j * 0.63), (bay - 1.3, 0.04, 0.04), "metal_dark",
+                   skip=("bottom", "right", "front", "back"))
+        mb.bevel_box((0, 0, 0), (height, 0.3, 0.4), 0.05, "building_trim",
+                     translate(x - bay / 2, 0.15, height / 2) @ rot_y(-math.pi / 2))
     for k in range(4):
         mb.box((-length / 2 - 0.02, -2 - k * 2.6, 3.4), (0.08, 1.4, 1.0), "glass")
         mb.box((length / 2 + 0.02, -2 - k * 2.6, 3.4), (0.08, 1.4, 1.0), "glass")
@@ -263,42 +279,56 @@ def garage_block(mats):
 
 
 def pit_stall(mats):
-    """Three open pit garages with an awning, 12 m long, open to the front (+Y)."""
+    """Three open pit garages, 12 m long, open to the front (+Y): a thin roof slab with a
+    chamfered fascia, an awning on slim brackets, and the crews' toolboxes inside."""
     root = empty("pit_stall")
     mb = MeshBuilder()
     length, depth, height = 12.0, 7.0, 4.0
-    mb.box((0, -depth, height / 2), (length, 0.3, height), "building_wall")
-    mb.box((0, -depth / 2, height + 0.15), (length, depth, 0.3),
+    mb.box((0, -depth, height / 2), (length, 0.3, height), "building_wall", skip=("bottom",))
+    mb.box((0, -depth / 2, height + 0.12), (length, depth, 0.24),
            {"bottom": "roof_under", "*": "roof"})
+    mb.bevel_box((0, 0.05, height - 0.25), (length, 0.15, 0.7), 0.04, "building_accent")
     for k in range(4):
         x = -length / 2 + k * length / 3
-        mb.box((x, -depth / 2, height / 2), (0.25, depth, height), "building_wall")
-    mb.box((0, 0.8, height - 0.2), (length, 1.6, 0.12), "awning")
-    mb.box((0, 0.1, height - 0.6), (length, 0.15, 0.7), "building_accent")
+        mb.box((x, -depth / 2, height / 2), (0.2, depth, height), "building_wall",
+               skip=("bottom",))
+    # Awning: a thin sheet on four slim brackets, sloping down to the front.
+    awning = translate(0, 0.9, height - 0.15) @ rot_x(math.radians(-8))
+    mb.bevel_box((0, 0, 0), (length, 1.6, 0.08), 0.02, "awning", awning)
+    for k in range(4):
+        x = -length / 2 + 0.3 + k * (length - 0.6) / 3
+        mb.box((x, 0.85, height - 0.32), (0.05, 1.5, 0.05), "metal_dark")
     for k in range(3):
         x = -length / 2 + (k + 0.5) * length / 3
-        mb.box((x - 1.0, -depth + 0.6, 0.55), (1.2, 0.6, 1.1), "toolbox")
-        mb.box((x + 1.2, -depth + 0.5, 0.9), (0.9, 0.5, 1.8), "metal_dark")
-        mb.box((x, -depth / 2, 0.01), (3.6, depth - 0.2, 0.02), "concrete_dark")
+        mb.bevel_box((x - 1.0, -depth + 0.6, 0.55), (1.2, 0.6, 1.1), 0.05, "toolbox")
+        mb.bevel_box((x + 1.2, -depth + 0.5, 0.9), (0.9, 0.5, 1.8), 0.04, "metal_dark")
+        mb.box((x, -depth / 2, 0.01), (3.6, depth - 0.2, 0.02), "concrete_dark",
+               skip=("bottom",))
     finish(mb, "pit_stall_body", mats, root)
     return root
 
 
 def media_centre(mats):
+    """Two-storey media centre: ribbon windows, chamfered floor slabs, a roof plant room,
+    a satellite dish and an outside stair."""
     root = empty("media_centre")
     mb = MeshBuilder()
     length, depth = 22.0, 14.0
     for floor in range(2):
         z = floor * 4.0
-        mb.box((0, -depth / 2, z + 1.6), (length, depth, 3.2), "building_wall")
-        mb.box((0, -depth / 2, z + 1.9), (length + 0.1, depth + 0.1, 1.5), "glass")
-        mb.box((0, -depth / 2, z + 3.6), (length + 0.6, depth + 0.6, 0.8), "building_trim")
-    mb.box((0, -depth / 2, 8.6), (length - 4, depth - 4, 1.2), "building_wall")
-    mb.box((0, 0.45, 6.5), (8.0, 0.2, 1.4), "building_accent")
+        mb.box((0, -depth / 2, z + 1.6), (length, depth, 3.2), "building_wall",
+               skip=("bottom",) if floor == 0 else ())
+        mb.box((0, -depth / 2, z + 1.9), (length + 0.1, depth + 0.1, 1.5), "glass",
+               skip=("top", "bottom"))
+        mb.bevel_box((0, -depth / 2, z + 3.6), (length + 0.6, depth + 0.6, 0.8), 0.12,
+                     "building_trim")
+    mb.bevel_box((0, -depth / 2, 8.6), (length - 4, depth - 4, 1.2), 0.1, "building_wall")
+    mb.bevel_box((0, 0.45, 6.5), (8.0, 0.2, 1.4), 0.04, "building_accent")
     dish = translate(5.0, -depth / 2, 9.8) @ rot_x(math.radians(-55))
     mb.cylinder(1.6, 0.0, 0.4, 14, "roof", dish, radius1=0.3)
-    mb.box((5.0, -depth / 2, 9.4), (0.3, 0.3, 0.8), "metal")
-    mb.box((-7.0, -depth / 2, 12.0), (0.15, 0.15, 6.0), "metal")
+    mb.cylinder(0.12, 9.2, 9.8, 6, "metal", translate(5.0, -depth / 2, 0) @ rot_x(math.pi / 2))
+    mb.cylinder(0.06, 9.2, 15.0, 6, "metal",
+                translate(-7.0, -depth / 2, 0) @ rot_x(math.pi / 2), radius1=0.04)
     # Outside stair up to the first floor on the left end.
     prof = [(0.0, 0.0), (4.0, 0.0)]
     steps = 10
@@ -405,13 +435,17 @@ def gantry(mats, track):
 
 
 def timing_pylon(mats):
-    """Scoreboard tower with a tall display on both broad faces (+Y and -Y)."""
+    """Scoreboard tower with a tall display on both broad faces (+Y and -Y): a chamfered
+    shaft on a chamfered footing, with an accent cap."""
     root = empty("timing_pylon")
     mb = MeshBuilder()
     width, depth, height = 3.4, 1.6, 20.0
-    mb.box((0, 0, 1.0), (width + 1.2, depth + 1.2, 2.0), "concrete")
-    mb.box((0, 0, height / 2 + 1.0), (width, depth, height - 2.0), "building_trim")
-    mb.box((0, 0, height + 0.5), (width + 0.6, depth + 0.6, 1.0), "building_accent")
+    mb.bevel_box((0, 0, 0), (2.0, depth + 1.2, width + 1.2), 0.15, "concrete",
+                 translate(0, 0, 1.0) @ rot_y(-math.pi / 2))
+    mb.bevel_box((0, 0, 0), (height - 2.0, depth, width), 0.12, "building_trim",
+                 translate(0, 0, height / 2 + 1.0) @ rot_y(-math.pi / 2))
+    mb.bevel_box((0, 0, 0), (1.0, depth + 0.6, width + 0.6), 0.12, "building_accent",
+                 translate(0, 0, height + 0.5) @ rot_y(-math.pi / 2))
     z0, z1 = 3.0, height - 0.6
     x0, x1 = -width / 2 + 0.25, width / 2 - 0.25
     yf = depth / 2 + 0.01
@@ -422,13 +456,15 @@ def timing_pylon(mats):
 
 
 def billboard(mats):
+    """Trackside billboard: a 12 x 3.6 m panel in a chamfered frame on two slim legs."""
     root = empty("billboard")
     mb = MeshBuilder()
     length, height, bottom = 12.0, 3.6, 2.4
     for x in (-length / 2 + 1.5, length / 2 - 1.5):
-        mb.box((x, -0.3, (bottom + height) / 2), (0.3, 0.3, bottom + height), "metal_dark")
-    mb.box((0, -0.15, bottom + height / 2), (length + 0.3, 0.2, height + 0.3),
-           {"left": "building_trim", "*": "billboard_back"})
+        mb.bevel_box((0, 0, 0), (bottom + height, 0.22, 0.22), 0.04, "metal_dark",
+                     translate(x, -0.3, (bottom + height) / 2) @ rot_y(-math.pi / 2))
+    mb.bevel_box((0, -0.15, bottom + height / 2), (length + 0.3, 0.2, height + 0.3), 0.06,
+                 "billboard_back")
     yf = -0.04
     mb.quad_uv([(length / 2, yf, bottom), (-length / 2, yf, bottom),
                 (-length / 2, yf, bottom + height), (length / 2, yf, bottom + height)],
@@ -541,21 +577,26 @@ def footbridge(mats, track):
     width = 3.0
     span = y1 - y0
     mid = (y0 + y1) / 2
+    along = rot_z(math.pi / 2)
     for y in (y0 - 2.0, y1 + 2.0):
-        mb.box((0, y, (deck + 3.2) / 2), (4.0, 4.0, deck + 3.2), "building_wall")
-        mb.box((0, y, deck + 3.4), (4.4, 4.4, 0.4), "building_trim")
+        mb.bevel_box((0, 0, 0), (deck + 3.2, 4.0, 4.0), 0.15, "building_wall",
+                     translate(0, y, (deck + 3.2) / 2) @ rot_y(-math.pi / 2))
+        mb.bevel_box((0, y, deck + 3.4), (4.4, 4.4, 0.4), 0.1, "building_trim")
         mb.box((2.01, y, deck - 2.0), (0.04, 1.6, 1.0), "glass")
         mb.box((-2.01, y, deck - 2.0), (0.04, 1.6, 1.0), "glass")
-    mb.box((0, mid, deck), (width, span, 0.5), "concrete_dark")
-    mb.box((0, mid, deck + 2.9), (width + 0.2, span, 0.25), "roof")
+    mb.bevel_box((0, 0, 0), (span, width, 0.5), 0.08, "concrete_dark",
+                 translate(0, mid, deck) @ along)
+    mb.bevel_box((0, 0, 0), (span, width + 0.2, 0.2), 0.05, "roof",
+                 translate(0, mid, deck + 2.9) @ along)
     for xf in (-width / 2, width / 2):
-        mb.box((xf, mid, deck + 0.9), (0.15, span, 1.3), "building_accent")
+        mb.bevel_box((0, 0, 0), (span, 0.12, 1.3), 0.03, "building_accent",
+                     translate(xf, mid, deck + 0.9) @ along)
         for k in range(9):
             y = y0 + k * span / 8
-            mb.box((xf, y, deck + 1.6), (0.15, 0.2, 2.6), "metal_dark")
+            mb.box((xf, y, deck + 1.6), (0.12, 0.15, 2.6), "metal_dark", skip=("bottom",))
     # Sign bands facing both ways along the track.
     sy0, sy1 = -hw + 1.0, hw - 1.0
-    for xf in (width / 2 + 0.09, -width / 2 - 0.09):
+    for xf in (width / 2 + 0.07, -width / 2 - 0.07):
         pts = [(xf, sy0, deck + 0.3), (xf, sy1, deck + 0.3), (xf, sy1, deck + 1.5),
                (xf, sy0, deck + 1.5)]
         if xf < 0:

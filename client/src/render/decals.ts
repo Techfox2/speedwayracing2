@@ -7,8 +7,7 @@ import { css, type Hex } from "../theme/colour.js";
 import {
   CAR_PARTS,
   FONT_FALLBACK,
-  FONT_PAIRINGS,
-  type FontPairingId,
+  FONTS,
   PLAYER_NUMBER,
   SWATCH,
   shade,
@@ -663,16 +662,14 @@ export function drawImageIn(ctx: Ctx, img: HTMLImageElement | undefined, cell: C
   ctx.drawImage(img, cell.x + (cell.w - w) / 2, cell.y + (cell.h - h) / 2, w, h);
 }
 
-/** The display font of a pairing as a canvas font for a pixel size. */
-export function displayFontFor(fonts: FontPairingId): FontFn {
-  const p = FONT_PAIRINGS[fonts];
-  return (px) => `${p.displayWeight} ${px}px "${p.display}", ${FONT_FALLBACK}`;
-}
+/** The display font as a canvas font for a pixel size. */
+export const displayFont: FontFn = (px) =>
+  `${FONTS.displayWeight} ${px}px "${FONTS.display}", ${FONT_FALLBACK}`;
 
 /** Draws the whole atlas into a 2D context (the style board shows it as is). */
-export function drawAtlas(ctx: Ctx, fonts: FontPairingId, art: LeagueArt): void {
-  const font = displayFontFor(fonts);
-  const slant = FONT_PAIRINGS[fonts].displaySlant;
+export function drawAtlas(ctx: Ctx, art: LeagueArt): void {
+  const font = displayFont;
+  const slant = FONTS.displaySlant;
   ctx.clearRect(0, 0, ATLAS_SIZE, ATLAS_SIZE);
   ATLAS_NUMBERS.forEach((label, i) => {
     drawNumber(ctx, label, CELLS.number(i), font, slant);
@@ -698,7 +695,7 @@ export function drawAtlas(ctx: Ctx, fonts: FontPairingId, art: LeagueArt): void 
 }
 
 /** The atlas as a texture for model UVs. Without a DOM (unit tests) it is an empty texture. */
-export function decalAtlasTexture(fonts: FontPairingId, art: LeagueArt): CanvasTexture {
+export function decalAtlasTexture(art: LeagueArt): CanvasTexture {
   const canvas =
     typeof document !== "undefined"
       ? document.createElement("canvas")
@@ -706,7 +703,7 @@ export function decalAtlasTexture(fonts: FontPairingId, art: LeagueArt): CanvasT
   canvas.width = ATLAS_SIZE;
   canvas.height = ATLAS_SIZE;
   const ctx = typeof canvas.getContext === "function" ? canvas.getContext("2d") : null;
-  if (ctx) drawAtlas(ctx, fonts, art);
+  if (ctx) drawAtlas(ctx, art);
   const texture = new CanvasTexture(canvas);
   texture.colorSpace = SRGBColorSpace;
   texture.flipY = false;

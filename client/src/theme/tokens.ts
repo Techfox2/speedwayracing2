@@ -118,59 +118,24 @@ export const LIGHT = {
 
 // --- Toon treatment ----------------------------------------------------------------------
 
-export type OutlineColourRule = "ink" | "local";
-
 export interface ToonLook {
-  readonly id: LookId;
-  readonly label: string;
   /** Light levels of the tone bands from the shadow side to the lit side (0..1). */
   readonly bands: readonly number[];
   /** Where each band starts on dot(normal, sun) (one fewer than bands). */
   readonly thresholds: readonly number[];
-  /** Outline width in CSS pixels at near range (same unit as the UI borders). */
+  /** Outline width in CSS pixels at near range (same unit as the UI borders). Always ink. */
   readonly outlinePx: number;
-  readonly outlineColour: OutlineColourRule;
-  /** For "local": the local colour is multiplied by this. */
-  readonly localDarken: number;
 }
 
-export type LookId = "a" | "b" | "c";
-
 /**
- * The toon variants on the style board (prompt 07, phase 1). The owner picks one; the others
- * are then removed. Shared by every lit object in the scene.
+ * The game's toon treatment, chosen by the owner on the style board (prompt 07, variant B):
+ * three hard tone bands and a medium ink outline. Shared by every lit object in the scene.
  */
-export const LOOKS: Readonly<Record<LookId, ToonLook>> = {
-  a: {
-    id: "a",
-    label: "A · 2 bands, thick ink outline",
-    bands: [0, 1],
-    thresholds: [0.08],
-    outlinePx: 3,
-    outlineColour: "ink",
-    localDarken: 0.35,
-  },
-  b: {
-    id: "b",
-    label: "B · 3 bands, medium ink outline",
-    bands: [0, 0.55, 1],
-    thresholds: [0.02, 0.42],
-    outlinePx: 2,
-    outlineColour: "ink",
-    localDarken: 0.35,
-  },
-  c: {
-    id: "c",
-    label: "C · 3 bands, darkened local-colour outline",
-    bands: [0, 0.55, 1],
-    thresholds: [0.02, 0.42],
-    outlinePx: 2.25,
-    outlineColour: "local",
-    localDarken: 0.32,
-  },
+export const TOON: ToonLook = {
+  bands: [0, 0.55, 1],
+  thresholds: [0.02, 0.42],
+  outlinePx: 2,
 };
-
-export const DEFAULT_LOOK: LookId = "b";
 
 /** Outline distance falloff: full width until `fullUntil`, then down to `farScale` at `farAt` (m). */
 export const OUTLINE_FALLOFF = { fullUntil: 35, farAt: 320, farScale: 0.45 } as const;
@@ -293,11 +258,7 @@ export const PROP_COLOURS: Readonly<Record<string, Hex>> = {
 
 // --- Typography --------------------------------------------------------------------------
 
-export type FontPairingId = "1" | "2";
-
 export interface FontPairing {
-  readonly id: FontPairingId;
-  readonly label: string;
   /** CSS family names, as registered by ./fonts.ts. */
   readonly display: string;
   readonly text: string;
@@ -309,28 +270,18 @@ export interface FontPairing {
   readonly displaySlant: number;
 }
 
-export const FONT_PAIRINGS: Readonly<Record<FontPairingId, FontPairing>> = {
-  "1": {
-    id: "1",
-    label: "1 · Russo One + Barlow",
-    display: "Russo One",
-    text: "Barlow",
-    displayWeight: 400,
-    displayTracking: 0.02,
-    displaySlant: 8,
-  },
-  "2": {
-    id: "2",
-    label: "2 · Saira Condensed Black + Atkinson Hyperlegible",
-    display: "Saira Condensed",
-    text: "Atkinson Hyperlegible",
-    displayWeight: 900,
-    displayTracking: 0.03,
-    displaySlant: 8,
-  },
+/**
+ * The game's type, chosen by the owner on the style board (prompt 07, pairing 2): Saira
+ * Condensed Black for display (headings, HUD numbers, decals) and Atkinson Hyperlegible for
+ * text (labels, body, tables).
+ */
+export const FONTS: FontPairing = {
+  display: "Saira Condensed",
+  text: "Atkinson Hyperlegible",
+  displayWeight: 900,
+  displayTracking: 0.03,
+  displaySlant: 8,
 };
-
-export const DEFAULT_FONTS: FontPairingId = "1";
 
 /** Fallbacks after the loaded faces (system fonts only, no font CDNs). */
 export const FONT_FALLBACK = "system-ui, sans-serif";

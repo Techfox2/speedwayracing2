@@ -1,11 +1,10 @@
 /**
- * Dev-only style board (prompt 07, phase 1): the palette and its roles, the liveries, the
- * three toon variants side by side on the same car and venue corner, two font pairings, UI
- * mock-ups built from the real screens, the league marks and decals, and links that apply a
- * variant to the live game. Run `pnpm dev` and open http://localhost:5173/styleboard.html.
- * Not part of the production build (vite.config.ts builds index.html only).
- * URL options: ?fonts=1|2 (pairing used by the 3D decals and the mock-ups), &look=a|b|c (the
- * UI outline weight of the mock-ups).
+ * Dev-only style board: the design language on one page (docs/art-and-audio/design-language.md).
+ * The toon treatment on a car, a venue corner and the grid, the palette and its roles with
+ * contrast numbers, the liveries, the type, UI mock-ups built from the real screens, the league
+ * marks, decals and signs, and the live outline consistency check.
+ * Run `pnpm dev` and open http://localhost:5173/styleboard.html (`?quality=low` for the Low
+ * preset). Not part of the production build (vite.config.ts builds index.html only).
  */
 import {
   DEFAULT_RACE_CONFIG,
@@ -34,22 +33,18 @@ import { loadGameModels } from "../render/models.js";
 import type { Quality } from "../render/quality.js";
 import { type CameraView, GameRenderer } from "../render/scene.js";
 import { drawBillboardAtlas, drawGantrySign, drawTimingTower } from "../render/signage.js";
-import { checkCategories, setLook } from "../render/toon.js";
+import { checkCategories } from "../render/toon.js";
 import { contrast, css, deuteranopia, distance, type Hex } from "../theme/colour.js";
 import { applyTheme } from "../theme/css.js";
 import { loadFonts } from "../theme/fonts.js";
 import {
   AI_LIVERIES,
-  DEFAULT_FONTS,
-  DEFAULT_LOOK,
   ENV,
-  FONT_PAIRINGS,
-  type FontPairingId,
+  FONTS,
   LIGHT,
-  LOOKS,
-  type LookId,
   PLAYER_LIVERY,
   SWATCH,
+  TOON,
   UI,
 } from "../theme/tokens.js";
 import { el } from "../ui/dom.js";
@@ -59,28 +54,14 @@ import "../style.css";
 import "./styleboard.css";
 
 const params = new URLSearchParams(window.location.search);
-const fontsParam = params.get("fonts");
-const lookParam = params.get("look");
-const fonts: FontPairingId =
-  fontsParam !== null && fontsParam in FONT_PAIRINGS
-    ? (fontsParam as FontPairingId)
-    : DEFAULT_FONTS;
-const uiLook: LookId =
-  lookParam !== null && lookParam in LOOKS ? (lookParam as LookId) : DEFAULT_LOOK;
 const quality: Quality = params.get("quality") === "low" ? "low" : "high";
-const LOOK_IDS = Object.keys(LOOKS) as LookId[];
-const PAIRING_IDS = Object.keys(FONT_PAIRINGS) as FontPairingId[];
 
 const board = document.querySelector<HTMLElement>("#board");
 if (!board) throw new Error("#board missing");
 document.title = "Style board";
-applyTheme(document.documentElement, uiLook, fonts);
+applyTheme(document.documentElement);
 
-const [, art, models] = await Promise.all([
-  loadFonts(PAIRING_IDS),
-  loadLeagueArt(),
-  loadGameModels(),
-]);
+const [, art, models] = await Promise.all([loadFonts(), loadLeagueArt(), loadGameModels()]);
 
 // --- Helpers ------------------------------------------------------------------------------
 
@@ -122,8 +103,8 @@ headText.append(
   el(
     "p",
     "board-intro",
-    `${LEAGUE.name} · ${SERIES.stock.name} · design language draft (prompt 07, phase 1). ` +
-      "Pick one toon variant and one font pairing.",
+    `${LEAGUE.name} · ${SERIES.stock.name} · the design language on one page ` +
+      "(docs/art-and-audio/design-language.md).",
   ),
 );
 const controls = el("nav", "board-controls");
@@ -132,16 +113,14 @@ const link = (text: string, href: string, on = false) => {
   a.href = href;
   return a;
 };
-controls.append(el("span", "board-label", "Fonts on this board:"));
-for (const p of PAIRING_IDS)
-  controls.append(link(FONT_PAIRINGS[p].label, `?fonts=${p}&look=${uiLook}`, p === fonts));
-controls.append(el("span", "board-label", "Drive it:"));
-for (const l of LOOK_IDS)
-  controls.append(link(`Game in ${l.toUpperCase()}`, `/?look=${l}&fonts=${fonts}`));
+controls.append(el("span", "board-label", "3D quality:"));
+controls.append(link("High", "?quality=high", quality === "high"));
+controls.append(link("Low", "?quality=low", quality === "low"));
+controls.append(link("Play the game →", "/"));
 header.append(wordmark, headText, controls);
 board.append(header);
 
-// --- 3D shots: one renderer, each variant rendered in turn and copied --------------------------
+// --- 3D shots: one renderer, each view rendered in turn and copied ----------------------------
 
 const { track, params: simParams } = resolveRaceConfig(DEFAULT_RACE_CONFIG);
 /** A full 12-car grid: the largest opponent choice. */
@@ -149,11 +128,8 @@ const opponents: OpponentCount = OPPONENT_COUNT_CHOICES[OPPONENT_COUNT_CHOICES.l
 const session = new RaceSession({ ...DEFAULT_RACE_CONFIG, opponents, seed: 7 }, track, simParams);
 const host = el("div", "board-offscreen");
 document.body.append(host);
-const atlas = decalAtlasTexture(fonts, art);
-const renderer = new GameRenderer(track, host, models, quality, {
-  atlas,
-  signage: { fonts, art },
-});
+const atlas = decalAtlasTexture(art);
+const renderer = new GameRenderer(track, host, models, quality, { atlas, signage: { art } });
 renderer.setCars(
   session.race.cars.map((c) => ({
     number: c.driver.kind === "human" ? undefined : carNumber(c.id),
@@ -180,9 +156,8 @@ const VIEWS: Readonly<Record<string, CameraView>> = {
   Chase: { position: at(-7.5, 0, 2.7), target: at(12, 0, 0.9) },
 };
 
-/** Renders a view in a variant and copies it into a 2D canvas. */
-function shot(look: LookId, view: string, w = SHOT.w, h = SHOT.h): HTMLCanvasElement {
-  setLook(look);
+/** Renders a view and copies it into a 2D canvas. */
+function shot(view: string, w = SHOT.w, h = SHOT.h): HTMLCanvasElement {
   renderer.setCameraOverride(VIEWS[view]);
   renderer.render(poses, session.playerIndex, 0);
   const c = canvas(Math.round(w * ratio), Math.round(h * ratio));
@@ -190,38 +165,26 @@ function shot(look: LookId, view: string, w = SHOT.w, h = SHOT.h): HTMLCanvasEle
   return c;
 }
 
-// --- Toon variants --------------------------------------------------------------------------
+// --- Toon treatment -------------------------------------------------------------------------
 
-const variants = section(
-  "Toon treatment: three variants",
-  "Same car, same venue corner, same light. Every lit object uses the variant's tone bands; " +
-    "every outlined object the variant's outline. Lit faces show the exact token colour; " +
+const toon = section(
+  "Toon treatment",
+  `${TOON.bands.length} hard tone bands (${TOON.bands.map((x) => `${Math.round(x * 100)} %`).join(" / ")}) ` +
+    `and a ${TOON.outlinePx} px ink outline on every object. Lit faces show the exact token colour; ` +
     `the shadow side shows it at ${Math.round(LIGHT.shadowLevel * 100)} % (the one shadow rule).`,
 );
-const grid = el("div", "variant-grid");
-for (const look of LOOK_IDS) {
-  const col = el("div", "variant");
-  const v = LOOKS[look];
-  col.append(el("h3", "board-h3", v.label));
-  const meta = el("p", "board-small");
-  meta.textContent =
-    `Bands ${v.bands.map((b) => `${Math.round(b * 100)} %`).join(" / ")} · outline ` +
-    `${v.outlinePx} px ${v.outlineColour === "ink" ? "ink" : "darkened local colour"}`;
-  col.append(meta);
-  for (const view of [
-    "Car, front 3/4",
-    "Car, rear 3/4",
-    "Venue corner: gantry and grandstand",
-    "12-car grid",
-  ]) {
-    const figure = el("figure", "board-figure");
-    figure.append(shot(look, view), el("figcaption", "board-small", view));
-    col.append(figure);
-  }
-  col.append(link(`Drive in variant ${look.toUpperCase()} →`, `/?look=${look}&fonts=${fonts}`));
-  grid.append(col);
+const toonGrid = el("div", "variant-grid two");
+for (const view of [
+  "Car, front 3/4",
+  "Car, rear 3/4",
+  "Venue corner: gantry and grandstand",
+  "12-car grid",
+]) {
+  const figure = el("figure", "board-figure");
+  figure.append(shot(view), el("figcaption", "board-small", view));
+  toonGrid.append(figure);
 }
-variants.append(grid);
+toon.append(toonGrid);
 
 // --- Palette and roles ----------------------------------------------------------------------
 
@@ -379,50 +342,34 @@ liveries.append(
       "numbers separate them further.",
   ),
 );
-const liveryShots = el("div", "variant-grid two");
-for (const view of ["12-car grid", "Car, rear 3/4"]) {
-  const figure = el("figure", "board-figure");
-  figure.append(
-    shot(uiLook, view),
-    el("figcaption", "board-small", `${view} (variant ${uiLook.toUpperCase()})`),
-  );
-  liveryShots.append(figure);
-}
-liveries.append(liveryShots);
 
-// --- Fonts ----------------------------------------------------------------------------------
+// --- Type -----------------------------------------------------------------------------------
 
 const fontSection = section(
-  "Two font pairings",
-  "Both openly licensed (SIL OFL 1.1), committed in assets/export/fonts/ and loaded locally.",
+  "Type",
+  `${FONTS.display} Black for display (headings, HUD numbers, decals) and ${FONTS.text} for ` +
+    "text. Both SIL OFL 1.1, committed in assets/export/fonts/ and loaded locally.",
 );
-const fontGrid = el("div", "variant-grid two");
-for (const id of PAIRING_IDS) {
-  const pairing = FONT_PAIRINGS[id];
-  const col = el("div", "font-sample");
-  applyTheme(col, uiLook, id);
-  col.append(
-    el("h3", "board-h3", pairing.label),
-    el("p", "display big", "P3 / 12"),
-    el("p", "display mid", SERIES.stock.name.toUpperCase()),
-    el("p", "display mid", "0:41.208  247 km/h  LAP 2/3"),
-    el(
-      "p",
-      "text-sample",
-      `${pairing.text}: body text and labels. The ${LEAGUE.name} runs a stock-car series on ovals ` +
-        "and, later, an open-wheel series. 1234567890 · Il1 O0 · Race again · Back to start",
-    ),
-  );
-  fontGrid.append(col);
-}
-fontSection.append(fontGrid);
+const fontSample = el("div", "font-sample");
+fontSample.append(
+  el("p", "display big", "P3 / 12"),
+  el("p", "display mid", SERIES.stock.name.toUpperCase()),
+  el("p", "display mid", "0:41.208  247 km/h  LAP 2/3"),
+  el(
+    "p",
+    "text-sample",
+    `${FONTS.text}: body text and labels. The ${LEAGUE.name} runs a stock-car series on ovals ` +
+      "and, later, an open-wheel series. 1234567890 · Il1 O0 · Race again · Back to start",
+  ),
+);
+fontSection.append(fontSample);
 
 // --- UI mock-ups ----------------------------------------------------------------------------
 
 const mock = section(
   "UI mock-ups (the real screens, restyled)",
-  "Start screen, race HUD mid-race and results, in each font pairing. Outline weight follows the " +
-    `variant (${uiLook.toUpperCase()} here: ${LOOKS[uiLook].outlinePx} px), like the 3D outlines.`,
+  "Start screen, race HUD mid-race and results. The UI outline weight is the 3D outline's " +
+    `(${TOON.outlinePx} px): one line weight across the game.`,
 );
 const standings: StandingRow[] = Array.from({ length: 12 }, (_, i) => ({
   position: i + 1,
@@ -457,23 +404,22 @@ const result: RaceResult = {
   bestLapSeconds: 40.84,
   bestLapIndex: 1,
 };
-const chase = shot(uiLook, "Chase", 1280, 720);
-const gridShot = shot(uiLook, "12-car grid", 1280, 720);
+const chase = shot("Chase", 1280, 720);
+const gridShot = shot("12-car grid", 1280, 720);
 
-function frame(id: FontPairingId, title: string, background: HTMLCanvasElement): HTMLElement {
+function frame(title: string, background: HTMLCanvasElement): HTMLElement {
   const outer = el("figure", "mock");
   const inner = el("div", "mock-inner");
-  applyTheme(inner, uiLook, id);
   const bg = canvas(background.width, background.height, "mock-bg");
   bg.getContext("2d")?.drawImage(background, 0, 0);
   inner.append(bg);
-  outer.append(inner, el("figcaption", "board-small", `${title} · fonts ${id}`));
+  outer.append(inner, el("figcaption", "board-small", title));
   return outer;
 }
 
-for (const id of PAIRING_IDS) {
+{
   const row = el("div", "mock-row");
-  const start = frame(id, "Start screen", gridShot);
+  const start = frame("Start screen", gridShot);
   const startInner = start.querySelector<HTMLElement>(".mock-inner");
   if (startInner) {
     new StartScreen(
@@ -484,7 +430,7 @@ for (const id of PAIRING_IDS) {
       () => {},
     ).show();
   }
-  const hud = frame(id, "Race HUD", chase);
+  const hud = frame("Race HUD", chase);
   const hudInner = hud.querySelector<HTMLElement>(".mock-inner");
   if (hudInner) {
     const h = new RaceHud(hudInner);
@@ -509,7 +455,7 @@ for (const id of PAIRING_IDS) {
       standings,
     );
   }
-  const res = frame(id, "Results", gridShot);
+  const res = frame("Results", gridShot);
   const resInner = res.querySelector<HTMLElement>(".mock-inner");
   if (resInner)
     new ResultsScreen(
@@ -538,12 +484,12 @@ for (const [name, src] of Object.entries(LEAGUE_ART_URLS)) {
 identity.append(marks);
 const atlasCanvas = canvas(ATLAS_SIZE, ATLAS_SIZE, "atlas");
 const actx = atlasCanvas.getContext("2d");
-if (actx) drawAtlas(actx, fonts, art as LeagueArt);
+if (actx) drawAtlas(actx, art as LeagueArt);
 const signs = el("div", "signs");
 const gantry = canvas(1024, 128, "sign");
 const tower = canvas(128, 512, "tower");
 const boards = canvas(1024, 608, "sign");
-const style = { fonts, art };
+const style = { art };
 const gctx = gantry.getContext("2d");
 if (gctx) drawGantrySign(gctx, track.def.name, style);
 const tctx = tower.getContext("2d");
@@ -575,6 +521,5 @@ check.append(
   ),
 );
 
-setLook(uiLook);
 host.remove();
 board.dataset.ready = "true";

@@ -4,7 +4,7 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { describe, expect, it } from "vitest";
 import carData from "../../../assets/export/models/car_stock_01.glb?inline";
 import venueData from "../../../assets/export/models/venue_props_01.glb?inline";
-import { LIGHT, LOOKS } from "../theme/tokens.js";
+import { LIGHT, TOON } from "../theme/tokens.js";
 import { liveryFor } from "./car-model.js";
 import { QUALITY_CHOICES, QUALITY_PRESETS } from "./quality.js";
 import { buildWorld } from "./scene.js";
@@ -32,7 +32,7 @@ async function load(dataUrl: string): Promise<Group> {
 describe("outline categories", async () => {
   const models = { car: await load(carData), venue: await load(venueData) };
   const { track } = resolveRaceConfig(DEFAULT_RACE_CONFIG);
-  const look = { atlas: new Texture(), signage: { fonts: "1" as const, art: {} } };
+  const look = { atlas: new Texture(), signage: { art: {} } };
 
   for (const quality of QUALITY_CHOICES) {
     it(`every mesh follows its category's rule (${quality})`, () => {
@@ -76,13 +76,11 @@ describe("toon light", () => {
     const { ambient, sun } = lightIntensities();
     expect(ambient).toBeGreaterThan(0);
     expect(sun).toBeGreaterThan(0);
-    for (const look of Object.values(LOOKS)) {
-      expect(bandLevel(look, 1)).toBe(1);
-      expect(bandLevel(look, -1)).toBe(0);
-      expect(look.bands.length).toBe(look.thresholds.length + 1);
-      expect(look.bands.length).toBeGreaterThanOrEqual(2);
-      expect(look.bands.length).toBeLessThanOrEqual(3);
-    }
+    expect(bandLevel(TOON, 1)).toBe(1);
+    expect(bandLevel(TOON, -1)).toBe(0);
+    expect(TOON.bands.length).toBe(TOON.thresholds.length + 1);
+    expect(TOON.bands.length).toBeGreaterThanOrEqual(2);
+    expect(TOON.bands.length).toBeLessThanOrEqual(3);
     expect(LIGHT.shadowLevel).toBeGreaterThan(0.4);
     expect(LIGHT.shadowLevel).toBeLessThan(0.8);
   });

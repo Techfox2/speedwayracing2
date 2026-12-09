@@ -36,3 +36,4 @@ Accepted ADRs are not edited for substance; a change of mind is a new ADR that s
 | [0006](0006-e2e-tests-playwright.md) | End-to-end browser tests with Playwright | Proposed |
 | [0007](0007-ai-in-shared.md) | AI opponents as pure seeded code in `shared/` | Accepted |
 | [0008](0008-script-generated-gltf-models.md) | 3D asset pipeline: script-generated glTF models | Accepted |
+| [0009](0009-cel-shaded-rendering-and-outlines.md) | Cel-shaded rendering and outlines | Accepted |

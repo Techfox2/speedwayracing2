@@ -1,0 +1,314 @@
+# Design language
+
+> **Status: Accepted (2026-12-09).** The owner chose the direction (prompt 07): a cel-shaded toon look, the nine-colour palette, toon treatment **B** (3 tone bands, 2 px ink outline) and the font pairing **Saira Condensed Black + Atkinson Hyperlegible**. This document is the rulebook for every car, prop, sign and screen. If something in the game disagrees with it, the game is wrong, or the doc needs a deliberate change in the same commit.
+
+All values below come from one place, [`client/src/theme/tokens.ts`](../../client/src/theme/tokens.ts). A test ([`theme.test.ts`](../../client/src/theme/theme.test.ts)) fails if a colour literal turns up anywhere else in `client/src`. Rendering choices are recorded in [ADR 0009](../decisions/0009-cel-shaded-rendering-and-outlines.md). Run `pnpm dev` and open `/styleboard.html` to see the whole language on one page (dev only).
+
+Contents: [League](#the-league-srl) · [Series](#the-two-series) · [Principles](#principles) · [Tokens](#tokens) · [Liveries](#liveries) · [Cel shading](#cel-shading) · [Outlines](#outlines) · [Shapes](#shape-rules) · [Decals](#decals) · [Numbers](#race-numbers) · [Sponsors](#sponsors) · [Signage](#signage) · [Type and UI](#typography-and-ui) · [HUD](#hud-layout) · [Accessibility](#accessibility) · [Do and don't](#do-and-dont) · [Performance](#performance) · [Open items](#open-items)
+
+## The league (SRL)
+
+The races in the game belong to a made-up league: the **Simulated Racing League (SRL)**. It gives the game a world to brand: badges on cars, the gantry sign, billboards, the start screen. The constants live in [`shared/src/league.ts`](../../shared/src/league.ts) (`LEAGUE`, `SERIES`); no string in the UI or the decals spells them out by hand.
+
+- **SRL is not the game's name.** The game still has a working title ([open question #1](../../roadmap/open-questions.md)); UI text takes the game name from `GAME_NAME` only.
+- "SRL" and "Simulated Racing League" still need a check that no real league or brand uses them in a way that clashes ([open question #38](../../roadmap/open-questions.md)).
+- The league mark is our own SVG wordmark: italic "SRL" in yellow with three speed strokes in teal, cyan and pink ([`assets/source/ui/srl-wordmark.svg`](../../assets/source/ui/)). It is a league mark, **not a game logo**; no game logo is designed yet.
+
+## The two series
+
+| Series | Placeholder name | Car | Status | Badge colour |
+|---|---|---|---|---|
+| Stock cars on ovals | **SRL Stock** (SRL Stock Series) | The stock car (`car_stock_01`, 4.6 × 2.0 m) | In the game | Teal plate, "STOCK" |
+| Open-wheel | **SRL Open** (SRL Open-Wheel Series) | Open-wheel car, about 5 m, open cockpit ([proportions](../../assets/source/models/reference/open-wheel-proportions.md), [cars.md](../game-design/cars.md)) | Planned, not built | Periwinkle plate, "OPEN" |
+
+Both series share the palette, the toon rules, the sponsors and the number style. Per series, only the badge colour and the badge word change. The series names are placeholders until the owner confirms them.
+
+## Principles
+
+1. **One look, everywhere.** Every object in a category is shaded and outlined the same way, with no exceptions (the [category table](#outlines) is checked by a test). Consistency per category is the hard rule.
+2. **Flat colour, hard edges.** Three hard tone bands, no gradients, no noise textures, no soft shadows, no specular highlights. A colour on screen is a token colour or that colour in shadow.
+3. **Real proportions, slender parts.** Things have their real-world size. Thin things stay thin: the ink outline makes them readable, so nothing needs to be thickened. This is what keeps the look from going chunky.
+4. **Detail lives in decals, not in geometry.** Headlights, grilles, logos, numbers and sidewall lettering are flat decals. Triangles go to the silhouette.
+5. **The player is yellow.** Yellow means "you" (the player's car, row, position and countdown) and the main UI accent. No AI car is yellow.
+6. **The UI is drawn like the game.** The same ink, the same line weight as the 3D outline, the same slant as the race numbers, hard offset shadows instead of blur.
+7. **Readable first.** Contrast at least 4.5:1 for all text and 7:1 for HUD numbers; never colour alone for meaning; nothing smaller than 14 px during a race.
+
+## Tokens
+
+### The palette
+
+The owner's nine colours. Every other colour is derived from them by one rule: a **tint** mixes a swatch with white, a **shade** mixes it with ink, a **blend** mixes two swatches (all in sRGB, by an amount). The only colours outside this rule are the natural environment colours below (grass, leaves, skin), and those are blended towards the palette.
+
+| Token | Hex | Role |
+|---|---|---|
+| `ink` | `#272931` | Panels, every outline (3D and UI), hard shadows |
+| `deepRed` | `#671109` | Loss and warnings (with ⚠ / ▼), tail lights, start lights |
+| `yellow` | `#FCF551` | Main accent, focus, **the player** (car, row, countdown) |
+| `teal` | `#5CC2B0` | Gain, best lap (with ★ / ▲); stock series badge |
+| `cyan` | `#75E8F1` | Second accent: draft meter; sky base |
+| `periwinkle` | `#9082F7` | Secondary buttons, panel shadow, track stripe; open-wheel series badge |
+| `pink` | `#D35FAA` | Livery and signage accent |
+| `purple` | `#BA32C6` | Livery and signage accent |
+| `warmGrey` | `#CFC5C1` | Text on dark, environment base (asphalt, concrete, metal) |
+
+### UI roles
+
+| Role | Value | Used for |
+|---|---|---|
+| `panel` | ink `#272931` | Panels, HUD blocks |
+| `panelRaised` | ink + 10 % warm grey `#38393F` | Focused row, table stripes |
+| `rule` | ink + 22 % warm grey `#4C4B51` | Lines between rows |
+| `text` | warm grey + 50 % white `#E7E2E0` | Body text on ink |
+| `textMuted` | warm grey `#CFC5C1` | Labels, hints |
+| `textOnLight` | ink | Text on yellow, teal, periwinkle |
+| `accent` | yellow | Primary button, focus ring, player |
+| `accent2` | cyan | Draft meter |
+| `gain` / `loss` | teal / deep red | Best lap / invalid lap, warnings |
+| `secondary` | periwinkle | Secondary buttons, panel shadow |
+
+### Environment
+
+Natural colours tuned to sit with the palette (`ENV` in the tokens). The sky is **four flat bands** from the top down, with hard edges and a small flat sun disc: `skyTop #5EBAB7`, `skyMid #95E5E4`, `skyLow #CCE9EA`, `haze #D8E8E9`. Ground: asphalt `#565559` (warm dark grey, clearly lighter than ink so car outlines read on it), racing groove `#49484E`, painted lines `#F1EEEC`, apron `#A09999`, concrete `#BBB2B0`, grass `#6BB267` (infield `#7EBA76`), hills `#6AA476` fading to `#9FCBD9` far away, leaves `#458C52` / `#6EA346`. Venue props take their colours from `PROP_COLOURS` by material name: seats in teal with every fifth row in yellow, metal in light warm grey, roofs in pale warm grey with a darker underside, building accents in periwinkle, pit awnings in pink.
+
+### Light, sizes and motion
+
+| Token | Value |
+|---|---|
+| Sun | one directional light, yellow + 82 % white, from the upper left |
+| Ambient | flat teal-grey fill (never a gradient) |
+| Shadow level | 0.62: a face in shadow shows 62 % of its lit colour |
+| Text sizes | 14 (small, the race minimum) / 16 / 20 / 34 (heading) / 40 (HUD big) / 132 px (countdown) |
+| Slant | 8° on buttons, HUD blocks and race numbers |
+| Corner radius | 4 px |
+| Hard shadow | 4 px offset, no blur |
+| Focus ring | 3 px |
+| Line weight | 2 px: the 3D outline and every UI border |
+| Motion | 0.12 s (fast), 0.2 s (normal), 0.25 s (countdown pop); all skipped with reduced motion |
+
+## Liveries
+
+Twelve schemes, one per grid slot. Each has a **main** colour (body), a **second** colour (the swoosh, rocker band and spoiler) and a **number** colour; the number always has a thick ink outline. Three derived colours (navy, coral, deep teal) extend the nine so that twelve cars stay apart.
+
+| Car | Main | Second | Number |
+|---|---|---|---|
+| **Player (00)** | yellow `#FCF551` | ink | yellow |
+| 1 Periwinkle | `#9082F7` | ink | yellow |
+| 2 Pink | `#D35FAA` | ink | light `#ECE8E6` |
+| 3 Teal | `#5CC2B0` | deep red | light |
+| 4 Deep red | `#671109` | yellow | yellow |
+| 5 Purple | `#BA32C6` | cyan | cyan |
+| 6 Cyan | `#75E8F1` | purple | purple |
+| 7 Warm grey | `#CFC5C1` | deep red | deep red |
+| 8 Navy | periwinkle shade `#514D80` | pink | light |
+| 9 Coral | pink–yellow blend `#E5A382` | ink | ink |
+| 10 Deep teal | teal shade `#427671` | cyan | light |
+| 11 Ink | `#272931` | pink | yellow |
+
+Rules:
+
+- **The player is the easiest car to spot**: the only yellow car, the brightest main colour, ink accents, number "00". Under a deuteranopia simulation, the nearest AI car to the player is Coral at a distance of 98 (sRGB units; above 60 reads as different). The closest pair of AI cars is Navy / Deep teal at 42, which their second colours (pink and cyan) separate.
+- Every car carries the same set of decals in the same places (below); only colours, number and sponsors change.
+- AI cars get sponsors by grid slot (hood sponsor `(slot × 3 + 2) mod 20`, side sponsor nine further on), so the field looks varied but stays the same every race.
+
+## Cel shading
+
+- **Material:** every lit mesh uses a toon material on one shared tone ramp (`TOON` in the tokens). Sky and effects are unlit.
+- **Bands:** three hard bands at 0 / 55 / 100 % of the sun's light, switching at dot(normal, sun) = 0.02 and 0.42. Lit faces show the **exact token colour**; the shadow side shows it at the shadow level (62 %); the middle band sits between them.
+- **One light:** one sun and a flat ambient fill. No hemisphere light, no point lights, no environment maps, no specular, no metalness, no tone mapping.
+- **Cast shadows:** hard-edged shadow maps on High (the same 62 %); on Low a hard blob under each car, multiplied at the same level.
+- **No texture noise:** surfaces are flat colour. Textures are only for things that are drawn (decals, signs, lines, the fence mesh) and are flat-coloured too.
+
+## Outlines
+
+**Technique: an inverted hull baked into the mesh** ([ADR 0009](../decisions/0009-cel-shaded-rendering-and-outlines.md)). Each outlined mesh carries a second, reversed copy of its triangles in the **same geometry and the same draw call**. The vertex shader pushes that copy out along smoothed normals by a fixed number of **screen pixels**, and the fragment shader paints it ink. No post-processing pass and no extra draw calls; it works with instancing and with WebGL 2 on integrated GPUs.
+
+- **Width:** 2 px at near range (CSS pixels, scaled by the pixel ratio), the same as the UI's line weight.
+- **Distance falloff:** full width up to 35 m, thinning to 45 % at 320 m, so far objects don't fill in.
+- **Low preset:** 75 % width, and no outlines beyond 260 m.
+- **Colour:** always ink `#272931`.
+
+Every mesh is tagged with one category. `checkCategories()` walks the scene, and [`toon.test.ts`](../../client/src/render/toon.test.ts) builds the real world with 12 cars on Low and High and fails on any mesh that breaks this table:
+
+| Category | Shading | Outline | Examples |
+|---|---|---|---|
+| `object` | toon | **yes** | cars, props, buildings, people, trees, posts, gantry, tower |
+| `ground` | toon | no | track, apron, grass, paddock, car park, hills, walls along the track |
+| `decal` | toon | no | numbers, sponsor decals, signs, painted lines, fence mesh, glass |
+| `sky` | unlit | no | sky dome and sun disc |
+| `fx` | unlit | no | blob shadows, particles, in-world UI text |
+
+## Shape rules
+
+Models are generated by scripts ([ADR 0008](../decisions/0008-script-generated-gltf-models.md)); these rules apply to every script.
+
+1. **Real sizes first.** Model in metres from real references (table below). Sizes that the game rules use (car length and width, track width) are read from `shared/` at build time.
+2. **Chamfer the silhouette.** The long edges of main masses (car body, plinths, slabs, roofs, frames, housings) get a chamfer of 3–15 cm, about 5–10 % of the smaller side. The toon bands then catch a thin highlight on the edge, as on a real cast or folded part. Parts thinner than about 15 cm stay square: the outline already rounds them.
+3. **Slender, not chunky.** Thin members keep their real thickness (rail tubes 3.5–6 cm, truss chords 18 cm, gantry legs 32 cm). Prefer two slim members to one fat one. Never thicken a part "so it reads": the outline does that.
+4. **Planes for the bands.** Use clear, flat faces with crisp angle changes so each band lands on a whole plane. Round parts use 8–14 segments (wheels 28–32 on the near car model). No subdivision or noise for its own sake.
+5. **Details belong.** Every detail is attached to or set into something; nothing floats. Faces nobody can see (undersides on the ground, backs against walls) are left out.
+6. **Flat detail is a decal.** Headlights, grilles, logos, numbers, lettering and window frames are decals or flat colour, not geometry.
+
+| Object | Real dimensions in the game |
+|---|---|
+| Stock car | 4.6 m long, 2.0 m wide, roof at 1.21 m; tyres 0.66 m across, 0.27 m wide; track (wheel centres) 1.6 m; wheelbase 2.72 m |
+| Grandstand | rows 0.85 m deep and 0.42 m high; seat pan 0.40–0.47 m above the tread, back up to 0.85 m; aisles 1.2 m; front wall 2.4 m; railing 1.1 m above the walkway; roof sheet 0.18 m |
+| Start/finish gantry | 8 m clear under the truss; truss 2 m deep, 0.9 m wide; legs 0.32 m; chords 0.18 m; sign 1.5 m tall; start lamps 0.34 m across |
+| Light tower | 32 m mast, 0.9 m at the base tapering to 0.52 m; lamp frame 6.4 × 3 m |
+| Pit stall | three 4 m bays, 7 m deep, 4 m high; roof slab 0.24 m; dividers 0.2 m |
+| Garage block | 36 × 12 × 5.5 m; six doors 4.8 × 3.8 m |
+| Billboard | panel 12 × 3.6 m, 2.4 m off the ground, on two 0.22 m legs |
+| Catch fence | posts 0.12 m, 3.6 m tall, top 0.9 m leaning 35° over the track |
+| Footbridge | deck at 7.6 m, 3 m wide; towers 4 × 4 m |
+| Spectator | seated, about 0.78 m tall |
+
+Triangle budgets: car under 10k on the near model (6.3k) and 1.2k on the far model; most props 50–500 triangles; the grandstand section 2.3k and the gantry 1.4k (one or a few of each). The outline hull doubles every outlined mesh's triangles on the GPU (see [Performance](#performance)).
+
+## Decals
+
+All decals come from **one 1024² atlas drawn in code at load time** (`client/src/render/decals.ts`): nothing is downloaded, everything is flat colour with crisp edges, and the fonts are loaded first. On the car, body, glass and decals share one material and one draw call; the livery colours come from vertex colours and decals sit in a white cell so they can be tinted.
+
+Every stock car wears, in the same places:
+
+| Slot | What |
+|---|---|
+| Doors (both sides) | race number, slanted |
+| Roof | race number, readable from the chase camera |
+| Hood | main sponsor |
+| Quarter panels | side sponsor |
+| Lower doors | contingency strip: a row of small sponsor stickers |
+| Fenders | SRL Stock badge |
+| Windscreen | banner "SRL STOCK SERIES" |
+| Nose | printed headlights and grille (stock cars wear stickers, not lamps) |
+| Tail panel | bumper line, tow marks, "SIMULATED RACING LEAGUE" |
+| Sides | the livery swoosh in the second colour, rising to the rear |
+| Tyres | sidewall lettering: two made-up tyre brands and their marks |
+
+Decals are realistic in placement and density, like a real stock car, but every name and mark is made up.
+
+## Race numbers
+
+- Display font (Saira Condensed Black), slanted 8°, fill in the number colour inside a **thick ink outline**, so a number reads at speed on any paint.
+- Numbers on the doors and roof; the player is always **00**, AI cars carry their grid slot (1–11).
+- Numbers 1–15 and "00" are pre-drawn in the atlas.
+
+## Sponsors
+
+Twenty made-up sponsors, each with a flat mark, a wordmark in the display font and colours from the palette. None is meant to be a real brand; if one turns out to clash with a real, well-known name, rename it.
+
+| Sponsor | Line | Sponsor | Line |
+|---|---|---|---|
+| ZOOMBERRY | soda | BUBBLECRATE | snacks |
+| GRITMORE | tyres | TORQMOSS | spark plugs |
+| HALVIK | tools | GLIMMERJAR | candy |
+| PELLARO | engine oil | COBALTINE | fuel |
+| MAPLEFLUX | radio | SNAPRIDGE | cameras |
+| BRIGHTWICK | bank | DUNEHOLT | outdoor gear |
+| TOVELLO | pizza | PLINKWAVE | internet |
+| HAULVANE | trucks | RUSTBELL | hardware |
+| VOLTWREN | batteries | ORBITOAST | cereal |
+| QUILLFAST | shipping | KESTRAFIN | insurance |
+
+## Signage
+
+Track signs use the decal style: ink plates, palette colours, the display font and the league marks (`client/src/render/signage.ts`).
+
+- **Start/finish gantry:** an ink sign on both faces with chequered ends, the SRL wordmark, the track name, the SRL Stock badge and a yellow underline. Five deep-red start lamps hang under it on each face.
+- **Timing tower:** an ink tower with the SRL wordmark on a periwinkle head, a yellow lap band, and a running order (positions in yellow, car numbers in light grey) in the display font.
+- **Billboards:** one shared atlas of 8 boards: six sponsors, one league board, one series board. The footbridge carries the league board.
+- Signs are `decal` category (no outline); the structures carrying them are `object` (outlined).
+
+## Typography and UI
+
+### Fonts
+
+| Use | Font | Notes |
+|---|---|---|
+| Display: headings, buttons, HUD numbers, race numbers, decals | **Saira Condensed Black** (900) | Slanted 8° in decals and numbers; tracking +0.03 em; uppercase for headings |
+| Text: labels, body, tables, hints | **Atkinson Hyperlegible** (Regular, Bold) | Clear I / l / 1 and O / 0 |
+
+Both are SIL OFL 1.1, committed in `assets/export/fonts/` with a [CREDITS](../../assets/CREDITS.md) row each, and loaded locally with the FontFace API (no font CDN). Fallback: `system-ui, sans-serif`.
+
+### UI shapes
+
+- **Panels:** ink at 94 % opacity, with a hard periwinkle shadow (4 px, no blur) on the lower right.
+- **Buttons and choices:** slanted blocks (8°), 2 px border, hard shadow. Primary is yellow with ink text, secondary is periwinkle, unselected choices are raised ink.
+- **Focus:** a 3 px yellow ring outside the outline, plus a yellow accent bar on the left of the focused row. Focus never relies on colour change alone.
+- **Tables:** the player's row is a yellow block with ink text; best lap is teal with "★ best"; a lap that doesn't count is deep red with "⚠ not counted" and a strike-through time.
+- **Copy tone:** short, friendly, uppercase only for headings and buttons.
+- `style.css` holds no colour or size of its own: it reads the custom properties that `applyTheme()` writes from the tokens (`--ui-*`, `--font-*`, `--size-*`, `--outline`, `--motion-*`).
+
+## HUD layout
+
+At 1280 × 720 and up, everything is kept to the corners so the centre of the screen stays clear for racing:
+
+| Place | What |
+|---|---|
+| Top left | Standings: position, car, gap; the player's row in yellow (L or gamepad Y hides it) |
+| Top right | Position "P3 / 12" (display, 40 px, yellow), then lap, current time, last and best lap |
+| Bottom right | Draft meter (cyan bar) and speed (display figures and a small "km/h" unit) |
+| Centre | Countdown digits (132 px, yellow with an ink outline, pop-in), "GO!"; the "⚠ WRONG WAY" warning on a deep-red block |
+
+The HUD blocks are slanted ink panels like the menus; numbers use tabular figures so they don't jitter.
+
+## Accessibility
+
+Contrast ratios (WCAG; target 4.5:1 for text, 7:1 for HUD numbers):
+
+| Pair | Ratio | |
+|---|---|---|
+| Body text on panel | 11.3 : 1 | AAA |
+| Muted labels on panel | 8.6 : 1 | AAA |
+| Accent (position, titles) on panel | 12.7 : 1 | AAA |
+| Draft (accent 2) on panel | 10.1 : 1 | AAA |
+| Text on raised block | 9.0 : 1 | AAA |
+| Ink on accent (player row, primary button) | 12.7 : 1 | AAA |
+| Ink on gain (best lap) | 6.8 : 1 | AA |
+| Light text on loss (warning, invalid lap) | 9.9 : 1 | AAA |
+| Ink on secondary button | 4.6 : 1 | AA |
+| Painted lines on asphalt | 6.4 : 1 | |
+
+- **Colour blindness:** gain and loss stay apart under a deuteranopia simulation (distance 239) and always carry a symbol (★ ▲ / ⚠ ▼). Car liveries are checked the same way (see [Liveries](#liveries)).
+- **Text size:** never below 14 px during a race.
+- **Focus:** visible ring and bar on every focusable control; full keyboard and gamepad navigation.
+- **Motion:** with `prefers-reduced-motion`, the countdown pop and button transitions are off.
+
+## Do and don't
+
+| | |
+|---|---|
+| ![Do: the stock car in the chosen look](images/design-language/do-car.jpg) | **Do:** flat token colours in three hard bands and a crisp 2 px ink outline. Chamfered body edges catch a thin highlight; lights and grille are decals. |
+| ![Do: the 12-car grid](images/design-language/do-grid.jpg) | **Do:** twelve distinct liveries from the palette, the player yellow and easiest to spot; every car outlined the same way. |
+| ![Do: the venue corner](images/design-language/do-venue.jpg) | **Do:** real proportions and slender parts (truss, railings, posts); props outlined, ground and signs not. |
+| ![Do: the race HUD](images/design-language/do-hud.jpg) | **Do:** UI drawn like the game: ink panels, slanted blocks, 2 px lines, hard shadows, display figures. |
+| ![Don't: soft realistic shading](images/design-language/dont-soft-shading.jpg) | **Don't:** soft, realistic shading with fog and tone mapping (the look before prompt 07): cars and props blur into the asphalt and the scene loses its graphic read. |
+| ![Don't: thick outlines and two bands](images/design-language/dont-thick-outline.jpg) | **Don't** (right): thick 3 px outlines with only two bands (variant A on the style board). Next to the chosen look (left), the car goes flat and heavy and loses its rounded volume; far away, cars and fences fill in. This is where the chunky look starts. |
+| ![Don't: outlines in local colour](images/design-language/dont-local-outline.jpg) | **Don't** (right): outlines in a darker shade of each object's own colour (variant C). Next to ink outlines (left), the crowd turns to brown mush and cars lose their separation from the track. Outlines are always ink. |
+
+Also don't:
+
+- Thicken thin parts, add bevels to everything, or use oversized wheels and rounded "toy" blocks.
+- Use colours outside the token rule, gradients, or textures with noise or photos.
+- Give one object in a category a different treatment (an unoutlined prop, a lit sky).
+- Use real brands, league names, logos, car designs or track layouts, or copy the mood references.
+- Put text below 14 px on the HUD, or show gain or loss by colour alone.
+
+## Performance
+
+Measured with 12 cars at 1280 × 720 (renderer numbers include the shadow pass). Frame times come from software rendering (SwiftShader, pixel ratio 1) on a machine without a GPU, so they only compare before and after; see [platforms.md](../technical/platforms.md).
+
+| | Before (prompt 06) | After |
+|---|---|---|
+| Low: chase view, draw calls / triangles | 74 / 148k | 64 / 272k |
+| High: chase view, draw calls / triangles | 94 / 308k | 68 / 740k |
+| Low: frame time (software, mean of two runs) | 70.5 ms (14.2 fps) | 74.3 ms (13.5 fps) |
+| High: frame time (software, mean of two runs) | 196 ms (5.1 fps) | 249 ms (4.0 fps) |
+
+The outline hull doubles the triangles of every outlined mesh (mostly the crowd on High) but adds no draw calls, and the merged car material cut draw calls. Low stays within its budget: draw calls went down and frame time is about 5 % slower than before. High is about 27 % slower in software rendering, mostly from the doubled crowd triangles. The download grows by the three font files (about 0.2 MB).
+
+## Open items
+
+- **Game name and logo:** the game still has a working title ([open question #1](../../roadmap/open-questions.md)); no game logo is designed until the name is final. The SRL wordmark is the league's mark, not the game's.
+- **SRL name check:** confirm that "SRL" / "Simulated Racing League" doesn't clash with a real league or brand ([open question #38](../../roadmap/open-questions.md)). Series names "SRL Stock" and "SRL Open" are placeholders.
+- **Night variant:** night races need their own sky bands, a moon instead of the sun, warm floodlight pools and a night shadow level. Not designed yet; it must keep the same categories, outlines and palette.
+- **Open-wheel car:** planned ([cars.md](../game-design/cars.md), [proportions](../../assets/source/models/reference/open-wheel-proportions.md)), not built; it follows these rules when it is.
+- **Real-GPU frame time:** measure on a mid-range laptop ([open question #32](../../roadmap/open-questions.md)).

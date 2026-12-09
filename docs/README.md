@@ -66,10 +66,12 @@ Planning documents for the game. Everything here is a **Draft** unless it says o
 | [0006-e2e-tests-playwright.md](decisions/0006-e2e-tests-playwright.md) | **Proposed:** end-to-end browser tests with Playwright |
 | [0007-ai-in-shared.md](decisions/0007-ai-in-shared.md) | **Accepted:** AI opponents as pure seeded code in `shared/` |
 | [0008-script-generated-gltf-models.md](decisions/0008-script-generated-gltf-models.md) | **Accepted:** 3D asset pipeline: script-generated glTF models |
+| [0009-cel-shaded-rendering-and-outlines.md](decisions/0009-cel-shaded-rendering-and-outlines.md) | **Accepted:** toon materials with 3 hard bands and ink outlines baked into the mesh (no extra draw calls) |
 
 ## Art and audio – [`art-and-audio/`](art-and-audio/)
 
 | Doc | Summary |
 |---|---|
-| [style-guide.md](art-and-audio/style-guide.md) | Original visual direction, palette ideas, UI tone |
+| [design-language.md](art-and-audio/design-language.md) | **Accepted:** the rulebook for the look: SRL league and series, palette and tokens, liveries, cel shading, outlines, shape rules, decals, signage, type, UI, HUD, accessibility |
+| [style-guide.md](art-and-audio/style-guide.md) | Short overview of the visual direction, UI tone and asset rules; points to the design language |
 | [audio-guide.md](art-and-audio/audio-guide.md) | Engine sounds, music direction, SFX list |
