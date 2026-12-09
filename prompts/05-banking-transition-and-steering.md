@@ -84,7 +84,7 @@ Also:
 
 ## Don't
 
-- Don't change the look of the game (that's prompt 06: the design language), and don't add tracks, cars or features.
+- Don't change the look of the game (that's the design-language prompt, now prompt 07), and don't add tracks, cars or features.
 - Don't make the apron its own physics surface (#30) or add infield collisions (#31).
 - Don't add dependencies.
 - Don't decide open questions in code beyond what this prompt decides. If you hit one, leave a `TODO(open-question #N)` comment and list it in your report.

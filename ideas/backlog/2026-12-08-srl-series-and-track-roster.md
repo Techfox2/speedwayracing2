@@ -66,7 +66,7 @@ The existing Proving Oval stays as the practice and tutorial track.
 ## Risks
 
 - **Real names and trademarks:** series names like the big American stock-car and single-seater championships, and real track names, are trademarks. Using them, or copying real layouts closely enough to be the same track, risks legal problems when selling on Steam. Fictional names and original layouts avoid that.
-- **The SRL name itself:** check that no well-known racing league or brand already uses "SRL" prominently before the name is final (prompt 06 does this check).
+- **The SRL name itself:** check that no well-known racing league or brand already uses "SRL" prominently before the name is final (prompt 07 does this check).
 - **Scope creep:** each new track is a lot of content. Ship ovals first (they reuse the current track system), then road courses.
 
 ## Open questions
@@ -78,7 +78,7 @@ The existing Proving Oval stays as the practice and tutorial track.
 
 ## Related ideas / docs
 
-- Design language for the SRL identity: prompt 06 (`prompts/06-srl-design-language-toon.md`) and, once written, `docs/art-and-audio/design-language.md`.
+- Design language for the SRL identity: prompt 07 (`prompts/07-srl-design-language-toon.md`) and, once written, `docs/art-and-audio/design-language.md`.
 - `docs/game-design/tracks.md`, `cars.md`, `game-modes.md`, `ai-opponents.md`; `docs/systems/ranked.md` (queues per class, open question #17).
 
 ## Decision (when moved to planned/shipped/rejected)

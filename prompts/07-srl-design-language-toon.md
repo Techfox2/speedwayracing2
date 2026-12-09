@@ -1,6 +1,6 @@
-# Prompt 06: SRL design language: cel-shaded look, palette, decals and UI
+# Prompt 07: SRL design language: cel-shaded look, palette, decals and UI
 
-Copy everything below the line into a new Claude Code session opened on this repository. Run it after prompt 05.
+Copy everything below the line into a new Claude Code session opened on this repository. Run it after prompt 06.
 
 ---
 
@@ -137,7 +137,7 @@ Trim `style-guide.md` so it points to the design language for everything now dec
 
 ## Must not change
 
-- Gameplay, physics, AI, race rules and controls. `shared/` simulation code stays as it is (adding the SRL name constant is fine). The golden hashes from prompt 05 stay unchanged, and the handling, draft and AI benchmarks give the same results.
+- Gameplay, physics, AI, race rules and controls. `shared/` simulation code stays as it is (adding the SRL name constant is fine). The golden hashes from prompt 06 stay unchanged, and the handling, draft and AI benchmarks give the same results.
 - No downloaded models or textures. Fonts are the only third-party files allowed, with an open licence and a `CREDITS.md` row.
 
 ## Checks
@@ -156,7 +156,7 @@ Trim `style-guide.md` so it points to the design language for everything now dec
 - `assets/CREDITS.md` (fonts), `assets/README.md` (decal atlas and fonts).
 - `roadmap/open-questions.md`: accent colour, palette and fonts answered; add the SRL name check and anything else new.
 - `ideas/backlog/2026-12-08-srl-series-and-track-roster.md`: link the design language from it.
-- `prompts/README.md`: save this prompt as `prompts/06-srl-design-language-toon.md` if it isn't there already, mark 06 as Done, and keep the placeholder row for 07.
+- `prompts/README.md`: save this prompt as `prompts/07-srl-design-language-toon.md` if it isn't there already, mark 07 as Done, and keep the placeholder row for 08.
 - New ideas go to `ideas/inbox.md`. No changelog entry: nothing has been released to players.
 
 ## Don't
