@@ -78,6 +78,8 @@ The existing Proving Oval stays as the practice and tutorial track.
 
 ## Related ideas / docs
 
+- Open-wheel car proportions from the owner's reference models: [`assets/source/models/reference/open-wheel-proportions.md`](../../assets/source/models/reference/open-wheel-proportions.md) (measurements only; the files have no known licence).
+
 - Design language for the SRL identity: prompt 07 (`prompts/07-srl-design-language-toon.md`) and, once written, `docs/art-and-audio/design-language.md`.
 - `docs/game-design/tracks.md`, `cars.md`, `game-modes.md`, `ai-opponents.md`; `docs/systems/ranked.md` (queues per class, open question #17).
 
