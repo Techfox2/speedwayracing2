@@ -22,4 +22,5 @@ Each prompt should say: goal, what to read first (always [`CLAUDE.md`](../CLAUDE
 | 05 | [Fix the banking snap and make keyboard steering direct](05-banking-transition-and-steering.md) | Done (playtest 01 fixes) |
 | 06 | [Make the banking hold the car](06-banking-grip.md) | Done (playtest 01 fix) |
 | 07 | [SRL design language: cel-shaded look, palette, decals and UI](07-srl-design-language-toon.md) | Done |
-| 08 | *(to write: SRL series and tracks, step 1, per [the SRL backlog idea](../ideas/backlog/2026-12-08-srl-series-and-track-roster.md); plus audio, how-to-play and the rest of playtest 01)* | Not written |
+| 08 | [SRL Stock tracks: three new ovals and a track select](08-srl-stock-tracks.md) | Ready to run |
+| 09 | *(to write: SRL Open: the 5 m open-wheel car, per [its reference](../assets/source/models/reference/open-wheel-proportions.md); later: road courses, championship, audio, how-to-play)* | Not written |
