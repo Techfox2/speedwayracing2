@@ -3,8 +3,11 @@
  * Each car is a capsule (a segment along its heading, rounded by its half-width). After all
  * cars have stepped, overlapping pairs are pushed apart in a fixed order (by car index),
  * closing speed is exchanged with a little bounce and a little loss, and cars rubbing side
- * by side both slow down. No damage, no spins. The outer wall is applied again afterwards,
- * so a push never puts a car through it.
+ * by side both slow down. A hit away from a car's centre also turns it (prompt 09): the
+ * yaw kick is the rigid-body one (lever arm × impulse / yaw inertia) times `contactSpin`,
+ * so a hit on a rear quarter can spin a car while a straight push from behind (through the
+ * centre line) does not. No damage. The outer wall is applied again afterwards, so a push
+ * never puts a car through it.
  */
 import { abs, clamp, cos, max, sin, sqrt } from "../math/index.js";
 import { FIXED_DT } from "../sim/timestep.js";
@@ -24,6 +27,7 @@ interface Body {
   y: number;
   vx: number;
   vy: number;
+  yaw: number;
   readonly heading: number;
   wall: boolean;
 }
@@ -91,7 +95,16 @@ function separation(a: Body, b: Body, params: CarParams) {
     nx /= d;
     ny /= d;
   }
-  return { d, nx, ny };
+  // Where along each car the cores are closest, relative to its centre (the lever arms).
+  return {
+    d,
+    nx,
+    ny,
+    ax: ca.px + ca.dx * s - a.x,
+    ay: ca.py + ca.dy * s - a.y,
+    bx: cb.px + cb.dx * t - b.x,
+    by: cb.py + cb.dy * t - b.y,
+  };
 }
 
 function keepInsideWall(body: Body, params: CarParams, track: Track): void {
@@ -134,6 +147,7 @@ export function resolveContacts(
     y: c.y,
     vx: c.vx,
     vy: c.vy,
+    yaw: c.yawRate,
     heading: c.heading,
     wall: c.wallContact,
   }));
@@ -152,7 +166,7 @@ export function resolveContacts(
         if (!active[j]) continue;
         // Cheap reject: centres further apart than two car lengths.
         if (abs(a.x - b.x) > reach || abs(a.y - b.y) > reach) continue;
-        const { d, nx, ny } = separation(a, b, params);
+        const { d, nx, ny, ax, ay, bx, by } = separation(a, b, params);
         const overlap = touchDistance - d;
         if (overlap <= -CONTACT_TOUCH_MARGIN) continue;
         if (pass === 0) {
@@ -164,6 +178,10 @@ export function resolveContacts(
             a.vy += impulse * ny;
             b.vx -= impulse * nx;
             b.vy -= impulse * ny;
+            // Yaw kick: lever arm × impulse (per unit mass) / yaw inertia.
+            const spin = (params.contactSpin * impulse) / params.yawInertia;
+            a.yaw += spin * (ax * ny - ay * nx);
+            b.yaw -= spin * (bx * ny - by * nx);
             scaleSpeed(a, params.contactBumpLoss * closing);
             scaleSpeed(b, params.contactBumpLoss * closing);
           }
@@ -190,7 +208,8 @@ export function resolveContacts(
 
   const out = cars.map((c, i) => {
     const b = bodies[i] as Body;
-    if (b.x === c.x && b.y === c.y && b.vx === c.vx && b.vy === c.vy) return c;
+    if (b.x === c.x && b.y === c.y && b.vx === c.vx && b.vy === c.vy && b.yaw === c.yawRate)
+      return c;
     const fx = cos(c.heading);
     const fy = sin(c.heading);
     return {
@@ -201,6 +220,7 @@ export function resolveContacts(
       vy: b.vy,
       speed: b.vx * fx + b.vy * fy,
       lateralSpeed: b.vx * fy - b.vy * fx,
+      yawRate: b.yaw,
       wallContact: b.wall,
     };
   });

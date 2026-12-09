@@ -323,6 +323,13 @@ Measured with 12 cars at 1280 × 720 (renderer numbers include the shadow pass).
 
 The outline hull doubles the triangles of every outlined mesh (mostly the crowd on High) but adds no draw calls, and the merged car material cut draw calls. Low stays within its budget: draw calls went down and frame time is about 5 % slower than before. High is about 27 % slower in software rendering, mostly from the doubled crowd triangles. The download grows by the three font files (about 0.2 MB).
 
+## Tyre smoke and skid marks (prompt 09)
+
+When a car slides sideways faster than 2.5 m/s (full strength at 8 m/s), its rear tyres leave **smoke** and **skid marks** (`client/src/render/tyre-fx.ts`). Both follow the rules above:
+- **Smoke** is `fx`: unlit low-poly puffs (icosahedrons) in a light warm grey (warm grey tinted halfway to white), no outline, no texture. Each puff grows from 0.35 to 1.5 m and rises 0.7 m over 0.9 s, then is reused. No transparency: puffs shrink away instead of fading, so there is no sorting cost.
+- **Skid marks** are `decal`: flat toon strips 0.28 m wide in a darkened warm grey, laid every 0.5 m under each rear wheel and lifted 4 cm with a polygon offset so they don't flicker. The oldest strip is reused when the pool is full.
+- **One draw call each**: both are instanced pools shared by all cars. Low: 32 puffs (emitted at a third of the rate) and 200 skid strips; High: 96 puffs and 600 strips (`quality.ts`).
+
 ## Open items
 
 - **Game name and logo:** the game still has a working title ([open question #1](../../roadmap/open-questions.md)); no game logo is designed until the name is final. The SRL wordmark is the league's mark, not the game's.

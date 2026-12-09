@@ -1,0 +1,45 @@
+# 0010 – Two-axle tyre model with oversteer
+
+- **Status:** Accepted
+- **Date:** 2026-12-09
+- **Deciders:** project owner (prompt 09), implemented by an AI session
+- **Related:** [ADR 0003](0003-custom-physics-in-shared.md) (custom physics in `shared/`), [cars.md](../game-design/cars.md) (targets S1–S8, model and constants), [playtest 01](../playtests/2026-12-08-playtest-01.md), open questions #42–#46
+
+## Context
+
+The owner, after playtest 01: "Right now it is impossible to spin out. The physics for the car's handling still need work." Since prompt 06 the physics limited the yaw rate to what the grip could follow and capped the slip angle at 3°, so past the limit the car always understeered with nose and path together (target B5). It could never oversteer, slide sideways or spin, and contact could only push.
+
+The replacement must keep everything ADR 0003 asks for: pure, deterministic, all maths through `shared/src/math/`, cheap enough to run 12 cars at 60 Hz in the browser and on the server, few readable constants, and the car as planted as before within the limit (B1–B4, S1).
+
+## Options considered
+
+### Option A – keep the yaw limit, add a scripted "loose" state
+When a trigger fires (lift at the limit, brake in a turn, a hit), switch to a separate slide state with its own rules until the car straightens or spins.
+- Pros: small change; existing targets keep their numbers exactly.
+- Cons: the triggers are arbitrary and hard to make feel fair; the car can't be partly loose; catching a slide is a scripted check, not driving; two models to tune and keep consistent with the AI.
+
+### Option B – two-axle ("bicycle") model with a peaked grip curve
+Yaw rate becomes state. Each axle has a slip angle and a grip curve that rises to a peak and falls a little beyond it; load moves to the front under braking or lifting; rear drive uses up rear grip.
+- Pros: lift-off and braking oversteer, power oversteer, caught slides, contact spins and the point of no return all come from one set of rules; the AI and tools can ask the same helpers; still only a handful of constants.
+- Cons: every golden hash and many measured values change; tuning for "planted within the limit" needs care (rear grip bias, slip-dependent caster); a substep loop costs a little CPU.
+
+### Option C – full tyre model (Pacejka curves, four wheels, suspension)
+- Pros: realistic.
+- Cons: dozens of parameters, hard to make deterministic across platforms and cheap on the server, and arcade feel is the target, not realism.
+
+## Decision
+
+Option B. `stepCar` integrates a two-axle model in 4 substeps per step: forward speed, sideways speed and yaw rate as state; axle slip angles; `tyreGrip` rising to `tyrePeakSlip` (1.5°) and falling to `tyreSlideGrip` (75%); `rearGripBias` (1.06) so the steady limit understeers; `loadTransfer` (0.008 per m/s²); a friction circle for rear drive above `tractionSpeed`; front wheels that follow a rear slide (caster) up to `maxSteerAngle` (30°), which sets the point of no return; tyre forces limited so an axle never overshoots within a substep; and a yaw kick on contact (`contactSpin`). `slideYawFactor`, `maxSlipAngle`, `slideDrag` and `understeerScrub` are removed. Details and values: [cars.md](../game-design/cars.md#tyre-model-prompt-09-adr-0010).
+
+## Consequences
+
+- Within the limit the car is as planted as before (clean laps under 1.5° of slip); at the limit lifting, braking, hard throttle at low speed and rear-quarter hits can spin it; slides below about 25–35° can be caught on every input device (targets S1–S8).
+- The AI needed new rules to stay as clean as before: pedals eased to `maxTurnDecel` (`limitDecel`), a speed planner that brakes before turning in, throttle by feel when the rear slides, no bump-drafting in the first 45 s, and creeping round a stopped car (see [ai-opponents.md](../game-design/ai-opponents.md)).
+- All golden hashes changed (solo, multi-car, and the three SRL tracks); old replays no longer match (there are none stored).
+- Riding the wall is never faster than a clean lap (H9, #42), and the pack draft makes a line of 3 faster than 2 (#44), both folded in because the hashes changed anyway.
+- Ranked will need a decision on driving assists (open question #46); the tyre constants are game rules and stay in `shared/`, re-checked on the server.
+
+## Open questions
+
+- #45: Brinecliff's inside lane now holds at draft speed (T2 asked for a lift).
+- #46: a keyboard stability assist, and whether assists are allowed in ranked.

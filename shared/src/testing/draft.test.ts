@@ -82,11 +82,17 @@ describe("D2: pulling out late with a run passes; without a run staying behind i
 });
 
 describe("D3: a line of drafting cars laps faster than a car alone", () => {
-  const [solo, two, three] = bench.lines;
+  const [solo, two, three, four] = bench.lines;
   it("2 and 3 cars in line beat 1 car by at least 0.05 s a lap, without contact", () => {
-    if (!solo || !two || !three) throw new Error("missing line runs");
+    if (!solo || !two || !three || !four) throw new Error("missing line runs");
     expect(two.leadLapTime).toBeLessThan(solo.leadLapTime - 0.05);
     expect(three.leadLapTime).toBeLessThan(solo.leadLapTime - 0.05);
+    // The pack draft (prompt 09, #44): a line of 3 is faster than a line of 2.
+    expect(three.leadLapTime).toBeLessThan(two.leadLapTime);
+    // ... and a line of 4 a little faster again, gaining less than the third car did.
+    expect(four.leadLapTime).toBeLessThan(three.leadLapTime);
+    expect(three.leadLapTime - four.leadLapTime).toBeLessThan(two.leadLapTime - three.leadLapTime);
+    expect(four.contacts).toBe(0);
     // The whole line stays together: the last car laps as fast as the leader.
     expect(Math.abs(three.lastLapTime - three.leadLapTime)).toBeLessThan(0.05);
     expect(two.contacts + three.contacts).toBe(0);

@@ -33,6 +33,9 @@ export interface QualityPreset {
   readonly flags: boolean;
   /** Texture filtering quality for the track and ground. */
   readonly anisotropy: number;
+  /** Tyre smoke puffs alive at once, and skid-mark segments kept (pooled, prompt 09). */
+  readonly tyreSmoke: number;
+  readonly skidMarks: number;
 }
 
 export const QUALITY_PRESETS: Readonly<Record<Quality, QualityPreset>> = {
@@ -51,6 +54,8 @@ export const QUALITY_PRESETS: Readonly<Record<Quality, QualityPreset>> = {
     parkedCars: 40,
     flags: false,
     anisotropy: 1,
+    tyreSmoke: 32,
+    skidMarks: 200,
   },
   high: {
     shadows: true,
@@ -67,6 +72,8 @@ export const QUALITY_PRESETS: Readonly<Record<Quality, QualityPreset>> = {
     parkedCars: 140,
     flags: true,
     anisotropy: 8,
+    tyreSmoke: 96,
+    skidMarks: 600,
   },
 };
 

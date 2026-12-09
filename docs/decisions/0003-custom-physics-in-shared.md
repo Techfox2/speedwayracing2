@@ -80,6 +80,10 @@ Playtest 01: "I'm sliding out even though there is banking." At top speed the tu
 - **Spiral segments** (`{ kind: "spiral" }`, clothoids) in the track data: curvature linear between the neighbouring segments, banking eased over the spiral. The proving oval's turns now enter and leave through 120 m spirals with the same lap length (see [tracks.md](../game-design/tracks.md)); open question #35 is closed.
 - **AI:** the turn-speed model calls `availableGrip`. Easy's grip use 0.92 → 0.87, and Medium prefers the inside lane (new skill value `insideLaneChance` 0.8), because the turns are now engine-limited and the shortest lane is the fastest. See [ai-opponents.md](../game-design/ai-opponents.md).
 
+## Changes in prompt 09 (two-axle tyre model, see ADR 0010)
+
+The owner, after playtest 01: "Right now it is impossible to spin out. The physics for the car's handling still need work." The "grip turns the path" and "understeer, not oversteer" rules of prompt 06 are replaced by a two-axle tyre model in [ADR 0010](0010-two-axle-tyre-model.md): yaw rate is state, each axle has a slip angle and a peaked grip curve, load moves to the front when braking or lifting, rear drive uses up rear grip, and an off-centre contact gives a yaw kick. Still pure, deterministic and all maths through `shared/src/math/`; 4 substeps per 60 Hz step. Also: the wall's brush loss 0.1 → 0.2 (#42), a pack draft (#44), and a friction-circle cool-down after the flag. Golden hashes: solo → `5b2551e1`, multi-car → `b716ff43`, and new hashes for the three SRL tracks (see the test files). Old recorded inputs no longer match; there are no stored replays yet.
+
 ## Open questions
 
 - Which of the floating-point strategies above? (Decide before replays and ranked rely on it; the M1 prototype can start with plain maths plus a test harness.)

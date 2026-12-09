@@ -160,7 +160,8 @@ describe("race flow", () => {
       let err = want - car.heading;
       while (err > Math.PI) err -= 2 * Math.PI;
       while (err < -Math.PI) err += 2 * Math.PI;
-      return { steer: Math.max(-1, Math.min(1, -3 * err)), throttle: 0.6, brake: 0 };
+      // Half throttle: more spins the rear tyres on the grass (power oversteer, prompt 09).
+      return { steer: Math.max(-1, Math.min(1, -3 * err)), throttle: 0.5, brake: 0 };
     };
     let race = createRace(config(3), track);
     let minLateral = 0;

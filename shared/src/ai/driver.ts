@@ -10,8 +10,21 @@
  * from the car in front; keep clear of cars alongside. Every `reactionSteps` steps (its
  * reaction delay) it decides on lanes, drafts and passes, and may start a small mistake.
  * Lanes come from the track width, so it works on any track the track system describes.
+ *
+ * Since prompt 09 the car can oversteer and spin. The AI brakes in a straight line and
+ * never brakes or lifts harder in a turn than the rear tyres take (`plannedSpeed`,
+ * `maxTurnDecel`); if it spins anyway (a mistake or contact) it brakes hard until the car
+ * stops, then turns round and waits for a gap in traffic before rejoining.
  */
-import { availableGrip, steeringLimitSpeed } from "../car/physics.js";
+import {
+  availableGrip,
+  grassFraction,
+  limitDecel,
+  maxTurnDecel,
+  steeringLimitSpeed,
+  tractionThrottle,
+} from "../car/physics.js";
+import { plannedSpeed } from "../car/speed-plan.js";
 import type { CarInput, CarParams, CarState } from "../car/types.js";
 import {
   abs,
@@ -71,6 +84,12 @@ const PATH_HALF_WIDTH = 2.4;
  * changed how the pack bunches into the turns (target A3).
  */
 const DRAFT_GAP = 2;
+/**
+ * No bump-drafting for this long after race step 0 (countdown included): while the
+ * field is still bunched from the start, a touch can turn a car round (prompt 09) and
+ * collect the cars behind it, so the AI keeps its following gap.
+ */
+const START_SETTLE_STEPS = 45 * STEPS_PER_SECOND;
 const FOLLOW_GAP = 6;
 const FOLLOW_GAP_PER_SPEED = 0.1;
 /** Speed change per metre of gap error when following, 1/s. */
@@ -90,6 +109,13 @@ const LANE_CLEAR_BEHIND = 8;
 const LANE_CLEAR_AHEAD = 30;
 /** Speed above which an AI starts using its preferred lane after the start, m/s. */
 const SETTLED_SPEED = 35;
+/**
+ * A car ahead slower than this (stopped after a spin, or never started) is an obstacle:
+ * the AI steers into a lane clear of it and creeps past at `CREEP_SPEED`, m/s, instead of
+ * following it to a standstill (a stopped car cannot steer round anything).
+ */
+const OBSTACLE_SPEED = 3;
+const CREEP_SPEED = 6;
 /** Mistakes. */
 const LATE_LIFT_GRIP_BONUS = 0.035;
 const WIDE_OFFSET = 1.5;
@@ -97,6 +123,33 @@ const MISTAKE_SECONDS = { lateLift: 2, wide: 2.5, noDraft: 5 } as const;
 /** Recovery: facing more than this away from the track direction counts as wrong way. */
 const WRONG_WAY_ANGLE = (100 * PI) / 180;
 const WRONG_WAY_THROTTLE = 0.5;
+/** Turning round from (nearly) stopped, the AI uses more throttle (grass slows it). */
+const TURN_ROUND_THROTTLE = 1;
+const TURN_ROUND_SPEED = 6;
+/** Share of `maxTurnDecel` the AI uses when braking or lifting in a turn. */
+const TURN_DECEL_MARGIN = 0.8;
+/** Share of the rear grip the AI lets the drive force use at low speed (`tractionThrottle`). */
+const TRACTION_MARGIN = 0.8;
+/**
+ * Traction control by feel: while the car runs straight (slip angle under this) the AI may
+ * use more throttle than `tractionThrottle` allows, fading to that limit as the slip grows.
+ * Without it a car on the grass, where the rear grip is barely above the grass drag, could
+ * not pull away. The slip is measured against at least `TRACTION_SLIP_SPEED`, so the
+ * small sideways creep of a nearly stopped car does not count as a slide.
+ */
+const TRACTION_SLIP = (8 * PI) / 180;
+const TRACTION_SLIP_SPEED = 10;
+/**
+ * A slide wider than this (nose against the direction of travel) is a spin: the AI brakes
+ * hard ("both feet in") until the car is slow, then recovers. Smaller slides it catches by
+ * steering (pure pursuit plus the car's caster).
+ */
+const SPIN_SLIP = (35 * PI) / 180;
+const SPIN_END_SPEED = 4;
+/** Before rejoining from (nearly) stopped, wait while a car is this close behind, m ... */
+const REJOIN_CLEAR_BEHIND = 60;
+/** ... and coming faster than this, m/s. */
+const REJOIN_TRAFFIC_SPEED = 15;
 /** Nearly stopped for this long (steps) while racing = stuck: reverse for a moment. */
 const STUCK_SPEED = 2;
 const STUCK_STEPS = 90;
@@ -325,6 +378,21 @@ export function aiStep(
     }
   }
 
+  // A stopped car in the way: pick the nearest lane clear of it, now (not at the next
+  // decision), and creep past.
+  const obstacle =
+    ahead !== undefined && abs(ahead.view.car.speed) < OBSTACLE_SPEED ? ahead : undefined;
+  if (obstacle !== undefined) {
+    const lane = lanes
+      .filter((l) => abs(l - obstacle.view.point.lateral) > LANE_CLEAR_HALF_WIDTH)
+      .sort((a, b) => abs(a - point.lateral) - abs(b - point.lateral))[0];
+    if (lane !== undefined) {
+      plan = lane;
+      mode = "follow";
+      passTarget = -1;
+    }
+  }
+
   // --- Line -----------------------------------------------------------------------------------
   const wander = moveTowards(memory.wander, wanderGoal, skill.lineWander * FIXED_DT);
   const inTurn = curvatureAt(track, point.s) !== 0;
@@ -337,21 +405,33 @@ export function aiStep(
   // --- Speed ----------------------------------------------------------------------------------
   const use = skill.gripUse + (mistake === "lateLift" ? LATE_LIFT_GRIP_BONUS : 0);
   const planDecel = track.def.ai?.planDecel ?? PLAN_DECEL;
-  let desired = Number.POSITIVE_INFINITY;
   const turnCap = skill.turnSpeedShare * params.topSpeed;
-  for (let d = 0; d <= PLAN_DISTANCE; d += PLAN_STEP) {
-    let v = cornerSpeed(track, params, point.s + d, line, use);
-    // A driver short of commitment lifts in every turn, even one it could take flat out.
-    if (skill.turnSpeedShare < 1 && v !== Number.POSITIVE_INFINITY) v = min(v, turnCap);
-    if (v !== Number.POSITIVE_INFINITY) desired = min(desired, sqrt(v * v + 2 * planDecel * d));
-  }
+  let desired = plannedSpeed(
+    params,
+    (d) => {
+      const v = cornerSpeed(track, params, point.s + d, line, 1);
+      // A driver short of commitment lifts in every turn, even one it could take flat out.
+      return skill.turnSpeedShare < 1 && v !== Number.POSITIVE_INFINITY ? min(v, turnCap / use) : v;
+    },
+    use,
+    planDecel,
+    TURN_DECEL_MARGIN,
+    PLAN_DISTANCE,
+    PLAN_STEP,
+  );
   const aheadLat = ahead?.view.point.lateral ?? 0;
+  // In its path: near the line it drives or where it is; once up to speed, also a car in
+  // the lane it is heading for (prompt 09: moving over into a slowing car's lane in a turn
+  // caused contact spins). Not while passing: the passing lane was picked clear.
   const inPath =
-    abs(aheadLat - line) < PATH_HALF_WIDTH || abs(aheadLat - point.lateral) < PATH_HALF_WIDTH;
+    abs(aheadLat - line) < PATH_HALF_WIDTH ||
+    abs(aheadLat - point.lateral) < PATH_HALF_WIDTH ||
+    (mode !== "pass" && speed > SETTLED_SPEED && abs(aheadLat - plan) < PATH_HALF_WIDTH);
   if (ahead !== undefined && inPath) {
-    const keep =
-      straight > 0 && mode !== "follow" ? DRAFT_GAP : FOLLOW_GAP + FOLLOW_GAP_PER_SPEED * speed;
-    desired = min(desired, ahead.view.car.speed + (ahead.gap - keep) * FOLLOW_GAIN);
+    const bumpDraft = straight > 0 && mode !== "follow" && step >= START_SETTLE_STEPS;
+    const keep = bumpDraft ? DRAFT_GAP : FOLLOW_GAP + FOLLOW_GAP_PER_SPEED * speed;
+    const follow = ahead.view.car.speed + (ahead.gap - keep) * FOLLOW_GAIN;
+    desired = min(desired, obstacle !== undefined ? max(follow, CREEP_SPEED) : follow);
   }
 
   // --- Recovery -------------------------------------------------------------------------------
@@ -363,14 +443,54 @@ export function aiStep(
     slowSteps = 0;
   }
 
+  const slip = atan2(car.lateralSpeed, abs(speed));
+  const moving = sqrt(speed * speed + car.lateralSpeed * car.lateralSpeed);
+  const spinning = abs(slip) > SPIN_SLIP && moving > SPIN_END_SPEED;
+  // Nearly stopped (after a spin, or stuck): rejoin only when no car is coming up behind.
+  const trafficBehind =
+    moving < TURN_ROUND_SPEED &&
+    cars.some((c, j) => {
+      if (j === self) return false;
+      const ds = rel[j] ?? 0;
+      return ds < 0 && ds > -REJOIN_CLEAR_BEHIND && c.car.speed > REJOIN_TRAFFIC_SPEED;
+    });
+
+  // Never more throttle than the rear tyres put down (power oversteer at low speed).
+  const surfaceGrip = availableGrip(
+    params,
+    bankingAt(track, point.s),
+    car.yawRate > 0 ? 1 : 0,
+    grassFraction(point.lateral, track, params),
+  );
+  const lateralShare = abs(car.yawRate * speed) / surfaceGrip;
+  const slipFeel = abs(atan2(car.lateralSpeed, max(abs(speed), TRACTION_SLIP_SPEED)));
+  const maxThrottle = max(
+    tractionThrottle(params, speed, surfaceGrip, lateralShare, TRACTION_MARGIN),
+    min(1, 1 - slipFeel / TRACTION_SLIP),
+  );
+
   let input: CarInput;
-  if (step < reverseUntil) {
+  if (spinning) {
+    // Both feet in: brake until the car is slow, steering into the slide.
+    input = { steer: clamp(sign(slip) * sign(speed), -1, 1), throttle: 0, brake: 1 };
+  } else if (trafficBehind && (abs(facing) > WRONG_WAY_ANGLE || slowSteps > 0)) {
+    // Stay put (brake held at a standstill would reverse, so just no throttle) until clear.
+    input = { steer: 0, throttle: 0, brake: abs(speed) > NO_BRAKE_SPEED ? 1 : 0 };
+  } else if (step < reverseUntil) {
     // Back out: reversing flips the steering, so steer away from the track direction.
     input = { steer: facing > 0 ? 1 : -1, throttle: 0, brake: 1 };
   } else if (abs(facing) > WRONG_WAY_ANGLE) {
-    input = { steer: facing > 0 ? -1 : 1, throttle: WRONG_WAY_THROTTLE, brake: 0 };
+    const throttle = abs(speed) < TURN_ROUND_SPEED ? TURN_ROUND_THROTTLE : WRONG_WAY_THROTTLE;
+    input = { steer: facing > 0 ? -1 : 1, throttle: min(throttle, maxThrottle), brake: 0 };
   } else {
-    input = { steer: pursuitSteer(car, point, line, track), ...speedControl(speed, desired) };
+    // Within the limit: never brake or lift harder in a turn than the rear tyres take.
+    const maxDecel = maxTurnDecel(params, lateralShare) * TURN_DECEL_MARGIN;
+    const pedals = limitDecel(params, speed, speedControl(speed, desired), maxDecel);
+    input = {
+      steer: pursuitSteer(car, point, line, track),
+      throttle: min(pedals.throttle, maxThrottle),
+      brake: pedals.brake,
+    };
   }
 
   return {

@@ -2,31 +2,29 @@
  * Arcade car physics (ADR 0003). Pure: the next state depends only on the arguments.
  * No clock, no randomness, no I/O, and no direct Math.* calls (use ../math).
  *
- * The car's velocity is kept in its own frame: forward `speed` and sideways
- * `lateralSpeed`. Per fixed step:
+ * The car's velocity is kept in its own frame (forward `speed`, sideways `lateralSpeed`) and
+ * it has a yaw rate (`yawRate`), all three carried from step to step. Per fixed step:
  * 1. Longitudinal: throttle drives forward; brake slows down, then reverses once stopped;
- *    lifting gives engine braking (in proportion to speed); rolling resistance, air drag and grass drag (scaled by how much of the car is on the
- *    grass) slow the car towards zero.
- * 2. Steering: full lock asks for a turn rate that shrinks with speed (`fullLockYawRate`,
- *    the same for every input device). The car may rotate up to `slideYawFactor` × what
- *    the grip can follow; asking for more scrubs speed (understeer). Grip comes from the
- *    tyres plus the banking (`bankedGrip`, from the sideways slope of the ground under the
- *    car, `surfaceBankAt`), which helps only when turning towards the low side; grass
- *    reduces grip.
- * 3. Grip and slide: after rotating, the path (velocity) lags the nose. Grip turns the
- *    path towards the nose by at most `grip × dt / speed` per step, so the path never
- *    turns faster than the grip allows; what is left is a slide, which scrubs forward
- *    speed (`slideDrag`). The nose may point at most `maxSlipAngle` inside the direction of
- *    travel: beyond that, this step's rotation is taken back, so a car asking for more
- *    turn than the grip allows runs wide with its nose and path together (understeer)
- *    instead of pointing in while sliding out.
- * 4. Move (semi-implicit Euler).
- * 5. Outer wall: push back inside, remove the velocity into the wall, lose extra speed in
- *    proportion to how hard the hit was, scrape while touching, and turn the car parallel
- *    to the wall over several steps.
+ *    lifting gives engine braking (in proportion to speed); rolling resistance, air drag and
+ *    grass drag (scaled by how much of the car is on the grass) slow the car towards zero.
+ * 2. Two-axle tyre model (ADR 0010), in `TYRE_SUBSTEPS` sub-steps: each axle's slip angle
+ *    (between where its wheels point and where they travel) gives a sideways force from a
+ *    grip curve that peaks at `tyrePeakSlip` and falls to `tyreSlideGrip` beyond it. Each
+ *    axle's grip is the available grip (`availableGrip`: tyres, banking under the car,
+ *    grass) times its share of the weight, which load transfer moves forward under braking
+ *    or lifting and back under acceleration; drive force at low speed uses part of the rear
+ *    grip. The forces move the car sideways and turn it (yaw). The front wheels point where
+ *    the driver steers (speed-sensitive, `fullLockAngle`) and caster turns them with a
+ *    slide, by the rear axle's slip past the tyres' peak, up to the mechanical lock (`maxSteerAngle`): a
+ *    slide wider than the lock cannot be caught.
+ * 3. Move (semi-implicit Euler).
+ * 4. Outer wall: push back inside, remove the velocity into the wall, lose extra speed in
+ *    proportion to how hard the hit was, scrape while touching, turn the car parallel to
+ *    the wall over several steps and damp its yaw.
  */
 import {
   abs,
+  atan,
   atan2,
   clamp,
   cos,
@@ -39,7 +37,6 @@ import {
   sign,
   sin,
   sqrt,
-  tan,
   wrapAngle,
 } from "../math/index.js";
 import { FIXED_DT } from "../sim/timestep.js";
@@ -59,6 +56,125 @@ const MIN_BANKING_DIVISOR = 0.2;
 const STOP_SPEED = 0.05;
 /** Avoids dividing by zero speed when computing turn limits, m/s. */
 const MIN_TURN_SPEED = 0.1;
+/**
+ * Tyre sub-steps per physics step (240 Hz): the tyre forces change fast with the slip
+ * angle, and a smaller step keeps them stable at every speed.
+ */
+export const TYRE_SUBSTEPS = 4;
+/** Neither axle ever carries less than this share of the weight. */
+const MIN_AXLE_LOAD = 0.2;
+/** Avoids dividing by zero grip, m/s². */
+const MIN_GRIP = 1e-6;
+/**
+ * Share of the force that would stop an axle sliding sideways within one sub-step that a
+ * tyre may give: at low speed (where the slip angle changes fastest) the tyre then grips
+ * like a rail instead of overshooting.
+ */
+const TYRE_STIFFNESS_LIMIT = 0.5;
+
+/**
+ * Tyre grip curve: share (0..1) of an axle's grip at slip angle `slip` (radians, either
+ * sign). Rises smoothly to 1 at `tyrePeakSlip`, then falls in a straight line to
+ * `tyreSlideGrip` over `tyreSlideFalloff` × the peak slip, and stays there.
+ */
+export function tyreGrip(params: CarParams, slip: number): number {
+  const x = abs(slip) / params.tyrePeakSlip;
+  if (x <= 1) return x * (2 - x);
+  const fall = (x - 1) / params.tyreSlideFalloff;
+  return max(params.tyreSlideGrip, 1 - (1 - params.tyreSlideGrip) * fall);
+}
+
+/**
+ * Sideways force of one axle, as acceleration of the car (m/s², positive = to the car's
+ * left): `capacity` × the grip curve, against the axle's sideways speed `lateral`, but never
+ * more than would stop that sliding within one sub-step (`inverseMass`: the axle's
+ * effective inverse mass per unit car mass, 1 + lever² / yaw inertia).
+ */
+function axleForce(
+  params: CarParams,
+  capacity: number,
+  slip: number,
+  lateral: number,
+  h: number,
+  inverseMass: number,
+): number {
+  const stop = (TYRE_STIFFNESS_LIMIT * abs(lateral)) / (h * inverseMass);
+  return -sign(lateral) * min(capacity * tyreGrip(params, slip), stop);
+}
+
+/**
+ * Share (0..1) of a tyre force's drag (its part against the axle's direction of travel)
+ * that is applied: none within the grip (arcade: a tyre that grips turns the car's path
+ * without slowing it), all of it once the tyre slides one peak slip past its peak.
+ */
+function slideDragShare(params: CarParams, slip: number): number {
+  return clamp(abs(slip) / params.tyrePeakSlip - 1, 0, 1);
+}
+
+/**
+ * Removes the part of force (fx, fy) along the unit direction (dx, dy) that `slideDragShare`
+ * does not keep. Returns the new force.
+ */
+function withoutGripDrag(
+  fx: number,
+  fy: number,
+  dx: number,
+  dy: number,
+  keep: number,
+): { readonly x: number; readonly y: number } {
+  const along = fx * dx + fy * dy;
+  // Only drag (a force against the travel) is removed, never a push.
+  const removed = min(0, along) * (1 - keep);
+  return { x: fx - removed * dx, y: fy - removed * dy };
+}
+
+/**
+ * How far caster turns the front wheels with a slide (radians): by as much as the rear
+ * axle's slip angle `rearSlip` goes past the tyres' peak slip, in the same direction (the
+ * wheels follow the car's travel as the tail steps out). Nothing while the rear grips.
+ */
+function casterAngle(params: CarParams, rearSlip: number): number {
+  return sign(rearSlip) * max(0, abs(rearSlip) - params.tyrePeakSlip);
+}
+
+/**
+ * Front-wheel angle of full steering lock at `speed` (radians): the angle a car following
+ * its wheels needs for the turn rate full lock asks for (`fullLockYawRate`), but at least
+ * the tyres' peak slip (so full lock can always use all the front grip) and at most the
+ * mechanical lock.
+ */
+export function fullLockAngle(params: CarParams, speed: number): number {
+  const s = abs(speed);
+  const kinematic = atan((params.wheelbase * fullLockYawRate(params, s)) / max(s, MIN_TURN_SPEED));
+  return min(params.maxSteerAngle, max(params.tyrePeakSlip, kinematic));
+}
+
+/**
+ * Slip angles of the front and rear axles (radians, positive = the axle slides to the car's
+ * left) for a car in `state` with steering `steer`: for the debug overlay and the tools.
+ */
+export function axleSlipAngles(
+  state: CarState,
+  params: CarParams,
+  steer: number,
+): { readonly front: number; readonly rear: number } {
+  const L = params.wheelbase;
+  const front = params.cgToFront * L;
+  const u = state.speed;
+  const v = -state.lateralSpeed;
+  const vFront = v + front * state.yawRate;
+  const vRear = v - (L - front) * state.yawRate;
+  const steerAngle = fullLockAngle(params, u);
+  const slide = u > STOP_SPEED ? casterAngle(params, atan2(vRear, u)) : 0;
+  const delta = clamp(
+    slide - sanitise(steer, -1, 1) * steerAngle,
+    -params.maxSteerAngle,
+    params.maxSteerAngle,
+  );
+  const latF = -u * sin(delta) + vFront * cos(delta);
+  const lonF = u * cos(delta) + vFront * sin(delta);
+  return { front: atan2(latF, abs(lonF)), rear: atan2(vRear, abs(u)) };
+}
 
 function sanitise(value: number, lo: number, hi: number): number {
   return Number.isFinite(value) ? clamp(value, lo, hi) : 0;
@@ -137,6 +253,86 @@ export function steeringLimitSpeed(params: CarParams, radius: number): number {
 }
 
 /**
+ * Most longitudinal deceleration (m/s², braking plus lifting plus drag) a car can take
+ * while it uses `lateralShare` (0..1) of its available grip in a steady turn, before load
+ * transfer leaves the rear axle short of grip (lift-off or braking oversteer). In a steady
+ * turn the rear axle carries `cgToFront` of the sideways force; braking moves
+ * `loadTransfer` of the weight forward per m/s². The AI and the test drivers brake and lift
+ * within it.
+ */
+export function maxTurnDecel(params: CarParams, lateralShare: number): number {
+  const rearShare = params.cgToFront;
+  const spare = rearShare * (1 - clamp(lateralShare, 0, 1) / params.rearGripBias);
+  return params.loadTransfer > 0 ? spare / params.loadTransfer : Number.POSITIVE_INFINITY;
+}
+
+/**
+ * Most throttle (0..1) the rear tyres can put down at `speed` while the car uses
+ * `lateralShare` of grip `grip` (m/s², e.g. `availableGrip` with grass) in a turn, before
+ * the drive force takes the rear's grip (power oversteer), with a `margin` (0..1). 1 above
+ * the speed where the engine can no longer spin the tyres. The AI keeps to it.
+ */
+export function tractionThrottle(
+  params: CarParams,
+  speed: number,
+  grip: number,
+  lateralShare: number,
+  margin: number,
+): number {
+  const rearGrip = grip * params.cgToFront * params.rearGripBias;
+  const spare = rearGrip * sqrt(max(0, 1 - clamp(lateralShare, 0, 1) ** 2)) * margin;
+  const drivePerThrottle =
+    (params.acceleration * params.tractionSpeed) / max(abs(speed), params.tractionSpeed);
+  return clamp(spare / drivePerThrottle, 0, 1);
+}
+
+/**
+ * Longitudinal deceleration (m/s², positive = slowing) that `throttle` and `brake` give a
+ * car moving forward at `speed` on the racing surface (`dragFactor` as in `stepCar`).
+ */
+export function longitudinalDecel(
+  params: CarParams,
+  speed: number,
+  throttle: number,
+  brake: number,
+  dragFactor = 1,
+): number {
+  const v = max(0, speed);
+  const engineBraking = params.engineBraking * min(1, v / params.topSpeed);
+  return (
+    params.rollingResistance +
+    params.dragCoefficient * dragFactor * v * v +
+    brake * params.braking +
+    (1 - throttle) * engineBraking -
+    throttle * params.acceleration
+  );
+}
+
+/**
+ * Eases `throttle` and `brake` so that the deceleration stays within `maxDecel` (see
+ * `maxTurnDecel`): first less brake, then more throttle. A driver's "friction circle".
+ */
+export function limitDecel(
+  params: CarParams,
+  speed: number,
+  input: { readonly throttle: number; readonly brake: number },
+  maxDecel: number,
+  dragFactor = 1,
+): { readonly throttle: number; readonly brake: number } {
+  if (!(maxDecel < Number.POSITIVE_INFINITY) || speed <= 0) return input;
+  let { throttle, brake } = input;
+  const at = (t: number, b: number) => longitudinalDecel(params, speed, t, b, dragFactor);
+  if (at(throttle, brake) <= maxDecel) return input;
+  // Less brake: decel is linear in the brake.
+  brake = clamp(brake - (at(throttle, brake) - maxDecel) / params.braking, 0, 1);
+  if (at(throttle, brake) <= maxDecel) return { throttle, brake };
+  // More throttle: decel is linear in the throttle too.
+  const perThrottle = at(0, brake) - at(1, brake);
+  throttle = clamp(throttle + (at(throttle, brake) - maxDecel) / max(perThrottle, MIN_GRIP), 0, 1);
+  return { throttle, brake };
+}
+
+/**
  * One physics step. `dragFactor` scales air drag (1 = alone; less than 1 in a draft, see
  * ./draft.ts). A car on its own always passes 1, so drafting cannot change solo driving.
  */
@@ -172,6 +368,9 @@ export function stepCar(
     // Engine braking grows with speed, so a part-throttle car can always pull away.
     const engineBraking = params.engineBraking * min(1, speed / params.topSpeed);
     decel += brake * params.braking + (1 - throttle) * engineBraking;
+  } else if (speed < -params.reverseTopSpeed) {
+    // Sliding backwards out of a spin, faster than reversing: the brake brakes.
+    decel += brake * params.braking;
   } else drive -= brake * params.reverseAcceleration;
   decel += onGrass * (params.offTrackDrag + params.offTrackSpeedDrag * abs(speed));
 
@@ -181,75 +380,111 @@ export function stepCar(
   // bumped) is not cut back at once: drag slows it down over the next seconds.
   const draftTopSpeed = dragFactor === 1 ? params.topSpeed : params.topSpeed / sqrt(dragFactor);
   const topSpeed = max(draftTopSpeed, state.speed);
-  speed = clamp(speed, -params.reverseTopSpeed, topSpeed);
+  // Likewise a car already going backwards faster than it can reverse (out of a spin).
+  const reverseTopSpeed = max(params.reverseTopSpeed, -state.speed);
+  speed = clamp(speed, -reverseTopSpeed, topSpeed);
 
-  // 2. Steering -------------------------------------------------------------------------
-  const speedAbs = abs(speed);
-  // Positive steer is right, which is clockwise (negative yaw). Reversing flips it.
-  const requestedYaw = -steer * sign(speed) * fullLockYawRate(params, speedAbs);
+  // 2. Two-axle tyre model ---------------------------------------------------------------
+  const L = params.wheelbase;
+  const front = params.cgToFront * L; // centre of mass to front axle
+  const rear = L - front;
+  const k2 = params.yawInertia;
+  const h = dt / TYRE_SUBSTEPS;
+  // Load transfer from this step's longitudinal acceleration (braking moves load forward).
+  const accel = (speed - state.speed) / dt;
+  const frontLoad = clamp(
+    1 - params.cgToFront - params.loadTransfer * accel,
+    MIN_AXLE_LOAD,
+    1 - MIN_AXLE_LOAD,
+  );
+  const rearLoad = 1 - frontLoad;
+  // Drive force at low speed shares the rear tyres' grip (friction circle).
+  const driveForce =
+    speed > 0
+      ? (throttle * params.acceleration * params.tractionSpeed) / max(speed, params.tractionSpeed)
+      : 0;
+  // Speed-sensitive steering (`fullLockAngle`).
+  const steerAngle = fullLockAngle(params, speed);
+  // Positive steer is right, which is clockwise (negative angle).
+  const steerInput = -steer * steerAngle;
+  const towardsLow = cos(state.heading - here.heading); // car's left vs the track's left
+  const gripFor = (forceLeft: number) =>
+    availableGrip(params, banking, max(0, sign(forceLeft) * towardsLow), onGrass);
+  // Two wheels on the grass drag one side of the car back: a yaw disturbance.
+  const grassSide = sign(here.lateral) * sign(towardsLow); // +1 = the car's right side
+  const grassYaw =
+    -grassSide *
+    min(onGrass, 1 - onGrass) *
+    (params.offTrackDrag + params.offTrackSpeedDrag * abs(speed)) *
+    params.halfWidth;
 
-  // Banking helps only when the turn pulls the car towards the low (left) side of the
-  // track: the car's left, compared with the track's left, weighted by direction.
-  const turningLeft = sign(speed * requestedYaw);
-  const intoCorner = max(0, turningLeft * cos(state.heading - here.heading));
-  const grip = availableGrip(params, banking, intoCorner, onGrass);
-
-  const turnSpeed = max(speedAbs, MIN_TURN_SPEED);
-  const maxYaw = (grip * params.slideYawFactor) / turnSpeed;
-  const oldHeading = state.heading;
-  let heading = wrapAngle(oldHeading + clamp(requestedYaw, -maxYaw, maxYaw) * dt);
-
-  // 3. Grip and slide -------------------------------------------------------------------
-  // Velocity from the old frame (updated forward speed, previous slide).
-  const oldRightX = sin(oldHeading);
-  const oldRightY = -cos(oldHeading);
-  let vx = speed * cos(oldHeading) + state.lateralSpeed * oldRightX;
-  let vy = speed * sin(oldHeading) + state.lateralSpeed * oldRightY;
-  const pathSpeed = length2d(vx, vy);
-  let forward = vx * cos(heading) + vy * sin(heading);
-  // Grip turns the path towards the nose by at most grip × dt / speed this step (all the
-  // sideways acceleration the tyres can give); it does not change the speed itself.
-  let travel = atan2(vy, vx);
-  // Reversing: the path points backwards, so compare it with the tail.
-  const behind = forward < 0 ? PI : 0;
-  const slipBefore = wrapAngle(heading - behind - travel);
-  const maxPathTurn = (grip * dt) / max(pathSpeed, MIN_TURN_SPEED);
-  travel = wrapAngle(travel + clamp(slipBefore, -maxPathTurn, maxPathTurn));
-  vx = pathSpeed * cos(travel);
-  vy = pathSpeed * sin(travel);
-  // The nose may point at most maxSlipAngle away from the path: take back as much of this
-  // step's rotation as needed (never more). Understeer, not pointing in.
-  const slip = wrapAngle(heading - behind - travel);
-  const turned = wrapAngle(heading - oldHeading);
-  const over = slip - clamp(slip, -params.maxSlipAngle, params.maxSlipAngle);
-  if (over !== 0 && sign(over) === sign(turned) && pathSpeed > STOP_SPEED) {
-    heading = wrapAngle(heading - sign(over) * min(abs(over), abs(turned)));
+  let u = state.speed;
+  let v = -state.lateralSpeed; // sideways speed, positive = to the car's left
+  let r = Number.isFinite(state.yawRate) ? state.yawRate : 0;
+  let heading = state.heading;
+  const du = (speed - state.speed) / TYRE_SUBSTEPS;
+  let frontSlip = 0;
+  let rearSlip = 0;
+  for (let i = 0; i < TYRE_SUBSTEPS; i++) {
+    u += du;
+    const vFront = v + front * r;
+    const vRear = v - rear * r;
+    // Front wheels: the driver's steering, plus caster turning them with the slide (by the
+    // rear axle's slip angle, forwards only), up to the mechanical lock.
+    const slide = u > STOP_SPEED ? casterAngle(params, atan2(vRear, u)) : 0;
+    const delta = clamp(steerInput + slide, -params.maxSteerAngle, params.maxSteerAngle);
+    const cd = cos(delta);
+    const sd = sin(delta);
+    const latF = -u * sd + vFront * cd;
+    const lonF = u * cd + vFront * sd;
+    frontSlip = atan2(latF, abs(lonF));
+    const capF = gripFor(-latF) * frontLoad;
+    const forceF = axleForce(params, capF, frontSlip, latF, h, 1 + (front * front) / k2);
+    rearSlip = atan2(vRear, abs(u));
+    const gripR = gripFor(-vRear) * rearLoad * params.rearGripBias;
+    const traction = clamp(driveForce / max(gripR, MIN_GRIP), 0, 1);
+    const capR = gripR * sqrt(1 - traction * traction);
+    const forceR = axleForce(params, capR, rearSlip, vRear, h, 1 + (rear * rear) / k2);
+    // Forces in the car's frame, without the drag a gripping tyre would add.
+    const speedF = max(length2d(lonF, latF), MIN_TURN_SPEED);
+    const dirFx = (u / speedF) * 1;
+    const dirFy = vFront / speedF;
+    const f = withoutGripDrag(
+      -forceF * sd,
+      forceF * cd,
+      dirFx,
+      dirFy,
+      slideDragShare(params, frontSlip),
+    );
+    const speedR = max(length2d(u, vRear), MIN_TURN_SPEED);
+    const rf = withoutGripDrag(
+      0,
+      forceR,
+      u / speedR,
+      vRear / speedR,
+      slideDragShare(params, rearSlip),
+    );
+    const fx = f.x + rf.x;
+    const fy = f.y + rf.y;
+    const yawAccel = (front * f.y - rear * rf.y + grassYaw) / k2;
+    u += (fx + v * r) * h;
+    v += (fy - u * r) * h;
+    r += yawAccel * h;
+    heading = wrapAngle(heading + r * h);
   }
-  forward = vx * cos(heading) + vy * sin(heading);
-  let lateral = vx * sin(heading) - vy * cos(heading);
-  // Scrub slows the car along its path (the slip angle stays as it is): turn asked for
-  // beyond what the car actually turned (understeer), and the slide itself (tyre scrub).
-  const yawRate = wrapAngle(heading - oldHeading) / dt;
-  const excessLateral = max(0, (abs(requestedYaw) - abs(yawRate)) * speedAbs);
-  const scrub = (params.understeerScrub * excessLateral + params.slideDrag * abs(lateral)) * dt;
-  const moving = length2d(forward, lateral);
-  if (moving > 0) {
-    const kept = max(0, moving - scrub) / moving;
-    forward *= kept;
-    lateral *= kept;
-  }
-  // Anything still beyond the cap (a slide from a bump, not from steering) is cut off.
-  const maxLateral = abs(forward) * tan(params.maxSlipAngle);
-  lateral = clamp(lateral, -maxLateral, maxLateral);
+  let forward = u;
+  let lateral = -v;
+  const yawRate = r;
 
-  // 4. Move ------------------------------------------------------------------------------
-  vx = forward * cos(heading) + lateral * sin(heading);
-  vy = forward * sin(heading) - lateral * cos(heading);
+  // 3. Move ------------------------------------------------------------------------------
+  let vx = forward * cos(heading) + lateral * sin(heading);
+  let vy = forward * sin(heading) - lateral * cos(heading);
   let x = state.x + vx * dt;
   let y = state.y + vy * dt;
 
-  // 5. Outer wall -------------------------------------------------------------------------
+  // 4. Outer wall -------------------------------------------------------------------------
   let wallContact = false;
+  let wallYawDamp = 1;
   const moved = projectToTrack(track, x, y);
   const wallLimit = track.halfWidth - params.halfWidth;
   if (moved.lateral > wallLimit) {
@@ -281,6 +516,7 @@ export function stepCar(
     let offset = wrapAngle(heading - wallHeading);
     if (abs(offset) > PI / 2) offset = wrapAngle(offset - PI);
     heading = wrapAngle(heading - offset * params.wallAlignFraction);
+    wallYawDamp = 1 - params.wallAlignFraction;
     forward = vx * cos(heading) + vy * sin(heading);
     lateral = vx * sin(heading) - vy * cos(heading);
   }
@@ -292,11 +528,11 @@ export function stepCar(
     x,
     y,
     heading,
-    speed: clamp(forward, -params.reverseTopSpeed, topSpeed),
+    speed: clamp(forward, -reverseTopSpeed, topSpeed),
     lateralSpeed: lateral,
     vx,
     vy,
-    yawRate,
+    yawRate: yawRate * wallYawDamp,
     surface,
     wallContact,
   };

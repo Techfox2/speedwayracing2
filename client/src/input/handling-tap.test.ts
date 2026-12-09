@@ -146,7 +146,10 @@ describe("K2: holding the key follows the corner", () => {
       );
       expect(steps, `lane ${lane}: drove through the turn`).toBeGreaterThan(200);
       expect(rightPressed, `lane ${lane}`).toBe(false);
-      expect(worst, `lane ${lane}: within 1.5 m of the lane`).toBeLessThan(1.5);
+      // 2 m since prompt 09 (was 1.5 m): the car's yaw rate now builds up and dies down
+      // with the tyres instead of following the steering at once, so this on/off tap
+      // driver swings a little further about the lane.
+      expect(worst, `lane ${lane}: within 2 m of the lane`).toBeLessThan(2);
       // The key is down most of the time: the car follows the corner on a held key with
       // short lifts of the key, not by alternating left and right.
       expect(keyDown / steps, `lane ${lane}: key mostly held`).toBeGreaterThan(0.6);
@@ -183,7 +186,8 @@ describe("K2: holding the key follows the corner", () => {
       // Tighter than the lane, but a gradual drift (about 1.3× the needed turn rate).
       expect(minLateral, `lane ${lane}: tightens`).toBeLessThan(atHold - 1);
       expect(minLateral, `lane ${lane}: gently`).toBeGreaterThan(atHold - 8);
-      expect(maxSlip, `lane ${lane}: no spin`).toBeLessThanOrEqual(STOCK_CAR.maxSlipAngle + 1e-9);
+      // No spin: the front tyres give up first (understeer); measured ~0.5°.
+      expect(maxSlip, `lane ${lane}: no spin`).toBeLessThan((5 * Math.PI) / 180);
     }
   });
 });
@@ -240,17 +244,22 @@ describe("K4: releasing the key centres the steering quickly", () => {
   });
 
   it("the car stops turning once the steering is centred", () => {
+    // Restated in prompt 09: the yaw rate is the car's own now and the tyres take it away,
+    // so it falls to (almost) nothing within 0.2 s instead of being exactly 0.
     const hold = Math.round(0.4 * STEPS_PER_SECOND);
     let yaw = 1;
+    let held = 0;
     drive(
       carAt(TURN_1_ARC_START + 40, 0, 66),
       hold + Math.round(0.2 * STEPS_PER_SECOND),
       (i) => ({ ...KEYS_OFF, left: i < hold }),
       TURN_THROTTLE,
-      (s) => {
+      (s, _input, i) => {
+        if (i === hold - 1) held = s.yawRate;
         yaw = s.yawRate;
       },
     );
-    expect(Math.abs(yaw)).toBe(0);
+    expect(Math.abs(held)).toBeGreaterThan(0.3);
+    expect(Math.abs(yaw)).toBeLessThan(0.01);
   });
 });

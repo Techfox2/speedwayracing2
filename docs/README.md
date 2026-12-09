@@ -67,6 +67,7 @@ Planning documents for the game. Everything here is a **Draft** unless it says o
 | [0007-ai-in-shared.md](decisions/0007-ai-in-shared.md) | **Accepted:** AI opponents as pure seeded code in `shared/` |
 | [0008-script-generated-gltf-models.md](decisions/0008-script-generated-gltf-models.md) | **Accepted:** 3D asset pipeline: script-generated glTF models |
 | [0009-cel-shaded-rendering-and-outlines.md](decisions/0009-cel-shaded-rendering-and-outlines.md) | **Accepted:** toon materials with 3 hard bands and ink outlines baked into the mesh (no extra draw calls) |
+| [0010-two-axle-tyre-model.md](decisions/0010-two-axle-tyre-model.md) | **Accepted:** two-axle tyre model with a peaked grip curve, load transfer and caster, so the rear can step out and the car can spin (replaces the yaw-rate limit and 3° slip cap) |
 
 ## Art and audio – [`art-and-audio/`](art-and-audio/)
 

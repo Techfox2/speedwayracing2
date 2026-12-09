@@ -30,6 +30,7 @@ import { buildHills, buildSkyDome } from "./sky.js";
 import { setAnisotropy } from "./textures.js";
 import { lightIntensities, setOutlinePreset, setOutlineViewport } from "./toon.js";
 import { buildTrackMeshes } from "./track-mesh.js";
+import { TyreEffects } from "./tyre-fx.js";
 import { buildVenue } from "./venue.js";
 import { venueLayout } from "./venue-layout.js";
 import { toWorld } from "./world.js";
@@ -124,6 +125,7 @@ export class GameRenderer {
   private readonly sun: DirectionalLight;
   private readonly sky: Mesh;
   private readonly tower: TimingTower;
+  private readonly tyres: TyreEffects;
   private readonly textures: Texture[] = [];
   private cars: CarVisual[] = [];
   private readonly carPosition = new Vector3();
@@ -183,6 +185,12 @@ export class GameRenderer {
     this.tower = world.tower;
     this.kit = world.kit;
     this.scene.add(world.group);
+    this.tyres = new TyreEffects(
+      this.scene,
+      preset.tyreSmoke,
+      preset.skidMarks,
+      quality === "low" ? 1 / 3 : 1,
+    );
     this.textures.push(...world.textures);
     setAnisotropy(
       world.textures,
@@ -244,12 +252,14 @@ export class GameRenderer {
       if (car === undefined) return;
       const roll = this.placeCar(car, pose);
       car.animate(pose, frameSeconds);
+      this.tyres.emit(i, car.body, pose.lateralSpeed, frameSeconds);
       if (i === follow) {
-        this.chase.update(car.root.position, pose.heading, frameSeconds, roll);
+        this.chase.update(car.root.position, pose.heading, frameSeconds, roll, pose.vx, pose.vy);
         const p = car.root.position;
         Object.assign(this.followed, { x: p.x, y: p.y, z: p.z, heading: pose.heading });
       }
     });
+    this.tyres.finish(frameSeconds);
     if (this.shake > 0.001) {
       this.shakeTime += frameSeconds;
       const t = this.shakeTime * 47;

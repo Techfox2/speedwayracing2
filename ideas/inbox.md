@@ -41,3 +41,8 @@ One line per idea: `YYYY-MM-DD – idea – #tags`. Unsorted; anyone can append 
 - 2026-12-09 – Bump-drafting on superspeedways: a light push from behind gives a small speed boost, with a risk of spinning the car ahead in the turns – #cars
 - 2026-12-09 – Weather-free mood touches per venue: heat shimmer on the desert, gulls and surf on the coast, wind-blown grass on the plains (visual only, Low skips them) – #tracks
 - 2026-12-09 – Split big instanced meshes (crowd, trees) into chunks by area so stands and trees far round a superspeedway are culled – #tech
+- 2026-12-09 – Visible damage from spins and hard hits (dents, a loose bumper), cosmetic first; a performance effect only after the damage question is decided – #cars
+- 2026-12-09 – A "reset car" key for a car stuck facing the wall after a spin (puts it back on the track at walking pace, costs time) – #cars #ui
+- 2026-12-09 – Optional keyboard stability assist that damps a sliding car's rotation (see open question #46) – #cars #controls
+- 2026-12-09 – Tyre squeal that rises with the rear slip angle, and a scrub sound on the grass (pairs with the smoke and skid marks) – #audio
+- 2026-12-09 – Skid marks that fade over a few laps instead of only being reused when the pool is full – #ui

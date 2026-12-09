@@ -1,5 +1,5 @@
 /**
- * Track target T5 (docs/game-design/tracks.md, prompt 08): AI targets A1–A4
+ * Track target T5 (docs/game-design/tracks.md, prompt 08): AI targets A1–A4 and A6
  * (docs/game-design/ai-opponents.md) on one SRL Stock track, at the track's middle lap
  * choice (about 3 minutes). Fewer seeds than the Proving Oval's own tests
  * (../ai-finish.test.ts, ../ai-targets.test.ts) to keep the suite quick; `pnpm bench:ai`
@@ -8,10 +8,23 @@
  */
 import { describe, expect, it } from "vitest";
 import type { TrackData } from "../../track/types.js";
-import { field, mixedField, type RaceStats, runRace, seeds, summarise } from "../ai-bench.js";
+import {
+  field,
+  mixedField,
+  type RaceStats,
+  runRace,
+  seeds,
+  spinsPerCar,
+  summarise,
+} from "../ai-bench.js";
 
 const SEEDS = seeds(4);
 const TIMEOUT_MS = 300_000;
+/**
+ * A6 (prompt 09): spins per AI car per race, own or contact-caused. Medium should almost
+ * never spin; Easy may now and then, mostly when a mistake leaves it in someone's way.
+ */
+const A6_MAX_SPINS = { medium: 0.05, easy: 0.25 } as const;
 
 /** The middle of a track's three lap choices. */
 const middleLaps = (data: TrackData): number => data.laps.choices[1] ?? data.laps.default;
@@ -61,6 +74,15 @@ export function describeTrackAiTargets(data: TrackData): void {
         for (const difficulty of ["easy", "medium"] as const) {
           expect(summarise(difficulty, aiOnly(difficulty)).contactsPerCarLap).toBeLessThan(0.1);
         }
+      },
+      TIMEOUT_MS,
+    );
+
+    it(
+      "A6: spins are rare (Medium at most 0.05 per car per race, Easy at most 0.25)",
+      () => {
+        expect(spinsPerCar(aiOnly("medium"), "medium")).toBeLessThanOrEqual(A6_MAX_SPINS.medium);
+        expect(spinsPerCar(aiOnly("easy"), "easy")).toBeLessThanOrEqual(A6_MAX_SPINS.easy);
       },
       TIMEOUT_MS,
     );

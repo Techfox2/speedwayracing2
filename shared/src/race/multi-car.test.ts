@@ -44,8 +44,12 @@ const HUMAN_INPUTS: CarInput[][] = RECORDED_INPUTS.map((input) => [input]);
  *   2. copy the received hash from the failure message into GOLDEN_RACE_HASH,
  *   3. say in the commit message that races changed (old race replays will not match).
  * The solo golden hash in ../sim/simulate.test.ts must not change for AI or contact work.
+ *
+ * Changed in prompt 09: the tyre model, contact yaw kicks, the pack draft (#44), the wall
+ * (#42), and the AI driving within the new limits (the friction-circle cool-down, creeping
+ * round a stopped car, and slowing for a slower car in the lane it is moving into).
  */
-const GOLDEN_RACE_HASH = "bf8c37c7";
+const GOLDEN_RACE_HASH = "b716ff43";
 
 describe("multi-car race config", () => {
   it("offers 5, 7 or 11 opponents, with the default from one constant", () => {

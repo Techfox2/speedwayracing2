@@ -5,6 +5,13 @@ export interface CarPose {
   readonly y: number;
   readonly heading: number;
   readonly speed: number;
+  /** World velocity, m/s: the direction of travel, which differs from the heading in a slide. */
+  readonly vx: number;
+  readonly vy: number;
+  /** Sideways speed, m/s (positive: the car moves to its right), for smoke and skid marks. */
+  readonly lateralSpeed: number;
+  /** Yaw rate, rad/s. */
+  readonly yawRate: number;
 }
 
 /** Difference b - a wrapped into [-PI, PI), so turning takes the short way round. */
@@ -20,5 +27,9 @@ export function interpolateCar(prev: CarState, next: CarState, alpha: number): C
     y: prev.y + (next.y - prev.y) * alpha,
     heading: prev.heading + angleDelta(prev.heading, next.heading) * alpha,
     speed: prev.speed + (next.speed - prev.speed) * alpha,
+    vx: prev.vx + (next.vx - prev.vx) * alpha,
+    vy: prev.vy + (next.vy - prev.vy) * alpha,
+    lateralSpeed: prev.lateralSpeed + (next.lateralSpeed - prev.lateralSpeed) * alpha,
+    yawRate: prev.yawRate + (next.yawRate - prev.yawRate) * alpha,
   };
 }

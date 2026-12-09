@@ -1,5 +1,5 @@
 /**
- * AI targets A2–A5 (docs/game-design/ai-opponents.md), each over a handful of seeds.
+ * AI targets A2–A6 (docs/game-design/ai-opponents.md), each over a handful of seeds.
  * Numbers for more seeds: `pnpm bench:ai`.
  */
 import { describe, expect, it } from "vitest";
@@ -10,12 +10,18 @@ import {
   type RaceStats,
   runRace,
   seeds,
+  spinsPerCar,
   summarise,
 } from "./ai-bench.js";
 
 const SEEDS = seeds(6);
 const LAPS = 10;
 const TIMEOUT_MS = 300_000;
+/**
+ * A6 (prompt 09): spins per AI car per race, own or contact-caused. Medium should almost
+ * never spin; Easy may now and then, mostly when a mistake leaves it in someone's way.
+ */
+const A6_MAX_SPINS = { medium: 0.05, easy: 0.25 } as const;
 
 /** AI-only races, 12 cars. */
 const aiOnly = (difficulty: "easy" | "medium"): RaceStats[] =>
@@ -46,6 +52,15 @@ describe("AI races", () => {
       for (const difficulty of ["easy", "medium"] as const) {
         expect(summarise(difficulty, get(difficulty)).contactsPerCarLap).toBeLessThan(0.1);
       }
+    },
+    TIMEOUT_MS,
+  );
+
+  it(
+    "A6: spins are rare (Medium at most 0.05 per car per race, Easy at most 0.25)",
+    () => {
+      expect(spinsPerCar(get("medium"), "medium")).toBeLessThanOrEqual(A6_MAX_SPINS.medium);
+      expect(spinsPerCar(get("easy"), "easy")).toBeLessThanOrEqual(A6_MAX_SPINS.easy);
     },
     TIMEOUT_MS,
   );

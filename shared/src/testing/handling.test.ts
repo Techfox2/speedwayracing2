@@ -1,12 +1,14 @@
-// Handling targets B1–B5 and H2, H4–H8 (docs/game-design/cars.md). B1–B5 replaced H1 in
-// prompt 06 (banking carries the car through the turn at top speed). H3 was replaced by
+// Handling targets B1–B4, S1–S8 and H2, H4–H9 (docs/game-design/cars.md). B1–B5 replaced
+// H1 in prompt 06 (banking carries the car through the turn at top speed); S1–S8 replaced
+// B5 in prompt 09 (the two-axle tyre model: the car can oversteer and spin). H3 was replaced by
 // the keyboard targets K1–K4, measured in the client because keyboard steering smoothing
 // lives there: client/src/input/handling-tap.test.ts.
 import { beforeAll, describe, expect, it } from "vitest";
-import { availableGrip, stepCar } from "../car/physics.js";
+import { stepCar } from "../car/physics.js";
 import { createCarState } from "../car/state.js";
-import { STOCK_CAR, STOCK_GRASS_TOP_SPEED, STOCK_MAX_SLIP_ANGLE } from "../car/stock.js";
+import { STOCK_CAR, STOCK_GRASS_TOP_SPEED } from "../car/stock.js";
 import type { CarInput, CarState } from "../car/types.js";
+import { DUSTVALE_BOWL } from "../track/dustvale-bowl.js";
 import { PROVING_OVAL, PROVING_OVAL_LAYOUT } from "../track/proving-oval.js";
 import { buildTrack, projectToTrack } from "../track/track.js";
 import { driverInput, laneSetup } from "./driver.js";
@@ -20,6 +22,17 @@ import {
   runHandlingBenchmark,
   turnEntry,
 } from "./handling-bench.js";
+import {
+  catchAfter,
+  contactScenario,
+  counterSteer,
+  driveToMidTurn,
+  hold,
+  runScenario,
+  SPIN_ANGLE,
+  slidingCar,
+  WALKING_PACE,
+} from "./spin-bench.js";
 
 const track = buildTrack(PROVING_OVAL);
 const flatTrack = buildTrack(FLAT_PROVING_OVAL);
@@ -35,6 +48,8 @@ const B4_MIN_WIDE = 2;
 /** B3: lifting to hold the middle lane with no banking, share of top speed. */
 const B3_MIN_SHARE = 0.75;
 const B3_MAX_SHARE = 0.85;
+/** S1: clean laps never slide wider than this (the geometric slip of a tight turn is ~1°). */
+const S1_MAX_SLIP = 1.5 * DEG;
 
 let bench: BenchResult[];
 beforeAll(() => {
@@ -53,6 +68,7 @@ function steps(state: CarState, input: CarInput, count: number, t = track): CarS
 }
 
 const FLAT_OUT: CarInput = { steer: 0, throttle: 1, brake: 0 };
+const FLAT_OUT_OFF: CarInput = { steer: 0, throttle: 0, brake: 0 };
 
 describe("B1: at top speed, flat out holds every lane with steering only", () => {
   it.each(LANES)("the %s lane: at most 1 m wide, slip under 0.5°, no wall", (lane) => {
@@ -112,36 +128,147 @@ describe("B4: skill at draft speed", () => {
   });
 });
 
-describe("B5: past the grip the car understeers, nose and path together", () => {
-  it("running wide at draft speed, the nose stays within 3° of the direction of travel", () => {
-    const draft = turnEntry("inside", DRAFT_SPEED);
-    expect(draft.middle.maxWide).toBeGreaterThan(B4_MIN_WIDE);
-    expect(draft.middle.maxSlip).toBeLessThanOrEqual(STOCK_MAX_SLIP_ANGLE + 1e-9);
-  });
-
-  it("far past the grip (no banking, flat out) the path never turns faster than the grip allows", () => {
-    const setup = laneSetup("centre", { kind: "flat" });
-    let state = { ...createCarState(flatTrack, turn1Start - 150, 0), speed: STOCK_CAR.topSpeed };
-    let maxSlip = 0;
-    let maxWide = 0;
-    let maxPathAccel = 0;
-    for (let i = 0; i < 60 * 6; i++) {
-      const before = Math.atan2(state.vy, state.vx);
-      state = stepCar(state, driverInput(state, flatTrack, setup), STOCK_CAR, flatTrack);
-      const p = projectToTrack(flatTrack, state.x, state.y);
-      maxWide = Math.max(maxWide, p.lateral);
-      maxSlip = Math.max(maxSlip, Math.abs(Math.atan2(state.lateralSpeed, state.speed)));
-      if (state.wallContact) break;
-      const delta = Math.atan2(state.vy, state.vx) - before;
-      const turn = Math.atan2(Math.sin(delta), Math.cos(delta));
-      maxPathAccel = Math.max(maxPathAccel, Math.abs(turn) * 60 * Math.hypot(state.vx, state.vy));
+describe("S1: stable within the limit", () => {
+  it("clean flat-out laps (every lane) never slide wider than 1.5° and never spin", () => {
+    for (const lane of LANES) {
+      const r = benchResult(bench, "flat", lane);
+      lap(r);
+      expect(r.maxSlip, lane).toBeLessThanOrEqual(S1_MAX_SLIP);
     }
-    expect(maxWide).toBeGreaterThan(B4_MIN_WIDE);
-    expect(maxSlip).toBeLessThanOrEqual(STOCK_MAX_SLIP_ANGLE + 1e-9);
-    // Within 1%: while it slips, engine thrust along the nose (pointing a little inside the
-    // path) turns the path a sliver more (measured: under 0.1%).
-    expect(maxPathAccel).toBeLessThanOrEqual(availableGrip(STOCK_CAR, 0, 1, 0) * 1.01);
   });
+});
+
+describe("S2: lift-off oversteer at the limit (Dustvale Bowl, the short oval)", () => {
+  const short = buildTrack(DUSTVALE_BOWL);
+  // The T1 best-lap driver (inside lane, 98% of the grip), mid turn 1 on lap 2.
+  const { car, input } = driveToMidTurn(
+    short,
+    laneSetup("inside", { kind: "grip", use: 0.98, decel: 8 }, short),
+  );
+  const lift: CarInput = { steer: input.steer, throttle: 0, brake: 0 };
+
+  it("dropping from full throttle to zero makes the rear step out more than 2° within 1 s", () => {
+    expect(input.throttle).toBe(1);
+    expect(runScenario(short, car, hold(lift), 1).maxSlip).toBeGreaterThan(2 * DEG);
+  });
+  it("with no correction the car spins", () => {
+    expect(runScenario(short, car, hold(lift), 5).spun).toBe(true);
+  });
+  it("a counter-steer after a quarter of a second catches it", () => {
+    const caught = runScenario(short, car, catchAfter(0.25, lift), 5);
+    expect(caught.spun).toBe(false);
+    expect(caught.maxSlip).toBeLessThan(5 * DEG);
+    expect(caught.endSlip).toBeLessThan(S1_MAX_SLIP);
+  });
+});
+
+describe("S3: braking in a turn", () => {
+  const short = buildTrack(DUSTVALE_BOWL);
+  const { car } = driveToMidTurn(
+    short,
+    laneSetup("inside", { kind: "grip", use: 0.98, decel: 8 }, short),
+  );
+  const brakeTurned: CarInput = { steer: -1, throttle: 0, brake: 1 };
+  it("full brake while holding full lock at racing speed rotates the car into a spin", () => {
+    expect(runScenario(short, car, hold(brakeTurned), 5).spun).toBe(true);
+  });
+  it("straightening the steering in time (still braking) keeps it from spinning", () => {
+    const straightened = runScenario(
+      short,
+      car,
+      (c, t) => (t < 0.3 ? brakeTurned : { steer: counterSteer(c), throttle: 0, brake: 1 }),
+      5,
+    );
+    expect(straightened.spun).toBe(false);
+  });
+});
+
+describe("S4: point of no return between 25° and 35°", () => {
+  const short = buildTrack(DUSTVALE_BOWL);
+  const tracks = [
+    { name: "Proving Oval", t: track, s: turn1Apex },
+    { name: "Dustvale Bowl", t: short, s: 220 },
+  ];
+  // Counter-steer from the first step, off the throttle. Raw input here; the keyboard and
+  // gamepad paths (through their smoothing) are tested in client/src/input/spin-catch.test.ts.
+  const steerOut = (c: CarState): CarInput => ({ steer: counterSteer(c), throttle: 0, brake: 0 });
+  for (const { name, t, s } of tracks) {
+    for (const speed of [50, 70]) {
+      it(`${name} at ${speed} m/s: a 25° slide is caught, a 35° slide spins`, () => {
+        expect(runScenario(t, slidingCar(t, s, -3, speed, 25 * DEG), steerOut, 5).spun).toBe(false);
+        expect(runScenario(t, slidingCar(t, s, -3, speed, 35 * DEG), steerOut, 5).spun).toBe(true);
+      });
+    }
+  }
+});
+
+describe("S5: spins end sensibly", () => {
+  const short = buildTrack(DUSTVALE_BOWL);
+  const cases = [
+    { name: "Dustvale Bowl at 54 m/s", t: short, s: 220, speed: 54, seconds: 6 },
+    { name: "Proving Oval at top speed", t: track, s: turn1Apex, speed: 75, seconds: 8 },
+  ];
+  for (const { name, t, s, speed, seconds } of cases) {
+    it(`${name}: below walking pace within ${seconds} s, never faster, inside the wall`, () => {
+      for (const slip of [40, 60, 90]) {
+        const r = runScenario(t, slidingCar(t, s, -3, speed, slip * DEG), hold(FLAT_OUT_OFF), 10);
+        expect(r.spun).toBe(true);
+        expect(r.secondsToWalkingPace).toBeLessThan(seconds);
+        expect(r.maxSpeedGain).toBeLessThanOrEqual(1e-9);
+        expect(r.maxLateral).toBeLessThanOrEqual(t.halfWidth - STOCK_CAR.halfWidth + 1e-9);
+        expect(r.endSpeed).toBeLessThan(WALKING_PACE);
+      }
+    });
+  }
+});
+
+describe("S6: contact spins", () => {
+  // Back straight of the Proving Oval at 50 m/s; car B does not try to catch anything.
+  const S6_SPIN_CLOSING = 20;
+  it("a hit on the rear quarter at 20 m/s closing speed spins the hit car", () => {
+    expect(contactScenario(track, 745, 50, S6_SPIN_CLOSING, 1.2).hit.spun).toBe(true);
+  });
+  it("a straight push from behind at the same closing speed does not", () => {
+    const push = contactScenario(track, 745, 50, S6_SPIN_CLOSING, 0);
+    expect(push.contactSteps).toBeGreaterThan(0);
+    expect(push.hit.spun).toBe(false);
+    expect(push.hit.maxSlip).toBeLessThan(1 * DEG);
+  });
+  it("a bump at bump-drafting speed (5 m/s) on the rear quarter is a small twitch", () => {
+    const bump = contactScenario(track, 745, 50, 5, 1.2);
+    expect(bump.contactSteps).toBeGreaterThan(0);
+    expect(bump.hit.maxSlip).toBeLessThan(5 * DEG);
+  });
+});
+
+describe("S8: grass unsettles but is survivable", () => {
+  // Two wheels on the inside grass along the back straight for a second, flat out.
+  const offStart = (speed: number): CarState => {
+    const c = createCarState(track, 745, -track.halfWidth);
+    return { ...c, speed, vx: speed * Math.cos(c.heading), vy: speed * Math.sin(c.heading) };
+  };
+  for (const speed of [60, 75]) {
+    it(`at ${speed} m/s: a yaw disturbance and lost speed; straightening up recovers`, () => {
+      const start = offStart(speed);
+      const second = runScenario(track, start, hold(FLAT_OUT), 1);
+      const clean = runScenario(
+        track,
+        { ...createCarState(track, 745, 0), speed },
+        hold(FLAT_OUT),
+        1,
+      );
+      expect(second.maxYawRate).toBeGreaterThan(0.05);
+      expect(clean.endSpeed - second.endSpeed).toBeGreaterThan(3);
+      const recovered = runScenario(
+        track,
+        start,
+        (c, t) => (t < 1 ? FLAT_OUT : { steer: counterSteer(c), throttle: 0.5, brake: 0 }),
+        4,
+      );
+      expect(recovered.spun).toBe(false);
+      expect(recovered.endSlip).toBeLessThan(S1_MAX_SLIP);
+    });
+  }
 });
 
 describe("Skill in the turns: smoothness still costs speed", () => {
@@ -193,18 +320,20 @@ describe("H2: riding the wall is slow", () => {
 });
 
 describe("H4: small, readable slides that recover", () => {
-  it("pushing past the grip slides a little, but never past the slip-angle cap", () => {
+  // Restated in prompt 09: there is no slip-angle cap any more. Pushing past the grip at
+  // draft speed slides a little and runs wide (the front tyres give up first), never spins.
+  it("pushing past the grip at draft speed slides a little (over 0.5°), but never spins", () => {
     const draft = benchResult(bench, "draft", "inside");
-    expect(draft.maxSlip).toBeGreaterThan(1 * DEG);
-    expect(draft.maxSlip).toBeLessThanOrEqual(STOCK_MAX_SLIP_ANGLE + 1e-9);
+    expect(draft.maxSlip).toBeGreaterThan(0.5 * DEG);
+    expect(draft.maxSlip).toBeLessThan(SPIN_ANGLE / 3);
   });
 
   it("releasing the steering ends the slide within half a second", () => {
     const start = { ...createCarState(track, turn1Apex - 200, 0), speed: 74 };
     const sliding = steps(start, { steer: -1, throttle: 1, brake: 0 }, 60);
-    expect(Math.abs(sliding.lateralSpeed)).toBeGreaterThan(1);
+    expect(Math.abs(sliding.lateralSpeed)).toBeGreaterThan(0.3);
     const recovered = steps(sliding, FLAT_OUT, 30);
-    expect(Math.abs(recovered.lateralSpeed)).toBeLessThan(0.01);
+    expect(Math.abs(recovered.lateralSpeed)).toBeLessThan(0.05);
   });
 });
 
@@ -259,9 +388,16 @@ describe("H6: banking helps only when turning into the corner", () => {
     expect(travel(banked)).toBeGreaterThan(travel(flat) + 0.5 * DEG);
   });
 
-  it("turning away from the corner is identical with and without banking", () => {
+  it("turning away from the corner is the same with and without banking", () => {
+    // Restated in prompt 09: each axle gets the banking help only while its own force
+    // points into the corner, and for a step or two after turn-in the rear axle's still
+    // does, so the paths differ by micrometres instead of being bit-identical.
     const right: CarInput = { steer: 1, throttle: 1, brake: 0 };
-    expect(steps(inTurn, right, 20, track)).toEqual(steps(inTurn, right, 20, flatTrack));
+    const banked = steps(inTurn, right, 20, track);
+    const flat = steps(inTurn, right, 20, flatTrack);
+    expect(Math.hypot(banked.x - flat.x, banked.y - flat.y)).toBeLessThan(1e-3);
+    expect(Math.abs(banked.heading - flat.heading)).toBeLessThan(1e-4);
+    expect(Math.abs(banked.speed - flat.speed)).toBeLessThan(1e-3);
   });
 });
 

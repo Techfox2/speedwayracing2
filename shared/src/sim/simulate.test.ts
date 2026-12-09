@@ -18,8 +18,11 @@ const track = buildTrack(PROVING_OVAL);
  *   1. run `pnpm --filter @game/shared test`,
  *   2. copy the received hash from the failure message into GOLDEN_FINAL_HASH,
  *   3. say in the commit message that the physics changed (old replays will no longer match).
+ *
+ * Changed in prompt 09: the two-axle tyre model (oversteer and spins) replaced the yaw-rate
+ * limit and slip cap, and the wall's brush loss went up (#42).
  */
-const GOLDEN_FINAL_HASH = "907b794b";
+const GOLDEN_FINAL_HASH = "5b2551e1";
 
 describe("simulate", () => {
   it("returns the initial state plus one state per input", () => {

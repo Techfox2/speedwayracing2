@@ -4,6 +4,9 @@ import { angleDelta } from "../game/interpolate.js";
  * Visual-only car motion derived from the rendered poses: wheel spin, front-wheel steer,
  * body roll and pitch, brake lights. Nothing here feeds back into the simulation; it only
  * reads the speed and heading the renderer already draws (ADR 0003: shared/ owns physics).
+ * Since prompt 09 the car can slide and spin, so the steer and roll follow how fast the
+ * direction of travel turns (when the pose has a velocity), not the nose: a spinning car
+ * does not wave its front wheels round with the spin.
  */
 
 /** Must match the car model (assets/source/models/car_stock_01.py). */
@@ -40,9 +43,11 @@ export interface CarMotion {
   /** Body pitch about the sideways axis, rad; positive lifts the nose. */
   pitch: number;
   braking: boolean;
+  /** How fast the direction of travel turns, rad/s (smoothed). */
   yawRate: number;
   accel: number;
   lastSpeed: number | undefined;
+  /** Direction of travel (the heading when stopped) at the last frame, rad. */
   lastHeading: number | undefined;
 }
 
@@ -67,21 +72,29 @@ const follow = (current: number, target: number, rate: number, dt: number) =>
 /** Advances the motion by one rendered frame of `dt` seconds. */
 export function updateCarMotion(
   m: CarMotion,
-  pose: { readonly speed: number; readonly heading: number },
+  pose: {
+    readonly speed: number;
+    readonly heading: number;
+    readonly vx?: number;
+    readonly vy?: number;
+  },
   dt: number,
 ): void {
+  const moving =
+    pose.vx !== undefined && pose.vy !== undefined && Math.hypot(pose.vx, pose.vy) > 0.5;
+  const direction = moving ? Math.atan2(pose.vy ?? 0, pose.vx ?? 0) : pose.heading;
   m.wheelAngle = (m.wheelAngle + (pose.speed * dt) / TYRE_RADIUS) % (2 * Math.PI);
   if (m.wheelAngle < 0) m.wheelAngle += 2 * Math.PI;
   if (dt <= 0) return;
   if (m.lastSpeed === undefined || m.lastHeading === undefined || dt > MAX_FRAME) {
     m.lastSpeed = pose.speed;
-    m.lastHeading = pose.heading;
+    m.lastHeading = direction;
     return;
   }
-  const yawRate = angleDelta(m.lastHeading, pose.heading) / dt;
+  const yawRate = angleDelta(m.lastHeading, direction) / dt;
   const accel = (pose.speed - m.lastSpeed) / dt;
   m.lastSpeed = pose.speed;
-  m.lastHeading = pose.heading;
+  m.lastHeading = direction;
   m.yawRate = follow(m.yawRate, yawRate, YAW_SMOOTHING, dt);
   m.accel = follow(m.accel, accel, ACCEL_SMOOTHING, dt);
 

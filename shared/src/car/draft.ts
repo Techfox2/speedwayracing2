@@ -40,7 +40,16 @@ export interface DraftState {
   readonly dragFactor: readonly number[];
 }
 
-/** Draft amounts and drag factors for every car. `active[i]` false = car i is ignored. */
+/**
+ * Draft amounts and drag factors for every car. `active[i]` false = car i is ignored.
+ *
+ * Pack draft (open question #44): every car of a close line also gets
+ * `draftPackStrength` × (1 − 2 / n) less drag, where n is the length of its line counted
+ * through the draft links ahead of and behind it (each link weighted by its draft amount).
+ * A line of 2 gets nothing extra (so D3 is unchanged), a line of 3 a third of it, a line of
+ * 4 half of it: each extra car adds a little, with diminishing returns, and the leader gains
+ * too, so a longer line laps faster.
+ */
 export function computeDrafts(
   cars: readonly CarState[],
   params: CarParams,
@@ -49,20 +58,48 @@ export function computeDrafts(
   const n = cars.length;
   const trailing = new Array<number>(n).fill(0);
   const leading = new Array<number>(n).fill(0);
+  /** The car each car drafts (strongest), and the car drafting it most closely. */
+  const ahead = new Array<number>(n).fill(-1);
+  const behind = new Array<number>(n).fill(-1);
   for (let i = 0; i < n; i++) {
-    const behind = cars[i] as CarState;
+    const back = cars[i] as CarState;
     if (!active[i]) continue;
     for (let j = 0; j < n; j++) {
-      const ahead = cars[j] as CarState;
+      const front = cars[j] as CarState;
       if (i === j || !active[j]) continue;
-      const a = draftAmount(behind, ahead, params);
-      if (a > (trailing[i] ?? 0)) trailing[i] = a;
-      if (a > (leading[j] ?? 0)) leading[j] = a;
+      const a = draftAmount(back, front, params);
+      if (a > (trailing[i] ?? 0)) {
+        trailing[i] = a;
+        ahead[i] = j;
+      }
+      if (a > (leading[j] ?? 0)) {
+        leading[j] = a;
+        behind[j] = i;
+      }
     }
   }
+  // Length of each car's line through the draft links (a link counts its draft amount).
+  const chain = (start: number, next: readonly number[], amount: (from: number) => number) => {
+    let total = 0;
+    let weight = 1;
+    let at = start;
+    for (let k = 0; k < n; k++) {
+      const to = next[at] ?? -1;
+      if (to < 0 || to === start) break;
+      weight *= amount(at);
+      total += weight;
+      at = to;
+    }
+    return total;
+  };
   const dragFactor = trailing.map((t, i) => {
     const lead = (leading[i] ?? 0) * params.draftLeadShare;
-    return 1 - params.draftStrength * clamp(t + lead, 0, 1);
+    const lineLength =
+      1 +
+      chain(i, ahead, (from) => trailing[from] ?? 0) +
+      chain(i, behind, (from) => leading[from] ?? 0);
+    const pack = params.draftPackStrength * max(0, 1 - 2 / lineLength);
+    return 1 - params.draftStrength * clamp(t + lead, 0, 1) - pack;
   });
   return { amount: trailing, dragFactor };
 }

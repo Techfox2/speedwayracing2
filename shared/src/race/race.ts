@@ -18,10 +18,10 @@ import { deriveSeed } from "../ai/random.js";
 import { AI_SKILLS, type AiDifficulty } from "../ai/skill.js";
 import { type Contact, resolveContacts } from "../car/contact.js";
 import { computeDrafts } from "../car/draft.js";
-import { stepCar } from "../car/physics.js";
+import { availableGrip, limitDecel, maxTurnDecel, stepCar } from "../car/physics.js";
 import { createCarState } from "../car/state.js";
 import { type CarInput, type CarParams, type CarState, NEUTRAL_INPUT } from "../car/types.js";
-import { ceil, max } from "../math/index.js";
+import { abs, ceil, max } from "../math/index.js";
 import { STEPS_PER_SECOND } from "../sim/timestep.js";
 import { projectToTrack } from "../track/track.js";
 import type { Track } from "../track/types.js";
@@ -49,6 +49,8 @@ export const GRID_COLUMN_OFFSET = 3;
  */
 const COOL_DOWN_BRAKE = 0.3;
 const COOL_DOWN_STOP_SPEED = 1;
+/** Share of `maxTurnDecel` the cool-down uses. */
+const COOL_DOWN_DECEL_MARGIN = 0.8;
 /** After the winner finishes, the others have this long to cross the line, s. */
 export const FINISH_GRACE_SECONDS = 60;
 const FINISH_GRACE_STEPS = FINISH_GRACE_SECONDS * STEPS_PER_SECOND;
@@ -159,9 +161,22 @@ export function createRace(
   return { config, phase: "countdown", step: 0, cars, flagStep: undefined, contacts: [] };
 }
 
-function coolDown(car: RaceCar, steer: number): CarInput {
-  const rolling = car.car.speed > COOL_DOWN_STOP_SPEED;
-  return { steer, throttle: 0, brake: rolling ? COOL_DOWN_BRAKE : 0 };
+/**
+ * After the flag: brake gently to a stop, but no harder (lift included) than the rear
+ * tyres take while the car is still turning (`maxTurnDecel`, against the flat-ground grip),
+ * so a car slowing down in a turn does not spin (prompt 09).
+ */
+function coolDown(car: RaceCar, steer: number, params: CarParams): CarInput {
+  const { speed, yawRate } = car.car;
+  const rolling = speed > COOL_DOWN_STOP_SPEED;
+  const share = abs(yawRate * speed) / availableGrip(params, 0, 0, 0);
+  const pedals = limitDecel(
+    params,
+    speed,
+    { throttle: 0, brake: rolling ? COOL_DOWN_BRAKE : 0 },
+    maxTurnDecel(params, share) * COOL_DOWN_DECEL_MARGIN,
+  );
+  return { steer, ...pedals };
 }
 
 function pairKey(a: number, b: number): number {
@@ -195,7 +210,7 @@ export function stepRace(
       const given = humanInputs[human++] ?? NEUTRAL_INPUT;
       drivers.push(d);
       if (countdown) return NEUTRAL_INPUT; // inputs are ignored until "go"
-      return rc.finished ? coolDown(rc, given.steer) : given;
+      return rc.finished ? coolDown(rc, given.steer, params) : given;
     }
     if (countdown) {
       drivers.push(d);
@@ -203,7 +218,7 @@ export function stepRace(
     }
     const ai = aiStep(rc.id, views, d.memory, AI_SKILLS[d.difficulty], track, params, step);
     drivers.push({ ...d, memory: ai.memory });
-    return rc.finished ? coolDown(rc, ai.input.steer) : ai.input;
+    return rc.finished ? coolDown(rc, ai.input.steer, params) : ai.input;
   });
 
   // 2. Drafts, physics, contact.

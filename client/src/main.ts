@@ -1,4 +1,5 @@
 import {
+  axleSlipAngles,
   DEFAULT_RACE_CONFIG,
   distanceAlongTrack,
   FIXED_DT,
@@ -233,10 +234,15 @@ function shakeOnContact(): void {
   playerOnWall = onWall;
 }
 
+/** The player's steering of the last step, for the slip angles on the debug overlay. */
+let lastSteer = 0;
+
 /** One race step with the player's input, timed for the debug overlay. */
 function timedStep(): void {
   const started = platform.now();
-  session.step(input.sample(FIXED_DT, { speed: session.current.speed }));
+  const sampled = input.sample(FIXED_DT, { speed: session.current.speed });
+  lastSteer = sampled.steer;
+  session.step(sampled);
   const micros = (platform.now() - started) * 1000;
   stepMicroseconds =
     stepMicroseconds === 0
@@ -301,6 +307,7 @@ function frame(): void {
   debugHud.update({
     speed: pose.speed,
     lateralSpeed: session.current.lateralSpeed,
+    slip: axleSlipAngles(session.current, session.params, lastSteer),
     stepsPerSecond: stepsPerSecond.rate,
     framesPerSecond: fps.rate,
     offTrack: session.current.surface === Surface.Grass,

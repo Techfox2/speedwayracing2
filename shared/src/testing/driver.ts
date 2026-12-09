@@ -7,9 +7,19 @@
  * lane: it asks for the turn rate of the circle through the car and that point
  * (2·v·sin(bearing) / distance), as a share of full lock. On a steady turn this holds the
  * lane exactly, so how far a car runs wide measures the physics, not the driver (B1).
- * Throttle: flat out, or lift to a fixed throttle while in (or approaching) a turn.
+ * Throttle: flat out, or lift to a fixed throttle while in (or approaching) a turn. Like a
+ * real driver it never brakes or lifts harder than the car takes while turning
+ * (`maxTurnDecel`, with a margin): it brakes in a straight line and trails off.
  */
-import { availableGrip, fullLockYawRate, steeringLimitSpeed, stepCar } from "../car/physics.js";
+import {
+  availableGrip,
+  fullLockYawRate,
+  limitDecel,
+  maxTurnDecel,
+  steeringLimitSpeed,
+  stepCar,
+} from "../car/physics.js";
+import { plannedSpeed } from "../car/speed-plan.js";
 import { createCarState } from "../car/state.js";
 import { STOCK_CAR } from "../car/stock.js";
 import type { CarInput, CarParams, CarState } from "../car/types.js";
@@ -96,6 +106,8 @@ const MIN_FULL_LOCK = 0.05;
 const LIFT_ANTICIPATION_SECONDS = 1;
 /** Throttle per m/s above a turn speed cap. */
 const TURN_CAP_GAIN = 1;
+/** Share of `maxTurnDecel` the driver uses when braking or lifting in a turn. */
+const TURN_DECEL_MARGIN = 0.8;
 
 /**
  * Holds `lane` all the way round. Without a track the lane is LANE_OFFSET (the Proving
@@ -136,11 +148,15 @@ function gripPlanInput(
   use: number,
   decel: number,
 ): { throttle: number; brake: number } {
-  let target = Number.POSITIVE_INFINITY;
-  for (let d = 0; d <= GRIP_PLAN_DISTANCE; d += GRIP_PLAN_STEP) {
-    const v = lineSpeed(track, params, s + d, lat, use);
-    if (v !== Number.POSITIVE_INFINITY) target = min(target, sqrt(v * v + 2 * decel * d));
-  }
+  const target = plannedSpeed(
+    params,
+    (d) => lineSpeed(track, params, s + d, lat, 1),
+    use,
+    decel,
+    TURN_DECEL_MARGIN,
+    GRIP_PLAN_DISTANCE,
+    GRIP_PLAN_STEP,
+  );
   return {
     throttle: clamp(1 + (target - speed) * GRIP_THROTTLE_GAIN, 0, 1),
     brake: clamp((speed - target - GRIP_BRAKE_MARGIN) * GRIP_BRAKE_GAIN, 0, 1),
@@ -170,10 +186,15 @@ export function driverInput(
   const fullLock = max(MIN_FULL_LOCK, fullLockYawRate(params, speed));
   const steer = clamp(-wantYaw / fullLock, -1, 1);
 
+  // Share of the grip the car is using right now (its sideways acceleration).
+  const grip = availableGrip(params, bankingAt(track, here.s), state.yawRate > 0 ? 1 : 0, 0);
+  const lateralShare = abs(state.yawRate * speed) / grip;
+  const maxDecel = maxTurnDecel(params, lateralShare) * TURN_DECEL_MARGIN;
   let throttle = 1;
   if (setup.plan.kind === "grip") {
     const { use, decel } = setup.plan;
-    return { steer, ...gripPlanInput(track, params, here.s, lateral, speed, use, decel) };
+    const pedals = gripPlanInput(track, params, here.s, lateral, speed, use, decel);
+    return { steer, ...limitDecel(params, speed, pedals, maxDecel) };
   }
   if (setup.plan.kind === "lift") {
     const anticipation = speed * (setup.plan.anticipationSeconds ?? LIFT_ANTICIPATION_SECONDS);
@@ -185,7 +206,7 @@ export function driverInput(
       throttle = min(throttle, clamp(1 + (cap - speed) * TURN_CAP_GAIN, 0, 1));
     }
   }
-  return { steer, throttle, brake: 0 };
+  return { steer, ...limitDecel(params, speed, { throttle, brake: 0 }, maxDecel) };
 }
 
 export interface LapStats {

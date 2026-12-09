@@ -11,13 +11,20 @@ export type { DraftState } from "./car/draft.js";
 export { computeDrafts, draftAmount } from "./car/draft.js";
 export {
   availableGrip,
+  axleSlipAngles,
   bankedGrip,
+  fullLockAngle,
   fullLockYawRate,
   GRAVITY,
   grassFraction,
+  limitDecel,
+  longitudinalDecel,
+  maxTurnDecel,
   steeringLimitSpeed,
   stepCar,
+  tyreGrip,
 } from "./car/physics.js";
+export { plannedSpeed } from "./car/speed-plan.js";
 export { createCarState } from "./car/state.js";
 export { dragForTopSpeed, grassSpeedDragFor, STOCK_CAR } from "./car/stock.js";
 export type { CarInput, CarParams, CarState } from "./car/types.js";

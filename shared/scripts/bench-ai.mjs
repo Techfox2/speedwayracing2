@@ -36,6 +36,9 @@ const row = (summary) => ({
   "wall laps": `${(summary.wallLapShare * 100).toFixed(1)}%`,
   DNFs: summary.dnfs,
   "invalid laps": summary.invalidLaps,
+  "spins/car/race (A6)": Object.entries(summary.spinsPerCar)
+    .map(([d, v]) => `${d} ${v.toFixed(2)}`)
+    .join(", "),
 });
 
 function benchTrack(data) {

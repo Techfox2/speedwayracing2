@@ -289,7 +289,7 @@ export interface DraftBenchmark {
   readonly passWithRun: StraightResult;
   readonly pullOutNoRun: StraightResult;
   readonly stayBehindNoRun: StraightResult;
-  /** D3: lines of 1, 2 and 3 cars. */
+  /** D3: lines of 1, 2, 3 and 4 cars. */
   readonly lines: readonly LineResult[];
 }
 
@@ -319,6 +319,6 @@ export function runDraftBenchmark(
       at: DRAFT_STRAIGHT_START,
     }),
     stayBehindNoRun: straightRun(track, params, "D2 no run, stay behind", 1, "never"),
-    lines: [1, 2, 3].map((n) => lineRun(track, params, n)),
+    lines: [1, 2, 3, 4].map((n) => lineRun(track, params, n)),
   };
 }

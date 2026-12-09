@@ -4,6 +4,8 @@ import { formatSpeed } from "./format.js";
 export interface DebugData {
   readonly speed: number;
   readonly lateralSpeed: number;
+  /** Front and rear axle slip angles, rad (positive: the axle slides to the car's left). */
+  readonly slip: { readonly front: number; readonly rear: number };
   readonly stepsPerSecond: number;
   readonly framesPerSecond: number;
   readonly offTrack: boolean;
@@ -30,6 +32,7 @@ export class DebugHud {
     for (const [name, label] of [
       ["speed", "Speed"],
       ["slide", "Slide"],
+      ["slip", "Slip F / R"],
       ["steps", "Steps/s"],
       ["fps", "FPS"],
       ["surface", "Surface"],
@@ -61,6 +64,8 @@ export class DebugHud {
     };
     set("speed", formatSpeed(data.speed));
     set("slide", `${data.lateralSpeed.toFixed(1)} m/s`);
+    const deg = (rad: number) => `${((rad * 180) / Math.PI).toFixed(1)}°`;
+    set("slip", `${deg(data.slip.front)} / ${deg(data.slip.rear)}`);
     set("steps", data.stepsPerSecond.toFixed(0));
     set("fps", data.framesPerSecond.toFixed(0));
     set("surface", data.wallContact ? "Wall" : data.offTrack ? "Grass" : "Track");

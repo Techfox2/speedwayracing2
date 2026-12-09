@@ -26,6 +26,7 @@ import { STEPS_PER_SECOND } from "../sim/timestep.js";
 import { PROVING_OVAL } from "../track/proving-oval.js";
 import type { Track } from "../track/types.js";
 import { type DriverSetup, driverInput, laneSetup } from "./driver.js";
+import { isSpinning } from "./spin-bench.js";
 
 /**
  * The bench driver: centre lane, flat out, with the turn speed capped at 78 m/s (so it lifts
@@ -67,6 +68,11 @@ export interface RaceStats {
   readonly laps: number;
   readonly dnfs: number;
   readonly invalidLaps: number;
+  /**
+   * Spins per car (A6): times a car started spinning (`isSpinning`: sliding wider than
+   * 45° while moving) before taking the flag, by grid slot. Contact spins count too.
+   */
+  readonly spins: readonly number[];
 }
 
 export interface RaceSetup {
@@ -115,6 +121,8 @@ export function runRace(setup: RaceSetup): RaceStats {
   let contacts = 0;
   let coolDownContacts = 0;
   let last: number[] | undefined;
+  const spins = new Array<number>(n).fill(0);
+  const wasSpinning = new Array<boolean>(n).fill(false);
   const maxSteps = MAX_RACE_SECONDS * STEPS_PER_SECOND;
   while (race.phase !== "finished" && race.step < maxSteps) {
     const human = race.cars
@@ -129,6 +137,9 @@ export function runRace(setup: RaceSetup): RaceStats {
       if (before?.finished) coolDownContacts += touched;
       else contacts += touched;
       if (c.finished) return;
+      const spinning = isSpinning(c.car);
+      if (spinning && !wasSpinning[i]) spins[i] = (spins[i] ?? 0) + 1;
+      wasSpinning[i] = spinning;
       if (abs(c.point.lateral) > track.halfWidth) lapGrass[i] = true;
       if (c.car.wallContact) lapWall[i] = true;
       if (c.progress.laps.length > (prevLaps[i] ?? 0)) {
@@ -170,6 +181,7 @@ export function runRace(setup: RaceSetup): RaceStats {
     laps,
     dnfs: results.filter((r) => r.dnf).length,
     invalidLaps: results.reduce((sum, r) => sum + r.laps.filter((l) => !l.valid).length, 0),
+    spins,
   };
 }
 
@@ -199,6 +211,22 @@ export interface BenchSummary {
   readonly wallLapShare: number;
   readonly dnfs: number;
   readonly invalidLaps: number;
+  /** A6: spins per AI car per race, by difficulty (the bench driver is not counted). */
+  readonly spinsPerCar: Readonly<Partial<Record<AiDifficulty, number>>>;
+}
+
+/** A6: spins per AI car of `difficulty` per race over `stats` (NaN when none raced). */
+export function spinsPerCar(stats: readonly RaceStats[], difficulty: AiDifficulty): number {
+  let spins = 0;
+  let cars = 0;
+  for (const s of stats) {
+    s.drivers.forEach((d, i) => {
+      if (d !== difficulty) return;
+      cars++;
+      spins += s.spins[i] ?? 0;
+    });
+  }
+  return cars > 0 ? spins / cars : Number.NaN;
 }
 
 export function summarise(name: string, stats: readonly RaceStats[]): BenchSummary {
@@ -216,6 +244,11 @@ export function summarise(name: string, stats: readonly RaceStats[]): BenchSumma
     wallLapShare: stats.reduce((sum, s) => sum + s.wallLaps, 0) / max(1, laps),
     dnfs: stats.reduce((sum, s) => sum + s.dnfs, 0),
     invalidLaps: stats.reduce((sum, s) => sum + s.invalidLaps, 0),
+    spinsPerCar: Object.fromEntries(
+      (["easy", "medium"] as const)
+        .map((d) => [d, spinsPerCar(stats, d)] as const)
+        .filter(([, v]) => !Number.isNaN(v)),
+    ),
   };
 }
 

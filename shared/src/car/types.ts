@@ -74,22 +74,52 @@ export interface CarParams {
   readonly steeringFalloffSpeed: number;
   /** Below this speed steering fades out (can't turn on the spot), m/s. */
   readonly steeringMinSpeed: number;
+  // --- Two-axle tyre model (prompt 09, ADR 0010) -----------------------------------
+  /** Distance between the front and rear axles, m. */
+  readonly wheelbase: number;
+  /** Share (0..1) of the wheelbase from the front axle to the centre of mass. */
+  readonly cgToFront: number;
   /**
-   * How far the car may rotate beyond what the grip can follow, as a multiple of the grip
-   * limit (1 = never slides, 1.3 = may rotate 30% faster than it can turn its path).
-   * The difference builds up as a slide, up to `maxSlipAngle`.
+   * Yaw inertia per unit mass (radius of gyration squared), m². Larger = the car turns
+   * and spins more lazily.
    */
-  readonly slideYawFactor: number;
+  readonly yawInertia: number;
+  /** Tyre slip angle (radians) at which an axle's sideways grip peaks. */
+  readonly tyrePeakSlip: number;
+  /** Share of the peak grip a tyre keeps when it slides far past the peak (0..1). */
+  readonly tyreSlideGrip: number;
   /**
-   * Largest angle (radians) between the nose and the direction of travel. Once a slide
-   * reaches it the nose cannot turn further in than the path does (understeer): asking
-   * for more turn only scrubs speed.
+   * How far past the peak (in multiples of `tyrePeakSlip`) the grip takes to fall to
+   * `tyreSlideGrip`.
    */
-  readonly maxSlipAngle: number;
-  /** Forward deceleration per m/s of sideways slide, 1/s (tyre scrub: sliding costs speed). */
-  readonly slideDrag: number;
-  /** Speed lost per m/s² of turn asked for beyond the slide limit, 1/s (understeer). */
-  readonly understeerScrub: number;
+  readonly tyreSlideFalloff: number;
+  /**
+   * Rear grip relative to front grip per unit of load (1 = equal). Above 1 the front runs
+   * out first in a steady turn (understeer at the limit); load transfer can still make the
+   * rear run out first.
+   */
+  readonly rearGripBias: number;
+  /**
+   * Load transfer: share of the car's weight moved to the front per m/s² of deceleration
+   * (to the rear per m/s² of acceleration).
+   */
+  readonly loadTransfer: number;
+  /**
+   * Largest angle (radians) between the front wheels and the chassis. Slides wider than
+   * this cannot be caught (the point of no return).
+   */
+  readonly maxSteerAngle: number;
+  /**
+   * Speed (m/s) below which full throttle uses the rear tyres' full drive force; above it
+   * the drive force falls as speed⁻¹ (constant power). Drive force shares the rear tyres'
+   * grip with cornering (power oversteer at low speed).
+   */
+  readonly tractionSpeed: number;
+  /**
+   * Yaw response to car contact: share of the full rigid-body yaw kick an off-centre hit
+   * gives (0 = contact never turns a car).
+   */
+  readonly contactSpin: number;
   /** Extra constant deceleration with the whole car on grass, m/s². */
   readonly offTrackDrag: number;
   /** Extra speed-proportional deceleration with the whole car on grass, 1/s. */
@@ -132,6 +162,12 @@ export interface CarParams {
   readonly draftHalfWidth: number;
   /** Drag reduction for the LEAD car of a close pair, as a fraction of the trailing car's. */
   readonly draftLeadShare: number;
+  /**
+   * Extra drag reduction for every car of a long drafting line (pack draft, ./draft.ts):
+   * this × (1 − 2 / cars in the line), so nothing for a pair and more, with diminishing
+   * returns, for each extra car.
+   */
+  readonly draftPackStrength: number;
   /** Fraction of the closing speed bounced back when cars hit (0 = no bounce, 1 = elastic). */
   readonly contactRestitution: number;
   /** Extra speed each car loses per m/s of closing speed in a hit. */

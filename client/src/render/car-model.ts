@@ -443,7 +443,15 @@ export class CarVisual {
   }
 
   /** Visual motion for this frame: wheels, steering, roll, pitch, brake lights. */
-  animate(pose: { readonly speed: number; readonly heading: number }, dt: number): void {
+  animate(
+    pose: {
+      readonly speed: number;
+      readonly heading: number;
+      readonly vx?: number;
+      readonly vy?: number;
+    },
+    dt: number,
+  ): void {
     updateCarMotion(this.motion, pose, dt);
     const m = this.motion;
     for (const w of this.wheels) {

@@ -133,17 +133,29 @@ describe("stepCar – steering and grip", () => {
     expect(stepCar(stopped, { ...NEUTRAL_INPUT, steer: 1 }, STOCK_CAR, oval).heading).toBe(0);
   });
 
-  it("limits the turn rate to what the grip allows (plus slide room), and banking adds grip", () => {
+  it("the path never turns faster than the tyres grip, and banking adds grip", () => {
+    // Full lock and full throttle: the tyres saturate (the car may slide or spin, prompt
+    // 09), but the path's sideways acceleration never beats the grip. The rear axle has
+    // `rearGripBias` more grip than the front, so that is the bound.
     const speed = 70;
     const left: CarInput = { steer: -1, throttle: 1, brake: 0 };
-    const straight = stepCar(withSpeed(createCarState(oval, 100), speed), left, STOCK_CAR, oval);
-    const turnMid = PROVING_OVAL_LAYOUT.turn1Apex;
-    const banked = stepCar(withSpeed(createCarState(oval, turnMid), speed), left, STOCK_CAR, oval);
+    const pathAccel = (states: CarState[]): number[] =>
+      states.slice(1).map((s, i) => {
+        const before = states[i] as CarState;
+        let turn = Math.atan2(s.vy, s.vx) - Math.atan2(before.vy, before.vx);
+        turn = Math.atan2(Math.sin(turn), Math.cos(turn));
+        return Math.abs(turn * STEPS_PER_SECOND * Math.hypot(s.vx, s.vy));
+      });
+    const onStraight = run(withSpeed(createCarState(oval, 100), speed), left, 120).filter(
+      (s) => !s.wallContact,
+    );
+    const limit = bankedGrip(STOCK_CAR, degToRad(4)) * STOCK_CAR.rearGripBias;
+    for (const a of pathAccel(onStraight)) expect(a).toBeLessThanOrEqual(limit + 1e-6);
 
-    const flatGrip = bankedGrip(STOCK_CAR, degToRad(4));
-    const maxYaw = (flatGrip * STOCK_CAR.slideYawFactor) / speed;
-    expect(Math.abs(straight.yawRate)).toBeLessThanOrEqual(maxYaw + 1e-9);
-    expect(Math.abs(banked.yawRate)).toBeGreaterThan(Math.abs(straight.yawRate));
+    const turnMid = PROVING_OVAL_LAYOUT.turn1Apex;
+    const banked = run(withSpeed(createCarState(oval, turnMid), speed), left, 20);
+    const straight = run(withSpeed(createCarState(oval, 100), speed), left, 20);
+    expect(Math.max(...pathAccel(banked))).toBeGreaterThan(Math.max(...pathAccel(straight)));
   });
 
   it("banking grip follows the banked-turn formula: tyre grip on the flat, more the steeper", () => {
@@ -171,12 +183,13 @@ describe("stepCar – steering and grip", () => {
     );
   });
 
-  it("keeps the nose within the slip cap of the path, however hard it is steered", () => {
-    let car = withSpeed(createCarState(oval, PROVING_OVAL_LAYOUT.turn1Apex), 85);
+  it("full lock and full throttle at the turn-1 apex slides, but does not spin", () => {
+    // Banked turn at 70 m/s: the front tyres give up first (understeer), the nose stays
+    // close to the path. Spins need a lift, the brakes or a hit (handling S2–S6).
+    let car = withSpeed(createCarState(oval, PROVING_OVAL_LAYOUT.turn1Apex), 70);
     for (let i = 0; i < 120; i++) {
       car = stepCar(car, { steer: -1, throttle: 1, brake: 0 }, STOCK_CAR, oval);
-      const slip = Math.abs(Math.atan2(car.lateralSpeed, car.speed));
-      expect(slip).toBeLessThanOrEqual(STOCK_CAR.maxSlipAngle + 1e-9);
+      expect(Math.abs(Math.atan2(car.lateralSpeed, car.speed))).toBeLessThan(degToRad(15));
     }
   });
 

@@ -26,7 +26,9 @@ export interface SteeringSmoothing {
 /**
  * Tuned with client/src/input/handling-tap.test.ts (K1–K4): full lock in 0.25 s, and the
  * turn rate the proving oval's racing line needs (about 0.8 of full lock) in 0.2 s;
- * released, the steering is back at centre within 0.15 s.
+ * released, the steering is back at centre within 0.15 s. Since prompt 09 the same ramp also
+ * catches slides (S4, S7 in client/src/input/spin-catch.test.ts).
+ * TODO(open-question #46): a keyboard stability assist (yaw damping while sliding) is not built.
  */
 export const KEYBOARD_STEERING: SteeringSmoothing = {
   steerRate: 4,

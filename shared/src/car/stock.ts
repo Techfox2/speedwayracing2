@@ -53,25 +53,49 @@ export const STOCK_STEERING_RATE = 1.6;
 export const STOCK_STEERING_FALLOFF_SPEED = 45;
 /** Below this speed steering fades out (no turning on the spot), m/s. */
 export const STOCK_STEERING_MIN_SPEED = 5;
+
+// --- Two-axle tyre model (prompt 09, ADR 0010; targets S1–S8) -------------------------
+/** Distance between the axles, m (the 4.6 m body overhangs both). */
+export const STOCK_WHEELBASE = 2.8;
+/** Centre of mass halfway between the axles (share of the wheelbase from the front). */
+export const STOCK_CG_TO_FRONT = 0.5;
 /**
- * The car may rotate this much faster than its grip can turn its path; the rest slides
- * (H4). Was 1.25 until prompt 06: with the larger slip cap the nose ran far ahead of the
- * path. 1.1 keeps a small, readable slide past the grip limit (B5).
+ * Yaw inertia per unit mass, m² (radius of gyration ≈ 1.4 m, about a × b for a car of
+ * this size). Sets how quickly a slide builds up and how lazily a spin turns.
  */
-export const STOCK_SLIDE_YAW_FACTOR = 1.1;
+export const STOCK_YAW_INERTIA = 2;
 /**
- * Largest angle between the nose and the direction of travel (H4: small, readable slides).
- * B5: past the grip the car understeers with its nose within this of its path. Was 8°.
+ * Slip angle at which a tyre's sideways grip peaks. Small (stiff racing tyres): within the
+ * limit the car points along its path (S1, B1: nose within 0.5° of the path at top speed).
  */
-export const STOCK_MAX_SLIP_ANGLE = degToRad(3);
+export const STOCK_TYRE_PEAK_SLIP = degToRad(1.5);
+/** Share of the peak grip a sliding tyre keeps: past the peak the grip falls, so slides grow. */
+export const STOCK_TYRE_SLIDE_GRIP = 0.75;
+/** The grip falls to the slide level 4 × the peak slip past the peak (7.5° in all). */
+export const STOCK_TYRE_SLIDE_FALLOFF = 4;
 /**
- * Tyre scrub: forward deceleration per m/s of slide, 1/s. A slide costs speed, so sawing
- * at the wheel is slow, but not so much that running out of grip becomes a sudden brake:
- * a car too fast for its line mostly runs wide (B4). Was 2.
+ * The rear tyres grip 6% more per unit of load than the fronts, so at a steady limit the
+ * front runs out first and the car pushes wide (understeer); lifting or braking moves load
+ * forward and makes the rear the weaker end (oversteer).
  */
-export const STOCK_SLIDE_DRAG = 0.5;
-/** Speed lost per m/s² of turn asked for beyond the slide limit, 1/s (understeer). */
-export const STOCK_UNDERSTEER_SCRUB = 0.5;
+export const STOCK_REAR_GRIP_BIAS = 1.06;
+/**
+ * Weight share moved to the front per m/s² of deceleration. Lifting at top speed
+ * (≈ 20 m/s²) moves 16% of the weight forward: the rear loses a third of its grip.
+ */
+export const STOCK_LOAD_TRANSFER = 0.008;
+/** Mechanical steering lock at the wheels: slides wider than about this cannot be caught. */
+export const STOCK_MAX_STEER_ANGLE = degToRad(30);
+/** Full rear drive force up to this speed, falling as 1/speed above it, m/s. */
+export const STOCK_TRACTION_SPEED = 15;
+/**
+ * Multiplier on the rigid-body yaw kick an off-centre car contact gives (the point-mass
+ * contact model has no tyre scrub or body deformation, so the bare kick is too gentle).
+ * Chosen for S6: a hit on the rear quarter spins the car from about 20 m/s closing speed
+ * (15 m/s gives a ~20° slide, bump-drafting speeds under 6 m/s a few degrees); a straight
+ * push never spins it. 2 spun cars from 15 m/s but turned lap-1 bumps into pile-ups.
+ */
+export const STOCK_CONTACT_SPIN = 1;
 
 // --- Grass (H7) ---------------------------------------------------------------------
 /**
@@ -97,11 +121,12 @@ export const STOCK_HALF_LENGTH = 2.3;
  */
 export const STOCK_WALL_IMPACT_LOSS = 1;
 /**
- * Fraction of the along-wall speed lost on the first step of each contact: ~7 m/s for a
+ * Fraction of the along-wall speed lost on the first step of each contact: ~15 m/s for a
  * brush at top speed. This makes "flat out and let the wall catch you" and rattling along
- * the wall slow (H2).
+ * the wall slow (H2, H9). Was 0.1 until prompt 09: on the short oval, running into the wall
+ * at the end of the straight instead of braking was then faster than a clean lap (#42).
  */
-export const STOCK_WALL_HIT_LOSS = 0.1;
+export const STOCK_WALL_HIT_LOSS = 0.2;
 /**
  * Friction while leaning on the wall: speed lost per m/s the wall pushes the car back,
  * every contact step. Leaning on the wall through a turn costs ~0.15 × v²/r (≈ 5–6 m/s²
@@ -129,6 +154,11 @@ export const STOCK_DRAFT_LENGTH = 28;
 export const STOCK_DRAFT_HALF_WIDTH = 2.5;
 /** The lead car of a close pair gets this share of the trailing car's gain (D3). */
 export const STOCK_DRAFT_LEAD_SHARE = 0.15;
+/**
+ * Pack draft (#44): every car of a close line of n cars gets this × (1 − 2 / n) less drag:
+ * nothing for a pair, 0.02 for a line of 3, 0.03 for 4, approaching 0.06 for a long line.
+ */
+export const STOCK_DRAFT_PACK_STRENGTH = 0.06;
 
 // --- Car contact (simple bump and push) ----------------------------------------------
 /** Little bounce: cars mostly stay together after a nudge. */
@@ -186,10 +216,17 @@ export const STOCK_CAR: CarParams = {
   steeringRate: STOCK_STEERING_RATE,
   steeringFalloffSpeed: STOCK_STEERING_FALLOFF_SPEED,
   steeringMinSpeed: STOCK_STEERING_MIN_SPEED,
-  slideYawFactor: STOCK_SLIDE_YAW_FACTOR,
-  maxSlipAngle: STOCK_MAX_SLIP_ANGLE,
-  slideDrag: STOCK_SLIDE_DRAG,
-  understeerScrub: STOCK_UNDERSTEER_SCRUB,
+  wheelbase: STOCK_WHEELBASE,
+  cgToFront: STOCK_CG_TO_FRONT,
+  yawInertia: STOCK_YAW_INERTIA,
+  tyrePeakSlip: STOCK_TYRE_PEAK_SLIP,
+  tyreSlideGrip: STOCK_TYRE_SLIDE_GRIP,
+  tyreSlideFalloff: STOCK_TYRE_SLIDE_FALLOFF,
+  rearGripBias: STOCK_REAR_GRIP_BIAS,
+  loadTransfer: STOCK_LOAD_TRANSFER,
+  maxSteerAngle: STOCK_MAX_STEER_ANGLE,
+  tractionSpeed: STOCK_TRACTION_SPEED,
+  contactSpin: STOCK_CONTACT_SPIN,
   offTrackDrag: STOCK_OFF_TRACK_DRAG,
   offTrackSpeedDrag: grassSpeedDragFor(
     STOCK_ACCELERATION,
@@ -210,6 +247,7 @@ export const STOCK_CAR: CarParams = {
   draftLength: STOCK_DRAFT_LENGTH,
   draftHalfWidth: STOCK_DRAFT_HALF_WIDTH,
   draftLeadShare: STOCK_DRAFT_LEAD_SHARE,
+  draftPackStrength: STOCK_DRAFT_PACK_STRENGTH,
   contactRestitution: STOCK_CONTACT_RESTITUTION,
   contactBumpLoss: STOCK_CONTACT_BUMP_LOSS,
   contactRubDrag: STOCK_CONTACT_RUB_DRAG,

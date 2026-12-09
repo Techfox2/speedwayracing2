@@ -92,6 +92,38 @@ A1–A4 are tested on every track (`tracks-ai-*.test.ts`, 4 seeds at the middle 
 
 No DNFs, no invalid laps, no grass laps. Dustvale's contact rate is the highest (nose to tail on a 14 m track) but stays under A3's 0.1; it needs a playtest. Step time with 12 cars: 82–108 µs in Node 26.
 
+### Oversteer and spins (prompt 09)
+
+With the two-axle tyre model ([ADR 0010](../decisions/0010-two-axle-tyre-model.md)) the AI can spin like the player. It drives with the same rules the player has, plus these additions, all general (no per-track code):
+- **Pedals within the rear's grip.** Braking and lifting are eased to `maxTurnDecel` (`limitDecel`), the most the rear tyres take at the share of the grip the turn is using, and the speed plan brakes before turning in (`plannedSpeed`), not in the turn.
+- **Throttle by feel.** Above the traction-limited throttle (`tractionThrottle`), the AI feels the rear sliding and lifts in proportion: no extra throttle at 8° of slip (`TRACTION_SLIP`). This is what gets it back off the grass and out of a slide without spinning.
+- **Spin recovery.** A spun car is a stopped or wrong-way car: the recovery above (turn round at half throttle, reverse if stuck) brings it back.
+- **A calm start.** No bump-drafting in the first 45 s (`START_SETTLE_STEPS`), while the field is still nose to tail: with contact spins, early bumps caused lap-1 pile-ups.
+- **Creeping round a stopped car.** A car ahead slower than 3 m/s is an obstacle: the AI picks the nearest lane clear of it and passes at no more than 6 m/s (`CREEP_SPEED`) until it is by (before, it waited behind a parked car).
+- **Slowing for the lane it moves into.** Once up to speed (above 35 m/s), a car in the lane the AI is heading for counts as in its path, so it slows for a slower car there before it arrives (not while passing: that lane was picked clear). Moving over into a car that was braking for another car in a turn was the main cause of Medium pile-ups with the new contact spins (20 seeds on the Proving Oval: 0.30 spins per car per race before, see the table).
+- **Cool-down after the flag** brakes within the friction circle (`maxTurnDecel` × 0.8), so cars don't spin while slowing on the turn-1 spiral.
+
+| # | Target | Test | Bench (20 seeds, 12 cars) |
+|---|---|---|---|
+| A6 | AI cars rarely spin in a clean race | Spins per car per race (slip past 45° above 5 m/s, before the flag) under **0.05 for Medium** and **0.25 for Easy** on every track (`ai-targets.test.ts`, `tracks-ai-*.test.ts`) | Medium 0.00 on every track (0.02 with the bench driver in the field on the Proving Oval); Easy 0.00–0.01 (0.07 with the bench driver on the Proving Oval) |
+
+The A6 limits are a choice (the prompt asked for "rarely"): Medium is meant to be clean, so at most one spin in 20 car-races; Easy makes more mistakes, so one in four. Measured values are well under both.
+
+Bench after prompt 09 (`pnpm bench:ai`, 20 seeds, 12 cars; before → after for the AI-only rows):
+
+| Track (laps) | Contacts/car/lap Easy / Medium / mixed | Overtakes/race Easy / Medium | Wall laps Easy / Medium | Spins/car/race Easy / Medium | Mixed: Medium wins, mean pos. Medium / Easy | Bench driver vs Easy / vs Medium |
+|---|---|---|---|---|---|---|
+| Proving Oval (10) | 0.029 / 0.017 / 0.025 → **0.033 / 0.022 / 0.023** | 50 / 37 → **38 / 27** | 9.4% / 2.4% → 8.5% / 1.2% | 0.01 / 0.00 | 20/20, 4.6 / 8.4 | 20/20 wins / median P5, 0 wins |
+| Dustvale Bowl (12) | 0.062 / 0.065 / 0.058 → **0.003 / 0.004 / 0.027** | 74 / 40 → **22 / 17** | 8.6% / 5.7% → 4.7% / 4.2% | 0.00 / 0.00 | 20/20, 5.0 / 8.1 | 20/20 wins / median P5, 0 wins |
+| Brinecliff Speedway (6) | 0.063 / 0.025 / 0.031 → **0.021 / 0.019 / 0.038** | 60 / 46 → **41 / 32** | 11.6% / 4.3% → 6.8% / 1.5% | 0.01 / 0.00 | 20/20, 3.9 / 9.1 | 20/20 wins / median P6.5, 0 wins |
+| Larkmoor Superspeedway (3) | 0.019 / 0.042 / 0.011 → **0.000 / 0.011 / 0.000** | 68 / 73 → **45 / 47** | 7.6% / 3.8% → 0.3% / 0.1% | 0.00 / 0.00 | 20/20, 3.7 / 9.3 | 20/20 wins / median P5.5, 0 wins |
+
+No grass laps worth counting, no AI DNFs, no invalid laps. Step time with 12 cars: 118–163 µs in Node 26 (it was 80–108 µs: the tyre model runs 4 substeps).
+
+- **Fewer overtakes.** Cars that slow for a slower car in the lane they move into, and pedals kept within the rear's grip, make the field more orderly: overtakes fell by a third on the big ovals and by more than half on Dustvale. A2 still passes (at least 10 in every race, 20 on average, over the test seeds), but on Dustvale the 20-seed Medium average (17) is under A2's 20: open question #47.
+- **The bench driver** has no traffic awareness and no reverse, so when it is spun it can stay stuck: 1 DNF in 20 races against Easy on the Proving Oval (and 2 on Dustvale in a run before the last AI change). That is the test driver, not the AI; A1's tests still pass. A real player can reverse.
+- **Before the "lane it moves into" rule** the 20-seed Proving Oval bench had Medium at 0.30 spins per car per race: lap-1 pile-ups that started when a drafting car moved over into a car braking in a turn. The 6-seed tests had passed by luck, which is why A6 is also read from the 20-seed bench.
+
 ## Questions this doc must answer
 
 - How does AI fill empty grid slots online in casual mode?
