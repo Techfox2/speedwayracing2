@@ -25,9 +25,9 @@ Every track gets an **original layout and a fictional name**. Layouts can be ins
 
 | Type | Feel | Series | Notes |
 |---|---|---|---|
-| Short oval (~0.5 mi / 800 m) | Tight, high banking, constant contact, short laps | Stock | Good for short races and close action |
-| Intermediate tri-oval (~1.5 mi / 2.4 km) | The "standard" modern oval: a kinked front straight, fast banked turns | Stock, Open | The main track type of the stock series |
-| Superspeedway (~2.5 mi / 4 km) | Huge, steep banking, flat out, pack drafting in long lines | Stock | Drafting becomes the whole race |
+| Short oval (~0.5 mi / 800 m) | Tight, high banking, constant contact, short laps | Stock | Good for short races and close action. **Built (prompt 08): Dustvale Bowl** |
+| Intermediate tri-oval (~1.5 mi / 2.4 km) | The "standard" modern oval: a kinked front straight, fast banked turns | Stock, Open | The main track type of the stock series. **Built (prompt 08): Brinecliff Speedway** |
+| Superspeedway (~2.5 mi / 4 km) | Huge, steep banking, flat out, pack drafting in long lines | Stock | Drafting becomes the whole race. **Built (prompt 08): Larkmoor Superspeedway** |
 | Flat oval (~1 mi / 1.6 km), low banking | Braking and lifting matter, single-file racing | Stock, Open | Rewards throttle control |
 | Paperclip / egg-shaped oval | Two different ends (one tight, one sweeping) | Stock | Asymmetric challenge |
 | Road course (~3–4 km) | Left and right turns, elevation, braking zones, kerbs | Open, Stock (once or twice a season) | Needs a much richer track system |
@@ -35,6 +35,8 @@ Every track gets an **original layout and a fictional name**. Layouts can be ins
 | Roval (oval plus infield road section) | Mix of banking and tight infield corners | Stock, Open | Reuses an oval venue |
 
 The existing Proving Oval stays as the practice and tutorial track.
+
+**Progress (prompt 08, 2026-12-09):** the three SRL Stock ovals above are built, each with its own venue theme, lap choices and targets (T1–T5), plus a track select on the start screen (steps 2 and 6 below, for ovals). Details: [tracks.md](../../docs/game-design/tracks.md#srl-stock-tracks-prompt-08--implemented). Still to do: the flat and paperclip ovals, road and street courses, the open-wheel car, a championship mode and night racing. The idea stays in the backlog until the roster ships; no changelog entry yet.
 
 ### What it needs technically (rough order)
 

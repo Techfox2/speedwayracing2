@@ -75,6 +75,23 @@ Finish spread (winner to last car): 6.5 s (Easy), 9.1 s (Medium) over 10 laps. L
 
 **Retune in prompt 06.** The banked turns now hold more than top speed, so turn speed stopped separating the levels: at 92% grip use Easy was flat out too, and the bench driver lost every race against Easy (it had been lifting for nothing). Changes: the bench driver goes flat out (above); Easy takes the turns at 87% of the limit (≈ 70 m/s), close to where it was relative to the old grip; and since a lap on the inside lane is about 1 s shorter than on the outside when everyone is flat out, Medium now prefers the inside lane 80% of the time (`insideLaneChance`; at 0.5 the bench driver beat Medium too easily, median P3; at 1, Easy had the better mean position in one of six mixed races). Tried and dropped: more draft use for Medium (the bench driver at the back of a draft train gains most from it) and treating the gentle start of a spiral as straight for passing (more contact). Before the retune: Easy and Medium contacts 0.162 / 0.133, Medium won 11 of 20 mixed races, bench driver 0/20 wins against Easy.
 
+### On the SRL Stock tracks (prompt 08)
+
+The AI reads everything from the track data, so it races the three new ovals without code for any of them. Three general additions made that work:
+- **Steering limit.** The corner speed is the lower of the grip limit and the speed at which full steering lock still turns that tight (`steeringLimitSpeed`). Only tight turns hit it, such as Dustvale's 62 m arc.
+- **Per-track planning** (`TrackDef.ai`, optional): `planDecel` is the slowing the speed planner assumes before a turn (default 4 m/s²; Dustvale 12, because its turns need a real brake). `straightCurvature` is the curvature below which a bend counts as straight for drafting and passing (Brinecliff 1/450, Larkmoor 1/1000, so their tri-oval kinks are raced flat out).
+- **Commitment** (`turnSpeedShare` in `AI_SKILLS`: Easy 0.96, Medium 1) is the highest share of top speed carried through any turn. On a superspeedway the grip never limits anyone, so without it Easy and Medium would be equally fast there (A4). It doesn't bind on the Proving Oval, where Easy's 87% grip use is lower, so the Proving Oval hashes are unchanged.
+
+A1–A4 are tested on every track (`tracks-ai-*.test.ts`, 4 seeds at the middle lap choice); `pnpm bench:ai [seeds] [track-id]` prints the table per track. Bench, 10 seeds, 12 cars:
+
+| Track (laps) | Contacts/car/lap Easy / Medium / mixed | Overtakes/race Easy / Medium | Wall laps Easy / Medium | Mixed: Medium wins, mean pos. Medium / Easy | Bench driver vs Easy / vs Medium |
+|---|---|---|---|---|---|
+| Dustvale Bowl (12) | 0.078 / 0.074 / 0.073 | 73 / 48 | 7.5% / 8.0% | 10/10, 3.8 / 9.2 | 10/10 wins / median P5, 1 win |
+| Brinecliff Speedway (6) | 0.044 / 0.025 / 0.039 | 66 / 48 | 11.5% / 4.6% | 10/10, 3.7 / 9.3 | 10/10 wins / median P6.5, 0 wins |
+| Larkmoor Superspeedway (3) | 0.028 / 0.061 / 0.022 | 73 / 76 | 8.6% / 3.6% | 10/10, 3.5 / 9.5 | 10/10 wins / median P4, 0 wins |
+
+No DNFs, no invalid laps, no grass laps. Dustvale's contact rate is the highest (nose to tail on a 14 m track) but stays under A3's 0.1; it needs a playtest. Step time with 12 cars: 82–108 µs in Node 26.
+
 ## Questions this doc must answer
 
 - How does AI fill empty grid slots online in casual mode?

@@ -102,3 +102,24 @@ export function classification(
     };
   });
 }
+
+/** What the venue's timing tower shows: a heading and car numbers in race order. */
+export interface TowerRows {
+  readonly heading: string;
+  readonly order: readonly string[];
+}
+
+/**
+ * The timing tower's text for a race: "GRID" before the start, the leader's lap while
+ * racing, "FINISH" once the flag is out; then every car's number from the leader down (the
+ * player shows as `playerNumber`).
+ */
+export function towerRows(race: RaceState, track: Track, playerNumber: string): TowerRows {
+  const rows = standings(race, track);
+  const order = rows.map((r) => (r.isPlayer ? playerNumber : String(carNumber(r.carId))));
+  if (race.phase === "countdown") return { heading: "GRID", order };
+  if (race.flagStep !== undefined) return { heading: "FINISH", order };
+  const leader = rows[0] ? (race.cars[rows[0].carId] as RaceCar) : undefined;
+  const lap = Math.min((leader?.progress.lapsCompleted ?? 0) + 1, race.config.laps);
+  return { heading: `LAP ${lap}/${race.config.laps}`, order };
+}

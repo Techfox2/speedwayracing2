@@ -2,9 +2,10 @@
 // HUD in a turn and the results, for comparing art passes.
 // Needs an e2e build of the client first (it uses the test hooks in client/src/e2e/):
 //   pnpm --filter @game/client build:e2e
-//   node tests/e2e/screenshots.mjs [--quality low|high] [--out <folder>] [--root <repo>]
-//                                  [--no-results]
-// Pictures go to tests/e2e/output/shots/<quality>/ by default (git-ignored).
+//   node tests/e2e/screenshots.mjs [--track <id>] [--quality low|high] [--out <folder>]
+//                                  [--root <repo>] [--no-results]
+// Pictures go to tests/e2e/output/shots/<track>/<quality>/ by default (git-ignored). The
+// cameras are placed from the track's own size, so every track gets the same set of views.
 // Uses the Playwright library already installed on the machine (ADR 0006).
 import { spawn } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -25,6 +26,7 @@ try {
 const here = dirname(fileURLToPath(import.meta.url));
 const { values: args } = parseArgs({
   options: {
+    track: { type: "string", default: "proving-oval" },
     quality: { type: "string" },
     out: { type: "string" },
     root: { type: "string", default: join(here, "..", "..") },
@@ -32,16 +34,17 @@ const { values: args } = parseArgs({
   },
 });
 const root = resolve(args.root);
-const outDir = resolve(args.out ?? join(here, "output", "shots", args.quality ?? "default"));
+const outDir = resolve(
+  args.out ?? join(here, "output", "shots", args.track, args.quality ?? "default"),
+);
 mkdirSync(outDir, { recursive: true });
 const PORT = 4173;
 const URL = `http://localhost:${PORT}/`;
-const LAPS = 3;
 /** 11 opponents: a full 12-car grid. */
 const OPPONENTS = 11;
-/** The chase shot is taken when the player is this far along the lap, m (inside turn 1). */
-const TURN_SHOT_FROM = 430;
-const TURN_SHOT_TO = 560;
+/** The chase shot is taken this far through turn 1 (share of the turn). */
+const TURN_SHOT_FROM = 0.3;
+const TURN_SHOT_TO = 0.6;
 
 /** Cameras around the player's car, from its world position and heading. */
 function relativeCameras(p) {
@@ -59,11 +62,26 @@ function relativeCameras(p) {
   };
 }
 
-/** Fixed world-space cameras (Three.js coordinates: sim (x, y) is (x, -y)). */
-const FIXED_CAMERAS = {
-  "5-start-finish-grandstands": { position: [-45, 9, 118], target: [15, 5, 178] },
-  "6-wide-venue": { position: [-560, 330, 640], target: [0, 0, 0] },
-};
+/** Proving Oval centreline half-length (largest |x|), m: the wide view scales from it. */
+const PROVING_EXTENT_X = 350;
+const WIDE_MAX_SCALE = 1.6;
+
+/**
+ * World-space cameras from the track's size (Three.js coordinates: sim (x, y) is (x, -y)).
+ * The front stretch runs along +x from the start line, its outside towards -y.
+ */
+function trackCameras(t) {
+  const { x, y } = t.start;
+  // Scaled with the track, but capped so the camera stays inside the near hills.
+  const k = Math.min(t.extentX / PROVING_EXTENT_X, WIDE_MAX_SCALE);
+  return {
+    "5-start-finish-grandstands": {
+      position: [x - 45, 9, -(y + t.halfWidth + 27)],
+      target: [x + 15, 5, -(y - t.halfWidth - 15)],
+    },
+    "6-wide-venue": { position: [-560 * k, 330 * k, 640 * k], target: [0, 0, 0] },
+  };
+}
 
 async function waitForServer(url, timeoutMs = 30_000) {
   const end = Date.now() + timeoutMs;
@@ -95,8 +113,10 @@ try {
   await page.goto(URL);
   await page.waitForFunction(() => window.__gameE2E !== undefined);
   await page.locator('[data-screen="start"]').waitFor({ state: "visible", timeout: 60_000 });
+  await page.click(`[data-option="track"] [data-value="${args.track}"]`);
   await page.click(`[data-option="opponents"] [data-value="${OPPONENTS}"]`);
-  await page.click(`[data-option="laps"] [data-value="${LAPS}"]`);
+  // The shortest race the track offers.
+  await page.locator('[data-option="laps"] button').first().click();
   if (args.quality) await page.click(`[data-option="quality"] [data-value="${args.quality}"]`);
   await page.waitForTimeout(800);
   await page.screenshot({ path: join(outDir, "0-start-screen.png") });
@@ -130,7 +150,12 @@ try {
   };
   const player = await page.evaluate(() => window.__gameE2E.player());
   for (const [name, camera] of Object.entries(relativeCameras(player))) await shoot(name, camera);
-  for (const [name, camera] of Object.entries(FIXED_CAMERAS)) await shoot(name, camera);
+  const summary = await page.evaluate(() => window.__gameE2E.trackSummary());
+  if (summary.id !== args.track) throw new Error(`on ${summary.id}, expected ${args.track}`);
+  for (const [name, camera] of Object.entries(trackCameras(summary))) await shoot(name, camera);
+  const turn1 = summary.turns[0];
+  const shotFrom = turn1.s0 + TURN_SHOT_FROM * (turn1.s1 - turn1.s0);
+  const shotTo = turn1.s0 + TURN_SHOT_TO * (turn1.s1 - turn1.s0);
 
   // Chase view in turn 1: drive with the autopilot until the player is in the turn.
   await page.evaluate(() => {
@@ -147,7 +172,7 @@ try {
       }
       return false;
     },
-    [TURN_SHOT_FROM, TURN_SHOT_TO],
+    [shotFrom, shotTo],
     { timeout: 120_000, polling: 16 },
   );
   await page.waitForTimeout(1200);

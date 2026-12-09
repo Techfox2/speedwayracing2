@@ -7,7 +7,7 @@ import {
 } from "@game/shared";
 import { describe, expect, it } from "vitest";
 import { RaceSession } from "./session.js";
-import { carLabel, lapsText } from "./standings.js";
+import { carLabel, lapsText, towerRows } from "./standings.js";
 
 const { track, params } = resolveRaceConfig(DEFAULT_RACE_CONFIG);
 const THROTTLE = { steer: 0, throttle: 1, brake: 0 };
@@ -80,5 +80,18 @@ describe("labels", () => {
     ).toBe("Car 4");
     expect(lapsText(1)).toBe("+1 lap");
     expect(lapsText(2)).toBe("+2 laps");
+  });
+
+  it("feeds the timing tower the live running order, the player as 00", () => {
+    const session = new RaceSession(EIGHT, track, params);
+    const grid = towerRows(session.race, track, "00");
+    expect(grid.heading).toBe("GRID");
+    expect(grid.order).toHaveLength(8);
+    expect(grid.order.filter((n) => n === "00")).toHaveLength(1);
+    for (let i = 0; i < COUNTDOWN_STEPS + 10 * STEPS_PER_SECOND; i++) session.step(THROTTLE);
+    const live = towerRows(session.race, track, "00");
+    expect(live.heading).toBe("LAP 1/3");
+    const order = session.standings().map((r) => (r.isPlayer ? "00" : r.label.replace("Car ", "")));
+    expect(live.order).toEqual(order);
   });
 });

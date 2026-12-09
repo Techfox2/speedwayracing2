@@ -101,6 +101,154 @@ export const ENV = {
   skin: [0xf1c7a5, 0xd9a37f, 0xa9714b, 0x7a4a2d, 0xe8b894] as readonly Hex[],
 } as const;
 
+// --- Venue environments (prompt 08) -----------------------------------------------------
+
+/**
+ * The natural colours that change from venue to venue (track data: `venue.environment`).
+ * Daytime only. Everything else (asphalt, concrete, paint, buildings) stays the same, so
+ * every venue reads as one game. "parkland" is the Proving Oval's look (the ENV values).
+ */
+export interface EnvironmentColours {
+  /** Outfield ground: base, lighter and drier patches. */
+  readonly ground: Hex;
+  readonly groundLight: Hex;
+  readonly groundDry: Hex;
+  /** Infield inside the apron, and the bank behind the wall. */
+  readonly infield: Hex;
+  readonly bank: Hex;
+  readonly hills: Hex;
+  readonly hillsFar: Hex;
+  readonly leaves: Hex;
+  readonly leavesLight: Hex;
+  readonly bush: Hex;
+  readonly bushLight: Hex;
+  readonly trunk: Hex;
+  readonly rock: Hex;
+  readonly rockDark: Hex;
+  readonly cactus: Hex;
+  readonly cactusDark: Hex;
+  readonly palmTrunk: Hex;
+  readonly palmTrunkDark: Hex;
+  readonly palmLeaves: Hex;
+  /** Sky bands and horizon haze (fog). */
+  readonly skyTop: Hex;
+  readonly skyMid: Hex;
+  readonly skyLow: Hex;
+  readonly haze: Hex;
+  /** Coastal venues: sea and beach. */
+  readonly water: Hex;
+  readonly waterLight: Hex;
+  readonly sand: Hex;
+}
+
+const SAND = blend(0xd8c08e, SWATCH.yellow, 0.12);
+const PARKLAND: EnvironmentColours = {
+  ground: ENV.grass,
+  groundLight: ENV.grassLight,
+  groundDry: ENV.grassDry,
+  infield: ENV.grassLight,
+  bank: ENV.grass,
+  hills: ENV.hills,
+  hillsFar: ENV.hillsFar,
+  leaves: ENV.leaves,
+  leavesLight: ENV.leavesLight,
+  bush: blend(ENV.leaves, ENV.leavesLight, 0.4),
+  bushLight: ENV.leavesLight,
+  trunk: ENV.trunk,
+  rock: shade(SWATCH.warmGrey, 0.3),
+  rockDark: shade(SWATCH.warmGrey, 0.45),
+  cactus: blend(0x5b8f4e, SWATCH.teal, 0.2),
+  cactusDark: blend(0x41703a, SWATCH.teal, 0.2),
+  palmTrunk: blend(0x9c7b55, SWATCH.warmGrey, 0.2),
+  palmTrunkDark: blend(0x6e5236, SWATCH.deepRed, 0.15),
+  palmLeaves: blend(0x4e9a48, SWATCH.teal, 0.2),
+  skyTop: ENV.skyTop,
+  skyMid: ENV.skyMid,
+  skyLow: ENV.skyLow,
+  haze: ENV.haze,
+  water: blend(SWATCH.teal, SWATCH.periwinkle, 0.25),
+  waterLight: tint(blend(SWATCH.cyan, SWATCH.teal, 0.4), 0.2),
+  sand: SAND,
+};
+
+export const ENVIRONMENTS: Readonly<Record<VenueEnvironmentName, EnvironmentColours>> = {
+  parkland: PARKLAND,
+  /** Dry scrub and red rock under a pale, warm sky. */
+  desert: {
+    ...PARKLAND,
+    ground: blend(0xc9a46b, SWATCH.yellow, 0.1),
+    groundLight: tint(blend(0xd4b27a, SWATCH.yellow, 0.12), 0.15),
+    groundDry: blend(0xb98a5a, SWATCH.deepRed, 0.18),
+    infield: blend(0xbfae72, SWATCH.yellow, 0.1),
+    bank: blend(0xc19a62, SWATCH.yellow, 0.08),
+    hills: blend(0xb7714a, SWATCH.deepRed, 0.25),
+    hillsFar: tint(blend(0xc58a6a, SWATCH.purple, 0.15), 0.35),
+    leaves: blend(0x7f8f4a, SWATCH.yellow, 0.1),
+    leavesLight: blend(0x9fa65a, SWATCH.yellow, 0.15),
+    bush: blend(0x8a8c55, SWATCH.warmGrey, 0.2),
+    bushLight: blend(0xa6a066, SWATCH.yellow, 0.12),
+    rock: blend(0xb8785a, SWATCH.deepRed, 0.2),
+    rockDark: blend(0x8f5a44, SWATCH.deepRed, 0.3),
+    skyTop: blend(SWATCH.cyan, SWATCH.periwinkle, 0.35),
+    skyMid: tint(blend(SWATCH.cyan, SWATCH.warmGrey, 0.4), 0.3),
+    skyLow: tint(blend(SWATCH.warmGrey, SWATCH.yellow, 0.2), 0.35),
+    haze: tint(blend(SWATCH.warmGrey, SWATCH.yellow, 0.15), 0.45),
+    sand: blend(0xd9b47e, SWATCH.yellow, 0.1),
+  },
+  /** Lush grass and palms by the sea, a bright sky. */
+  coastal: {
+    ...PARKLAND,
+    ground: blend(0x62b05a, SWATCH.teal, 0.3),
+    groundLight: tint(blend(0x6cbc63, SWATCH.teal, 0.25), 0.15),
+    groundDry: blend(0xa8b46a, SWATCH.yellow, 0.15),
+    infield: tint(blend(0x6cbc63, SWATCH.teal, 0.25), 0.12),
+    bank: blend(0x62b05a, SWATCH.teal, 0.3),
+    hills: blend(0x5d9b6a, SWATCH.teal, 0.35),
+    hillsFar: tint(blend(SWATCH.teal, SWATCH.cyan, 0.4), 0.4),
+    skyTop: blend(SWATCH.cyan, shade(SWATCH.teal, 0.15), 0.5),
+    skyMid: tint(SWATCH.cyan, 0.35),
+    skyLow: tint(blend(SWATCH.cyan, SWATCH.warmGrey, 0.35), 0.5),
+    haze: tint(blend(SWATCH.cyan, SWATCH.warmGrey, 0.5), 0.55),
+  },
+  /** Wide farmland: yellower grass and fields, conifer and broadleaf windbreaks. */
+  plains: {
+    ...PARKLAND,
+    ground: blend(0x8fae55, SWATCH.yellow, 0.12),
+    groundLight: tint(blend(0x9cb85e, SWATCH.yellow, 0.15), 0.12),
+    groundDry: blend(0xc0b25e, SWATCH.yellow, 0.25),
+    infield: tint(blend(0x86b058, SWATCH.teal, 0.1), 0.12),
+    bank: blend(0x8fae55, SWATCH.yellow, 0.12),
+    hills: blend(0x8aa05e, SWATCH.yellow, 0.15),
+    hillsFar: tint(blend(SWATCH.teal, SWATCH.periwinkle, 0.25), 0.45),
+    skyTop: blend(SWATCH.cyan, SWATCH.periwinkle, 0.25),
+    skyMid: tint(blend(SWATCH.cyan, SWATCH.periwinkle, 0.15), 0.3),
+    skyLow: tint(blend(SWATCH.cyan, SWATCH.warmGrey, 0.55), 0.45),
+    haze: tint(blend(SWATCH.cyan, SWATCH.warmGrey, 0.7), 0.5),
+  },
+};
+
+/** Venue environments (mirrors the shared VenueEnvironment type). */
+export type VenueEnvironmentName = "parkland" | "desert" | "coastal" | "plains";
+
+/** Prop colours for one environment: the foliage and rock follow the venue. */
+export function propColoursFor(env: EnvironmentColours): Readonly<Record<string, Hex>> {
+  return {
+    ...PROP_COLOURS,
+    trunk: env.trunk,
+    leaves: env.leaves,
+    leaves_light: env.leavesLight,
+    bush: env.bush,
+    bush_light: env.bushLight,
+    rock: env.rock,
+    rock_dark: env.rockDark,
+    cactus: env.cactus,
+    cactus_dark: env.cactusDark,
+    palm_trunk: env.palmTrunk,
+    palm_trunk_dark: env.palmTrunkDark,
+    palm_leaves: env.palmLeaves,
+  };
+}
+
 // --- Lighting ----------------------------------------------------------------------------
 
 export const LIGHT = {

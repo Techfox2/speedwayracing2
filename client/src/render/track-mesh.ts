@@ -12,11 +12,12 @@ import {
   Vector3,
 } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { ENV, SWATCH } from "../theme/tokens.js";
+import { ENV, type EnvironmentColours, SWATCH } from "../theme/tokens.js";
 import type { QualityPreset } from "./quality.js";
 import { checkerTexture, fenceTexture, paddingTexture } from "./textures.js";
 import { type MeshCategory, type ToonOptions, tag, toonMaterial } from "./toon.js";
 import { range, type Station, stations, surfaceProfile, sweep } from "./track-geometry.js";
+import { pitLayout } from "./venue-layout.js";
 import { toWorld } from "./world.js";
 
 /** Layout of everything that runs alongside the racing surface, in metres. */
@@ -38,20 +39,6 @@ export const TRACKSIDE = {
   fenceLean: { length: 0.9, angle: (35 * Math.PI) / 180 },
   /** Grass bank behind the wall: horizontal run per metre of drop. */
   embankmentRun: 2.2,
-  /**
-   * Pit lane on the infield side of the front straight (lateral offsets are negative).
-   * Visual only. TODO(open-question #31): the pit wall has no collision.
-   */
-  pit: {
-    s0: -185,
-    s1: 185,
-    taper: 55,
-    wallNear: -17.0,
-    wallFar: -17.6,
-    wallHeight: 1.1,
-    roadFar: -30,
-    stallLength: 12,
-  },
   infieldHeight: -0.02,
 } as const;
 
@@ -65,8 +52,11 @@ function infieldEdge(track: Track): number {
   return -track.halfWidth - track.def.apronWidth;
 }
 
-/** The darker racing groove low in the track: a flat painted band (lateral range, m). */
-const GROOVE = { from: -6.2, to: 0.6 } as const;
+/**
+ * The darker racing groove low in the track: a flat painted band, as shares of the half
+ * width (−6.2 m to 0.6 m on the Proving Oval's 9 m half width).
+ */
+const GROOVE = { from: -6.2 / 9, to: 0.6 / 9 } as const;
 
 function material(params: ToonOptions) {
   return toonMaterial(params);
@@ -115,7 +105,11 @@ export interface TrackMeshes {
  * Racing surface, markings, apron, infield, outer wall with padding and cap, grass bank,
  * catch-fence mesh and the pit lane. Built from the shared track data at load time.
  */
-export function buildTrackMeshes(track: Track, preset: QualityPreset): TrackMeshes {
+export function buildTrackMeshes(
+  track: Track,
+  preset: QualityPreset,
+  env: EnvironmentColours,
+): TrackMeshes {
   const group = new Group();
   group.name = "track";
   const hw = track.halfWidth;
@@ -141,7 +135,7 @@ export function buildTrackMeshes(track: Track, preset: QualityPreset): TrackMesh
   // Racing surface: flat asphalt with a darker painted groove low in the track.
   add(sweep(all, surfaceProfile(track, range(-hw, hw, 1.5))), material({ color: ENV.asphalt }));
   add(
-    sweep(all, surfaceProfile(track, range(GROOVE.from, GROOVE.to, 1.5), LIFT / 2)),
+    sweep(all, surfaceProfile(track, range(GROOVE.from * hw, GROOVE.to * hw, 1.5), LIFT / 2)),
     decal({ color: ENV.groove }, 1),
     true,
     "decal",
@@ -199,7 +193,7 @@ export function buildTrackMeshes(track: Track, preset: QualityPreset): TrackMesh
   );
 
   // Infield grass: a fan from the middle of the oval to the apron's inner edge.
-  add(infieldGeometry(all, edge), material({ color: ENV.grassLight }));
+  add(infieldGeometry(all, edge), material({ color: env.infield }));
 
   // Outer wall: padded inner face, an ink cap line, concrete back, then a grass bank.
   const top = (st: Station) => surfaceHeight(track, st.s, hw) + track.def.wallHeight;
@@ -237,7 +231,7 @@ export function buildTrackMeshes(track: Track, preset: QualityPreset): TrackMesh
       [hw + T.wallThickness, bankTop(st)],
       [hw + T.wallThickness + 1.5 + T.embankmentRun * Math.max(0, bankTop(st)), -0.04],
     ]),
-    material({ color: ENV.grass }),
+    material({ color: env.bank }),
   );
 
   // Catch-fence mesh on the wall cap, leaning over the track at the top.
@@ -275,7 +269,7 @@ function buildPitLane(
   white: MeshToonMaterial,
   preset: QualityPreset,
 ): void {
-  const P = TRACKSIDE.pit;
+  const P = pitLayout(track);
   const pitStations = stations(track, TRACKSIDE.spacing, P.s0, P.s1);
   const road = toonMaterial({ color: ENV.pitRoad });
   const parts = [

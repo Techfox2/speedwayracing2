@@ -1,4 +1,4 @@
-import { surfacePose, type Track } from "@game/shared";
+import { PROVING_OVAL_DATA, surfacePose, TRACK_DATA, type Track } from "@game/shared";
 import {
   AmbientLight,
   BasicShadowMap,
@@ -18,19 +18,20 @@ import {
 } from "three";
 import type { CarPose } from "../game/interpolate.js";
 import type { Viewport } from "../platform/platform.js";
-import { ENV, LIGHT } from "../theme/tokens.js";
+import { ENVIRONMENTS, type EnvironmentColours, LIGHT } from "../theme/tokens.js";
 import { disposeTree } from "./bake.js";
 import { CarKit, type CarVisual, liveryFor } from "./car-model.js";
 import { WHEEL_HALF_TRACK, WHEELBASE } from "./car-motion.js";
 import { ChaseCamera } from "./chase-camera.js";
 import type { GameModels } from "./models.js";
 import { QUALITY_PRESETS, type Quality, type QualityPreset } from "./quality.js";
-import type { SignageStyle } from "./signage.js";
+import type { SignageStyle, TimingTower, TowerInfo } from "./signage.js";
 import { buildHills, buildSkyDome } from "./sky.js";
 import { setAnisotropy } from "./textures.js";
 import { lightIntensities, setOutlinePreset, setOutlineViewport } from "./toon.js";
 import { buildTrackMeshes } from "./track-mesh.js";
 import { buildVenue } from "./venue.js";
+import { venueLayout } from "./venue-layout.js";
 import { toWorld } from "./world.js";
 
 const FIELD_OF_VIEW = 65;
@@ -78,6 +79,10 @@ export interface World {
   readonly group: Group;
   readonly sky: Mesh;
   readonly kit: CarKit;
+  /** The venue's environment colours (sky, haze, ground). */
+  readonly env: EnvironmentColours;
+  /** The timing tower's display. */
+  readonly tower: TimingTower;
   readonly textures: readonly Texture[];
 }
 
@@ -89,12 +94,23 @@ export function buildWorld(
   look: LookAssets,
 ): World {
   const group = new Group();
-  const sky = buildSkyDome(SKY_RADIUS, SUN_DIRECTION);
+  // The venue's theme comes with the track's data (looked up by the track's own id).
+  const data = TRACK_DATA[track.def.id] ?? PROVING_OVAL_DATA;
+  const env = ENVIRONMENTS[data.venue.environment];
+  const layout = venueLayout(track, data);
+  const sky = buildSkyDome(SKY_RADIUS, SUN_DIRECTION, env);
   const kit = new CarKit(models.car, preset, look.atlas);
-  const trackMeshes = buildTrackMeshes(track, preset);
-  const venue = buildVenue(track, models.venue, kit, preset, look.signage);
-  group.add(sky, buildHills(), trackMeshes.group, venue.group);
-  return { group, sky, kit, textures: [...trackMeshes.textures, ...venue.textures] };
+  const trackMeshes = buildTrackMeshes(track, preset, env);
+  const venue = buildVenue(track, data, models.venue, kit, preset, look.signage, env);
+  group.add(sky, buildHills(layout.hillsInner, env, layout.shoreY), trackMeshes.group, venue.group);
+  return {
+    group,
+    sky,
+    kit,
+    env,
+    tower: venue.tower,
+    textures: [...trackMeshes.textures, ...venue.textures],
+  };
 }
 
 /** Owns the Three.js renderer, scene, cars, lighting and camera for one quality preset. */
@@ -107,6 +123,7 @@ export class GameRenderer {
   private readonly kit: CarKit;
   private readonly sun: DirectionalLight;
   private readonly sky: Mesh;
+  private readonly tower: TimingTower;
   private readonly textures: Texture[] = [];
   private cars: CarVisual[] = [];
   private readonly carPosition = new Vector3();
@@ -140,8 +157,9 @@ export class GameRenderer {
     this.renderer.domElement.dataset.quality = quality;
     container.prepend(this.renderer.domElement);
 
-    this.scene.background = new Color(ENV.haze);
-    this.scene.fog = new Fog(ENV.haze, FOG_NEAR, FOG_FAR);
+    const world = buildWorld(track, models, preset, look);
+    this.scene.background = new Color(world.env.haze);
+    this.scene.fog = new Fog(world.env.haze, FOG_NEAR, FOG_FAR);
     const intensity = lightIntensities();
     this.scene.add(new AmbientLight(LIGHT.ambient, intensity.ambient));
     this.sun = new DirectionalLight(LIGHT.sun, intensity.sun);
@@ -161,8 +179,8 @@ export class GameRenderer {
     }
     this.scene.add(this.sun, this.sun.target);
 
-    const world = buildWorld(track, models, preset, look);
     this.sky = world.sky;
+    this.tower = world.tower;
     this.kit = world.kit;
     this.scene.add(world.group);
     this.textures.push(...world.textures);
@@ -170,6 +188,11 @@ export class GameRenderer {
       world.textures,
       Math.min(preset.anisotropy, this.renderer.capabilities.getMaxAnisotropy()),
     );
+  }
+
+  /** Shows the live running order on the timing tower (redrawn only when it changes). */
+  setTimingTower(info: TowerInfo): void {
+    this.tower.update(info);
   }
 
   /** The scene (style board, consistency checks). */

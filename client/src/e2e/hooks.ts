@@ -3,11 +3,40 @@
  * (`vite build --mode e2e`); main.ts imports this module behind that compile-time check,
  * so the regular production build drops it entirely.
  */
-import type { CarParams, CarState, RaceResult, Track } from "@game/shared";
+import { type CarParams, type CarState, poseAt, type RaceResult, type Track } from "@game/shared";
 import type { ClassificationRow } from "../game/standings.js";
 import type { InputSource } from "../input/input-source.js";
 import type { CameraView, RenderStats } from "../render/scene.js";
+import { majorTurns } from "../render/venue-layout.js";
 import { createAutopilot } from "./autopilot.js";
+
+/** Where things are on the current track, for placing screenshot cameras. */
+export interface TrackSummary {
+  readonly id: string;
+  readonly length: number;
+  readonly halfWidth: number;
+  /** Start line (sim axes); the front stretch runs along +x from it. */
+  readonly start: { readonly x: number; readonly y: number };
+  /** Largest |x| of the centreline, m. */
+  readonly extentX: number;
+  /** The turns of 90° or more, by distance along the lap. */
+  readonly turns: readonly { readonly s0: number; readonly s1: number }[];
+}
+
+function summarise(track: Track): TrackSummary {
+  let extentX = 0;
+  for (let s = 0; s < track.length; s += 5) {
+    extentX = Math.max(extentX, Math.abs(poseAt(track, s).x));
+  }
+  return {
+    id: track.def.id,
+    length: track.length,
+    halfWidth: track.halfWidth,
+    start: { x: track.def.start.x, y: track.def.start.y },
+    extentX,
+    turns: majorTurns(track).map(({ s0, s1 }) => ({ s0, s1 })),
+  };
+}
 
 export interface E2EView {
   readonly screen: string;
@@ -20,6 +49,9 @@ export interface E2EView {
   readonly classification: readonly ClassificationRow[] | undefined;
   readonly allResults: readonly RaceResult[] | undefined;
   readonly seed: number;
+  /** Track and lap count of the race being run. */
+  readonly trackId: string;
+  readonly laps: number;
   /** Average time of one race step in the browser, µs. */
   readonly stepMicroseconds: number;
 }
@@ -59,6 +91,7 @@ declare global {
       setCamera(view: CameraView | null): void;
       player(): PlayerView;
       renderStats(): RenderStats & { readonly quality: string };
+      trackSummary(): TrackSummary;
     };
   }
 }
@@ -82,6 +115,7 @@ export function installE2EHooks(host: E2EHost): InputSource {
     setCamera: (view) => host.setCamera(view),
     player: () => host.player(),
     renderStats: () => host.renderStats(),
+    trackSummary: () => summarise(host.track()),
   };
   return autopilot;
 }

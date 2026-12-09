@@ -26,7 +26,7 @@ One line per idea: `YYYY-MM-DD – idea – #tags`. Unsorted; anyone can append 
 - 2026-12-08 – Qualifying lap or reverse-grid option to choose the starting position instead of always starting at the back – #modes
 - 2026-12-08 – Show the draft zone or a subtle wind-streak effect behind cars, so players see where the draft is – #ui #cars
 - 2026-12-08 – Remember HUD toggles (standings, debug) between sessions in local settings – #ui
-- 2026-12-08 – Remember the graphics preset (Low/High) between sessions in local settings – #ui #tech
+- 2026-12-08 – Remember the graphics preset (Low/High) between sessions in local settings – #ui #tech *(done in prompt 08 with the other race choices)*
 - 2026-12-08 – Medium graphics preset (shadows without the full crowd and fence mesh) if High misses 60 fps on mid-range laptops – #tech
 - 2026-12-08 – Tyre marks and sparks on wall contact, drawn from the visual car motion (no physics change) – #cars #ui
 - 2026-12-08 – Animated crowd (stand up and wave as the leader passes) using the instanced spectators – #tracks
@@ -36,3 +36,8 @@ One line per idea: `YYYY-MM-DD – idea – #tags`. Unsorted; anyone can append 
 - 2026-12-09 – Cheaper crowd outlines far away (no hull beyond the stands nearest the camera) if High misses 60 fps; keeps the category rule by swapping to a flat crowd impostor at distance – #tech
 - 2026-12-09 – Livery editor: pick main, second and number colours from the palette and a number, previewed on the style-board car (cosmetic only) – #ui #cars
 - 2026-12-09 – Animated "speed strokes" from the SRL wordmark as the loading indicator (respecting reduced motion) – #ui
+- 2026-12-09 – Track records per track on the start screen card (best lap, local first, later server-checked) – #tracks #ui
+- 2026-12-09 – TV-style camera for the superspeedway: a high trackside view that follows the pack on the long straights – #ui #tracks
+- 2026-12-09 – Bump-drafting on superspeedways: a light push from behind gives a small speed boost, with a risk of spinning the car ahead in the turns – #cars
+- 2026-12-09 – Weather-free mood touches per venue: heat shimmer on the desert, gulls and surf on the coast, wind-blown grass on the plains (visual only, Low skips them) – #tracks
+- 2026-12-09 – Split big instanced meshes (crowd, trees) into chunks by area so stands and trees far round a superspeedway are culled – #tech

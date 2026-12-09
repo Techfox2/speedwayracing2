@@ -12,7 +12,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { PROVING_OVAL, STOCK_CAR } from "../../shared/dist/index.js";
+import { PROVING_OVAL, STOCK_CAR, TRACK_LIST } from "../../shared/dist/index.js";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const sourceDir = join(root, "assets", "source", "models");
@@ -22,7 +22,12 @@ const check = process.argv.includes("--check");
 /** The shared game constants the models must match. */
 const params = {
   car: { halfLength: STOCK_CAR.halfLength, halfWidth: STOCK_CAR.halfWidth },
-  track: { halfWidth: PROVING_OVAL.width / 2, wallHeight: PROVING_OVAL.wallHeight },
+  track: {
+    halfWidth: PROVING_OVAL.width / 2,
+    wallHeight: PROVING_OVAL.wallHeight,
+    // One gantry and footbridge per track width in the game (they span the surface).
+    widths: [...new Set(TRACK_LIST.map((d) => d.def.width))].sort((a, b) => a - b),
+  },
 };
 
 function canRun(command, args) {

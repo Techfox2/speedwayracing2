@@ -1,4 +1,4 @@
-import { poseAt, type Track } from "@game/shared";
+import { poseAt, type SceneryKind, type Track, type TrackData } from "@game/shared";
 import {
   BoxGeometry,
   BufferGeometry,
@@ -16,7 +16,14 @@ import {
   Vector3,
 } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { AI_LIVERIES, CROWD_COLOURS, ENV, PROP_COLOURS, TINT_WHITE } from "../theme/tokens.js";
+import {
+  AI_LIVERIES,
+  CROWD_COLOURS,
+  ENV,
+  type EnvironmentColours,
+  propColoursFor,
+  TINT_WHITE,
+} from "../theme/tokens.js";
 import { bake, mergePlaced } from "./bake.js";
 import type { CarKit } from "./car-model.js";
 import { requireNode } from "./models.js";
@@ -28,11 +35,25 @@ import {
   billboardAtlasTexture,
   gantrySignTexture,
   type SignageStyle,
-  timingTowerTexture,
+  type TimingTower,
+  timingTower,
 } from "./signage.js";
 import { seededRandom } from "./textures.js";
 import { tag, toonMaterial, withHull } from "./toon.js";
-import { fencePostMatrices, TRACKSIDE } from "./track-mesh.js";
+import { fencePostMatrices } from "./track-mesh.js";
+import {
+  type FrameSpot,
+  footbridgeName,
+  framePoint,
+  gantryName,
+  type Rect,
+  STAND_DEPTH,
+  scatterBushes,
+  scatterScenery,
+  TALL_STAND_DEPTH,
+  type VenueLayout,
+  venueLayout,
+} from "./venue-layout.js";
 import { toWorld } from "./world.js";
 
 /**
@@ -53,9 +74,26 @@ const TRUCK_COLOURS = CROWD_COLOURS;
 /** Props that cast sun shadows on High (the rest are too far from the track to matter). */
 const CASTERS = new Set(["gantry", "pit_stall", "grandstand", "billboard", "footbridge"]);
 
-/** A prop part's colour: the token for its model material (PROP_COLOURS), never the file's. */
-export function propColour(name: string, material: MeshStandardMaterial): Color {
-  const hex = PROP_COLOURS[name];
+/** The prop that stands for each kind of scenery in the theme's mix. */
+const SCENERY_PROPS: Readonly<Record<SceneryKind, string>> = {
+  conifer: "tree_conifer",
+  broadleaf: "tree_broadleaf",
+  palm: "tree_palm",
+  cactus: "cactus",
+  rock: "rock",
+  bush: "bush",
+};
+
+/**
+ * A prop part's colour: the token for its model material (PROP_COLOURS, foliage and rock
+ * by environment), never the file's.
+ */
+export function propColour(
+  name: string,
+  material: MeshStandardMaterial,
+  colours: Readonly<Record<string, number>>,
+): Color {
+  const hex = colours[name];
   return hex === undefined ? material.color.clone() : new Color(hex);
 }
 
@@ -100,27 +138,34 @@ function inside(track: Track, s: number, lateral: number, height = 0): Matrix4 {
 export interface Venue {
   readonly group: Group;
   readonly textures: readonly Texture[];
+  /** The timing tower's display (redrawn with the live running order). */
+  readonly tower: TimingTower;
 }
 
 export function buildVenue(
   track: Track,
+  data: TrackData,
   model: Group,
   kit: CarKit,
   preset: QualityPreset,
   style: SignageStyle,
+  env: EnvironmentColours,
 ): Venue {
   const group = new Group();
   group.name = "venue";
-  const hw = track.halfWidth;
   const textures: Texture[] = [];
   const material = toonMaterial({ vertexColors: true, outline: true });
   const rnd = seededRandom(20261208);
+  const colours = propColoursFor(env);
   const templates = new Map<string, Template>();
   const template = (name: string): Template => {
     const cached = templates.get(name);
     if (cached) return cached;
     const root = requireNode(model, name);
-    const baked = bake(root, { include: (m) => !TEXTURED.has(m), colour: propColour })?.geometry;
+    const baked = bake(root, {
+      include: (m) => !TEXTURED.has(m),
+      colour: (name, material) => propColour(name, material, colours),
+    })?.geometry;
     const geometry = baked ? withHull(baked) : undefined;
     baked?.dispose();
     const textured = new Map<string, BufferGeometry>();
@@ -139,117 +184,112 @@ export function buildVenue(
     placements.set(name, list);
   };
 
-  // Grandstands: along the front straight, and round the outside of both turns.
-  const standGroups: Matrix4[][] = [[], [], []];
-  const sectionLength = 24;
-  for (let k = -5; k <= 5; k++) {
-    const m = outside(track, k * sectionLength, hw + 16);
-    standGroups[0]?.push(m);
+  const layout = venueLayout(track, data);
+  const P = layout.pit;
+  const frame = (spot: FrameSpot) => {
+    const p = framePoint(layout, spot.u, spot.v);
+    return matrixAt(p.x, p.y, 0, layout.frame.heading + spot.yaw);
+  };
+
+  // Grandstands from the theme: front stretch (two tiers at big venues), round the outside
+  // of both turns, and the back straight.
+  const standGroups: { tall: boolean; matrices: Matrix4[] }[] = layout.stands.map((g) => ({
+    tall: g.tall,
+    matrices: g.sections.map((sec) => outside(track, sec.s, sec.lateral)),
+  }));
+  for (const g of standGroups)
+    for (const m of g.matrices) place(g.tall ? "grandstand_tall" : "grandstand", m);
+  // Press box on the roof of the middle front section; flags along the roofs.
+  const front = standGroups[0];
+  const middle = front?.matrices[Math.floor(front.matrices.length / 2)];
+  const roofHeight = (tall: boolean) => (tall ? 23.0 : 12.4);
+  const roofBack = (tall: boolean) => (tall ? 22.0 : 9.5);
+  if (middle && front) {
+    place(
+      "press_box",
+      middle
+        .clone()
+        .multiply(new Matrix4().makeTranslation(0, roofHeight(front.tall), roofBack(front.tall))),
+    );
   }
-  const turnLateral = hw + 20;
-  const turnStep = (sectionLength * 150) / (150 + turnLateral + 6);
-  for (let k = 0; k < 9; k++) {
-    standGroups[1]?.push(outside(track, 230 + k * turnStep, turnLateral));
-    standGroups[2]?.push(outside(track, track.length - 230 - k * turnStep, turnLateral));
-  }
-  for (const list of standGroups) for (const m of list) place("grandstand", m);
-  // Press box on the roof of the middle section; flags along the roofs.
-  const middle = standGroups[0]?.[5];
-  if (middle)
-    place("press_box", middle.clone().multiply(new Matrix4().makeTranslation(0, 12.4, 9.5)));
   if (preset.flags) {
-    standGroups.flat().forEach((m, i) => {
-      if (i % 2 === 0) {
-        const flag = m.clone().multiply(new Matrix4().makeTranslation(-11, 12.4, 14.4));
-        place("flag_pole", flag, FLAG_COLOURS[i % FLAG_COLOURS.length]);
+    let i = 0;
+    for (const g of standGroups) {
+      for (const m of g.matrices) {
+        if (i % 2 === 0) {
+          const flag = m
+            .clone()
+            .multiply(
+              new Matrix4().makeTranslation(-11, roofHeight(g.tall), roofBack(g.tall) + 4.9),
+            );
+          place("flag_pole", flag, FLAG_COLOURS[i % FLAG_COLOURS.length]);
+        }
+        i++;
       }
-    });
+    }
   }
 
-  // Light towers round the outside.
-  const towers = 12;
-  for (let k = 0; k < towers; k++) {
-    const s = ((k + 0.5) / towers) * track.length;
-    place("light_tower", outside(track, s, hw + (Math.abs(s - track.length / 2) > 600 ? 50 : 34)));
-  }
+  // Light towers round the outside (behind the stands where there are stands).
+  for (const t of layout.lightTowers) place("light_tower", outside(track, t.s, t.lateral));
 
-  // Pit lane garages along the front straight, facing the pit road.
-  const P = TRACKSIDE.pit;
+  // Pit garages along the pit road, facing it.
   for (let s = P.s0 + P.stallLength / 2; s < P.s1; s += P.stallLength) {
     place("pit_stall", inside(track, s, -P.roadFar));
   }
 
-  // Paddock in the infield: garages, media centre, trucks, timing pylon.
-  const start = poseAt(track, 0);
-  const cy = start.y; // the front straight runs along y = cy
-  place("garage_block", matrixAt(-50, cy + 95, 0, Math.PI));
-  place("garage_block", matrixAt(50, cy + 95, 0, Math.PI));
-  place("garage_block", matrixAt(0, cy + 160, 0, 0));
-  place("media_centre", matrixAt(0, cy + 62, 0, Math.PI));
-  for (let k = 0; k < 7; k++) {
-    const x = -90 + k * 30;
-    place("team_truck", matrixAt(x, cy + 118, 0, 0), TRUCK_COLOURS[k % TRUCK_COLOURS.length]);
-    place(
-      "team_truck",
-      matrixAt(x + 8, cy + 134, 0, Math.PI),
-      TRUCK_COLOURS[(k + 4) % TRUCK_COLOURS.length],
-    );
-  }
-  place("timing_pylon", matrixAt(-150, cy + 60, 0, 0));
+  // Paddock in the infield, sized to what fits: media centre, garages, trucks, timing tower.
+  const paddock = layout.paddock;
+  for (const m of paddock.media) place("media_centre", frame(m));
+  for (const g of paddock.garages) place("garage_block", frame(g));
+  paddock.trucks.forEach((t, k) => {
+    place("team_truck", frame(t), TRUCK_COLOURS[(k * 3) % TRUCK_COLOURS.length]);
+  });
+  if (paddock.pylon) place("timing_pylon", frame(paddock.pylon));
 
-  // Start/finish gantry over the line and a footbridge over the back straight.
+  // Start/finish gantry over the line and a footbridge over the back straight, each built
+  // for this track's width.
   // TODO(open-question #31): props are visual only; the gantry's inner leg has no collision.
-  place("gantry", outside(track, 0, 0));
-  place("footbridge", outside(track, track.length / 2, 0));
+  const gantry = gantryName(track.def.width);
+  const footbridge = footbridgeName(track.def.width);
+  place(gantry, outside(track, 0, 0));
+  place(footbridge, outside(track, track.length / 2, 0));
 
   // Billboards: behind the wall on the back straight, and in the turn infields.
-  const boards: { matrix: Matrix4; brand: number }[] = [];
-  // Six boards centred on the back straight (the longest straight segment).
-  const back = track.segments.reduce((a, b) =>
-    b.def.kind === "straight" && b.length > a.length ? b : a,
-  );
-  const boardStep = Math.min(56, (back.length - 40) / 5);
-  const back0 = back.s0 + (back.length - 5 * boardStep) / 2;
-  for (let k = 0; k < 6; k++) {
-    boards.push({ matrix: outside(track, back0 + k * boardStep, hw + 15), brand: k });
-  }
-  boards.push({ matrix: inside(track, 435, hw + 22), brand: 6 });
-  boards.push({ matrix: inside(track, 1307, hw + 22), brand: 7 });
+  const boards = layout.billboards.map((b) => ({
+    matrix: b.inside ? inside(track, b.s, b.lateral) : outside(track, b.s, b.lateral),
+    brand: b.brand,
+  }));
   for (const b of boards) place("billboard", b.matrix);
 
   // Catch-fence posts on the wall cap.
   for (const m of fencePostMatrices(track, preset.fencePostSpacing)) place("fence_post", m);
 
-  // Trees and bushes outside the venue's busy areas.
-  const trees = scatterTrees(track, preset.trees, rnd);
-  trees.forEach((t, i) => {
-    const kind = i % 9 < 5 ? "tree_conifer" : "tree_broadleaf";
+  // Scenery from the theme's mix (trees, palms, cacti, rocks, bushes), then bushes.
+  for (const item of scatterScenery(track, layout, preset.trees, rnd)) {
     const shade = 0.82 + rnd() * 0.3;
+    const prop = SCENERY_PROPS[item.kind];
+    const scale = item.kind === "rock" ? 0.7 + rnd() * 1.1 : 0.8 + rnd() * 0.55;
     place(
-      kind,
-      matrixAt(t.x, t.y, 0, rnd() * Math.PI * 2, 0.8 + rnd() * 0.55),
+      prop,
+      matrixAt(item.x, item.y, 0, rnd() * Math.PI * 2, scale),
       new Color(shade, shade * (0.95 + rnd() * 0.1), shade * 0.9).getHex(),
     );
-  });
-  for (let k = 0; k < preset.bushes; k++) {
-    const side = k % 3;
-    let x: number;
-    let y: number;
-    if (side === 0) {
-      // Along the paddock's edges.
-      x = -125 + rnd() * 250;
-      y = cy + (rnd() < 0.5 ? 48 : 175) + rnd() * 4;
-    } else {
-      const p = beside(track, rnd() * track.length, hw + 26 + rnd() * 10);
-      x = p.x;
-      y = p.y;
-    }
-    if (side !== 0 && Math.abs(y - cy) < 60 && Math.abs(x) < 200) continue;
-    place("bush", matrixAt(x, y, 0, rnd() * Math.PI * 2, 0.7 + rnd() * 0.8));
+  }
+  for (const b of scatterBushes(track, layout, preset.bushes, rnd)) {
+    place("bush", matrixAt(b.x, b.y, 0, rnd() * Math.PI * 2, 0.7 + rnd() * 0.8), TINT_WHITE);
   }
 
   // Build: one instanced mesh per prop, coloured per instance where it varies.
-  const tinted = new Set(["team_truck", "flag_pole", "tree_conifer", "tree_broadleaf"]);
+  const tinted = new Set([
+    "team_truck",
+    "flag_pole",
+    "tree_conifer",
+    "tree_broadleaf",
+    "tree_palm",
+    "cactus",
+    "rock",
+    "bush",
+  ]);
   for (const [name, list] of placements) {
     const t = template(name);
     if (t.geometry) {
@@ -260,7 +300,7 @@ export function buildVenue(
       });
       mesh.name = name;
       mesh.computeBoundingSphere();
-      mesh.castShadow = preset.shadows && CASTERS.has(name);
+      mesh.castShadow = preset.shadows && CASTERS.has(name.replace(/_w\d+$/, ""));
       mesh.receiveShadow = preset.shadows && name === "pit_stall";
       group.add(tag(mesh, "object"));
     }
@@ -268,8 +308,9 @@ export function buildVenue(
 
   // Textured parts: gantry sign, timing tower and billboards (one atlas), decal style.
   const gantrySign = gantrySignTexture(track.def.name, style);
-  const pylon = timingTowerTexture(style);
-  const atlas = billboardAtlasTexture(style);
+  const tower = timingTower(style);
+  const pylon = tower.texture;
+  const atlas = billboardAtlasTexture(style, layout.theme.sponsors);
   textures.push(gantrySign, pylon, atlas);
   const texturedMesh = (geometry: BufferGeometry | undefined, map: Texture) => {
     if (!geometry) return;
@@ -284,10 +325,10 @@ export function buildVenue(
       const g = template(name).textured.get(part);
       return g ? [{ geometry: g, matrix: p.matrix }] : [];
     });
-  texturedMesh(mergePlaced(placedPart("gantry", "sign_gantry")), gantrySign);
+  texturedMesh(mergePlaced(placedPart(gantry, "sign_gantry")), gantrySign);
   texturedMesh(mergePlaced(placedPart("timing_pylon", "pylon_face")), pylon);
   const boardFace = template("billboard").textured.get("billboard_face");
-  const bridgeFace = template("footbridge").textured.get("billboard_face");
+  const bridgeFace = template(footbridge).textured.get("billboard_face");
   const atlasParts: BufferGeometry[] = [];
   const cell = (geometry: BufferGeometry, matrix: Matrix4, brand: number) => {
     const g = geometry.clone().applyMatrix4(matrix);
@@ -304,69 +345,66 @@ export function buildVenue(
     atlasParts.push(g);
   };
   if (boardFace) for (const b of boards) cell(boardFace, b.matrix, b.brand % BILLBOARD_COUNT);
-  const bridge = placements.get("footbridge")?.[0];
+  const bridge = placements.get(footbridge)?.[0];
   if (bridgeFace && bridge) cell(bridgeFace, bridge.matrix, 6);
   texturedMesh(mergeGeometries(atlasParts, false) ?? undefined, atlas);
   for (const g of atlasParts) g.dispose();
 
   addCrowd(
     group,
-    template("grandstand").root,
+    (tall) => template(tall ? "grandstand_tall" : "grandstand").root,
     template("crowd_person").root,
     standGroups,
     preset,
     rnd,
   );
-  addGround(group, track, kit, preset, rnd, textures);
+  addGround(group, track, layout, env, kit, preset, rnd);
 
   for (const t of templates.values()) {
     for (const g of t.textured.values()) g.dispose();
   }
-  return { group, textures };
+  return { group, textures, tower };
 }
 
-/** Tree positions: a wide ring outside the oval, clear of stands, car park and roads. */
-function scatterTrees(track: Track, count: number, rnd: () => number) {
-  const hw = track.halfWidth;
-  const result: { x: number; y: number }[] = [];
-  const cy = poseAt(track, 0).y;
-  let guard = 0;
-  while (result.length < count && guard++ < count * 20) {
-    const s = rnd() * track.length;
-    const infield = rnd() < 0.18;
-    const lateral = infield ? -(hw + 45 + rnd() * 60) : hw + 62 + rnd() * 150;
-    const p = beside(track, s, lateral);
-    // Not in front of the main stand, the car park or the paddock.
-    if (!infield && p.y < cy && Math.abs(p.x) < 240 && p.y > cy - 300) continue;
-    if (infield && Math.abs(p.x) < 175) continue;
-    // Not too close to another tree.
-    if (result.some((q) => (q.x - p.x) ** 2 + (q.y - p.y) ** 2 < 36)) continue;
-    result.push({ x: p.x, y: p.y });
-  }
-  return result;
-}
+/**
+ * The Proving Oval's 29 standard stands: the crowd never has more people than this, so a big
+ * venue thins its crowd instead of costing more to draw (the Low budget).
+ */
+const CROWD_BUDGET_SEATS = 29 * 592;
 
 /** Spectators on the seats of every grandstand, density by quality preset. */
 function addCrowd(
   group: Group,
-  stand: Object3D,
+  standFor: (tall: boolean) => Object3D,
   person: Object3D,
-  standGroups: readonly (readonly Matrix4[])[],
+  standGroups: readonly { readonly tall: boolean; readonly matrices: readonly Matrix4[] }[],
   preset: QualityPreset,
   rnd: () => number,
 ): void {
-  stand.updateWorldMatrix(true, true);
-  const toStand = new Matrix4().copy(stand.matrixWorld).invert();
-  const markers: { matrix: Matrix4; length: number }[] = [];
-  stand.traverse((node) => {
-    if (!node.name.startsWith("seats_")) return;
-    const local = new Matrix4().multiplyMatrices(toStand, node.matrixWorld);
-    const position = new Vector3().setFromMatrixPosition(local);
-    markers.push({
-      matrix: new Matrix4().makeTranslation(position.x, position.y, position.z),
-      length: node.scale.x,
+  const spacing = 0.55;
+  const markersOf = (stand: Object3D) => {
+    stand.updateWorldMatrix(true, true);
+    const toStand = new Matrix4().copy(stand.matrixWorld).invert();
+    const markers: { matrix: Matrix4; length: number }[] = [];
+    stand.traverse((node) => {
+      if (!node.name.startsWith("seats_")) return;
+      const local = new Matrix4().multiplyMatrices(toStand, node.matrixWorld);
+      const position = new Vector3().setFromMatrixPosition(local);
+      markers.push({
+        matrix: new Matrix4().makeTranslation(position.x, position.y, position.z),
+        length: node.scale.x,
+      });
     });
-  });
+    return markers;
+  };
+  const markers = { normal: markersOf(standFor(false)), tall: markersOf(standFor(true)) };
+  const seatsIn = (list: readonly { length: number }[]) =>
+    list.reduce((sum, m) => sum + Math.floor(m.length / spacing), 0);
+  const totalSeats = standGroups.reduce(
+    (sum, g) => sum + g.matrices.length * seatsIn(g.tall ? markers.tall : markers.normal),
+    0,
+  );
+  const density = preset.crowdDensity * Math.min(1, CROWD_BUDGET_SEATS / Math.max(1, totalSeats));
   const material = toonMaterial({ outline: true });
   let body: BufferGeometry | undefined;
   let head: BufferGeometry | undefined;
@@ -382,15 +420,15 @@ function addCrowd(
   } else {
     body = hulled(new BoxGeometry(0.38, 0.62, 0.3).translate(0, 0.31, 0));
   }
-  const spacing = 0.55;
   const yawJitter = new Matrix4();
   for (const stands of standGroups) {
     const matrices: Matrix4[] = [];
-    for (const standMatrix of stands) {
-      for (const marker of markers) {
+    const seatMarkers = stands.tall ? markers.tall : markers.normal;
+    for (const standMatrix of stands.matrices) {
+      for (const marker of seatMarkers) {
         const n = Math.floor(marker.length / spacing);
         for (let i = 0; i < n; i++) {
-          if (rnd() > preset.crowdDensity) continue;
+          if (rnd() > density) continue;
           const x = -marker.length / 2 + (i + 0.5) * spacing;
           yawJitter.makeRotationY((rnd() - 0.5) * 0.5);
           matrices.push(
@@ -421,55 +459,79 @@ function addCrowd(
   }
 }
 
-/** Ground with patches of grass, the paddock, the car park with parked cars, and a road. */
+/** Ground with patches of grass, the paddock, the car park with parked cars, a road and,
+ * at a coastal venue, the beach and the sea. */
 function addGround(
   group: Group,
   track: Track,
+  layout: VenueLayout,
+  env: EnvironmentColours,
   kit: CarKit,
   preset: QualityPreset,
   rnd: () => number,
-  _textures: Texture[],
 ): void {
-  const cy = poseAt(track, 0).y;
-  const hw = track.halfWidth;
-
-  // Outfield: a large disc with flat patches of lighter and drier grass (one colour per face).
-  const mesh = new Mesh(groundGeometry(2300, rnd), toonMaterial({ vertexColors: true }));
+  // Outfield: a large disc with flat patches of lighter and drier ground (one colour per face).
+  const radius = Math.max(2300, layout.hillsInner + 1150);
+  const mesh = new Mesh(groundGeometry(radius, rnd, env), toonMaterial({ vertexColors: true }));
   mesh.receiveShadow = preset.shadows;
   group.add(tag(mesh, "ground"));
 
-  // Paddock (concrete) and car park (asphalt) patches just above the grass.
-  const patch = (
-    x0: number,
-    x1: number,
-    y0: number,
-    y1: number,
-    colour: number,
-    height: number,
-  ) => {
-    const g = new PlaneGeometry(x1 - x0, y1 - y0).rotateX(-Math.PI / 2);
-    const c = toWorld((x0 + x1) / 2, (y0 + y1) / 2, height);
+  // Flat patches just above the ground, in the frame of the start line.
+  const heading = layout.frame.heading;
+  const patch = (r: Rect, colour: number, height: number) => {
+    const g = new PlaneGeometry(r.u1 - r.u0, r.v1 - r.v0).rotateX(-Math.PI / 2);
+    g.rotateY(heading);
+    const centre = framePoint(layout, (r.u0 + r.u1) / 2, (r.v0 + r.v1) / 2);
+    const c = toWorld(centre.x, centre.y, height);
     g.translate(c.x, c.y, c.z);
     const m = new Mesh(g, toonMaterial({ color: colour }));
     m.receiveShadow = preset.shadows;
     group.add(tag(m, "ground"));
   };
-  patch(-130, 130, cy + 40, cy + 180, ENV.concrete, 0.0);
-  const park = { x0: -170, x1: 170, y0: cy - hw - 125, y1: cy - hw - 62 };
-  patch(park.x0, park.x1, park.y0, park.y1, ENV.parking, 0.0);
-  patch(-6, 6, park.y1, cy - hw - 30, ENV.gravel, 0.005);
+  if (layout.paddock.ground) patch(layout.paddock.ground, ENV.concrete, 0.0);
+  const park = layout.carPark;
+  patch(park, ENV.parking, 0.0);
+  const standBack = layout.stands[0]?.tall ? TALL_STAND_DEPTH : STAND_DEPTH;
+  patch({ u0: -6, u1: 6, v0: park.v1, v1: -(track.halfWidth + 16 + standBack) }, ENV.gravel, 0.005);
+
+  // Coastal: a beach, then the sea to the horizon (flat bands, a lighter strip at the shore).
+  if (layout.shoreY !== undefined) {
+    // The bands lie on the ground disc; a polygon offset keeps them on top of it even far
+    // from the camera, where a small height difference is lost in the depth buffer.
+    const strip = (y0: number, y1: number, colour: number) => {
+      const g = new PlaneGeometry(radius * 2, y1 - y0).rotateX(-Math.PI / 2);
+      const c = toWorld(0, (y0 + y1) / 2, 0.01);
+      g.translate(c.x, c.y, c.z);
+      const m = toonMaterial({ color: colour });
+      m.polygonOffset = true;
+      m.polygonOffsetFactor = -2;
+      m.polygonOffsetUnits = -4;
+      group.add(tag(new Mesh(g, m), "ground"));
+    };
+    const shore = layout.shoreY;
+    strip(shore - 45, shore, env.sand);
+    strip(shore, shore + 18, env.waterLight);
+    strip(shore + 18, radius, env.water);
+  }
 
   // Parking bay lines and parked cars in rows facing each other.
   const lines: BufferGeometry[] = [];
   const cars: Matrix4[] = [];
-  const rows = [park.y0 + 6, park.y0 + 17, park.y0 + 28, park.y0 + 39, park.y0 + 50];
-  rows.forEach((rowY, r) => {
-    for (let x = park.x0 + 4; x < park.x1 - 4; x += 3) {
-      const g = new PlaneGeometry(0.12, 5).rotateX(-Math.PI / 2);
-      const c = toWorld(x, rowY, 0.012);
+  const rows = [park.v0 + 6, park.v0 + 17, park.v0 + 28, park.v0 + 39, park.v0 + 50];
+  rows.forEach((rowV, r) => {
+    for (let u = park.u0 + 4; u < park.u1 - 4; u += 3) {
+      const g = new PlaneGeometry(0.12, 5).rotateX(-Math.PI / 2).rotateY(heading);
+      const line = framePoint(layout, u, rowV);
+      const c = toWorld(line.x, line.y, 0.012);
       lines.push(g.translate(c.x, c.y, c.z));
+      const car = framePoint(layout, u + 1.5, rowV);
       cars.push(
-        matrixAt(x + 1.5, rowY, 0, ((r % 2 === 0 ? 1 : -1) * Math.PI) / 2 + (rnd() - 0.5) * 0.06),
+        matrixAt(
+          car.x,
+          car.y,
+          0,
+          heading + ((r % 2 === 0 ? 1 : -1) * Math.PI) / 2 + (rnd() - 0.5) * 0.06,
+        ),
       );
     }
   });
@@ -495,12 +557,16 @@ function addGround(
 }
 
 /** A ring-segmented disc with flat patches of grass (one colour per triangle, from noise). */
-function groundGeometry(radius: number, rnd: () => number): BufferGeometry {
+function groundGeometry(
+  radius: number,
+  rnd: () => number,
+  env: EnvironmentColours,
+): BufferGeometry {
   const rings = 40;
   const segments = 96;
-  const base = new Color(ENV.grass);
-  const light = new Color(ENV.grassLight);
-  const dry = new Color(ENV.grassDry);
+  const base = new Color(env.ground);
+  const light = new Color(env.groundLight);
+  const dry = new Color(env.groundDry);
   const waves = Array.from({ length: 6 }, () => ({
     a: rnd() * Math.PI * 2,
     f: 0.004 + rnd() * 0.012,

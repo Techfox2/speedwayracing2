@@ -182,9 +182,29 @@ button {
   box-shadow: var(--size-shadow-offset) var(--size-shadow-offset) 0 var(--ui-secondary);
 }
 
-/* Start screen: track cards (map, name, facts) in the first row. */
+/* Start screen: track cards (map, name, facts) in the first row. Compact enough for a
+   720 px tall window; on a smaller one the screen scrolls instead of cutting the panel. */
+.start-screen {
+  overflow-y: auto;
+  align-items: safe center;
+}
+
 .panel.start {
+  display: grid;
   max-width: 720px;
+  grid-template-columns: 1fr 1fr;
+  column-gap: 12px;
+  margin: 12px 0;
+  padding: 18px 36px 22px;
+}
+
+/* Everything spans the panel except the four small rows, which sit two by two. */
+.panel.start > * {
+  grid-column: 1 / -1;
+}
+
+.panel.start .choices {
+  margin-bottom: 8px;
 }
 
 .choices.tracks {
@@ -203,8 +223,8 @@ button {
 
 .track-card .track-map {
   width: 120px;
-  height: 64px;
-  margin-bottom: 4px;
+  height: 48px;
+  margin-bottom: 2px;
 }
 
 .track-card .track-map path {
@@ -246,6 +266,15 @@ button {
 
 .option-row.focused .label {
   color: var(--ui-accent);
+}
+
+.panel.start .option-row {
+  padding-top: 6px;
+}
+
+.panel.start > .option-row:not([data-option="track"]) {
+  grid-column: auto;
+  margin: 0 0 6px;
 }
 
 .primary,
@@ -629,6 +658,11 @@ button {
   .loading-fill {
     transition: none;
   }
+}
+
+/* The start button stays its own width in the start panel's grid. */
+.panel.start > .primary {
+  justify-self: center;
 }
 
 /* Last, so it beats the display rules above (same specificity, later wins). */

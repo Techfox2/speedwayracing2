@@ -11,7 +11,7 @@ import { advanceClock } from "./game/fixed-step.js";
 import { interpolateCar } from "./game/interpolate.js";
 import { RateMeter } from "./game/rate-meter.js";
 import { RaceSession } from "./game/session.js";
-import { carNumber } from "./game/standings.js";
+import { carNumber, towerRows } from "./game/standings.js";
 import { DebugHud } from "./hud/debug-hud.js";
 import { RaceHud } from "./hud/race-hud.js";
 import { createGamepadInput } from "./input/gamepad.js";
@@ -22,6 +22,7 @@ import { prepareLook } from "./render/look-assets.js";
 import { type GameModels, loadGameModels } from "./render/models.js";
 import { defaultQuality, type Quality } from "./render/quality.js";
 import { GameRenderer, type LookAssets } from "./render/scene.js";
+import { PLAYER_NUMBER } from "./theme/tokens.js";
 import { LoadingOverlay } from "./ui/loading-overlay.js";
 import { PauseOverlay } from "./ui/pause-overlay.js";
 import { defaultChoices, loadChoices, type RaceChoices, saveChoices } from "./ui/race-choices.js";
@@ -35,6 +36,8 @@ const RESULTS_DELAY_SECONDS = 1.5;
 const CAMERA_MAX_FRAME_SECONDS = 0.1;
 /** Weight of the newest sample in the average race step time (debug overlay). */
 const STEP_TIME_SMOOTHING = 0.02;
+/** How often the venue's timing tower refreshes the running order, s. */
+const TOWER_UPDATE_SECONDS = 0.5;
 
 type Screen = "start" | "race" | "results";
 
@@ -63,7 +66,12 @@ let choices: RaceChoices = loadChoices(
   defaultChoices(defaultQuality(platform.hardware())),
 );
 /** The track and car of the chosen race (the track changes on the start screen). */
-let { track, params } = resolveRaceConfig({ ...DEFAULT_RACE_CONFIG, trackId: choices.trackId });
+/** The track and car of a set of choices (the lap count must be one the track offers). */
+function resolveChoices(c: RaceChoices) {
+  return resolveRaceConfig({ ...DEFAULT_RACE_CONFIG, trackId: c.trackId, laps: c.laps });
+}
+
+let { track, params } = resolveChoices(choices);
 let renderer = new GameRenderer(track, platform.root, models, choices.quality, look);
 const raceHud = new RaceHud(platform.root);
 const debugHud = new DebugHud(platform.root);
@@ -78,6 +86,7 @@ let accumulator = 0;
 let timeScale = 1;
 let stepMicroseconds = 0;
 let lastFrame = platform.now();
+let towerTimer = 0;
 
 /**
  * A new race with the current choices and a fresh random seed. The seed is the one value
@@ -114,7 +123,7 @@ function applyChoices(chosen: RaceChoices): void {
   choices = chosen;
   saveChoices(platform.storage, chosen);
   if (trackChanged) {
-    ({ track, params } = resolveRaceConfig({ ...DEFAULT_RACE_CONFIG, trackId: chosen.trackId }));
+    ({ track, params } = resolveChoices(chosen));
   }
   if (trackChanged || renderer.quality !== chosen.quality) rebuildRenderer(chosen.quality);
   if (trackChanged) session = newSession();
@@ -125,6 +134,7 @@ function rebuildRenderer(quality: Quality): void {
   renderer = new GameRenderer(track, platform.root, models, quality, look);
   renderer.setCars(carLooks(session));
   renderer.resize(platform.viewport());
+  towerTimer = 0;
 }
 
 const startScreen = new StartScreen(platform.root, GAME_NAME, choices, startRace, applyChoices);
@@ -153,6 +163,8 @@ if (import.meta.env.MODE === "e2e") {
         classification: screen === "results" ? session.classification() : undefined,
         allResults: screen === "results" ? session.allResults() : undefined,
         seed: session.config.seed,
+        trackId: session.config.trackId,
+        laps: session.config.laps,
         stepMicroseconds,
       }),
       setTimeScale: (scale) => {
@@ -277,6 +289,11 @@ function frame(): void {
     interpolateCar(session.prevCars[i] ?? car, car, alpha),
   );
   const pose = poses[session.playerIndex] ?? interpolateCar(session.prev, session.current, alpha);
+  towerTimer -= frameSeconds;
+  if (towerTimer <= 0) {
+    towerTimer = TOWER_UPDATE_SECONDS;
+    renderer.setTimingTower(towerRows(session.race, track, PLAYER_NUMBER));
+  }
   renderer.render(poses, session.playerIndex, Math.min(frameSeconds, CAMERA_MAX_FRAME_SECONDS));
   if (screen === "race") {
     raceHud.update(session.hud(), pose.speed, raceSeconds(session.race), session.standings());

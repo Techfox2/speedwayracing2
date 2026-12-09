@@ -37,8 +37,10 @@ import {
   withHull,
 } from "../render/toon.js";
 import { propColour } from "../render/venue.js";
-import { AI_LIVERIES, ENV, LIGHT } from "../theme/tokens.js";
+import { AI_LIVERIES, ENV, ENVIRONMENTS, LIGHT, propColoursFor } from "../theme/tokens.js";
 import "../style.css";
+
+const PARKLAND_PROPS = propColoursFor(ENVIRONMENTS.parkland);
 
 const params = new URLSearchParams(window.location.search);
 const app = document.querySelector<HTMLElement>("#app");
@@ -140,7 +142,7 @@ function show(name: string): void {
     if (source) {
       const baked = bake(source, {
         include: (m) => !/face|sign/.test(m),
-        colour: (m, material) => propColour(m, material as MeshStandardMaterial),
+        colour: (m, material) => propColour(m, material as MeshStandardMaterial, PARKLAND_PROPS),
       });
       const group = new Group();
       if (baked)

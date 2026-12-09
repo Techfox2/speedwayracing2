@@ -84,8 +84,39 @@ export function gantrySignTexture(trackName: string, style: SignageStyle): Canva
   return modelTexture(1024, 128, (ctx) => drawGantrySign(ctx, trackName, style));
 }
 
+/** What the timing tower shows: the lap and the car numbers in race order. */
+export interface TowerInfo {
+  /** e.g. "LAP 3/6", "GRID" or "FINISH". */
+  readonly heading: string;
+  /** Car numbers ("00" = the player) from the leader down; the first 10 are shown. */
+  readonly order: readonly string[];
+}
+
+/** Rows the tower has room for. */
+export const TOWER_ROWS = 10;
+
+/** A placeholder order before a race starts (the grid). */
+function gridOrder(): TowerInfo {
+  const rnd = seededRandom(5);
+  const used = new Set<number>();
+  const order: string[] = [];
+  for (let row = 0; row < TOWER_ROWS; row++) {
+    let n = 1 + Math.floor(rnd() * 12);
+    while (used.has(n)) n = (n % 12) + 1;
+    used.add(n);
+    order.push(n === 12 ? "00" : String(n));
+  }
+  return { heading: "LAP 3", order };
+}
+
 /** The timing tower: league wordmark on top, then the running order in the display font. */
-export function drawTimingTower(ctx: Ctx, style: SignageStyle, w = 128, h = 512) {
+export function drawTimingTower(
+  ctx: Ctx,
+  style: SignageStyle,
+  w = 128,
+  h = 512,
+  info: TowerInfo = gridOrder(),
+) {
   const font = displayFont;
   ctx.fillStyle = INK;
   ctx.fillRect(0, 0, w, h);
@@ -97,13 +128,10 @@ export function drawTimingTower(ctx: Ctx, style: SignageStyle, w = 128, h = 512)
   ctx.fillStyle = INK;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  fitText(ctx, "LAP 3", w / 2, 68, w - 16, 24, font);
-  const rnd = seededRandom(5);
-  const used = new Set<number>();
-  for (let row = 0; row < 10; row++) {
-    let n = 1 + Math.floor(rnd() * 12);
-    while (used.has(n)) n = (n % 12) + 1;
-    used.add(n);
+  fitText(ctx, info.heading, w / 2, 68, w - 16, 24, font);
+  for (let row = 0; row < TOWER_ROWS; row++) {
+    const number = info.order[row];
+    if (number === undefined) break;
     const y = 106 + row * 40;
     if (row % 2 === 1) {
       ctx.fillStyle = css(shade(SWATCH.warmGrey, 0.82));
@@ -113,28 +141,72 @@ export function drawTimingTower(ctx: Ctx, style: SignageStyle, w = 128, h = 512)
     ctx.fillStyle = css(SWATCH.yellow);
     fitText(ctx, String(row + 1), 10, y, 40, 30, font);
     ctx.textAlign = "right";
-    ctx.fillStyle = LIGHT;
-    fitText(ctx, n === 12 ? "00" : String(n), w - 12, y, 60, 30, font);
+    // The player's number in the accent colour, everyone else in light text.
+    ctx.fillStyle = number === "00" ? css(SWATCH.yellow) : LIGHT;
+    fitText(ctx, number, w - 12, y, 60, 30, font);
   }
 }
 
+/** The timing tower texture and a way to redraw it with the live running order. */
+export interface TimingTower {
+  readonly texture: CanvasTexture;
+  /** Redraws only when the text changed; returns whether it did. */
+  update(info: TowerInfo): boolean;
+}
+
+export function timingTower(style: SignageStyle): TimingTower {
+  let last = "";
+  let ctxRef: Ctx | null = null;
+  const texture = modelTexture(128, 512, (ctx) => {
+    ctxRef = ctx;
+    drawTimingTower(ctx, style);
+  });
+  return {
+    texture,
+    update(info) {
+      const key = `${info.heading}|${info.order.slice(0, TOWER_ROWS).join(",")}`;
+      if (key === last || ctxRef === null) return false;
+      last = key;
+      drawTimingTower(ctxRef, style, 128, 512, info);
+      texture.needsUpdate = true;
+      return true;
+    },
+  };
+}
+
+/** A static timing tower texture (style board). */
 export function timingTowerTexture(style: SignageStyle): CanvasTexture {
-  return modelTexture(128, 512, (ctx) => drawTimingTower(ctx, style));
+  return timingTower(style).texture;
 }
 
 export const BILLBOARD_ATLAS_COLUMNS = 2;
 export const BILLBOARD_ATLAS_ROWS = 4;
 /** Cells of the billboard atlas: six sponsors, the league board and the series board. */
 export const BILLBOARD_COUNT = BILLBOARD_ATLAS_COLUMNS * BILLBOARD_ATLAS_ROWS;
-const BOARD_SPONSORS = [0, 4, 2, 10, 6, 14];
+/** The Proving Oval's six board sponsors (the default when no venue theme is given). */
+const DEFAULT_BOARD_SPONSORS = [
+  "ZOOMBERRY",
+  "MAPLEFLUX",
+  "HALVIK",
+  "KESTRAFIN",
+  "TOVELLO",
+  "COBALTINE",
+];
 
 /** One billboard: a sponsor (index < 6) or a league board. */
-function drawBoard(ctx: Ctx, i: number, cell: Cell, style: SignageStyle) {
+function drawBoard(
+  ctx: Ctx,
+  i: number,
+  cell: Cell,
+  style: SignageStyle,
+  sponsors: readonly string[],
+) {
   const font = displayFont;
   const { x, y, w, h } = cell;
   ctx.fillStyle = INK;
   ctx.fillRect(x, y, w, h);
-  const sponsor = SPONSORS[BOARD_SPONSORS[i] ?? -1];
+  const name = i < 6 ? sponsors[i] : undefined;
+  const sponsor = SPONSORS.find((s) => s.name === name);
   if (sponsor) {
     drawSponsor(ctx, sponsor, { x: x + 6, y: y + 6, w: w - 12, h: h - 12 }, font);
     return;
@@ -156,7 +228,11 @@ function drawBoard(ctx: Ctx, i: number, cell: Cell, style: SignageStyle) {
   fitText(ctx, text, x + 196, y + h / 2, w - 230, h * 0.3, font);
 }
 
-export function drawBillboardAtlas(ctx: Ctx, style: SignageStyle) {
+export function drawBillboardAtlas(
+  ctx: Ctx,
+  style: SignageStyle,
+  sponsors: readonly string[] = DEFAULT_BOARD_SPONSORS,
+) {
   const cw = 512;
   const ch = 152;
   for (let i = 0; i < BILLBOARD_COUNT; i++) {
@@ -166,11 +242,17 @@ export function drawBillboardAtlas(ctx: Ctx, style: SignageStyle) {
       w: cw,
       h: ch,
     };
-    drawBoard(ctx, i, cell, style);
+    drawBoard(ctx, i, cell, style, sponsors);
   }
 }
 
-/** All billboards in one atlas (2 × 4 cells of 512 × 152), so they draw in one call. */
-export function billboardAtlasTexture(style: SignageStyle): CanvasTexture {
-  return modelTexture(1024, 152 * 4, (ctx) => drawBillboardAtlas(ctx, style));
+/**
+ * All billboards in one atlas (2 × 4 cells of 512 × 152), so they draw in one call: the
+ * venue's six sponsors (from its theme), the league board and the series board.
+ */
+export function billboardAtlasTexture(
+  style: SignageStyle,
+  sponsors: readonly string[] = DEFAULT_BOARD_SPONSORS,
+): CanvasTexture {
+  return modelTexture(1024, 152 * 4, (ctx) => drawBillboardAtlas(ctx, style, sponsors));
 }

@@ -1,10 +1,11 @@
-import { PROVING_OVAL, STOCK_CAR } from "@game/shared";
+import { STOCK_CAR, TRACK_LIST } from "@game/shared";
 import { Box3, type Group, type Mesh, type Object3D, Vector3 } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { describe, expect, it } from "vitest";
 // Inlined as data URLs so the test needs no file system access (no Node types in client/).
 import carData from "../../../assets/export/models/car_stock_01.glb?inline";
 import venueData from "../../../assets/export/models/venue_props_01.glb?inline";
+import { footbridgeName, gantryName } from "./venue-layout.js";
 
 async function load(dataUrl: string): Promise<Group> {
   const base64 = dataUrl.slice(dataUrl.indexOf(",") + 1);
@@ -90,6 +91,7 @@ describe("venue_props_01.glb", async () => {
   const venue = await load(venueData);
   const props = [
     "grandstand",
+    "grandstand_tall",
     "press_box",
     "crowd_person",
     "light_tower",
@@ -97,29 +99,36 @@ describe("venue_props_01.glb", async () => {
     "pit_stall",
     "media_centre",
     "team_truck",
-    "gantry",
     "timing_pylon",
     "billboard",
     "flag_pole",
     "tree_conifer",
     "tree_broadleaf",
+    "tree_palm",
+    "cactus",
+    "rock",
     "bush",
     "fence_post",
-    "footbridge",
   ];
 
   it("has every prop the venue layout places", () => {
     for (const p of props) node(venue, p);
   });
 
-  it("marks the grandstand's seat blocks for the crowd", () => {
-    const stand = node(venue, "grandstand");
-    const markers = stand.children.filter((c) => c.name.startsWith("seats_"));
-    expect(markers.length).toBe(16 * 3);
+  it("marks the grandstands' seat blocks for the crowd", () => {
+    const seats = (name: string) =>
+      node(venue, name).children.filter((c) => c.name.startsWith("seats_")).length;
+    expect(seats("grandstand")).toBe(16 * 3);
+    expect(seats("grandstand_tall")).toBe(30 * 3);
   });
 
-  it("sizes the gantry to span the shared track width", () => {
-    const size = new Box3().setFromObject(node(venue, "gantry")).getSize(new Vector3());
-    expect(size.z).toBeGreaterThan(PROVING_OVAL.width + 4);
+  it("has a gantry and a footbridge spanning every track's width", () => {
+    for (const data of TRACK_LIST) {
+      const width = data.def.width;
+      for (const prop of [gantryName(width), footbridgeName(width)]) {
+        const size = new Box3().setFromObject(node(venue, prop)).getSize(new Vector3());
+        expect(size.z, prop).toBeGreaterThan(width + 4);
+      }
+    }
   });
 });

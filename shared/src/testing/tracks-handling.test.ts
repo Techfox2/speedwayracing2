@@ -33,7 +33,8 @@ const T1_APEX_MAX = 0.7;
 /**
  * T1 asked for 18–24 s laps. With this car on ~800 m that needs an average of ~35–45 m/s,
  * i.e. an apex well under half of top speed; at the 55–70% apex the lap is ~14.5 s
- * (docs/game-design/tracks.md, open question in roadmap/open-questions.md).
+ * (docs/game-design/tracks.md). TODO(open-question #43): longer laps need a slower car or
+ * a longer track; until then the bounds below hold the lap where it is.
  */
 const T1_LAP_MIN = 13;
 const T1_LAP_MAX = 17;
@@ -142,6 +143,8 @@ describe("T3: Larkmoor Superspeedway — flat out everywhere, the pack is faster
     if (!solo || !two || !three) throw new Error("missing line runs");
     expect(bench.linePlan).toBe("flat out");
     const gain = solo.leadLapTime - three.leadLapTime;
+    // TODO(open-question #44): the leader gets only the lead share of the tow, so a line
+    // of 3 laps as fast as a line of 2; a bigger pack is not yet any faster.
     expect(gain).toBeGreaterThan(D3_GAIN);
     expect(gain / solo.leadLapTime).toBeGreaterThan(T3_MIN_SHARE);
     expect(two.leadLapTime).toBeLessThan(solo.leadLapTime - D3_GAIN);

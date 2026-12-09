@@ -14,7 +14,7 @@
 ## Quick race
 Pick car, track, laps, AI difficulty → race. Default mode for the first session.
 
-**Implemented (M1, prompt 02), solo:** a start screen with a lap choice of **3, 5 or 10** (`LAP_COUNT_CHOICES`; default `DEFAULT_LAP_COUNT` = 3, a placeholder until open question #6 is decided). Then a race on the Proving Oval with the stock car, then a results screen.
+**Implemented (M1, prompt 02), solo:** a start screen with a lap choice of **3, 5 or 10** (a placeholder until open question #6 is decided; per track since prompt 08, below). Then a race on the Proving Oval with the stock car, then a results screen.
 - **Race config** (`RaceConfig` in `shared/src/race/config.ts`): track id, lap count and car class. It is plain data, so a server can re-run the race from it.
 - **Race flow** (`shared/src/race/race.ts`), counted in physics steps: a 3-2-1 countdown during which inputs are ignored, then racing with the clock running from "go", then finished once every car has finished. Each car has its own `finished` flag and coasts to a stop after its last lap. The grid is 3 m past the line, so lap 1 is a full standing-start lap and the lap times add up exactly to the total time.
 - **Positions** for any number of cars (rule updated in prompt 03, below). Distance into the lap counts only up to the next gate the car still has to pass.
@@ -30,6 +30,13 @@ Pick car, track, laps, AI difficulty → race. Default mode for the first sessio
 - **HUD:** position "P4 / 8", a compact standings list (position, car, gap to the car ahead; L or gamepad Y hides it), and a draft meter. AI cars are labelled by number ("Car 4", their grid slot) and carry that number on the roof and tail; the player's car is the yellow one, number 00.
 - **Results:** the full classification (position, car, total time or "+N laps" or DNF, best lap) with the player's row highlighted, plus the player's own lap list. If the player finishes before the others, the remaining cars race on behind the results screen ("Running") until they take the flag.
 - AI behaviour and difficulty: [ai-opponents.md](ai-opponents.md). Drafting and contact: [cars.md](cars.md).
+
+**Added in prompt 08: track select and per-track lap choices.**
+- The start screen opens with a **track row under "SRL Stock"**: a card per track with its name, type, length, banking and a small map drawn from the track data (`client/src/ui/track-info.ts`). The SRL Stock ovals come first (Dustvale Bowl, Brinecliff Speedway, Larkmoor Superspeedway), the Proving Oval last as the practice track. Mouse, keyboard (↑/↓ row, ←/→ value) and gamepad (D-pad) all move the focus and the choice.
+- **Lap choices follow the track** (`TrackData.laps`, read by `lapChoices(trackId)` and `defaultLapCount(trackId)`), aimed at about 1.5, 3 and 5 minutes of racing; the default is the shortest. Proving Oval 3 / 5 / 10 (default 3, unchanged), Dustvale 6 / 12 / 20, Brinecliff 3 / 6 / 10, Larkmoor 2 / 3 / 6. Picking another track resets the lap count to that track's default. `resolveRaceConfig` rejects a lap count the track doesn't offer. TODO(open-question #6): race length is still a placeholder.
+- **The choices are remembered** (track, laps, opponents, difficulty, graphics) in local storage under `race-choices.v1` (`client/src/ui/race-choices.ts`). Every saved value is checked, and anything unknown or invalid falls back to its default on its own. If storage is missing or throws (private mode, a desktop build without it), the game keeps the choices in memory for the session and carries on.
+- Changing the track rebuilds the venue and puts a new grid on it behind the start screen.
+- **Timing tower:** the tower in the venue shows the live running order (car numbers, the player as 00 in yellow) under "GRID", "LAP n/N" or "FINISH", updated twice a second.
 
 ## Time trial
 Solo laps against the clock and optional ghost replays. Per-track leaderboards; weekly featured track (see ideas inbox). Lap times are validated on the server (see [anti-cheat.md](../systems/anti-cheat.md)).

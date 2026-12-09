@@ -30,12 +30,13 @@ flowchart LR
 - [ ] Placeholder art and audio (original or credited)
   - [x] Art: detailed car with liveries, LODs and animated wheels; track surface, apron, padded wall and catch fence, pit lane; grandstands with crowd, light towers, paddock, gantry, billboards, trees, sky and hills; Low/High graphics presets ([prompt 04](../prompts/04-detailed-3d-models.md), [ADR 0008](../docs/decisions/0008-script-generated-gltf-models.md); all original, no third-party files)
   - [ ] Audio (prompt 07 or later)
+- [x] SRL Stock tracks: Dustvale Bowl (short oval), Brinecliff Speedway (tri-oval), Larkmoor Superspeedway, each with its own venue theme and lap choices, and a track select on the start screen ([prompt 08](../prompts/08-srl-stock-tracks.md); targets T1–T5, see [tracks.md](../docs/game-design/tracks.md); T1's lap time is short of target, open question #43)
 
 **Exit:** a 3–5 minute race against AI that playtesters want to replay.
 
 ## M2 – Web release
 **Goal:** a polished free web version with offline modes.
-- [ ] Quick race, time trial (local), 3 tracks × day/night, 3+ cars
+- [ ] Quick race, time trial (local), 3 tracks × day/night, 3+ cars (3 SRL Stock tracks by day built in prompt 08; night, more cars and time trial to do)
 - [ ] Settings, rebinding, graphics presets (Low/High presets on the start screen since prompt 04)
 - [ ] Performance targets met (see [platforms.md](../docs/technical/platforms.md))
 - [ ] Hosting + deploy pipeline

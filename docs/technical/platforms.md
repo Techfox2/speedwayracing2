@@ -79,6 +79,31 @@ Texture memory grows by the decal atlas (1024² with mipmaps) and the sign textu
 
 Download (production build, prompt 07): JavaScript 728 kB (196 kB gzipped; was 679 / 177 kB), models 175 kB + 432 kB, fonts 206 kB (Saira Condensed Black, Atkinson Hyperlegible Regular and Bold), CSS 9 kB: **about 1.6 MB in total**, well within the 15–20 MB budget.
 
+### Measured numbers (prompt 08, per track)
+
+Same machine and method: 12 cars, 1280×720 at device scale 2 for the renderer numbers (`tests/e2e/screenshots.mjs --track <id>`), and pixel ratio 1 for frame time (`tests/e2e/frame-time.mjs`). Draw calls / triangles per view:
+
+| Track | Grid, Low | Chase in a turn, Low | Wide venue, Low | Grid, High | Chase in a turn, High | Wide venue, High |
+|---|---|---|---|---|---|---|
+| Proving Oval | 82 / 434k | 64 / 286k | 86 / 461k | 155 / 1.61M | 71 / 784k | 79 / 1.58M |
+| Dustvale Bowl | 83 / 382k | 65 / 237k | 85 / 405k | 157 / 1.51M | 92 / 696k | 80 / 1.59M |
+| Brinecliff Speedway | 86 / 511k | 68 / 304k | 88 / 529k | 151 / 1.67M | 71 / 709k | 81 / 1.56M |
+| Larkmoor Superspeedway | 83 / 624k | 63 / 264k | 85 / 633k | 156 / 1.92M | 66 / 429k | 78 / 1.78M |
+
+**Frame time** (chase camera, autopilot, software rendering). Software-rendering times on this machine vary by up to ±15% from run to run, so the Proving Oval and Larkmoor are the median of three alternating 12 s runs; Dustvale and Brinecliff are single 8 s runs on a quiet machine.
+
+| Track | Low | vs Proving Oval, Low | High |
+|---|---|---|---|
+| Proving Oval (before prompt 08, same machine) | 84.7 ms | – | 321 ms |
+| Proving Oval | 81.4 ms | – | 297 ms |
+| Dustvale Bowl | 73.0 ms | −10% | 266 ms |
+| Brinecliff Speedway | 78.8 ms | −3% | 301 ms |
+| Larkmoor Superspeedway | 84.7 ms | +4% | 368 ms |
+
+Every track stays within the Low budget (no more than ~10% slower than the Proving Oval on Low). The Proving Oval itself is unchanged within the noise: the shape pass added ~5% triangles in the chase view (272k → 286k on Low). Larkmoor first had 22 two-tier sections on the front stretch and 6 per turn, which measured +24% on Low. It now has 16 and 4, still a 384 m main stand. On High, Larkmoor is ~24% slower than the Proving Oval (the long two-tier stand and 4 km of trackside), which counts towards open question #32. The crowd is capped at the Proving Oval's seat count on every track (`CROWD_BUDGET_SEATS`), so bigger venues thin their crowd rather than draw more people.
+
+Download: the venue model grows to 1.06 MB (new props, and a gantry and footbridge per track width); the JavaScript grows to 715 kB (190 kB gzipped). About 2 MB in total, well within the budget.
+
 Frame rate has not been measured on a real GPU yet: the test machine has none, and software rendering (SwiftShader, 1280×720, pixel ratio 1) gives 26 fps before, 17 fps on Low and 6 fps on High, which shows Low is clearly cheaper but says little about an integrated GPU. TODO(open-question #32): measure on a mid-range laptop and adjust High if it misses 60 fps.
 
 ## Minimum specs – Draft (to be validated by testing)

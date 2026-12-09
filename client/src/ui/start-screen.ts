@@ -47,7 +47,7 @@ const TRACK_ORDER: readonly TrackData[] = [
 ];
 
 const MAP_WIDTH = 120;
-const MAP_HEIGHT = 64;
+const MAP_HEIGHT = 48;
 const SVG_NS = "http://www.w3.org/2000/svg";
 
 /** A track card: small map drawn from the track data, name, type, length and banking. */
@@ -72,7 +72,7 @@ function fillTrackCard(button: HTMLButtonElement, value: Value): void {
   button.replaceChildren(
     svg,
     el("span", "track-name", data.def.name),
-    el("span", "track-fact", data.series === "stock" ? facts.type : `${facts.type} · practice`),
+    el("span", "track-fact", facts.type),
     el("span", "track-fact", facts.length),
     el("span", "track-fact", facts.banking),
   );

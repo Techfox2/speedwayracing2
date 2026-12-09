@@ -27,6 +27,34 @@ Ranked uses a **fixed rotation** of tracks and conditions so results are compara
 
 Desert, coastal, city at night, mountain, industrial, winter. Themes change scenery and lighting, not the racing surface, unless the mode says so.
 
+## SRL Stock tracks (prompt 08) – Implemented
+
+Three original ovals for the SRL Stock series, built from one shared helper (`ovalTrack` in `shared/src/track/oval.ts`): a front stretch, two turns made of spiral → arc → spiral, an optional tri-oval kink in the middle of the front stretch (the start/finish line sits on its apex), and checkpoints placed by the Proving Oval rules (line, each turn apex, middle of the back stretch, and a final gate behind the back row of a 12-car grid). All names and layouts are made up.
+
+| | Dustvale Bowl | Brinecliff Speedway | Larkmoor Superspeedway |
+|---|---|---|---|
+| Type | Short oval | Tri-oval | Superspeedway |
+| Lap | 805 m (0.50 mi) | 2412 m (1.50 mi) | 4025 m (2.50 mi) |
+| Width | 14 m | 20 m | 24 m |
+| Turns | 26°; 100 m spirals into a 62 m arc | 22°; 220 m spirals into a 143 m arc | 31°; 300 m spirals into a 290 m arc |
+| Kink | – | 26° left, 8°, 500 m radius | 24° left, 9°, 1100 m radius |
+| Straights | 4° | 5° | 4° |
+| Best lap (bench) | ≈ 14.5 s | ≈ 31.6 s | ≈ 53.0 s |
+| Laps (default first) | **6** / 12 / 20 | **3** / 6 / 10 | **2** / 3 / 6 |
+| Venue | Desert bowl, stands all round | Coastal, beach and sea behind the back stretch | Plains, one huge two-tier main stand |
+
+Each track is a `TrackData` record (`shared/src/track/types.ts`): the `TrackDef`, its type, its series, its lap choices and default, and a **venue theme** (environment, scenery mix, grandstand sizes, six made-up sponsors, an optional shore distance). Nothing in the code branches on a track id: the renderer, the AI tuning (`TrackDef.ai`), the benches, the start screen and the golden tests all read the data. `TRACK_LIST` holds the four tracks, `TRACK_DATA` looks one up by id.
+
+**How each should drive (targets T1–T3, checked by `shared/src/testing/tracks-handling.test.ts` and `pnpm bench:handling`):**
+- **Dustvale (T1):** top speed into the turn hits the wall in every lane. At 62 m radius the steering lock, not the grip, sets the turn speed, so the best lap lifts and brakes to about 60% of top speed at the apex. The lap is ≈ 14.5 s, not the 18–24 s asked for: half a mile at this car's speed can't take longer without a slower car (open question #43). Brushing the outside wall is barely punished (open question #42); the test caps the gain at 4%.
+- **Brinecliff (T2):** flat out at top speed holds every lane. At draft speed (80 m/s) the inside lane runs 2.7 m wide, while the middle and outside lanes hold; a lift to 77 m/s holds the inside lane.
+- **Larkmoor (T3):** flat out in every lane at 75, 80 and 85 m/s, alone, in a draft and in a pack. A line of drafting cars gains ≈ 1.4 s a lap (2.6%) over a lone car. A line of 3 gains the same as a line of 2 in the current draft model (open question #44).
+- **B2, B5 (T4)** and **A1–A4 (T5)** hold on every track (`tracks-handling.test.ts`, `tracks-ai-*.test.ts`).
+
+Golden hashes per track (solo and 12-car race) are in `shared/src/track/track-golden.test.ts`. The Proving Oval hashes in `shared/src/sim/simulate.test.ts` did not change.
+
+**Venues from data.** The venue is laid out from the track and its theme (`client/src/render/venue-layout.ts`, pure and unit-tested): pit road length from turn 1, grandstand sections along the front stretch, turn entries and back stretch, light towers, billboards, an infield paddock fitted where there is room, the car park behind the main stand, scenery and bushes scattered by the theme's mix, hills outside the venue and, at a coastal venue, a beach and the sea. `PROVING_OVAL_LAYOUT` is no longer used by the renderer.
+
 ## Track data
 
 **Implemented (M1):** tracks are data (`TrackDef` in `shared/src/track/`): a start pose, a list of straight, arc and spiral segments with banking per segment, a width, a banking transition length and an apron width. The placeholder **Proving Oval** (two 280 m straights, two 180° turns banked 18° with a 150 m-radius middle part and 120 m spirals in and out, straights 4°, 18 m wide, run counter-clockwise; 1742.5 m a lap) is the only track so far. The outer wall sits at the outer edge; inside the inner edge is grass.
@@ -59,8 +87,8 @@ Each track will eventually need: centre line spline, width, banking per segment,
 
 ## Questions this doc must answer
 
-- How many tracks at web release? (**Draft:** 3 layouts × 2 times of day.)
-- Default lap counts per track type?
+- How many tracks at web release? (**Draft:** 3 layouts × 2 times of day. Built so far: the three SRL Stock ovals plus the Proving Oval, daytime only.)
+- Default lap counts per track type? (**Set for now:** about 1.5 minutes by default, with about 3 and 5 minutes on offer; still open question #6.)
 - Does weather appear in ranked?
 
 ## Open questions

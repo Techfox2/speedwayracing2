@@ -8,7 +8,7 @@ import {
   Mesh,
   type Vector3,
 } from "three";
-import { ENV, LIGHT } from "../theme/tokens.js";
+import { type EnvironmentColours, LIGHT } from "../theme/tokens.js";
 import { seededRandom } from "./textures.js";
 import { tag, toonMaterial, unlitMaterial } from "./toon.js";
 
@@ -17,21 +17,23 @@ import { tag, toonMaterial, unlitMaterial } from "./toon.js";
  * disc. Unlit (category `sky`). Rings sit exactly on the band edges, so every face has one
  * colour and the edges are clean.
  */
-const SKY_BANDS: readonly { readonly from: number; readonly colour: number }[] = [
-  { from: 0.62, colour: ENV.skyTop },
-  { from: 0.2, colour: ENV.skyMid },
-  { from: 0.05, colour: ENV.skyLow },
-  { from: -1, colour: ENV.haze },
-];
-
-function bandColour(elevation: number): number {
-  for (const band of SKY_BANDS) if (elevation >= band.from) return band.colour;
-  return ENV.haze;
+function skyBands(env: EnvironmentColours) {
+  return [
+    { from: 0.62, colour: env.skyTop },
+    { from: 0.2, colour: env.skyMid },
+    { from: 0.05, colour: env.skyLow },
+    { from: -1, colour: env.haze },
+  ] as const;
 }
 
-export function buildSkyDome(radius: number, sunDirection: Vector3): Mesh {
+export function buildSkyDome(radius: number, sunDirection: Vector3, env: EnvironmentColours): Mesh {
+  const bands = skyBands(env);
+  const bandColour = (elevation: number): number => {
+    for (const band of bands) if (elevation >= band.from) return band.colour;
+    return env.haze;
+  };
   // Latitude rings: every 6°, plus one exactly on each band edge, so edges are clean circles.
-  const edges = SKY_BANDS.filter((b) => b.from > -1).map((b) => Math.asin(b.from));
+  const edges = bands.filter((b) => b.from > -1).map((b) => Math.asin(b.from));
   const rows = new Set<number>(edges);
   for (let a = -90; a <= 90; a += 6) rows.add((a * Math.PI) / 180);
   const lat = [...rows].sort((a, b) => a - b);
@@ -89,9 +91,11 @@ export function buildSkyDome(radius: number, sunDirection: Vector3): Mesh {
 
 /**
  * Two rings of low hills round the venue so the world doesn't end at a flat edge. Flat
- * colours per ring (toon ground, no outline); the far ring sits in the haze.
+ * colours per ring (toon ground, no outline); the far ring sits in the haze. The near ring
+ * starts at `inner` (outside the biggest venue); at a coastal venue there are no hills over
+ * the sea (sim y beyond `shoreY`).
  */
-export function buildHills(): Group {
+export function buildHills(inner: number, env: EnvironmentColours, shoreY?: number): Group {
   const group = new Group();
   group.name = "hills";
   const rnd = seededRandom(42);
@@ -120,6 +124,8 @@ export function buildHills(): Group {
       const p = pts[k];
       const q = pts[(k + 1) % segments];
       if (!p || !q) continue;
+      // Three.js z is minus sim y: skip hills standing in the sea.
+      if (shoreY !== undefined && -Math.sin(p.a) * inner > shoreY - 100) continue;
       // Front slope (towards the venue) and back slope, two triangles each.
       v(p.a, inner, -0.1);
       v(q.a, inner, -0.1);
@@ -139,7 +145,8 @@ export function buildHills(): Group {
     g.computeVertexNormals();
     group.add(tag(new Mesh(g, toonMaterial({ color: colour })), "ground"));
   };
-  ring(1150, 1400, 1700, 70, ENV.hills);
-  ring(1900, 2300, 2700, 220, ENV.hillsFar);
+  const scale = inner / 1150;
+  ring(inner, 1400 * scale, 1700 * scale, 70, env.hills);
+  ring(1900 * scale, 2300 * scale, 2700 * scale, 220, env.hillsFar);
   return group;
 }

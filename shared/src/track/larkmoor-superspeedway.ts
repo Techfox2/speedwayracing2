@@ -37,8 +37,9 @@ export const LARKMOOR_SUPERSPEEDWAY_DATA: TrackData = {
   venue: {
     environment: "plains",
     scenery: { conifer: 3, broadleaf: 3, palm: 0, cactus: 0, rock: 0, bush: 2 },
-    // One huge main stand along the front stretch.
-    grandstands: { front: 22, turns: 6, back: 0, tall: true },
+    // One huge two-tier main stand along the front stretch (384 m). 22 sections and 6 per
+    // turn cost ~24% more frame time than the Proving Oval on Low; 16 and 4 stay within ~5%.
+    grandstands: { front: 16, turns: 4, back: 0, tall: true },
     sponsors: ["COBALTINE", "PELLARO", "BRIGHTWICK", "VOLTWREN", "ORBITOAST", "SNAPRIDGE"],
   },
 };

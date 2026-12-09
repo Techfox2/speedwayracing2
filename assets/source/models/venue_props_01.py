@@ -4,12 +4,15 @@ Each prop is a root node (named below) at the origin; the client places, merges 
 instances them (client/src/render/venue.ts). Axes: X along the track, Z up, and +Y is the
 side that faces the racing surface ("front"). Sizes in metres; ground level is z = 0.
 
-Props: grandstand, press_box, crowd_person, light_tower, garage_block, pit_stall,
-media_centre, team_truck, gantry, timing_pylon, billboard, flag_pole, tree_conifer,
-tree_broadleaf, bush, fence_post, footbridge.
+Props: grandstand, grandstand_tall, press_box, crowd_person, light_tower, garage_block,
+pit_stall, media_centre, team_truck, gantry_wNN, timing_pylon, billboard, flag_pole,
+tree_conifer, tree_broadleaf, tree_palm, cactus, rock, bush, fence_post, footbridge_wNN.
+The gantry and footbridge span the racing surface, so there is one of each per track width
+in the game (NN = width in metres, from the shared track list).
 
-Marker nodes (no mesh) the client reads: grandstand/seats_rNN_bM (one per seat block:
-position = centre of the seat front edge, scale.x = block length).
+Marker nodes (no mesh) the client reads: grandstand/seats_rNN_bM and
+grandstand_tall/seats_rNN_bM (one per seat block: position = centre of the seat front
+edge, scale.x = block length).
 
 Materials with UVs 0..1 for textures drawn in code: sign_gantry, pylon_face,
 billboard_face. Every other material is a plain colour that the client may bake into
@@ -65,6 +68,14 @@ def materials():
     m.add("leaves", 0x3F7F3A, 1.0)
     m.add("leaves_light", 0x5E9A45, 1.0)
     m.add("bush", 0x4C8A3E, 1.0)
+    m.add("bush_light", 0x67A04F, 1.0)
+    m.add("palm_trunk", 0x9C7B55, 1.0)
+    m.add("palm_trunk_dark", 0x6E5236, 1.0)
+    m.add("palm_leaves", 0x4E9A48, 1.0)
+    m.add("cactus", 0x5B8F4E, 1.0)
+    m.add("cactus_dark", 0x41703A, 1.0)
+    m.add("rock", 0x9A8F82, 1.0)
+    m.add("rock_dark", 0x766C61, 1.0)
     m.add("awning", 0xD6463C, 0.8)
     m.add("toolbox", 0xC7362E, 0.5, 0.2)
     m.add("start_light", 0x671109, 0.4)
@@ -176,6 +187,102 @@ def grandstand(mats):
     finish(roof, "grandstand_roof", mats, root)
     return root
 
+# Two-tier main grandstand (big venues): a concourse between the tiers, then more rows.
+TALL_UPPER_ROWS = 14
+CONCOURSE_DEPTH = 2.2
+CONCOURSE_RISE = 2.6
+
+
+def grandstand_tall(mats):
+    """Two-tier main grandstand: the standard lower terrace, a concourse with a coloured
+    fascia on the upper tier's front wall, then an upper terrace and one roof over all."""
+    root = empty("grandstand_tall")
+    hl = STAND_LENGTH / 2
+    rows = []  # (y of the row's front edge, z of its tread) for every seat row
+    prof = [(0.0, 0.0), (0.0, FRONT_WALL - NOSING), (-NOSING, FRONT_WALL),
+            (-FRONT_STEP, FRONT_WALL)]
+    y0, z0 = -FRONT_STEP, FRONT_WALL
+    for tier, count in enumerate((STAND_ROWS, TALL_UPPER_ROWS)):
+        if tier == 1:
+            # Concourse: a walkway, then the upper tier's front wall.
+            y0 -= CONCOURSE_DEPTH
+            prof += [(y0, z0), (y0, z0 + CONCOURSE_RISE - NOSING),
+                     (y0 - NOSING, z0 + CONCOURSE_RISE), (y0 - FRONT_STEP, z0 + CONCOURSE_RISE)]
+            concourse = (y0, z0)
+            z0 += CONCOURSE_RISE
+            y0 -= FRONT_STEP
+        for k in range(count):
+            y = y0 - k * ROW_DEPTH
+            z = z0 + (k + 1) * ROW_RISE
+            prof += [(y, z - NOSING), (y - NOSING, z), (y - ROW_DEPTH, z)]
+            rows.append((y, z))
+        y0 -= count * ROW_DEPTH
+        z0 += count * ROW_RISE
+    back_y = y0 - 0.4
+    top_z = z0
+    prof = [(back_y, 0.0)] + prof + [(back_y, top_z)]
+    structure = MeshBuilder()
+    structure.prism(prof, -hl, hl, "concrete", cap_mat="concrete_dark")
+    wall_top = top_z + 3.0
+    structure.box((0, back_y - 0.2, wall_top / 2), (STAND_LENGTH, 0.4, wall_top), "concrete_dark")
+    for x in (-hl + 0.3, -4.0, 4.0, hl - 0.3):
+        structure.box((x, back_y - 0.6, wall_top / 2), (0.5, 0.5, wall_top), "concrete")
+    structure.bevel_box((0, -0.1, FRONT_WALL + 0.45), (STAND_LENGTH, 0.2, 0.9), 0.05,
+                        "building_accent")
+    cy, cz = concourse
+    structure.bevel_box((0, cy - 0.1, cz + CONCOURSE_RISE / 2 + 0.2),
+                        (STAND_LENGTH, 0.2, CONCOURSE_RISE - 0.6), 0.05, "building_accent")
+    finish(structure, "grandstand_tall_structure", mats, root)
+
+    rail = MeshBuilder()
+    for ry, rz in ((-0.12, FRONT_WALL), (cy - 0.12, cz + CONCOURSE_RISE)):
+        rail.bevel_box((0, ry, rz + RAIL_HEIGHT), (STAND_LENGTH, 0.06, 0.06), 0.015, "metal")
+        for k in range(13):
+            x = -hl + 0.2 + k * (STAND_LENGTH - 0.4) / 12
+            rail.box((x, ry, rz + 0.9 + (RAIL_HEIGHT - 0.9) / 2), (0.05, 0.05, RAIL_HEIGHT - 0.9),
+                     "metal", skip=("top", "bottom"))
+    finish(rail, "grandstand_tall_rail", mats, root)
+
+    seats = MeshBuilder()
+    edges = [-hl + 0.3, AISLES[0] - AISLE_WIDTH / 2, AISLES[0] + AISLE_WIDTH / 2,
+             AISLES[1] - AISLE_WIDTH / 2, AISLES[1] + AISLE_WIDTH / 2, hl - 0.3]
+    blocks = [(edges[2 * b], edges[2 * b + 1]) for b in range(3)]
+    for k, (y, z) in enumerate(rows):
+        for b, (x0, x1) in enumerate(blocks):
+            mat = "seat_alt" if (k % 5 == 4) else "seat"
+            pan = [(y - 0.6, z + 0.40), (y - 0.16, z + 0.40), (y - 0.1, z + 0.43),
+                   (y - 0.12, z + 0.47), (y - 0.6, z + 0.47)]
+            seats.prism(pan, x0, x1, mat)
+            back = [(y - 0.66, z + 0.40), (y - 0.6, z + 0.40), (y - 0.55, z + 0.84),
+                    (y - 0.61, z + 0.85)]
+            seats.prism(back, x0, x1, mat)
+            empty(f"seats_r{k:02d}_b{b}", root, ((x0 + x1) / 2, y - 0.3, z + 0.455))
+            root.children[-1].scale = (x1 - x0, 1, 1)
+    finish(seats, "grandstand_tall_seats", mats, root)
+
+    stairs = MeshBuilder()
+    for ax in AISLES:
+        for y, z in rows:
+            stairs.box((ax, y - ROW_DEPTH * 0.75, z + ROW_RISE * 0.25),
+                       (AISLE_WIDTH, ROW_DEPTH / 2, ROW_RISE / 2), "concrete_dark", skip=("bottom",))
+    finish(stairs, "grandstand_tall_stairs", mats, root)
+
+    roof = MeshBuilder()
+    roof_back = top_z + 3.4
+    roof_front = top_z + 2.2
+    roof_depth = abs(back_y) * 0.55
+    angle = math.atan2(roof_back - roof_front, roof_depth)
+    m = translate(0, back_y + roof_depth / 2, (roof_back + roof_front) / 2) @ rot_x(-angle)
+    roof.bevel_box((0, 0, 0), (STAND_LENGTH + 0.4, roof_depth + 0.6, 0.18), 0.05, "roof",
+                   m, cap_mat="roof_under")
+    roof.bevel_box((0, back_y + roof_depth + 0.25, roof_front - 0.2),
+                   (STAND_LENGTH + 0.4, 0.15, 0.55), 0.04, "building_accent")
+    for x in (-hl + 1, 0.0, hl - 1):
+        roof.box((x, back_y - 0.1, (wall_top + roof_back) / 2),
+                 (0.3, 0.3, roof_back - wall_top + 0.4), "metal_dark")
+    finish(roof, "grandstand_tall_roof", mats, root)
+    return root
+
 
 def press_box(mats):
     """Glazed press box on top of the main grandstand, glass to the track (+Y)."""
@@ -206,21 +313,26 @@ def press_box(mats):
 
 
 def crowd_person(mats):
-    """A seated spectator facing +Y: torso and legs (shirt colour) plus a head."""
+    """A seated spectator facing +Y: torso, shoulders and thighs with the forearms on them
+    (all in the shirt colour, tinted per person) plus a six-sided head."""
     root = empty("crowd_person")
     body = MeshBuilder()
-    body.bevel_box((0, 0, 0.32), (0.24, 0.4, 0.46), 0.06, "shirt", rot_z(math.pi / 2))
-    body.box((0, 0.17, 0.1), (0.34, 0.34, 0.14), "shirt")
+    # Thousands of these are on screen: plain boxes, hidden faces skipped.
+    body.box((0, -0.02, 0.34), (0.36, 0.22, 0.44), "shirt", skip=("bottom",))
+    body.box((0, -0.02, 0.56), (0.44, 0.2, 0.06), "shirt", skip=("bottom",))
+    for side in (-1, 1):
+        # Thigh forward with the forearm resting on it.
+        body.box((side * 0.1, 0.17, 0.14), (0.15, 0.36, 0.14), "shirt", skip=("bottom", "back"))
     finish(body, "crowd_person_body", mats, root)
     head = MeshBuilder()
     r = 0.11
-    c = (0, 0.0, 0.67)
-    pts = [(r, 0, 0), (0, r, 0), (-r, 0, 0), (0, -r, 0)]
-    top = (c[0], c[1], c[2] + r * 1.15)
-    bottom = (c[0], c[1], c[2] - r)
-    for i in range(4):
-        a = tuple(c[k] + pts[i][k] for k in range(3))
-        b = tuple(c[k] + pts[(i + 1) % 4][k] for k in range(3))
+    c = (0, 0.0, 0.71)
+    ring = [(r * math.cos(a), r * math.sin(a), 0.0) for a in (k * math.tau / 6 for k in range(6))]
+    top = (c[0], c[1] - 0.01, c[2] + r * 1.1)
+    bottom = (c[0], c[1], c[2] - r * 0.95)
+    for i in range(6):
+        a = tuple(c[k] + ring[i][k] for k in range(3))
+        b = tuple(c[k] + ring[(i + 1) % 6][k] for k in range(3))
         head.poly([a, b, top], "skin")
         head.poly([b, a, bottom], "skin")
     finish(head, "crowd_person_head", mats, root)
@@ -341,34 +453,53 @@ def media_centre(mats):
 
 
 def team_truck(mats):
-    """Transporter: cab and trailer along +X (front), tinted per truck by the client."""
+    """Transporter: cab and box trailer along +X (front), tinted per truck by the client.
+    Roof fairing over the cab, grille and bumper, mirrors, fuel tank, side skirts and the
+    rear door seam."""
     root = empty("team_truck")
     mb = MeshBuilder()
     w = 2.5
-    mb.bevel_box((-1.5, 0, 2.35), (13.6, w, 3.5), 0.15, "truck_body")
-    mb.box((-1.5, 0, 0.5), (13.0, w - 0.2, 0.4), "truck_trim")
-    mb.bevel_box((6.6, 0, 1.9), (2.4, w, 2.6), 0.25, "truck_body")
-    mb.box((7.81, 0, 2.5), (0.04, w - 0.4, 1.0), "glass")
-    mb.box((6.8, w / 2 + 0.01, 2.5), (1.2, 0.04, 0.8), "glass")
-    mb.box((6.8, -w / 2 - 0.01, 2.5), (1.2, 0.04, 0.8), "glass")
-    mb.box((7.82, 0, 1.0), (0.06, w - 0.3, 0.5), "truck_trim")
-    mb.box((-1.5, w / 2 + 0.01, 2.6), (11.0, 0.04, 0.9), "building_accent")
-    mb.box((-1.5, -w / 2 - 0.01, 2.6), (11.0, 0.04, 0.9), "building_accent")
-    for x in (7.0, 4.6, -5.4, -6.8, -8.2):
+    # Trailer box and its chassis rail.
+    mb.bevel_box((-1.8, 0, 2.4), (13.2, w, 3.4), 0.15, "truck_body")
+    mb.box((-1.8, 0, 0.55), (12.6, w - 0.4, 0.3), "truck_trim")
+    for side in (1, -1):
+        # Side skirt between the landing gear and the rear axles.
+        mb.box((-1.6, side * (w / 2 - 0.08), 0.48), (6.4, 0.06, 0.55), "truck_trim")
+        mb.box((-1.8, side * (w / 2 + 0.01), 2.65), (11.0, 0.04, 0.9), "building_accent")
+        # Mirror on an arm beside the cab door.
+        mb.box((7.6, side * (w / 2 + 0.25), 2.55), (0.12, 0.08, 0.45), "truck_trim")
+        mb.box((7.55, side * (w / 2 + 0.1), 2.75), (0.06, 0.3, 0.05), "truck_trim")
+    # Rear doors: a seam and two lock bars.
+    mb.box((-8.41, 0, 2.4), (0.04, 0.05, 3.1), "truck_trim")
+    for y in (-0.5, 0.5):
+        mb.box((-8.42, y, 2.4), (0.04, 0.05, 2.8), "metal")
+    # Cab with a sloped roof fairing up to the trailer's height.
+    mb.bevel_box((6.55, 0, 1.75), (2.5, w, 2.3), 0.25, "truck_body")
+    fairing = [(5.35, 2.85), (7.6, 2.85), (6.9, 3.4), (5.35, 4.05)]
+    # The prism runs along X: turn it to run across the cab (profile x becomes -y').
+    mb.prism([(-x, z) for x, z in reversed(fairing)], -w / 2 + 0.05, w / 2 - 0.05,
+             "truck_body", rot_z(math.pi / 2))
+    mb.box((7.81, 0, 2.3), (0.04, w - 0.4, 0.85), "glass")
+    for side in (1, -1):
+        mb.box((6.9, side * (w / 2 + 0.01), 2.3), (1.0, 0.04, 0.7), "glass")
+        mb.box((5.6, side * 0.95, 0.75), (1.1, 0.5, 0.5), "metal")  # fuel tank / step
+    mb.box((7.83, 0, 1.2), (0.05, w - 0.5, 0.7), "truck_trim")  # grille
+    mb.bevel_box((7.95, 0, 0.55), (0.25, w, 0.35), 0.05, "metal_dark")  # bumper
+    for x in (7.0, 4.6, -5.6, -7.0):
         for side in (1, -1):
             mb.cylinder(0.5, side * 0.9, side * 1.25, 10, "tyre", translate(x, 0, 0.5))
     finish(mb, "team_truck_body", mats, root)
     return root
 
 
-def gantry(mats, track):
+def gantry(mats, width):
     """Start/finish gantry over the line: inner leg in the infield (+Y), outer leg
     behind the wall (-Y). A box truss of chamfered chords carries a chamfered sign
     housing (the sign faces both ways along the track, UVs 0..1) and a row of start
     lights under it on both faces."""
-    root = empty("gantry")
+    root = empty(f"gantry_w{width:g}")
     mb = MeshBuilder()
-    hw = track["halfWidth"]
+    hw = width / 2
     inner_y = hw + 8.0
     outer_y = -(hw + 1.6)
     deck = 8.0
@@ -430,7 +561,7 @@ def gantry(mats, track):
     for x in (-1.15, 1.15):
         mb.box((x, outer_y + 1.3, 5.55), (0.06, 1.8, 0.06), "metal")
     mb.box((0, outer_y + 2.18, 5.55), (2.4, 0.06, 0.06), "metal")
-    finish(mb, "gantry_body", mats, root)
+    finish(mb, f"gantry_w{width:g}_body", mats, root)
     return root
 
 
@@ -525,32 +656,117 @@ def blob(mb, centre, radius, squash, mat, rng, detail=1):
 
 
 def tree_conifer(mats):
+    """Conifer: a flared trunk and four stacked cones, each turned and nudged a little so
+    the outline is uneven, in two shades."""
     root = empty("tree_conifer")
     mb = MeshBuilder()
-    mb.cylinder(0.3, 0.0, 2.2, 6, "trunk", rot_x(math.pi / 2), caps=False)
-    for k, (r, z0, h) in enumerate(((3.2, 1.6, 4.6), (2.5, 4.2, 4.0), (1.7, 6.6, 3.6))):
-        mb.cylinder(r, z0, z0 + h, 7, "leaves" if k % 2 == 0 else "leaves_light",
-                    rot_x(math.pi / 2), radius1=0.05)
+    mb.cylinder(0.34, 0.0, 2.0, 6, "trunk", rot_x(math.pi / 2), caps=False, radius1=0.22)
+    tiers = ((3.3, 1.4, 4.2, 0.0, 0.10), (2.7, 3.5, 3.9, 0.4, -0.12), (2.0, 5.5, 3.5, 0.8, 0.08),
+             (1.25, 7.4, 3.0, 1.3, -0.05))
+    for k, (r, z0, h, turn, dx) in enumerate(tiers):
+        m = translate(dx, -dx * 0.6, 0) @ rot_z(turn) @ rot_x(math.pi / 2)
+        mb.cylinder(r, z0, z0 + h, 8, "leaves" if k % 2 == 0 else "leaves_light", m,
+                    radius1=0.05)
     finish(mb, "tree_conifer_body", mats, root)
     return root
 
 
 def tree_broadleaf(mats):
+    """Broadleaf: a trunk with two branches and a crown of four overlapping lumps."""
     root = empty("tree_broadleaf")
     mb = MeshBuilder()
     rng = random.Random(7)
-    mb.cylinder(0.35, 0.0, 3.4, 6, "trunk", rot_x(math.pi / 2), caps=False, radius1=0.25)
-    blob(mb, (0, 0, 5.4), 3.2, 0.85, "leaves_light", rng)
-    blob(mb, (1.2, 0.6, 4.6), 1.9, 0.9, "leaves", rng)
+    mb.cylinder(0.38, 0.0, 3.6, 6, "trunk", rot_x(math.pi / 2), caps=False, radius1=0.24)
+    for ang, tilt in ((0.4, 0.7), (2.9, 0.6)):
+        branch = translate(0, 0, 2.6) @ rot_z(ang) @ rot_y(tilt) @ rot_x(math.pi / 2)
+        mb.cylinder(0.16, 0.0, 1.8, 5, "trunk", branch, caps=False, radius1=0.08)
+    blob(mb, (0, 0, 5.6), 2.9, 0.85, "leaves_light", rng)
+    blob(mb, (1.5, 0.5, 4.8), 1.9, 0.9, "leaves", rng)
+    blob(mb, (-1.4, -0.5, 5.0), 1.8, 0.9, "leaves", rng)
+    blob(mb, (0.3, -1.1, 6.7), 1.6, 0.85, "leaves_light", rng)
     finish(mb, "tree_broadleaf_body", mats, root)
     return root
 
 
+def tree_palm(mats):
+    """Palm: a slim trunk curving to one side in banded segments, a crown of seven
+    drooping fronds (two-sided strips) and a cluster of nuts."""
+    root = empty("tree_palm")
+    mb = MeshBuilder()
+    rng = random.Random(23)
+    seg = 6
+    height = 9.0
+    lean = lambda t: 1.4 * t * t  # noqa: E731
+    for i in range(seg):
+        t0, t1 = i / seg, (i + 1) / seg
+        z0, z1 = t0 * height, t1 * height
+        x0, x1 = lean(t0), lean(t1)
+        tilt = math.atan2(x1 - x0, z1 - z0)
+        m = translate(x0, 0, z0) @ rot_y(tilt) @ rot_x(math.pi / 2)
+        length = math.hypot(x1 - x0, z1 - z0) + 0.05
+        mb.cylinder(0.3 - 0.1 * t0, 0.0, length, 6,
+                    "palm_trunk" if i % 2 == 0 else "palm_trunk_dark", m, caps=(i == seg - 1),
+                    radius1=0.3 - 0.1 * t1)
+    top = (lean(1.0), 0.0, height)
+    fronds = 7
+    for f in range(fronds):
+        a = math.tau * f / fronds + rng.uniform(-0.2, 0.2)
+        length = 4.2 + rng.uniform(-0.4, 0.4)
+        ca, sa = math.cos(a), math.sin(a)
+        steps = 4
+        prev = None
+        for k in range(steps + 1):
+            t = k / steps
+            d = length * t
+            z = top[2] + 0.9 * d / length * 1.6 - 2.6 * t * t
+            cx, cy = top[0] + ca * d, top[1] + sa * d
+            w = 0.7 * math.sin(math.pi * min(1.0, t * 1.15)) + 0.05
+            left = (cx - sa * w, cy + ca * w, z - 0.15 * w)
+            right = (cx + sa * w, cy - ca * w, z - 0.15 * w)
+            if prev:
+                mb.poly([prev[0], left, right, prev[1]], "palm_leaves")
+                mb.poly([prev[1], right, left, prev[0]], "palm_leaves")
+            prev = (left, right)
+    blob(mb, (top[0], 0.0, height - 0.35), 0.45, 0.8, "palm_trunk_dark", rng, detail=0)
+    finish(mb, "tree_palm_body", mats, root)
+    return root
+
+
+def cactus(mats):
+    """Column cactus: a ribbed trunk with a rounded top and two arms that turn upwards."""
+    root = empty("cactus")
+    mb = MeshBuilder()
+    mb.cylinder(0.45, 0.0, 4.0, 8, "cactus", rot_x(math.pi / 2), caps=False, radius1=0.4)
+    mb.cylinder(0.4, 4.0, 4.5, 8, "cactus", rot_x(math.pi / 2), radius1=0.16)
+    for side, z, h, reach in ((1, 1.7, 1.7, 1.0), (-1, 2.4, 1.2, 0.85)):
+        out = translate(0, 0, z) @ rot_z(-math.pi / 2 * side)
+        mb.cylinder(0.26, 0.3, reach, 6, "cactus_dark", out, caps=False)
+        up = translate(side * reach, 0, 0) @ rot_x(math.pi / 2)
+        mb.cylinder(0.27, z - 0.25, z + h, 6, "cactus_dark", up, caps=False, radius1=0.24)
+        mb.cylinder(0.24, z + h, z + h + 0.3, 6, "cactus_dark", up, radius1=0.1)
+    finish(mb, "cactus_body", mats, root)
+    return root
+
+
+def rock(mats):
+    """A low boulder of two lumps in two greys."""
+    root = empty("rock")
+    mb = MeshBuilder()
+    rng = random.Random(31)
+    blob(mb, (0, 0, 0.35), 1.1, 0.55, "rock", rng)
+    blob(mb, (0.8, 0.4, 0.25), 0.65, 0.6, "rock_dark", rng)
+    finish(mb, "rock_body", mats, root)
+    return root
+
+
 def bush(mats):
+    """A shrub of three overlapping lumps in two greens."""
     root = empty("bush")
     mb = MeshBuilder()
     rng = random.Random(11)
-    blob(mb, (0, 0, 0.55), 1.1, 0.6, "bush", rng)
+    blob(mb, (0, 0, 0.55), 1.0, 0.62, "bush", rng)
+    blob(mb, (0.75, 0.3, 0.45), 0.7, 0.7, "bush_light", rng)
+    blob(mb, (-0.6, -0.25, 0.4), 0.65, 0.7, "bush_light", rng)
     finish(mb, "bush_body", mats, root)
     return root
 
@@ -566,12 +782,12 @@ def fence_post(mats):
     return root
 
 
-def footbridge(mats, track):
+def footbridge(mats, width):
     """Pedestrian bridge over the track with stair towers at both ends. The span runs
     along Y; the sign band on both faces is readable from cars in either direction."""
-    root = empty("footbridge")
+    root = empty(f"footbridge_w{width:g}")
     mb = MeshBuilder()
-    hw = track["halfWidth"]
+    hw = width / 2
     y0, y1 = -(hw + 6.0), hw + 12.0
     deck = 7.6
     width = 3.0
@@ -602,20 +818,21 @@ def footbridge(mats, track):
         if xf < 0:
             pts = [pts[1], pts[0], pts[3], pts[2]]
         mb.quad_uv(pts, "billboard_face")
-    finish(mb, "footbridge_body", mats, root)
+    finish(mb, f"footbridge_w{width:g}_body", mats, root)
     return root
 
 
 def build(params):
     mats = materials()
-    track = params["track"]
+    widths = params["track"]["widths"]
     roots = [
-        grandstand(mats), press_box(mats), crowd_person(mats), light_tower(mats),
-        garage_block(mats), pit_stall(mats), media_centre(mats), team_truck(mats),
-        gantry(mats, track), timing_pylon(mats), billboard(mats), flag_pole(mats),
-        tree_conifer(mats), tree_broadleaf(mats), bush(mats), fence_post(mats),
-        footbridge(mats, track),
+        grandstand(mats), grandstand_tall(mats), press_box(mats), crowd_person(mats),
+        light_tower(mats), garage_block(mats), pit_stall(mats), media_centre(mats),
+        team_truck(mats), timing_pylon(mats), billboard(mats), flag_pole(mats),
+        tree_conifer(mats), tree_broadleaf(mats), tree_palm(mats), cactus(mats), rock(mats),
+        bush(mats), fence_post(mats),
     ]
+    roots += [gantry(mats, w) for w in widths] + [footbridge(mats, w) for w in widths]
     return {root.name: count_triangles(root) for root in roots}
 
 
