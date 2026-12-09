@@ -62,6 +62,30 @@ button {
   transform: skewX(var(--size-slant));
 }
 
+/* A slanted block with several rows (standings, position/lap panel, debug overlay): a skew
+   moves a row sideways by its height above or below the centre × tan(slant), so on a tall
+   block an upright row drifts out of the slanted outline. These blocks skew as a whole
+   (rows and highlight bars follow the outline) and skew each text cell back upright about
+   its own centre, which shifts it along the slant by exactly its row's offset. */
+.standings,
+.hud-panel,
+.debug-hud {
+  transform: skewX(var(--size-slant));
+}
+
+.standings::before,
+.hud-panel::before,
+.debug-hud::before {
+  transform: none;
+}
+
+.standings li > *,
+.hud-panel .position,
+.hud-panel .row > *,
+.debug-hud .row > * {
+  transform: skewX(calc(-1 * var(--size-slant)));
+}
+
 .display {
   font-family: var(--font-display);
   font-weight: var(--font-display-weight);
@@ -498,6 +522,9 @@ button {
   font-size: var(--size-text-small);
   line-height: 1.6;
   list-style: none;
+  /* Slanted from its bottom edge, so a longer list leans further right at the top and never
+     past the window's left edge. */
+  transform-origin: left bottom;
 }
 
 .standings li {
@@ -637,6 +664,7 @@ button {
   font-size: var(--size-text-small);
   line-height: 1.5;
   pointer-events: none;
+  transform-origin: left bottom;
 }
 
 .debug-hud .row {
