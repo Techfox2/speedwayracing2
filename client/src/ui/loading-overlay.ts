@@ -1,4 +1,6 @@
-import { el, setVisible } from "./dom.js";
+import { LEAGUE } from "@game/shared";
+import { LEAGUE_ART_URLS } from "../render/decals.js";
+import { el, leagueMark, setVisible } from "./dom.js";
 
 /**
  * Shown while the 3D models load. If a model is missing or broken it turns into an error
@@ -18,7 +20,12 @@ export class LoadingOverlay {
     const track = el("div", "loading-bar");
     this.bar = el("div", "loading-fill");
     track.append(this.bar);
-    this.panel.append(el("h1", "title", gameName), this.status, track);
+    this.panel.append(
+      leagueMark(LEAGUE_ART_URLS.wordmark, LEAGUE.name),
+      el("h1", "title", gameName),
+      this.status,
+      track,
+    );
     this.root.append(this.panel);
     container.append(this.root);
   }

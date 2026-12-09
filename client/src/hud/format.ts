@@ -1,7 +1,11 @@
 const MS_TO_KMH = 3.6;
 
+export function speedKmh(metresPerSecond: number): number {
+  return Math.round(Math.abs(metresPerSecond) * MS_TO_KMH);
+}
+
 export function formatSpeed(metresPerSecond: number): string {
-  return `${Math.round(Math.abs(metresPerSecond) * MS_TO_KMH)} km/h`;
+  return `${speedKmh(metresPerSecond)} km/h`;
 }
 
 /** m:ss.mmm, or a dash when there is no time yet. */

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- League wordmark: original slanted block letters (no font), owner's palette:
+     yellow #FCF551, ink #272931, teal #5CC2B0, cyan #75E8F1, pink #D35FAA.
+     The letters spell the league initials from LEAGUE.short in shared/src/league.ts;
+     redraw this file if the initials change. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 236 84" width="472" height="168">
+  <title>League wordmark</title>
+  <g transform="translate(32 12) skewX(-12)">
+    <g transform="translate(5 5)" fill="#272931">
+      <path d="M-2,8H22L19,15H-5Z M-8,24H18L15,31H-11Z M-14,40H14L11,47H-17Z"/>
+      <g transform="translate(36 0)"><path fill-rule="evenodd" d="M4,0H44V13H15V23.5H40L44,27.5V56L40,60H0V47H31V36.5H4L0,32.5V4Z M52,0H92L96,4V28L90,34L96,60H82L77,36H65V60H52Z M65,13V23H83V13Z M104,0H117V47H148V56L144,60H104Z"/></g>
+    </g>
+    <path fill="#5CC2B0" stroke="#272931" stroke-width="3" stroke-linejoin="round" d="M-2,8H22L19,15H-5Z"/>
+    <path fill="#75E8F1" stroke="#272931" stroke-width="3" stroke-linejoin="round" d="M-8,24H18L15,31H-11Z"/>
+    <path fill="#D35FAA" stroke="#272931" stroke-width="3" stroke-linejoin="round" d="M-14,40H14L11,47H-17Z"/>
+    <g transform="translate(36 0)" fill="#FCF551" stroke="#272931" stroke-width="4" stroke-linejoin="round" paint-order="stroke"><path fill-rule="evenodd" d="M4,0H44V13H15V23.5H40L44,27.5V56L40,60H0V47H31V36.5H4L0,32.5V4Z M52,0H92L96,4V28L90,34L96,60H82L77,36H65V60H52Z M65,13V23H83V13Z M104,0H117V47H148V56L144,60H104Z"/></g>
+  </g>
+</svg>

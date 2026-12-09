@@ -98,11 +98,11 @@ export class ResultsScreen {
         item.append(el("span", "lap-time", formatLapTime(lap.seconds)));
         if (!lap.valid) {
           item.classList.add("invalid");
-          item.append(el("span", "tag", "not counted"));
+          item.append(el("span", "tag", "⚠ not counted"));
         }
         if (i === player.bestLapIndex) {
           item.classList.add("best");
-          item.append(el("span", "tag", "best"));
+          item.append(el("span", "tag", "★ best"));
         }
         return item;
       }),

@@ -6,29 +6,17 @@ import {
   Group,
   Matrix4,
   Mesh,
-  MeshStandardMaterial,
+  type MeshToonMaterial,
   Quaternion,
   type Texture,
   Vector3,
 } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { PALETTE } from "./palette.js";
+import { ENV, SWATCH } from "../theme/tokens.js";
 import type { QualityPreset } from "./quality.js";
-import {
-  asphaltTexture,
-  checkerTexture,
-  fenceTexture,
-  grassTexture,
-  paddingTexture,
-} from "./textures.js";
-import {
-  type ProfilePoint,
-  range,
-  type Station,
-  stations,
-  surfaceProfile,
-  sweep,
-} from "./track-geometry.js";
+import { checkerTexture, fenceTexture, paddingTexture } from "./textures.js";
+import { type MeshCategory, type ToonOptions, tag, toonMaterial } from "./toon.js";
+import { range, type Station, stations, surfaceProfile, sweep } from "./track-geometry.js";
 import { toWorld } from "./world.js";
 
 /** Layout of everything that runs alongside the racing surface, in metres. */
@@ -77,19 +65,14 @@ function infieldEdge(track: Track): number {
   return -track.halfWidth - track.def.apronWidth;
 }
 
-/** Mixes a darker racing groove into the surface colour (linear RGB multipliers). */
-function grooveShade(lateral: number): readonly [number, number, number] {
-  const groove = Math.exp(-(((lateral + 2.5) / 2.8) ** 2));
-  const marbles = Math.max(0, (lateral - 6) / 3);
-  const k = 1 - 0.24 * groove + 0.07 * marbles;
-  return [k, k, k * 1.01];
+/** The darker racing groove low in the track: a flat painted band (lateral range, m). */
+const GROOVE = { from: -6.2, to: 0.6 } as const;
+
+function material(params: ToonOptions) {
+  return toonMaterial(params);
 }
 
-function material(params: ConstructorParameters<typeof MeshStandardMaterial>[0]) {
-  return new MeshStandardMaterial({ roughness: 0.92, ...params });
-}
-
-function decal(params: ConstructorParameters<typeof MeshStandardMaterial>[0], order = 2) {
+function decal(params: ToonOptions, order = 2) {
   return material({
     polygonOffset: true,
     polygonOffsetFactor: -order,
@@ -138,32 +121,34 @@ export function buildTrackMeshes(track: Track, preset: QualityPreset): TrackMesh
   const hw = track.halfWidth;
   const T = TRACKSIDE;
   const all = stations(track, T.spacing);
-  const asphalt = asphaltTexture();
-  const grass = grassTexture();
   const checker = checkerTexture();
   const padding = paddingTexture();
-  const textures: Texture[] = [asphalt, grass, checker, padding];
-  const add = (geometry: BufferGeometry | undefined, mat: MeshStandardMaterial, receive = true) => {
+  const textures: Texture[] = [checker, padding];
+  const add = (
+    geometry: BufferGeometry | undefined,
+    mat: MeshToonMaterial,
+    receive = true,
+    category: MeshCategory = "ground",
+  ) => {
     if (!geometry) return undefined;
     const mesh = new Mesh(geometry, mat);
     mesh.receiveShadow = receive && preset.shadows;
+    tag(mesh, category);
     group.add(mesh);
     return mesh;
   };
-  const metresUv = (tile: number) => (s: number, _j: number, p: ProfilePoint) =>
-    [p[0] / tile, s / tile] as const;
 
-  // Racing surface: asphalt grain, darker groove low in the track.
+  // Racing surface: flat asphalt with a darker painted groove low in the track.
+  add(sweep(all, surfaceProfile(track, range(-hw, hw, 1.5))), material({ color: ENV.asphalt }));
   add(
-    sweep(all, surfaceProfile(track, range(-hw, hw, 1.5)), {
-      uv: metresUv(8),
-      colour: (_s, p) => grooveShade(p[0]),
-    }),
-    material({ color: PALETTE.asphalt, map: asphalt, vertexColors: true }),
+    sweep(all, surfaceProfile(track, range(GROOVE.from, GROOVE.to, 1.5), LIFT / 2)),
+    decal({ color: ENV.groove }, 1),
+    true,
+    "decal",
   );
 
-  // Markings: white edge lines, a dashed lane line, the chequered start/finish line.
-  const white = decal({ color: PALETTE.edgeLine, roughness: 0.8 });
+  // Markings: painted edge lines, a dashed lane line, the chequered start/finish line.
+  const white = decal({ color: ENV.paint });
   const lines = [
     sweep(
       all,
@@ -183,7 +168,7 @@ export function buildTrackMeshes(track: Track, preset: QualityPreset): TrackMesh
       T.laneDash.width / 2,
     ),
   ].filter((g): g is BufferGeometry => g !== undefined);
-  add(mergeGeometries(lines, false) ?? undefined, white);
+  add(mergeGeometries(lines, false) ?? undefined, white, true, "decal");
   for (const l of lines) l.dispose();
   checker.repeat.set((2 * hw) / 4.8, 1);
   add(
@@ -194,25 +179,29 @@ export function buildTrackMeshes(track: Track, preset: QualityPreset): TrackMesh
         uv: (s, _j, p) => [(p[0] + hw) / (2 * hw), s / T.startLineDepth],
       },
     ),
-    decal({ map: checker, roughness: 0.7 }, 3),
+    decal({ map: checker }, 3),
+    true,
+    "decal",
   );
 
   // Apron below the banking: it curves from flat at the infield up to the banking (the
   // shared surface), with a coloured band where the banking starts.
   const edge = infieldEdge(track);
   add(
-    sweep(all, surfaceProfile(track, range(edge, -hw, T.apronStep)), { uv: metresUv(8) }),
-    material({ color: PALETTE.apron, map: asphalt }),
+    sweep(all, surfaceProfile(track, range(edge, -hw, T.apronStep))),
+    material({ color: ENV.apron }),
   );
   add(
     sweep(all, surfaceProfile(track, range(-hw - T.bandWidth, -hw, T.apronStep / 2), LIFT)),
-    decal({ color: PALETTE.apronBand, roughness: 0.7 }),
+    decal({ color: SWATCH.periwinkle }),
+    true,
+    "decal",
   );
 
   // Infield grass: a fan from the middle of the oval to the apron's inner edge.
-  add(infieldGeometry(all, edge), material({ color: PALETTE.infield, map: grass, roughness: 1 }));
+  add(infieldGeometry(all, edge), material({ color: ENV.grassLight }));
 
-  // Outer wall: padded inner face, red cap, concrete back, then a grass bank.
+  // Outer wall: padded inner face, an ink cap line, concrete back, then a grass bank.
   const top = (st: Station) => surfaceHeight(track, st.s, hw) + track.def.wallHeight;
   padding.repeat.set(1, 1);
   add(
@@ -226,14 +215,14 @@ export function buildTrackMeshes(track: Track, preset: QualityPreset): TrackMesh
         uv: (s, j) => [s / 4, j],
       },
     ),
-    material({ map: padding, roughness: 0.8 }),
+    material({ map: padding }),
   );
   add(
     sweep(all, (st) => [
       [hw, top(st)],
       [hw + T.wallThickness, top(st)],
     ]),
-    material({ color: PALETTE.wallTop, roughness: 0.7 }),
+    material({ color: SWATCH.ink }),
   );
   const bankTop = (st: Station) => surfaceHeight(track, st.s, hw) - 0.4;
   add(
@@ -241,18 +230,14 @@ export function buildTrackMeshes(track: Track, preset: QualityPreset): TrackMesh
       [hw + T.wallThickness, top(st)],
       [hw + T.wallThickness, bankTop(st)],
     ]),
-    material({ color: PALETTE.wall }),
+    material({ color: ENV.concrete }),
   );
   add(
-    sweep(
-      all,
-      (st) => [
-        [hw + T.wallThickness, bankTop(st)],
-        [hw + T.wallThickness + 1.5 + T.embankmentRun * Math.max(0, bankTop(st)), -0.04],
-      ],
-      { uv: metresUv(6) },
-    ),
-    material({ color: PALETTE.outfield, map: grass, roughness: 1 }),
+    sweep(all, (st) => [
+      [hw + T.wallThickness, bankTop(st)],
+      [hw + T.wallThickness + 1.5 + T.embankmentRun * Math.max(0, bankTop(st)), -0.04],
+    ]),
+    material({ color: ENV.grass }),
   );
 
   // Catch-fence mesh on the wall cap, leaning over the track at the top.
@@ -274,25 +259,25 @@ export function buildTrackMeshes(track: Track, preset: QualityPreset): TrackMesh
         ],
         { uv: (s, j) => [s / 1.5, [0, T.fenceHeight, T.fenceHeight + lean.length][j] ?? 0] },
       ),
-      material({ map: fence, alphaTest: 0.5, side: DoubleSide, roughness: 0.6, metalness: 0.4 }),
+      material({ map: fence, alphaTest: 0.5, side: DoubleSide }),
       false,
+      "decal",
     );
   }
 
-  buildPitLane(track, group, asphalt, white, preset);
+  buildPitLane(track, group, white, preset);
   return { group, textures };
 }
 
 function buildPitLane(
   track: Track,
   group: Group,
-  asphalt: Texture,
-  white: MeshStandardMaterial,
+  white: MeshToonMaterial,
   preset: QualityPreset,
 ): void {
   const P = TRACKSIDE.pit;
   const pitStations = stations(track, TRACKSIDE.spacing, P.s0, P.s1);
-  const road = new MeshStandardMaterial({ color: PALETTE.pitRoad, map: asphalt, roughness: 0.9 });
+  const road = toonMaterial({ color: ENV.pitRoad });
   const parts = [
     sweep(
       pitStations,
@@ -331,7 +316,7 @@ function buildPitLane(
   for (const p of parts) p.dispose();
   const roadMesh = new Mesh(merged ?? undefined, road);
   roadMesh.receiveShadow = preset.shadows;
-  group.add(roadMesh);
+  group.add(tag(roadMesh, "ground"));
 
   // Painted lines: along the pit wall, and a box line between stalls.
   const lineParts = [
@@ -341,7 +326,7 @@ function buildPitLane(
     ]),
     dashes(track, P.s0, P.s1, 0.15, P.stallLength - 0.15, P.roadFar, P.roadFar + 6, 0.016),
   ].filter((g): g is BufferGeometry => g !== undefined);
-  group.add(new Mesh(mergeGeometries(lineParts, false) ?? undefined, white));
+  group.add(tag(new Mesh(mergeGeometries(lineParts, false) ?? undefined, white), "decal"));
   for (const p of lineParts) p.dispose();
 
   // Pit wall: pit side up, across the top, track side down.
@@ -355,15 +340,16 @@ function buildPitLane(
   ];
   const wall = new Mesh(
     mergeGeometries(wallParts, false) ?? undefined,
-    new MeshStandardMaterial({ color: PALETTE.pitWall, roughness: 0.9 }),
+    toonMaterial({ color: ENV.concreteLight }),
   );
   wall.castShadow = preset.shadows;
-  group.add(wall);
+  wall.receiveShadow = preset.shadows;
+  group.add(tag(wall, "ground"));
   const cap = sweep(pitStations, () => [
     [P.wallFar - 0.02, P.wallHeight + 0.01],
     [P.wallNear + 0.02, P.wallHeight + 0.01],
   ]);
-  group.add(new Mesh(cap, new MeshStandardMaterial({ color: PALETTE.apronBand, roughness: 0.7 })));
+  group.add(tag(new Mesh(cap, toonMaterial({ color: SWATCH.ink })), "ground"));
 }
 
 /** A fan of triangles from the middle of the oval to the infield edge. */

@@ -1,52 +1,95 @@
 import {
-  BackSide,
   BufferGeometry,
+  CircleGeometry,
   Color,
+  DoubleSide,
   Float32BufferAttribute,
   Group,
   Mesh,
-  MeshBasicMaterial,
-  MeshStandardMaterial,
-  SphereGeometry,
-  Vector3,
+  type Vector3,
 } from "three";
-import { PALETTE } from "./palette.js";
+import { ENV, LIGHT } from "../theme/tokens.js";
 import { seededRandom } from "./textures.js";
+import { tag, toonMaterial, unlitMaterial } from "./toon.js";
 
-/** Sky dome with a vertical gradient and a glow round the sun, made in code. */
+/**
+ * Sky dome in flat bands with hard edges (design language: no gradients), plus a flat sun
+ * disc. Unlit (category `sky`). Rings sit exactly on the band edges, so every face has one
+ * colour and the edges are clean.
+ */
+const SKY_BANDS: readonly { readonly from: number; readonly colour: number }[] = [
+  { from: 0.62, colour: ENV.skyTop },
+  { from: 0.2, colour: ENV.skyMid },
+  { from: 0.05, colour: ENV.skyLow },
+  { from: -1, colour: ENV.haze },
+];
+
+function bandColour(elevation: number): number {
+  for (const band of SKY_BANDS) if (elevation >= band.from) return band.colour;
+  return ENV.haze;
+}
+
 export function buildSkyDome(radius: number, sunDirection: Vector3): Mesh {
-  const geometry = new SphereGeometry(radius, 32, 16);
-  const zenith = new Color(PALETTE.skyZenith);
-  const horizon = new Color(PALETTE.skyHorizon);
-  const sun = new Color(0xfff6e0);
-  const position = geometry.getAttribute("position");
-  const colours = new Float32Array(position.count * 3);
-  const dir = new Vector3();
+  // Latitude rings: every 6°, plus one exactly on each band edge, so edges are clean circles.
+  const edges = SKY_BANDS.filter((b) => b.from > -1).map((b) => Math.asin(b.from));
+  const rows = new Set<number>(edges);
+  for (let a = -90; a <= 90; a += 6) rows.add((a * Math.PI) / 180);
+  const lat = [...rows].sort((a, b) => a - b);
+  const segments = 64;
+  const positions: number[] = [];
+  const colours: number[] = [];
   const c = new Color();
-  for (let i = 0; i < position.count; i++) {
-    dir.fromBufferAttribute(position, i).normalize();
-    const up = Math.max(0, dir.y);
-    c.copy(horizon).lerp(zenith, Math.min(1, up ** 0.6));
-    const glow = Math.max(0, dir.dot(sunDirection)) ** 24;
-    c.lerp(sun, glow * 0.85);
-    colours[i * 3] = c.r;
-    colours[i * 3 + 1] = c.g;
-    colours[i * 3 + 2] = c.b;
+  const point = (phi: number, k: number) => {
+    const theta = (k / segments) * Math.PI * 2;
+    return [
+      Math.cos(phi) * Math.cos(theta) * radius,
+      Math.sin(phi) * radius,
+      Math.cos(phi) * Math.sin(theta) * radius,
+    ];
+  };
+  for (let r = 0; r < lat.length - 1; r++) {
+    const p0 = lat[r] ?? 0;
+    const p1 = lat[r + 1] ?? 0;
+    c.setHex(bandColour(Math.sin((p0 + p1) / 2)));
+    for (let k = 0; k < segments; k++) {
+      const a = point(p0, k);
+      const b = point(p0, k + 1);
+      const d = point(p1, k);
+      const e = point(p1, k + 1);
+      // Seen from inside (BackSide): any winding works, keep it consistent.
+      positions.push(...a, ...d, ...b, ...b, ...d, ...e);
+      for (let v = 0; v < 6; v++) colours.push(c.r, c.g, c.b);
+    }
   }
+  const geometry = new BufferGeometry();
+  geometry.setAttribute("position", new Float32BufferAttribute(positions, 3));
   geometry.setAttribute("color", new Float32BufferAttribute(colours, 3));
   const mesh = new Mesh(
     geometry,
-    new MeshBasicMaterial({ vertexColors: true, side: BackSide, fog: false, depthWrite: false }),
+    unlitMaterial({ vertexColors: true, side: DoubleSide, fog: false, depthWrite: false }),
   );
   mesh.name = "sky";
   mesh.renderOrder = -1;
   mesh.frustumCulled = false;
-  return mesh;
+  // A flat sun disc, just inside the dome.
+  const sun = new Mesh(
+    new CircleGeometry(radius * 0.035, 32),
+    unlitMaterial({ color: LIGHT.sun, fog: false, depthWrite: false }),
+  );
+  sun.position
+    .copy(sunDirection)
+    .normalize()
+    .multiplyScalar(radius * 0.95);
+  sun.lookAt(0, 0, 0);
+  sun.renderOrder = -1;
+  sun.frustumCulled = false;
+  mesh.add(sun);
+  return tag(mesh, "sky");
 }
 
 /**
- * Two rings of low hills round the venue so the world doesn't end at a flat edge. The
- * nearer ring is green; the far ring is hazy blue and mostly lost in the fog.
+ * Two rings of low hills round the venue so the world doesn't end at a flat edge. Flat
+ * colours per ring (toon ground, no outline); the far ring sits in the haze.
  */
 export function buildHills(): Group {
   const group = new Group();
@@ -65,47 +108,38 @@ export function buildHills(): Group {
         waves.reduce((sum, w) => sum + w.a * Math.sin(a * w.f + w.p), 0) / waves.length +
         0.25 * rnd());
     const positions: number[] = [];
-    const colours: number[] = [];
-    const base = new Color(colour);
-    const top = base.clone().lerp(new Color(PALETTE.skyHorizon), 0.35);
     const pts: { a: number; peak: number; r: number }[] = [];
     for (let k = 0; k < segments; k++) {
       const a = (k / segments) * Math.PI * 2;
       pts.push({ a, peak: Math.max(4, h(a)), r: ridge * (0.9 + rnd() * 0.2) });
     }
-    const v = (a: number, r: number, y: number, c: Color) => {
+    const v = (a: number, r: number, y: number) => {
       positions.push(Math.cos(a) * r, y, Math.sin(a) * r);
-      colours.push(c.r, c.g, c.b);
     };
     for (let k = 0; k < segments; k++) {
       const p = pts[k];
       const q = pts[(k + 1) % segments];
       if (!p || !q) continue;
       // Front slope (towards the venue) and back slope, two triangles each.
-      v(p.a, inner, -0.1, base);
-      v(q.a, inner, -0.1, base);
-      v(p.a, p.r, p.peak, top);
-      v(q.a, inner, -0.1, base);
-      v(q.a, q.r, q.peak, top);
-      v(p.a, p.r, p.peak, top);
-      v(p.a, p.r, p.peak, top);
-      v(q.a, q.r, q.peak, top);
-      v(p.a, outer, -0.1, base);
-      v(q.a, q.r, q.peak, top);
-      v(q.a, outer, -0.1, base);
-      v(p.a, outer, -0.1, base);
+      v(p.a, inner, -0.1);
+      v(q.a, inner, -0.1);
+      v(p.a, p.r, p.peak);
+      v(q.a, inner, -0.1);
+      v(q.a, q.r, q.peak);
+      v(p.a, p.r, p.peak);
+      v(p.a, p.r, p.peak);
+      v(q.a, q.r, q.peak);
+      v(p.a, outer, -0.1);
+      v(q.a, q.r, q.peak);
+      v(q.a, outer, -0.1);
+      v(p.a, outer, -0.1);
     }
     const g = new BufferGeometry();
     g.setAttribute("position", new Float32BufferAttribute(positions, 3));
-    g.setAttribute("color", new Float32BufferAttribute(colours, 3));
     g.computeVertexNormals();
-    const mesh = new Mesh(
-      g,
-      new MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 1 }),
-    );
-    group.add(mesh);
+    group.add(tag(new Mesh(g, toonMaterial({ color: colour })), "ground"));
   };
-  ring(1150, 1400, 1700, 70, PALETTE.hills);
-  ring(1900, 2300, 2700, 220, PALETTE.hillsFar);
+  ring(1150, 1400, 1700, 70, ENV.hills);
+  ring(1900, 2300, 2700, 220, ENV.hillsFar);
   return group;
 }

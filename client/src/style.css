@@ -1,10 +1,19 @@
+/*
+ * The game's UI in the design language (docs/art-and-audio/design-language.md): flat colour
+ * blocks, the 3D outline weight (--outline), hard offset shadows, slanted blocks and the
+ * palette roles. Every colour, font and size comes from the theme module as a custom
+ * property (client/src/theme/css.ts); this file holds none of its own.
+ */
+
 html,
 body {
   margin: 0;
   height: 100%;
   overflow: hidden;
-  background: #9fd0ff;
-  font-family: system-ui, sans-serif;
+  background: var(--ui-panel);
+  color: var(--ui-text);
+  font-family: var(--font-text);
+  font-size: var(--size-text);
 }
 
 #app {
@@ -21,7 +30,45 @@ button {
   cursor: pointer;
 }
 
-/* --- Screens (start, results, pause) ------------------------------------------------ */
+/* --- Shared shapes -------------------------------------------------------------------- */
+
+/* A slanted block: the fill, outline and hard shadow sit on a skewed layer behind the
+   content, so the text stays upright. */
+.panel,
+.hud-panel,
+.standings,
+.draft-meter,
+.speedo,
+.wrong-way,
+.debug-hud {
+  position: relative;
+  isolation: isolate;
+}
+
+.panel::before,
+.hud-panel::before,
+.standings::before,
+.draft-meter::before,
+.speedo::before,
+.wrong-way::before,
+.debug-hud::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border: var(--outline) solid var(--ui-panel);
+  border-radius: var(--size-radius);
+  background: var(--ui-panel);
+  transform: skewX(var(--size-slant));
+}
+
+.display {
+  font-family: var(--font-display);
+  font-weight: var(--font-display-weight);
+  letter-spacing: var(--font-display-tracking);
+}
+
+/* --- Screens (loading, start, results, pause) ----------------------------------------- */
 
 .screen,
 .pause-overlay {
@@ -30,133 +77,176 @@ button {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgb(10 14 20 / 45%);
-  color: #f4f1ea;
-}
-
-.loading-bar {
-  height: 8px;
-  border-radius: 4px;
-  background: rgb(255 255 255 / 15%);
-  overflow: hidden;
-}
-
-.loading-fill {
-  width: 0;
-  height: 100%;
-  background: #ff7a1a;
-  transition: width 0.2s ease-out;
+  background: var(--ui-scrim-alpha);
+  color: var(--ui-text);
 }
 
 .panel {
-  min-width: 320px;
-  max-width: 440px;
-  padding: 28px 32px;
-  border-radius: 10px;
-  background: rgb(15 20 28 / 88%);
+  min-width: 340px;
+  max-width: 460px;
+  padding: 28px 40px;
   text-align: center;
-  box-shadow: 0 10px 40px rgb(0 0 0 / 35%);
+}
+
+/* Tall menu panels stay upright (a slant would cut into their content); buttons, choices,
+   HUD blocks and titles carry the slant. */
+.panel::before {
+  transform: none;
+  box-shadow: calc(var(--size-shadow-offset) * 1.5) calc(var(--size-shadow-offset) * 1.5) 0
+    var(--ui-secondary);
 }
 
 .panel.wide {
-  max-width: 560px;
+  max-width: 600px;
+}
+
+.panel .league {
+  display: block;
+  width: 132px;
+  margin: 0 auto 6px;
 }
 
 .panel .title {
   margin: 0 0 6px;
-  font-size: 30px;
-  letter-spacing: 0.02em;
+  color: var(--ui-accent);
+  font-family: var(--font-display);
+  font-size: var(--size-heading);
+  font-weight: var(--font-display-weight);
+  letter-spacing: var(--font-display-tracking);
+  line-height: 1.1;
+  text-transform: uppercase;
 }
 
 .panel .subtitle,
 .panel .reason {
   margin: 0 0 20px;
-  opacity: 0.8;
+  color: var(--ui-text-muted);
 }
 
 .panel .label {
   margin: 0 0 8px;
-  font-size: 13px;
-  text-transform: uppercase;
+  color: var(--ui-text-muted);
+  font-size: var(--size-text-small);
+  font-weight: 700;
   letter-spacing: 0.1em;
-  opacity: 0.7;
+  text-transform: uppercase;
 }
 
 .panel .hint {
   margin: 18px 0 0;
-  font-size: 12px;
-  opacity: 0.6;
+  color: var(--ui-text-muted);
+  font-size: var(--size-text-small);
+}
+
+.loading-bar {
+  height: 12px;
+  border: var(--outline) solid var(--ui-text-muted);
+  background: var(--ui-panel);
+  transform: skewX(var(--size-slant));
+}
+
+.loading-fill {
+  width: 0;
+  height: 100%;
+  background: var(--ui-accent);
+  transition: width var(--motion-normal) ease-out;
 }
 
 .choices {
   display: flex;
   justify-content: center;
   gap: 10px;
-  margin-bottom: 16px;
+  margin-bottom: 14px;
 }
 
 .choice {
-  width: 64px;
-  padding: 10px 0;
-  border: 2px solid rgb(244 241 234 / 35%);
-  border-radius: 8px;
-  background: transparent;
-  color: inherit;
-  font-size: 20px;
-  font-weight: 600;
+  min-width: 64px;
+  padding: 8px 14px;
+  border: var(--outline) solid var(--ui-panel);
+  border-radius: var(--size-radius);
+  background: var(--ui-panel-raised);
+  color: var(--ui-text);
+  font-family: var(--font-display);
+  font-size: var(--size-text-large);
+  font-weight: var(--font-display-weight);
+  letter-spacing: var(--font-display-tracking);
+  transform: skewX(var(--size-slant));
+  transition:
+    background var(--motion-fast),
+    transform var(--motion-fast);
 }
 
 .choice.selected {
-  border-color: #ffb627;
-  background: rgb(255 182 39 / 18%);
+  background: var(--ui-accent);
+  color: var(--ui-text-on-light);
+  box-shadow: var(--size-shadow-offset) var(--size-shadow-offset) 0 var(--ui-secondary);
 }
 
 .option-row {
-  margin: 0 -12px 6px;
-  padding: 8px 12px 2px;
-  border-radius: 8px;
+  margin: 0 -16px 6px;
+  padding: 8px 16px 2px;
+  border-left: var(--size-focus-ring) solid transparent;
 }
 
+/* Keyboard / gamepad focus: a raised block with the accent bar on the left. */
 .option-row.focused {
-  background: rgb(244 241 234 / 7%);
+  border-left-color: var(--ui-accent);
+  background: var(--ui-panel-raised);
 }
 
-.option-row .choice {
-  width: auto;
-  min-width: 64px;
-  padding: 8px 12px;
-  font-size: 18px;
+.option-row.focused .label {
+  color: var(--ui-accent);
 }
 
 .primary,
 .secondary {
-  padding: 12px 22px;
-  border: 2px solid transparent;
-  border-radius: 8px;
-  font-weight: 700;
+  padding: 12px 26px;
+  border: var(--outline) solid var(--ui-panel);
+  border-radius: var(--size-radius);
+  font-family: var(--font-display);
+  font-size: var(--size-text-large);
+  font-weight: var(--font-display-weight);
+  letter-spacing: var(--font-display-tracking);
+  text-transform: uppercase;
+  transform: skewX(var(--size-slant));
+  box-shadow: var(--size-shadow-offset) var(--size-shadow-offset) 0 var(--ui-secondary);
+  transition:
+    transform var(--motion-fast),
+    box-shadow var(--motion-fast);
 }
 
 .primary {
-  background: #ffb627;
-  color: #1b1f27;
+  background: var(--ui-accent);
+  color: var(--ui-text-on-light);
 }
 
 .secondary {
-  background: rgb(244 241 234 / 14%);
-  color: inherit;
+  background: var(--ui-panel-raised);
+  color: var(--ui-text);
 }
 
+/* Focus (keyboard, gamepad or mouse): a ring in the light text colour outside the outline,
+   and the block lifts towards its shadow. */
 .primary.focused,
 .secondary.focused,
 .primary:focus-visible,
-.secondary:focus-visible {
-  border-color: #f4f1ea;
+.secondary:focus-visible,
+.choice:focus-visible {
+  outline: var(--size-focus-ring) solid var(--ui-text);
+  outline-offset: 2px;
+}
+
+.primary.focused,
+.secondary.focused {
+  transform: skewX(var(--size-slant)) translate(-2px, -2px);
+  box-shadow: calc(var(--size-shadow-offset) + 2px) calc(var(--size-shadow-offset) + 2px) 0
+    var(--ui-secondary);
 }
 
 .buttons {
   display: flex;
   justify-content: center;
-  gap: 12px;
+  gap: 16px;
   margin-top: 20px;
 }
 
@@ -166,12 +256,12 @@ button {
   gap: 4px 18px;
   justify-content: center;
   margin: 14px 0;
-  font-size: 18px;
+  font-size: var(--size-text-large);
 }
 
 .summary span {
+  color: var(--ui-text-muted);
   text-align: right;
-  opacity: 0.75;
 }
 
 .summary b,
@@ -188,32 +278,35 @@ button {
   width: 100%;
   margin: 12px 0 4px;
   border-collapse: collapse;
-  font-size: 15px;
+  font-size: var(--size-text);
 }
 
 .classification th {
   padding: 4px 8px;
-  font-size: 11px;
-  font-weight: 600;
+  color: var(--ui-text-muted);
+  font-size: var(--size-text-small);
+  font-weight: 700;
   letter-spacing: 0.08em;
   text-align: left;
   text-transform: uppercase;
-  opacity: 0.6;
 }
 
 .classification td {
   padding: 3px 8px;
+  border-top: 1px solid var(--ui-rule);
   text-align: left;
 }
 
 .classification td.pos {
   width: 2.5em;
-  font-weight: 700;
+  font-family: var(--font-display);
+  font-weight: var(--font-display-weight);
 }
 
+/* The player's row: the accent block, ink text (same colour as the player's car). */
 .classification tr.player td {
-  background: rgb(255 182 39 / 22%);
-  color: #ffd27a;
+  background: var(--ui-accent);
+  color: var(--ui-text-on-light);
   font-weight: 700;
 }
 
@@ -235,25 +328,30 @@ button {
   align-items: center;
   justify-content: center;
   padding: 4px 8px;
-  border-radius: 6px;
 }
 
+/* Best lap: teal block, ink text, with a star (never colour alone). */
 .laps .lap.best {
-  background: rgb(110 220 140 / 22%);
-  color: #b8f5c8;
+  background: var(--ui-gain);
+  color: var(--ui-text-on-light);
   font-weight: 700;
 }
 
+/* A lap that does not count: deep red block, light text, a warning sign, struck through. */
 .laps .lap.invalid {
-  opacity: 0.55;
+  background: var(--ui-loss);
+  color: var(--ui-text-on-dark);
+}
+
+.laps .lap.invalid .lap-time {
   text-decoration: line-through;
 }
 
 .laps .tag {
-  font-size: 11px;
-  text-transform: uppercase;
+  font-size: var(--size-text-small);
+  font-weight: 700;
   letter-spacing: 0.08em;
-  text-decoration: none;
+  text-transform: uppercase;
 }
 
 /* --- Race HUD ------------------------------------------------------------------------- */
@@ -261,19 +359,17 @@ button {
 .race-hud {
   position: absolute;
   inset: 0;
-  color: #f4f1ea;
+  color: var(--ui-text);
   pointer-events: none;
 }
 
 .hud-panel {
   position: absolute;
-  top: 12px;
-  right: 12px;
-  min-width: 180px;
-  padding: 10px 14px;
-  border-radius: 8px;
-  background: rgb(15 20 28 / 78%);
-  font-size: 16px;
+  top: 14px;
+  right: 18px;
+  min-width: 190px;
+  padding: 10px 18px;
+  font-size: var(--size-text);
   line-height: 1.6;
 }
 
@@ -283,42 +379,60 @@ button {
   gap: 18px;
 }
 
+.hud-panel .row span {
+  color: var(--ui-text-muted);
+}
+
 .hud-panel .position {
-  font-size: 30px;
-  font-weight: 800;
-  line-height: 1.2;
+  color: var(--ui-accent);
+  font-family: var(--font-display);
+  font-size: var(--size-hud-big);
+  font-weight: var(--font-display-weight);
+  letter-spacing: var(--font-display-tracking);
+  line-height: 1.15;
   text-align: right;
 }
 
 .hud-panel .row:nth-child(2) b {
-  font-size: 22px;
+  font-family: var(--font-display);
+  font-size: var(--size-text-large);
+  font-weight: var(--font-display-weight);
+}
+
+.hud-panel b.invalid {
+  color: var(--ui-text-on-dark);
+  text-decoration: line-through;
+}
+
+.hud-panel b.invalid::before {
+  content: "⚠ ";
+  text-decoration: none;
 }
 
 .standings {
   position: absolute;
-  top: 12px;
-  left: 12px;
-  min-width: 170px;
+  top: 14px;
+  left: 18px;
+  min-width: 180px;
   margin: 0;
-  padding: 8px 10px;
-  border-radius: 8px;
-  background: rgb(15 20 28 / 70%);
-  font-size: 13px;
-  line-height: 1.55;
+  padding: 8px 14px;
+  font-size: var(--size-text-small);
+  line-height: 1.6;
   list-style: none;
 }
 
 .standings li {
   display: flex;
   gap: 10px;
-  padding: 0 4px;
-  border-radius: 4px;
+  padding: 0 6px;
 }
 
 .standings .pos {
   width: 1.6em;
+  color: var(--ui-text-muted);
+  font-family: var(--font-display);
+  font-weight: var(--font-display-weight);
   text-align: right;
-  opacity: 0.7;
 }
 
 .standings .car {
@@ -326,102 +440,122 @@ button {
 }
 
 .standings .gap {
-  opacity: 0.8;
+  color: var(--ui-text-muted);
 }
 
 .standings li.player {
-  background: rgb(255 182 39 / 28%);
-  color: #ffd27a;
+  background: var(--ui-accent);
+  color: var(--ui-text-on-light);
   font-weight: 700;
+}
+
+.standings li.player .pos,
+.standings li.player .gap {
+  color: var(--ui-text-on-light);
 }
 
 .draft-meter {
   position: absolute;
-  right: 16px;
-  bottom: 66px;
+  right: 22px;
+  bottom: 76px;
   display: flex;
-  gap: 8px;
+  gap: 10px;
   align-items: center;
-  padding: 5px 10px;
-  border-radius: 8px;
-  background: rgb(15 20 28 / 70%);
-  font-size: 12px;
+  padding: 6px 14px;
+  color: var(--ui-text-muted);
+  font-size: var(--size-text-small);
+  font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  opacity: 0.6;
 }
 
 .draft-meter.active {
-  opacity: 1;
+  color: var(--ui-accent-2);
 }
 
 .draft-meter .bar {
-  width: 110px;
-  height: 8px;
+  width: 120px;
+  height: 10px;
   overflow: hidden;
-  border-radius: 4px;
-  background: rgb(244 241 234 / 18%);
+  border: var(--outline) solid var(--ui-rule);
+  background: var(--ui-panel);
+  transform: skewX(var(--size-slant));
 }
 
 .draft-meter .fill {
   width: 0;
   height: 100%;
-  background: #6fd3ff;
-}
-
-.hud-panel b.invalid {
-  color: #ff8a7a;
-  text-decoration: line-through;
+  background: var(--ui-accent-2);
 }
 
 .speedo {
   position: absolute;
-  right: 16px;
-  bottom: 14px;
-  padding: 6px 12px;
-  border-radius: 8px;
-  background: rgb(15 20 28 / 70%);
-  font-size: 26px;
-  font-weight: 700;
+  right: 22px;
+  bottom: 18px;
+  padding: 4px 16px;
+  font-family: var(--font-display);
+  font-size: calc(var(--size-hud-big) * 0.8);
+  font-weight: var(--font-display-weight);
+  letter-spacing: var(--font-display-tracking);
+}
+
+.speedo .unit {
+  margin-left: 6px;
+  color: var(--ui-text-muted);
+  font-size: var(--size-text-small);
 }
 
 .countdown {
   position: absolute;
-  top: 28%;
+  top: 26%;
   left: 50%;
-  transform: translateX(-50%);
-  color: #ffb627;
-  font-size: 120px;
-  font-weight: 800;
-  text-shadow: 0 4px 18px rgb(0 0 0 / 50%);
+  color: var(--ui-accent);
+  font-family: var(--font-display);
+  font-size: var(--size-countdown);
+  font-weight: var(--font-display-weight);
+  -webkit-text-stroke: calc(var(--outline) * 2.5) var(--ui-panel);
+  paint-order: stroke fill;
+  text-shadow: calc(var(--size-shadow-offset) * 2) calc(var(--size-shadow-offset) * 2) 0
+    var(--ui-panel);
+  transform: translateX(-50%) skewX(var(--size-slant));
+  animation: pop var(--motion-pop) ease-out;
+}
+
+@keyframes pop {
+  from {
+    transform: translateX(-50%) skewX(var(--size-slant)) scale(1.35);
+  }
 }
 
 .wrong-way {
   position: absolute;
   top: 18%;
   left: 50%;
-  transform: translateX(-50%);
-  padding: 10px 26px;
-  border-radius: 8px;
-  background: #d93a2b;
-  color: #fff;
-  font-size: 34px;
-  font-weight: 800;
+  padding: 10px 30px;
+  color: var(--ui-text-on-dark);
+  font-family: var(--font-display);
+  font-size: var(--size-heading);
+  font-weight: var(--font-display-weight);
   letter-spacing: 0.08em;
+  transform: translateX(-50%);
+}
+
+.wrong-way::before {
+  border-color: var(--ui-panel);
+  background: var(--ui-loss);
+  box-shadow: var(--size-shadow-offset) var(--size-shadow-offset) 0 var(--ui-panel);
 }
 
 /* --- Debug overlay (F3) ------------------------------------------------------------- */
 
 .debug-hud {
   position: absolute;
-  bottom: 12px;
-  left: 12px;
+  bottom: 14px;
+  left: 18px;
   min-width: 190px;
-  padding: 10px 12px;
-  border-radius: 6px;
-  background: rgb(15 20 28 / 78%);
-  color: #f4f1ea;
-  font-size: 13px;
+  padding: 10px 16px;
+  color: var(--ui-text);
+  font-size: var(--size-text-small);
   line-height: 1.5;
   pointer-events: none;
 }
@@ -430,6 +564,21 @@ button {
   display: flex;
   justify-content: space-between;
   gap: 16px;
+}
+
+/* --- Accessibility -------------------------------------------------------------------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .countdown {
+    animation: none;
+  }
+
+  .choice,
+  .primary,
+  .secondary,
+  .loading-fill {
+    transition: none;
+  }
 }
 
 /* Last, so it beats the display rules above (same specificity, later wins). */

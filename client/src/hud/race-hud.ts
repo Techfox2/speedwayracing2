@@ -1,7 +1,7 @@
 import type { RaceHudData } from "../game/session.js";
 import type { StandingRow } from "../game/standings.js";
 import { el, setVisible } from "../ui/dom.js";
-import { formatLapTime, formatSpeed } from "./format.js";
+import { formatLapTime, speedKmh } from "./format.js";
 
 /** "GO!" stays on screen this long after the countdown, s. */
 const GO_SECONDS = 1;
@@ -18,6 +18,7 @@ export class RaceHud {
   private readonly last: HTMLElement;
   private readonly best: HTMLElement;
   private readonly speed: HTMLElement;
+  private readonly speedValue: HTMLElement;
   private readonly draft: HTMLElement;
   private readonly draftFill: HTMLElement;
   private readonly countdown: HTMLElement;
@@ -46,6 +47,8 @@ export class RaceHud {
     this.best = row("Best", "best");
     this.speed = el("div", "speedo");
     this.speed.dataset.field = "speed";
+    this.speedValue = el("span", "value");
+    this.speed.append(this.speedValue, el("span", "unit", "km/h"));
     this.draft = el("div", "draft-meter");
     this.draft.dataset.field = "draft";
     const bar = el("div", "bar");
@@ -54,7 +57,7 @@ export class RaceHud {
     this.draft.append(el("span", "", "Draft"), bar);
     this.countdown = el("div", "countdown");
     this.countdown.dataset.field = "countdown";
-    this.wrongWay = el("div", "wrong-way", "WRONG WAY");
+    this.wrongWay = el("div", "wrong-way", "⚠ WRONG WAY");
     this.wrongWay.dataset.field = "wrong-way";
     this.standings = el("ol", "standings");
     this.standings.dataset.field = "standings";
@@ -87,11 +90,18 @@ export class RaceHud {
     this.last.textContent = formatLapTime(data.lastLap);
     this.last.classList.toggle("invalid", !data.lastLapValid);
     this.best.textContent = formatLapTime(data.bestLap);
-    this.speed.textContent = formatSpeed(speed);
+    this.speedValue.textContent = String(speedKmh(speed));
     this.draftFill.style.width = `${Math.round(data.draft * 100)}%`;
     this.draft.classList.toggle("active", data.draft > 0.05);
     const go = data.countdown === 0 && raceSeconds < GO_SECONDS;
-    this.countdown.textContent = data.countdown > 0 ? String(data.countdown) : go ? "GO!" : "";
+    const text = data.countdown > 0 ? String(data.countdown) : go ? "GO!" : "";
+    if (text !== this.countdown.textContent) {
+      this.countdown.textContent = text;
+      // Restart the pop-in for each new digit (skipped with reduced motion, see style.css).
+      this.countdown.style.animation = "none";
+      void this.countdown.offsetWidth;
+      this.countdown.style.animation = "";
+    }
     setVisible(this.countdown, data.countdown > 0 || go);
     setVisible(this.wrongWay, data.wrongWay);
     setVisible(this.standings, this.standingsVisible && data.cars > 1);

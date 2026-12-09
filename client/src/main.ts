@@ -21,9 +21,10 @@ import { createGamepadInput } from "./input/gamepad.js";
 import { combineInputs, type InputSource } from "./input/input-source.js";
 import { createKeyboardInput } from "./input/keyboard.js";
 import { createBrowserPlatform } from "./platform/platform.js";
+import { lookFromUrl, prepareLook } from "./render/look-assets.js";
 import { type GameModels, loadGameModels } from "./render/models.js";
 import { defaultQuality, type Quality } from "./render/quality.js";
-import { GameRenderer } from "./render/scene.js";
+import { GameRenderer, type LookAssets } from "./render/scene.js";
 import { LoadingOverlay } from "./ui/loading-overlay.js";
 import { PauseOverlay } from "./ui/pause-overlay.js";
 import { ResultsScreen } from "./ui/results-screen.js";
@@ -46,8 +47,12 @@ platform.setTitle(GAME_NAME);
 // error message instead of a blank screen.
 const loading = new LoadingOverlay(platform.root, GAME_NAME);
 let models: GameModels;
+let look: LookAssets;
 try {
-  models = await loadGameModels((fraction) => loading.progress(fraction));
+  [models, look] = await Promise.all([
+    loadGameModels((fraction) => loading.progress(fraction)),
+    prepareLook(lookFromUrl(platform.query())),
+  ]);
 } catch (error) {
   loading.fail(error instanceof Error ? error.message : String(error), () => platform.reload());
   throw error;
@@ -55,7 +60,13 @@ try {
 loading.hide();
 
 const { track, params } = resolveRaceConfig(DEFAULT_RACE_CONFIG);
-let renderer = new GameRenderer(track, platform.root, models, defaultQuality(platform.hardware()));
+let renderer = new GameRenderer(
+  track,
+  platform.root,
+  models,
+  defaultQuality(platform.hardware()),
+  look,
+);
 const raceHud = new RaceHud(platform.root);
 const debugHud = new DebugHud(platform.root);
 const pauseOverlay = new PauseOverlay(platform.root);
@@ -104,7 +115,7 @@ function carLooks(race: RaceSession) {
 function applyQuality(quality: Quality): void {
   if (renderer.quality === quality) return;
   renderer.dispose();
-  renderer = new GameRenderer(track, platform.root, models, quality);
+  renderer = new GameRenderer(track, platform.root, models, quality, look);
   renderer.setCars(carLooks(session));
   renderer.resize(platform.viewport());
 }

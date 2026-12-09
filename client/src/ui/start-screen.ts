@@ -3,12 +3,15 @@ import {
   type AiDifficulty,
   LAP_COUNT_CHOICES,
   type LapCount,
+  LEAGUE,
   OPPONENT_COUNT_CHOICES,
   type OpponentCount,
+  SERIES,
 } from "@game/shared";
 import type { InputAction } from "../input/input-source.js";
+import { LEAGUE_ART_URLS } from "../render/decals.js";
 import { QUALITY_CHOICES, QUALITY_LABELS, type Quality } from "../render/quality.js";
-import { el, setVisible } from "./dom.js";
+import { el, leagueMark, setVisible } from "./dom.js";
 
 /** What the player picks on the start screen. */
 export interface RaceChoices {
@@ -71,7 +74,11 @@ export class StartScreen {
     this.root = el("div", "screen start-screen");
     this.root.dataset.screen = "start";
     const panel = el("div", "panel");
-    panel.append(el("h1", "title", gameName), el("p", "subtitle", trackName));
+    panel.append(
+      leagueMark(LEAGUE_ART_URLS.wordmark, LEAGUE.name),
+      el("h1", "title", gameName),
+      el("p", "subtitle", `${SERIES.stock.name} · ${trackName}`),
+    );
     this.rows = ROWS.map((option, rowIndex) => {
       const row = el("div", "option-row");
       row.dataset.option = option.key;

@@ -1,12 +1,14 @@
 import { surfacePose, type Track } from "@game/shared";
 import {
+  AmbientLight,
+  BasicShadowMap,
   Color,
   DirectionalLight,
   Fog,
-  HemisphereLight,
-  NeutralToneMapping,
+  Group,
+  type Mesh,
+  NoToneMapping,
   type Object3D,
-  PCFShadowMap,
   PerspectiveCamera,
   Scene,
   SRGBColorSpace,
@@ -16,15 +18,17 @@ import {
 } from "three";
 import type { CarPose } from "../game/interpolate.js";
 import type { Viewport } from "../platform/platform.js";
+import { ENV, LIGHT } from "../theme/tokens.js";
 import { disposeTree } from "./bake.js";
 import { CarKit, type CarVisual, liveryFor } from "./car-model.js";
 import { WHEEL_HALF_TRACK, WHEELBASE } from "./car-motion.js";
 import { ChaseCamera } from "./chase-camera.js";
 import type { GameModels } from "./models.js";
-import { AI_CAR_COLOURS, PALETTE } from "./palette.js";
 import { QUALITY_PRESETS, type Quality, type QualityPreset } from "./quality.js";
+import type { SignageStyle } from "./signage.js";
 import { buildHills, buildSkyDome } from "./sky.js";
 import { setAnisotropy } from "./textures.js";
+import { lightIntensities, setOutlinePreset, setOutlineViewport } from "./toon.js";
 import { buildTrackMeshes } from "./track-mesh.js";
 import { buildVenue } from "./venue.js";
 import { toWorld } from "./world.js";
@@ -35,12 +39,10 @@ const FAR = 3400;
 const FOG_NEAR = 450;
 const FOG_FAR = 3000;
 const SKY_RADIUS = 3000;
-const SUN_INTENSITY = 2.6;
-const HEMI_INTENSITY = 1.15;
-/** Direction towards the sun (Three.js axes). */
-const SUN_DIRECTION = new Vector3(-0.45, 0.78, 0.43).normalize();
+/** Direction towards the sun (Three.js axes), from the theme. */
+const SUN_DIRECTION = new Vector3(...LIGHT.sunDirection).normalize();
 /** Half size of the shadow area that follows the camera, m. */
-const SHADOW_EXTENT = 55;
+const SHADOW_EXTENT = 40;
 /** Camera shake on contact: start amplitude (m) and how fast it fades (1/s). */
 const SHAKE_AMPLITUDE = 0.12;
 const SHAKE_DECAY = 7;
@@ -57,12 +59,42 @@ export interface CameraView {
   readonly target: readonly number[];
 }
 
+/** Things drawn in the chosen look: the decal atlas (fonts loaded) and the signage style. */
+export interface LookAssets {
+  readonly atlas: Texture;
+  readonly signage: SignageStyle;
+}
+
 export interface RenderStats {
   readonly drawCalls: number;
   readonly triangles: number;
   readonly textureBytes: number;
   readonly geometries: number;
   readonly textures: number;
+}
+
+/** Everything static in the scene (no lights, no cars): sky, hills, track and venue. */
+export interface World {
+  readonly group: Group;
+  readonly sky: Mesh;
+  readonly kit: CarKit;
+  readonly textures: readonly Texture[];
+}
+
+/** Builds the world for a preset and look (also used by the consistency test). */
+export function buildWorld(
+  track: Track,
+  models: GameModels,
+  preset: QualityPreset,
+  look: LookAssets,
+): World {
+  const group = new Group();
+  const sky = buildSkyDome(SKY_RADIUS, SUN_DIRECTION);
+  const kit = new CarKit(models.car, preset, look.atlas);
+  const trackMeshes = buildTrackMeshes(track, preset);
+  const venue = buildVenue(track, models.venue, kit, preset, look.signage);
+  group.add(sky, buildHills(), trackMeshes.group, venue.group);
+  return { group, sky, kit, textures: [...trackMeshes.textures, ...venue.textures] };
 }
 
 /** Owns the Three.js renderer, scene, cars, lighting and camera for one quality preset. */
@@ -74,7 +106,7 @@ export class GameRenderer {
   private readonly chase = new ChaseCamera(this.camera);
   private readonly kit: CarKit;
   private readonly sun: DirectionalLight;
-  private readonly sky;
+  private readonly sky: Mesh;
   private readonly textures: Texture[] = [];
   private cars: CarVisual[] = [];
   private readonly carPosition = new Vector3();
@@ -89,6 +121,7 @@ export class GameRenderer {
     container: HTMLElement,
     models: GameModels,
     readonly quality: Quality,
+    look: LookAssets,
   ) {
     const preset = QUALITY_PRESETS[quality];
     this.preset = preset;
@@ -98,17 +131,20 @@ export class GameRenderer {
       powerPreference: "high-performance",
     });
     this.renderer.outputColorSpace = SRGBColorSpace;
-    this.renderer.toneMapping = NeutralToneMapping;
-    this.renderer.toneMappingExposure = 1.0;
+    // Flat colours: no tone mapping, so lit faces show the token colours exactly; hard-edged
+    // shadows (BasicShadowMap, no filtering).
+    this.renderer.toneMapping = NoToneMapping;
     this.renderer.shadowMap.enabled = preset.shadows;
-    this.renderer.shadowMap.type = PCFShadowMap;
+    this.renderer.shadowMap.type = BasicShadowMap;
+    setOutlinePreset(quality === "low");
     this.renderer.domElement.dataset.quality = quality;
     container.prepend(this.renderer.domElement);
 
-    this.scene.background = new Color(PALETTE.skyHorizon);
-    this.scene.fog = new Fog(PALETTE.skyHorizon, FOG_NEAR, FOG_FAR);
-    this.scene.add(new HemisphereLight(PALETTE.skyLight, PALETTE.groundLight, HEMI_INTENSITY));
-    this.sun = new DirectionalLight(PALETTE.sun, SUN_INTENSITY);
+    this.scene.background = new Color(ENV.haze);
+    this.scene.fog = new Fog(ENV.haze, FOG_NEAR, FOG_FAR);
+    const intensity = lightIntensities();
+    this.scene.add(new AmbientLight(LIGHT.ambient, intensity.ambient));
+    this.sun = new DirectionalLight(LIGHT.sun, intensity.sun);
     this.sun.position.copy(SUN_DIRECTION).multiplyScalar(400);
     if (preset.shadows) {
       this.sun.castShadow = true;
@@ -125,22 +161,25 @@ export class GameRenderer {
     }
     this.scene.add(this.sun, this.sun.target);
 
-    this.sky = buildSkyDome(SKY_RADIUS, SUN_DIRECTION);
-    this.scene.add(this.sky, buildHills());
-    this.kit = new CarKit(models.car, preset);
-    const trackMeshes = buildTrackMeshes(track, preset);
-    const venue = buildVenue(track, models.venue, this.kit, preset);
-    this.scene.add(trackMeshes.group, venue.group);
-    this.textures.push(...trackMeshes.textures, ...venue.textures);
+    const world = buildWorld(track, models, preset, look);
+    this.sky = world.sky;
+    this.kit = world.kit;
+    this.scene.add(world.group);
+    this.textures.push(...world.textures);
     setAnisotropy(
-      trackMeshes.textures,
+      world.textures,
       Math.min(preset.anisotropy, this.renderer.capabilities.getMaxAnisotropy()),
     );
   }
 
+  /** The scene (style board, consistency checks). */
+  get root(): Scene {
+    return this.scene;
+  }
+
   /**
-   * Sets up the cars of a new race: the player's car in the player colour, AI cars in the
-   * AI colours (in grid order) with their numbers.
+   * Sets up the cars of a new race: the player's car in the player livery, AI cars in the
+   * AI liveries (in grid order) with their numbers.
    */
   setCars(looks: readonly CarLook[]): void {
     for (const car of this.cars) {
@@ -150,18 +189,18 @@ export class GameRenderer {
     let ai = 0;
     this.cars = looks.map((look) => {
       const player = look.number === undefined;
-      const paint = player
-        ? PALETTE.carBody
-        : (AI_CAR_COLOURS[ai++ % AI_CAR_COLOURS.length] ?? PALETTE.carBody);
-      const car = this.kit.create(liveryFor(paint, look.number), player);
+      const livery = player ? liveryFor(0, true) : liveryFor(ai++, false, String(look.number));
+      const car = this.kit.create(livery, player);
       this.scene.add(car.root);
       return car;
     });
   }
 
   resize(viewport: Viewport): void {
-    this.renderer.setPixelRatio(Math.min(viewport.pixelRatio, this.preset.maxPixelRatio));
+    const ratio = Math.min(viewport.pixelRatio, this.preset.maxPixelRatio);
+    this.renderer.setPixelRatio(ratio);
     this.renderer.setSize(viewport.width, viewport.height);
+    setOutlineViewport(viewport.width * ratio, viewport.height * ratio, ratio);
     this.camera.aspect = viewport.width / Math.max(1, viewport.height);
     this.camera.updateProjectionMatrix();
   }

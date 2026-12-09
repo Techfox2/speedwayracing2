@@ -5,16 +5,17 @@
  * URL options: ?model=<name>&quality=low|high&spin=0 (for fixed screenshots).
  */
 import {
+  AmbientLight,
+  BasicShadowMap,
   Box3,
   CircleGeometry,
   Color,
   DirectionalLight,
   Group,
-  HemisphereLight,
   type InstancedMesh,
   Mesh,
-  MeshStandardMaterial,
-  NeutralToneMapping,
+  type MeshStandardMaterial,
+  NoToneMapping,
   type Object3D,
   PerspectiveCamera,
   Scene,
@@ -24,9 +25,19 @@ import {
 } from "three";
 import { bake } from "../render/bake.js";
 import { CarKit, type CarVisual, liveryFor } from "../render/car-model.js";
+import { lookFromUrl, prepareLook } from "../render/look-assets.js";
 import { type GameModels, loadGameModels } from "../render/models.js";
-import { AI_CAR_COLOURS, PALETTE } from "../render/palette.js";
 import { QUALITY_CHOICES, QUALITY_PRESETS, type Quality } from "../render/quality.js";
+import {
+  lightIntensities,
+  setOutlinePreset,
+  setOutlineViewport,
+  tag,
+  toonMaterial,
+  withHull,
+} from "../render/toon.js";
+import { propColour } from "../render/venue.js";
+import { AI_LIVERIES, ENV, LIGHT } from "../theme/tokens.js";
 import "../style.css";
 
 const params = new URLSearchParams(window.location.search);
@@ -39,10 +50,13 @@ const SPIN_SPEED = 0.4;
 const panel = document.createElement("div");
 panel.style.cssText =
   "position:absolute;top:12px;left:12px;z-index:2;padding:12px 14px;border-radius:8px;" +
-  "background:rgb(15 20 28 / 88%);color:#f4f1ea;font:13px system-ui;min-width:220px";
+  "background:var(--ui-panel);color:var(--ui-text);font:13px var(--font-text);min-width:220px";
 app.append(panel);
 
-const models: GameModels = await loadGameModels();
+const [models, look] = await Promise.all([
+  loadGameModels() as Promise<GameModels>,
+  prepareLook(lookFromUrl(window.location.search)),
+]);
 const propNames = models.venue.children.map((c) => c.name);
 const modelNames = [...CAR_MODELS, ...propNames];
 let current = params.get("model") ?? "car near";
@@ -52,14 +66,15 @@ const spin = params.get("spin") !== "0";
 let renderer: WebGLRenderer;
 let kit: CarKit;
 const scene = new Scene();
-scene.background = new Color(PALETTE.skyHorizon);
-scene.add(new HemisphereLight(PALETTE.skyLight, PALETTE.groundLight, 1.15));
-const sun = new DirectionalLight(PALETTE.sun, 2.6);
-sun.position.set(-30, 52, 29);
+scene.background = new Color(ENV.haze);
+const intensity = lightIntensities();
+scene.add(new AmbientLight(LIGHT.ambient, intensity.ambient));
+const sun = new DirectionalLight(LIGHT.sun, intensity.sun);
+sun.position.set(...LIGHT.sunDirection).multiplyScalar(66);
 scene.add(sun, sun.target);
-const floor = new Mesh(
-  new CircleGeometry(80, 48).rotateX(-Math.PI / 2),
-  new MeshStandardMaterial({ color: 0x5b5f66, roughness: 0.95 }),
+const floor = tag(
+  new Mesh(new CircleGeometry(80, 48).rotateX(-Math.PI / 2), toonMaterial({ color: ENV.asphalt })),
+  "ground",
 );
 floor.receiveShadow = true;
 scene.add(floor);
@@ -75,15 +90,19 @@ function setup(): void {
   const preset = QUALITY_PRESETS[quality];
   renderer = new WebGLRenderer({ antialias: preset.antialias });
   renderer.outputColorSpace = SRGBColorSpace;
-  renderer.toneMapping = NeutralToneMapping;
+  renderer.toneMapping = NoToneMapping;
   renderer.shadowMap.enabled = preset.shadows;
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, preset.maxPixelRatio));
+  renderer.shadowMap.type = BasicShadowMap;
+  const ratio = Math.min(window.devicePixelRatio, preset.maxPixelRatio);
+  renderer.setPixelRatio(ratio);
   renderer.setSize(window.innerWidth, window.innerHeight);
+  setOutlinePreset(quality === "low");
+  setOutlineViewport(window.innerWidth * ratio, window.innerHeight * ratio, ratio);
   app?.prepend(renderer.domElement);
   sun.castShadow = preset.shadows;
   sun.shadow.mapSize.set(2048, 2048);
   kit?.dispose();
-  kit = new CarKit(models.car, preset);
+  kit = new CarKit(models.car, preset, look.atlas);
   show(current);
 }
 
@@ -98,10 +117,8 @@ function show(name: string): void {
   if (name.startsWith("car")) {
     const liveries =
       name === "car liveries"
-        ? [PALETTE.carBody, ...AI_CAR_COLOURS].map((c, i) =>
-            liveryFor(c, i === 0 ? undefined : i + 1),
-          )
-        : [liveryFor(AI_CAR_COLOURS[0] ?? PALETTE.carBody, 7)];
+        ? [liveryFor(0, true), ...AI_LIVERIES.map((_, i) => liveryFor(i, false))]
+        : [liveryFor(6, false)];
     liveries.forEach((livery, i) => {
       const car = kit.create(livery, name !== "car far");
       if (name === "car far") {
@@ -124,13 +141,16 @@ function show(name: string): void {
   } else {
     const source = models.venue.getObjectByName(name);
     if (source) {
-      const baked = bake(source, { ao: { height: 4, strength: 0.3 } });
+      const baked = bake(source, {
+        include: (m) => !/face|sign/.test(m),
+        colour: (m, material) => propColour(m, material as MeshStandardMaterial),
+      });
       const group = new Group();
       if (baked)
         group.add(
-          new Mesh(
-            baked.geometry,
-            new MeshStandardMaterial({ vertexColors: true, roughness: 0.85 }),
+          tag(
+            new Mesh(withHull(baked.geometry), toonMaterial({ vertexColors: true, outline: true })),
+            "object",
           ),
         );
       // Textured parts (signs) keep their own materials in the viewer.
@@ -181,7 +201,7 @@ function updatePanel(size: Vector3): void {
   for (const value of QUALITY_CHOICES) {
     const b = document.createElement("button");
     b.textContent = value === "low" ? "Low" : "High";
-    b.style.cssText = `margin-right:6px;padding:3px 10px;${value === quality ? "background:#ff7a1a;color:#111" : ""}`;
+    b.style.cssText = `margin-right:6px;padding:3px 10px;${value === quality ? "background:var(--ui-accent);color:var(--ui-text-on-light)" : ""}`;
     b.addEventListener("click", () => {
       quality = value;
       setup();
@@ -223,7 +243,11 @@ function frame(): void {
   requestAnimationFrame(frame);
 }
 
-window.addEventListener("resize", () => renderer.setSize(window.innerWidth, window.innerHeight));
+window.addEventListener("resize", () => {
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  const ratio = renderer.getPixelRatio();
+  setOutlineViewport(window.innerWidth * ratio, window.innerHeight * ratio, ratio);
+});
 setup();
 document.title = "Model viewer";
 requestAnimationFrame(frame);

@@ -8,7 +8,7 @@ import {
   InstancedMesh,
   Matrix4,
   Mesh,
-  MeshStandardMaterial,
+  type MeshStandardMaterial,
   type Object3D,
   PlaneGeometry,
   Quaternion,
@@ -16,21 +16,22 @@ import {
   Vector3,
 } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { AI_LIVERIES, CROWD_COLOURS, ENV, PROP_COLOURS, TINT_WHITE } from "../theme/tokens.js";
 import { bake, mergePlaced } from "./bake.js";
 import type { CarKit } from "./car-model.js";
 import { requireNode } from "./models.js";
-import { AI_CAR_COLOURS, PALETTE } from "./palette.js";
 import type { QualityPreset } from "./quality.js";
 import {
   BILLBOARD_ATLAS_COLUMNS,
   BILLBOARD_ATLAS_ROWS,
-  BILLBOARD_BRANDS,
+  BILLBOARD_COUNT,
   billboardAtlasTexture,
   gantrySignTexture,
-  grassTexture,
-  pylonTexture,
-  seededRandom,
-} from "./textures.js";
+  type SignageStyle,
+  timingTowerTexture,
+} from "./signage.js";
+import { seededRandom } from "./textures.js";
+import { tag, toonMaterial, withHull } from "./toon.js";
 import { fencePostMatrices, TRACKSIDE } from "./track-mesh.js";
 import { toWorld } from "./world.js";
 
@@ -44,16 +45,19 @@ import { toWorld } from "./world.js";
 
 const TEXTURED = new Set(["sign_gantry", "pylon_face", "billboard_face"]);
 
-/** Spectator shirt colours and skin tones (instance colours). */
-const SHIRTS = [
-  0xd6463c, 0x2d6cdf, 0xf2cf3a, 0xf4f1ea, 0x2fa84f, 0x1b2430, 0xe84393, 0xff9a3c, 0x17a2a2,
-  0x8e44ad, 0x9aa1ab,
-];
-const SKIN = [0xf1c7a5, 0xd9a37f, 0xa9714b, 0x7a4a2d, 0xe8b894];
-const FLAG_COLOURS = [0xd6463c, 0x2d6cdf, 0xf2cf3a, 0xf4f1ea, 0x1f8a8a];
-const TRUCK_COLOURS = [
-  0x2d6cdf, 0xd63c3c, 0x2fa84f, 0xf2cf3a, 0x8e44ad, 0x17a2a2, 0xeeeeee, 0x34495e, 0xe84393,
-];
+/** Spectator shirts, flags and team trucks use the palette; skin tones are natural. */
+const SHIRTS = CROWD_COLOURS;
+const SKIN = ENV.skin;
+const FLAG_COLOURS = CROWD_COLOURS.slice(0, 6);
+const TRUCK_COLOURS = CROWD_COLOURS;
+/** Props that cast sun shadows on High (the rest are too far from the track to matter). */
+const CASTERS = new Set(["gantry", "pit_stall", "grandstand", "billboard", "footbridge"]);
+
+/** A prop part's colour: the token for its model material (PROP_COLOURS), never the file's. */
+export function propColour(name: string, material: MeshStandardMaterial): Color {
+  const hex = PROP_COLOURS[name];
+  return hex === undefined ? material.color.clone() : new Color(hex);
+}
 
 interface Template {
   readonly geometry: BufferGeometry | undefined;
@@ -98,22 +102,27 @@ export interface Venue {
   readonly textures: readonly Texture[];
 }
 
-export function buildVenue(track: Track, model: Group, kit: CarKit, preset: QualityPreset): Venue {
+export function buildVenue(
+  track: Track,
+  model: Group,
+  kit: CarKit,
+  preset: QualityPreset,
+  style: SignageStyle,
+): Venue {
   const group = new Group();
   group.name = "venue";
   const hw = track.halfWidth;
   const textures: Texture[] = [];
-  const material = new MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
+  const material = toonMaterial({ vertexColors: true, outline: true });
   const rnd = seededRandom(20261208);
   const templates = new Map<string, Template>();
   const template = (name: string): Template => {
     const cached = templates.get(name);
     if (cached) return cached;
     const root = requireNode(model, name);
-    const geometry = bake(root, {
-      include: (m) => !TEXTURED.has(m),
-      ao: { height: 4, strength: 0.3 },
-    })?.geometry;
+    const baked = bake(root, { include: (m) => !TEXTURED.has(m), colour: propColour })?.geometry;
+    const geometry = baked ? withHull(baked) : undefined;
+    baked?.dispose();
     const textured = new Map<string, BufferGeometry>();
     for (const m of TEXTURED) {
       const part = bake(root, { include: (n) => n === m, keepUvs: true });
@@ -247,33 +256,28 @@ export function buildVenue(track: Track, model: Group, kit: CarKit, preset: Qual
       const mesh = new InstancedMesh(t.geometry, material, list.length);
       list.forEach((p, i) => {
         mesh.setMatrixAt(i, p.matrix);
-        if (tinted.has(name)) mesh.setColorAt(i, new Color(p.colour ?? 0xffffff));
+        if (tinted.has(name)) mesh.setColorAt(i, new Color(p.colour ?? TINT_WHITE));
       });
       mesh.name = name;
       mesh.computeBoundingSphere();
+      mesh.castShadow = preset.shadows && CASTERS.has(name);
       mesh.receiveShadow = preset.shadows && name === "pit_stall";
-      group.add(mesh);
+      group.add(tag(mesh, "object"));
     }
   }
 
-  // Textured parts: gantry sign, pylon boards and billboards (one atlas).
-  const gantrySign = gantrySignTexture(track.def.name);
-  const pylon = pylonTexture();
-  const atlas = billboardAtlasTexture();
+  // Textured parts: gantry sign, timing tower and billboards (one atlas), decal style.
+  const gantrySign = gantrySignTexture(track.def.name, style);
+  const pylon = timingTowerTexture(style);
+  const atlas = billboardAtlasTexture(style);
   textures.push(gantrySign, pylon, atlas);
   const texturedMesh = (geometry: BufferGeometry | undefined, map: Texture) => {
     if (!geometry) return;
     const mesh = new Mesh(
       geometry,
-      new MeshStandardMaterial({
-        map,
-        roughness: 0.6,
-        emissive: 0xffffff,
-        emissiveMap: map,
-        emissiveIntensity: 0.25,
-      }),
+      toonMaterial({ map, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }),
     );
-    group.add(mesh);
+    group.add(tag(mesh, "decal"));
   };
   const placedPart = (name: string, part: string) =>
     (placements.get(name) ?? []).flatMap((p) => {
@@ -299,10 +303,9 @@ export function buildVenue(track: Track, model: Group, kit: CarKit, preset: Qual
     }
     atlasParts.push(g);
   };
-  if (boardFace)
-    for (const b of boards) cell(boardFace, b.matrix, b.brand % BILLBOARD_BRANDS.length);
+  if (boardFace) for (const b of boards) cell(boardFace, b.matrix, b.brand % BILLBOARD_COUNT);
   const bridge = placements.get("footbridge")?.[0];
-  if (bridgeFace && bridge) cell(bridgeFace, bridge.matrix, 2);
+  if (bridgeFace && bridge) cell(bridgeFace, bridge.matrix, 6);
   texturedMesh(mergeGeometries(atlasParts, false) ?? undefined, atlas);
   for (const g of atlasParts) g.dispose();
 
@@ -364,14 +367,20 @@ function addCrowd(
       length: node.scale.x,
     });
   });
-  const material = new MeshStandardMaterial({ roughness: 0.9 });
+  const material = toonMaterial({ outline: true });
   let body: BufferGeometry | undefined;
   let head: BufferGeometry | undefined;
+  const hulled = (g: BufferGeometry | undefined) => {
+    if (!g) return undefined;
+    const h = withHull(g);
+    g.dispose();
+    return h;
+  };
   if (preset.crowdDetail) {
-    body = bake(person, { include: (m) => m === "shirt" })?.geometry;
-    head = bake(person, { include: (m) => m === "skin" })?.geometry;
+    body = hulled(bake(person, { include: (m) => m === "shirt" })?.geometry);
+    head = hulled(bake(person, { include: (m) => m === "skin" })?.geometry);
   } else {
-    body = new BoxGeometry(0.38, 0.62, 0.3).translate(0, 0.31, 0);
+    body = hulled(new BoxGeometry(0.38, 0.62, 0.3).translate(0, 0.31, 0));
   }
   const spacing = 0.55;
   const yawJitter = new Matrix4();
@@ -403,38 +412,31 @@ function addCrowd(
       const c = new Color();
       matrices.forEach((m, i) => {
         mesh.setMatrixAt(i, m);
-        mesh.setColorAt(i, c.setHex(palette[Math.floor(rnd() * palette.length)] ?? 0xffffff));
+        mesh.setColorAt(i, c.setHex(palette[Math.floor(rnd() * palette.length)] ?? TINT_WHITE));
       });
       mesh.name = "crowd";
       mesh.computeBoundingSphere();
-      group.add(mesh);
+      group.add(tag(mesh, "object"));
     }
   }
 }
 
-/** Ground with varied grass, the paddock, the car park with parked cars, and a road. */
+/** Ground with patches of grass, the paddock, the car park with parked cars, and a road. */
 function addGround(
   group: Group,
   track: Track,
   kit: CarKit,
   preset: QualityPreset,
   rnd: () => number,
-  textures: Texture[],
+  _textures: Texture[],
 ): void {
-  const grass = grassTexture();
-  grass.repeat.set(1, 1);
-  textures.push(grass);
   const cy = poseAt(track, 0).y;
   const hw = track.halfWidth;
 
-  // Outfield: a large disc with patches of lighter and darker grass in vertex colours.
-  const ground = groundGeometry(2300, rnd);
-  const mesh = new Mesh(
-    ground,
-    new MeshStandardMaterial({ vertexColors: true, map: grass, roughness: 1 }),
-  );
+  // Outfield: a large disc with flat patches of lighter and drier grass (one colour per face).
+  const mesh = new Mesh(groundGeometry(2300, rnd), toonMaterial({ vertexColors: true }));
   mesh.receiveShadow = preset.shadows;
-  group.add(mesh);
+  group.add(tag(mesh, "ground"));
 
   // Paddock (concrete) and car park (asphalt) patches just above the grass.
   const patch = (
@@ -448,14 +450,14 @@ function addGround(
     const g = new PlaneGeometry(x1 - x0, y1 - y0).rotateX(-Math.PI / 2);
     const c = toWorld((x0 + x1) / 2, (y0 + y1) / 2, height);
     g.translate(c.x, c.y, c.z);
-    const m = new Mesh(g, new MeshStandardMaterial({ color: colour, map: grass, roughness: 0.95 }));
+    const m = new Mesh(g, toonMaterial({ color: colour }));
     m.receiveShadow = preset.shadows;
-    group.add(m);
+    group.add(tag(m, "ground"));
   };
-  patch(-130, 130, cy + 40, cy + 180, PALETTE.paddock, 0.0);
+  patch(-130, 130, cy + 40, cy + 180, ENV.concrete, 0.0);
   const park = { x0: -170, x1: 170, y0: cy - hw - 125, y1: cy - hw - 62 };
-  patch(park.x0, park.x1, park.y0, park.y1, PALETTE.parking, 0.0);
-  patch(-6, 6, park.y1, cy - hw - 30, PALETTE.gravel, 0.005);
+  patch(park.x0, park.x1, park.y0, park.y1, ENV.parking, 0.0);
+  patch(-6, 6, park.y1, cy - hw - 30, ENV.gravel, 0.005);
 
   // Parking bay lines and parked cars in rows facing each other.
   const lines: BufferGeometry[] = [];
@@ -473,38 +475,32 @@ function addGround(
   });
   const lineMesh = new Mesh(
     mergeGeometries(lines, false) ?? undefined,
-    new MeshStandardMaterial({ color: 0xe8e8e8, roughness: 0.8 }),
+    toonMaterial({ color: ENV.paint }),
   );
   for (const l of lines) l.dispose();
-  group.add(lineMesh);
+  group.add(tag(lineMesh, "decal"));
   const parked = cars.filter(() => rnd() < preset.parkedCars / cars.length);
   const carGeometry = kit.parkedCarGeometry();
   if (carGeometry && parked.length > 0) {
-    const carMesh = new InstancedMesh(
-      carGeometry,
-      new MeshStandardMaterial({ vertexColors: true, roughness: 0.5 }),
-      parked.length,
-    );
+    const carMesh = new InstancedMesh(carGeometry, kit.bodyMaterial, parked.length);
     const c = new Color();
     parked.forEach((m, i) => {
       carMesh.setMatrixAt(i, m);
-      carMesh.setColorAt(
-        i,
-        c.setHex(AI_CAR_COLOURS[Math.floor(rnd() * AI_CAR_COLOURS.length)] ?? 0xffffff),
-      );
+      const livery = AI_LIVERIES[Math.floor(rnd() * AI_LIVERIES.length)];
+      carMesh.setColorAt(i, c.setHex(livery?.main ?? TINT_WHITE));
     });
     carMesh.computeBoundingSphere();
-    group.add(carMesh);
+    group.add(tag(carMesh, "object"));
   }
 }
 
-/** A ring-segmented disc with patches of varied grass (value noise in vertex colours). */
+/** A ring-segmented disc with flat patches of grass (one colour per triangle, from noise). */
 function groundGeometry(radius: number, rnd: () => number): BufferGeometry {
   const rings = 40;
   const segments = 96;
-  const base = new Color(PALETTE.outfield);
-  const light = new Color(PALETTE.infield);
-  const dry = new Color(0x9aa356);
+  const base = new Color(ENV.grass);
+  const light = new Color(ENV.grassLight);
+  const dry = new Color(ENV.grassDry);
   const waves = Array.from({ length: 6 }, () => ({
     a: rnd() * Math.PI * 2,
     f: 0.004 + rnd() * 0.012,
@@ -515,43 +511,39 @@ function groundGeometry(radius: number, rnd: () => number): BufferGeometry {
       (sum, w) => sum + Math.sin((x * Math.cos(w.a) + z * Math.sin(w.a)) * w.f + w.p),
       0,
     ) / waves.length;
-  const positions: number[] = [0, -0.05, 0];
-  const colours: number[] = [base.r, base.g, base.b];
-  const uvs: number[] = [0, 0];
-  const index: number[] = [];
-  const c = new Color();
-  for (let r = 1; r <= rings; r++) {
+  const ring = (r: number, k: number): readonly [number, number] => {
+    if (r === 0) return [0, 0];
     const rad = radius * (r / rings) ** 1.6;
-    for (let k = 0; k < segments; k++) {
-      const a = (k / segments) * Math.PI * 2;
-      const x = Math.cos(a) * rad;
-      const z = Math.sin(a) * rad;
+    const a = ((k % segments) / segments) * Math.PI * 2;
+    return [Math.cos(a) * rad, Math.sin(a) * rad];
+  };
+  const positions: number[] = [];
+  const colours: number[] = [];
+  const tri = (pts: readonly (readonly [number, number])[]) => {
+    let cx = 0;
+    let cz = 0;
+    for (const [x, z] of pts) {
       positions.push(x, -0.05, z);
-      uvs.push(x / 8, z / 8);
-      const n = noise(x, z);
-      c.copy(base).lerp(n > 0 ? light : dry, Math.min(1, Math.abs(n) * 1.4));
-      colours.push(c.r, c.g, c.b);
+      cx += x / 3;
+      cz += z / 3;
     }
-  }
+    const n = noise(cx, cz);
+    const c = n > 0.28 ? light : n < -0.32 ? dry : base;
+    for (let k = 0; k < 3; k++) colours.push(c.r, c.g, c.b);
+  };
   for (let r = 0; r < rings; r++) {
     for (let k = 0; k < segments; k++) {
-      const k1 = (k + 1) % segments;
       if (r === 0) {
-        index.push(0, 1 + k1, 1 + k);
+        tri([ring(0, 0), ring(1, k + 1), ring(1, k)]);
         continue;
       }
-      const a = 1 + (r - 1) * segments + k;
-      const b = 1 + (r - 1) * segments + k1;
-      const d = 1 + r * segments + k;
-      const e = 1 + r * segments + k1;
-      index.push(a, b, d, b, e, d);
+      tri([ring(r, k), ring(r, k + 1), ring(r + 1, k)]);
+      tri([ring(r, k + 1), ring(r + 1, k + 1), ring(r + 1, k)]);
     }
   }
   const g = new BufferGeometry();
   g.setAttribute("position", new Float32BufferAttribute(positions, 3));
   g.setAttribute("color", new Float32BufferAttribute(colours, 3));
-  g.setAttribute("uv", new Float32BufferAttribute(uvs, 2));
-  g.setIndex(index);
   g.computeVertexNormals();
   return g;
 }

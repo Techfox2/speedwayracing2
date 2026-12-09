@@ -30,6 +30,9 @@ FRONT_WALL = 2.4
 FRONT_STEP = 0.6
 AISLES = (-6.0, 6.0)
 AISLE_WIDTH = 1.2
+NOSING = 0.06
+# Front railing on the parapet: 1.1 m above the walkway, the usual guard height.
+RAIL_HEIGHT = 1.1
 
 
 def materials():
@@ -64,6 +67,7 @@ def materials():
     m.add("bush", 0x4C8A3E, 1.0)
     m.add("awning", 0xD6463C, 0.8)
     m.add("toolbox", 0xC7362E, 0.5, 0.2)
+    m.add("start_light", 0x671109, 0.4)
     return m
 
 
@@ -79,11 +83,14 @@ def grandstand(mats):
     top_z = FRONT_WALL + STAND_ROWS * ROW_RISE
     structure = MeshBuilder()
     # Stepped concrete terrace as one extruded profile (counter-clockwise seen from +X).
-    prof = [(back_y, 0.0), (0.0, 0.0), (0.0, FRONT_WALL), (-FRONT_STEP, FRONT_WALL)]
+    # Every step's nosing is chamfered (NOSING), so the terrace reads as cast concrete
+    # rather than a stack of raw boxes.
+    prof = [(back_y, 0.0), (0.0, 0.0), (0.0, FRONT_WALL - NOSING), (-NOSING, FRONT_WALL),
+            (-FRONT_STEP, FRONT_WALL)]
     for k in range(STAND_ROWS):
         y = -FRONT_STEP - k * ROW_DEPTH
         z = FRONT_WALL + (k + 1) * ROW_RISE
-        prof += [(y, z), (y - ROW_DEPTH, z)]
+        prof += [(y, z - NOSING), (y - NOSING, z), (y - ROW_DEPTH, z)]
     prof.append((back_y, top_z))
     structure.prism(prof, -hl, hl, "concrete", cap_mat="concrete_dark")
     # Back wall with ribs, rising above the top row to carry the roof.
@@ -91,9 +98,21 @@ def grandstand(mats):
     structure.box((0, back_y - 0.2, wall_top / 2), (STAND_LENGTH, 0.4, wall_top), "concrete_dark")
     for x in (-hl + 0.3, -4.0, 4.0, hl - 0.3):
         structure.box((x, back_y - 0.6, wall_top / 2), (0.5, 0.5, wall_top), "concrete")
-    # Front parapet cap and a coloured fascia band.
-    structure.box((0, -0.1, FRONT_WALL + 0.45), (STAND_LENGTH, 0.2, 0.9), "building_accent")
+    # Front parapet: a coloured fascia band with a chamfered cap.
+    structure.bevel_box((0, -0.1, FRONT_WALL + 0.45), (STAND_LENGTH, 0.2, 0.9), 0.05,
+                        "building_accent")
     finish(structure, "grandstand_structure", mats, root)
+
+    rail = MeshBuilder()
+    rail_z = FRONT_WALL + RAIL_HEIGHT
+    rail.bevel_box((0, -0.12, rail_z), (STAND_LENGTH, 0.06, 0.06), 0.015, "metal")
+    rail.bevel_box((0, -0.12, FRONT_WALL + 0.9 + (RAIL_HEIGHT - 0.9) / 2),
+                   (STAND_LENGTH, 0.035, 0.035), 0.01, "metal")
+    for k in range(13):
+        x = -STAND_LENGTH / 2 + 0.2 + k * (STAND_LENGTH - 0.4) / 12
+        rail.box((x, -0.12, FRONT_WALL + 0.9 + (RAIL_HEIGHT - 0.9) / 2),
+                 (0.05, 0.05, RAIL_HEIGHT - 0.9), "metal", skip=("top", "bottom"))
+    finish(rail, "grandstand_rail", mats, root)
 
     seats = MeshBuilder()
     blocks = []
@@ -109,9 +128,14 @@ def grandstand(mats):
             mat = "seat_alt" if (k % 5 == 4) else "seat"
             length = x1 - x0
             cx = (x0 + x1) / 2
-            seats.box((cx, y - 0.31, z + 0.42), (length, 0.42, 0.07), mat)
-            seats.box((cx, y - 0.62, z + 0.64), (length, 0.06, 0.38), mat)
-            seats.box((cx, y - 0.31, z + 0.2), (length, 0.08, 0.4), "metal_dark")
+            # Seat pan (46 cm off the tread, front edge rounded by a chamfer) and a
+            # slightly reclined back; the supports are hidden by the pan.
+            pan = [(y - 0.6, z + 0.40), (y - 0.16, z + 0.40), (y - 0.1, z + 0.43),
+                   (y - 0.12, z + 0.47), (y - 0.6, z + 0.47)]
+            seats.prism(pan, cx - length / 2, cx + length / 2, mat)
+            back = [(y - 0.66, z + 0.40), (y - 0.6, z + 0.40), (y - 0.55, z + 0.84),
+                    (y - 0.61, z + 0.85)]
+            seats.prism(back, cx - length / 2, cx + length / 2, mat)
             empty(f"seats_r{k:02d}_b{b}", root, (cx, y - 0.3, z + 0.455))
             root.children[-1].scale = (length, 1, 1)
     finish(seats, "grandstand_seats", mats, root)
@@ -139,11 +163,12 @@ def grandstand(mats):
     roof_depth = abs(back_y) - 1.5
     angle = math.atan2(roof_back - roof_front, roof_depth)
     m = translate(0, back_y + roof_depth / 2, (roof_back + roof_front) / 2) @ rot_x(-angle)
-    roof.box((0, 0, 0), (STAND_LENGTH + 0.4, roof_depth + 0.6, 0.3),
-             {"top": "roof", "*": "roof_under"}, m)
-    # Fascia along the front edge of the roof.
-    roof.box((0, back_y + roof_depth + 0.25, roof_front - 0.25), (STAND_LENGTH + 0.4, 0.15, 0.7),
-             "building_accent")
+    # A thin cantilever roof (18 cm sheet) with chamfered edges.
+    roof.bevel_box((0, 0, 0), (STAND_LENGTH + 0.4, roof_depth + 0.6, 0.18), 0.05, "roof",
+                   m, cap_mat="roof_under")
+    # Fascia along the front edge of the roof, chamfered top and bottom.
+    roof.bevel_box((0, back_y + roof_depth + 0.25, roof_front - 0.2),
+                   (STAND_LENGTH + 0.4, 0.15, 0.55), 0.04, "building_accent")
     # Slim rear columns under the roof.
     for x in (-hl + 1, 0.0, hl - 1):
         roof.box((x, back_y - 0.1, (wall_top + roof_back) / 2), (0.3, 0.3, roof_back - wall_top + 0.4),
@@ -308,42 +333,70 @@ def team_truck(mats):
 
 def gantry(mats, track):
     """Start/finish gantry over the line: inner leg in the infield (+Y), outer leg
-    behind the wall (-Y). The sign faces both ways along the track (UVs 0..1)."""
+    behind the wall (-Y). A box truss of chamfered chords carries a chamfered sign
+    housing (the sign faces both ways along the track, UVs 0..1) and a row of start
+    lights under it on both faces."""
     root = empty("gantry")
     mb = MeshBuilder()
     hw = track["halfWidth"]
     inner_y = hw + 8.0
     outer_y = -(hw + 1.6)
     deck = 8.0
+    depth = 2.0  # truss height
     span = inner_y - outer_y
     mid = (inner_y + outer_y) / 2
+    up = rot_y(-math.pi / 2)  # bevel_box runs along X: turn it to run up Z
+    along = rot_z(math.pi / 2)  # ... or along Y
+    leg_h = deck + depth + 0.3
     for y in (inner_y, outer_y):
-        mb.box((0, y, 0.3), (1.6, 1.6, 0.6), "concrete")
-        mb.bevel_box((0, y, (deck + 2.0) / 2), (0.8, 0.8, deck + 2.0), 0.15, "metal")
-    for z in (deck, deck + 2.0):
-        mb.box((0, mid, z), (0.3, span + 0.8, 0.3), "metal_dark")
-    # Diagonals of the truss on both faces.
-    n = 10
-    for face in (-0.55, 0.55):
+        mb.bevel_box((0, 0, 0), (0.7, 1.5, 1.5), 0.12, "concrete", translate(0, y, 0.35) @ up)
+        # Two slender legs per side, braced, rather than one heavy post.
+        for x in (-0.45, 0.45):
+            mb.bevel_box((0, 0, 0), (leg_h, 0.32, 0.32), 0.07, "metal",
+                         translate(x, y, 0.7 + leg_h / 2 - 0.35) @ up)
+        for k in range(4):
+            z = 1.8 + k * 2.0
+            mb.bevel_box((0, 0, 0), (0.9, 0.1, 0.1), 0.02, "metal_dark", translate(0, y, z))
+    # Four chords at the corners of the truss.
+    for x in (-0.45, 0.45):
+        for z in (deck, deck + depth):
+            mb.bevel_box((0, 0, 0), (span + 0.6, 0.18, 0.18), 0.04, "metal_dark",
+                         translate(x, mid, z) @ along)
+    # Diagonals on both faces and the top, and verticals at each panel point.
+    n = 12
+    for face in (-0.45, 0.45):
         for k in range(n):
             y0 = outer_y + k * span / n
             y1 = y0 + span / n
-            zz = (deck, deck + 2.0) if k % 2 == 0 else (deck + 2.0, deck)
+            zz = (deck, deck + depth) if k % 2 == 0 else (deck + depth, deck)
             ang = math.atan2(zz[1] - zz[0], y1 - y0)
-            m = translate(face * 0.3, (y0 + y1) / 2, deck + 1.0) @ rot_x(ang)
-            mb.box((0, 0, 0), (0.1, math.hypot(span / n, 2.0), 0.1), "metal", m)
-    # Sign panels over the racing surface, readable from both directions.
+            m = translate(face, (y0 + y1) / 2, deck + depth / 2) @ rot_x(ang)
+            mb.box((0, 0, 0), (0.07, math.hypot(span / n, depth), 0.07), "metal", m)
+    for k in range(n + 1):
+        y = outer_y + k * span / n
+        mb.box((0, y, deck + depth), (0.9, 0.07, 0.07), "metal")
+    # Sign housing over the racing surface and its two faces.
     sh = 1.5
     sy0, sy1 = -hw + 1.0, hw - 1.0
-    for xf, order in ((-0.42, (1, 0)), (0.42, (0, 1))):
-        pts = [(xf, sy1, deck + 0.25), (xf, sy0, deck + 0.25), (xf, sy0, deck + 0.25 + sh),
-               (xf, sy1, deck + 0.25 + sh)]
+    sz = deck + 0.15
+    mb.bevel_box((0, 0, 0), (sy1 - sy0 + 0.3, 0.7, sh + 0.24), 0.08, "building_trim",
+                 translate(0, (sy0 + sy1) / 2, sz + sh / 2) @ along)
+    for xf, order in ((-0.36, (1, 0)), (0.36, (0, 1))):
+        pts = [(xf, sy1, sz), (xf, sy0, sz), (xf, sy0, sz + sh), (xf, sy1, sz + sh)]
         if order == (0, 1):
             pts = [pts[1], pts[0], pts[3], pts[2]]
         mb.quad_uv(pts, "sign_gantry")
-    mb.box((0, 0, deck + 1.0), (0.8, sy1 - sy0 + 0.4, sh + 0.3), "building_trim")
+    # Start lights: a slim box under the sign with five lamps on each face.
+    lz = sz - 0.42
+    mb.bevel_box((0, 0, 0), (3.2, 0.5, 0.56), 0.06, "building_trim",
+                 translate(0, 0, lz) @ along)
+    for k in range(5):
+        y = -1.2 + k * 0.6
+        for xf in (-0.26, 0.26):
+            mb.cylinder(0.17, 0, 0.03 if xf > 0 else -0.03, 10, "start_light",
+                        translate(xf, y, lz) @ rot_z(math.pi / 2))
     # Flag stand: a platform on the outer leg, facing the track.
-    mb.box((0, outer_y + 1.3, 5.0), (2.4, 1.8, 0.15), "metal_dark")
+    mb.bevel_box((0, outer_y + 1.3, 5.0), (2.4, 1.8, 0.15), 0.03, "metal_dark")
     for x in (-1.15, 1.15):
         mb.box((x, outer_y + 1.3, 5.55), (0.06, 1.8, 0.06), "metal")
     mb.box((0, outer_y + 2.18, 5.55), (2.4, 0.06, 0.06), "metal")

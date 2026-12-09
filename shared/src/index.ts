@@ -22,6 +22,8 @@ export { dragForTopSpeed, grassSpeedDragFor, STOCK_CAR } from "./car/stock.js";
 export type { CarInput, CarParams, CarState } from "./car/types.js";
 export { NEUTRAL_INPUT, Surface } from "./car/types.js";
 export { GAME_NAME } from "./game-info.js";
+export type { SeriesId, SeriesInfo } from "./league.js";
+export { LEAGUE, SERIES } from "./league.js";
 export type { LapCount, OpponentCount, RaceConfig } from "./race/config.js";
 export {
   CAR_CLASSES,

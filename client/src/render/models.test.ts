@@ -78,7 +78,7 @@ describe("car_stock_01.glb", async () => {
   it("has the livery materials and four wheel pivots per level", () => {
     for (const lod of ["lod0", "lod1"]) {
       const names = materialNames(node(car, `car_${lod}`));
-      for (const m of ["paint", "stripe", "number", "taillight", "glass", "tyre", "rim"]) {
+      for (const m of ["paint", "stripe", "decal_number_l", "taillight", "glass", "tyre", "rim"]) {
         expect(names.has(m), `${lod} ${m}`).toBe(true);
       }
       for (const w of ["fl", "fr", "rl", "rr"]) node(car, `${lod}_wheel_${w}`);

@@ -1,7 +1,9 @@
-// Fixed-camera screenshots of the cars, track and venue, for comparing art passes.
+// Fixed-camera screenshots of the cars, track and venue, plus the start screen, the race
+// HUD in a turn and the results, for comparing art passes.
 // Needs an e2e build of the client first (it uses the test hooks in client/src/e2e/):
 //   pnpm --filter @game/client build:e2e
 //   node tests/e2e/screenshots.mjs [--quality low|high] [--out <folder>] [--root <repo>]
+//                                  [--query "look=b"] [--no-results]
 // Pictures go to tests/e2e/output/shots/<quality>/ by default (git-ignored).
 // Uses the Playwright library already installed on the machine (ADR 0006).
 import { spawn } from "node:child_process";
@@ -26,13 +28,17 @@ const { values: args } = parseArgs({
     quality: { type: "string" },
     out: { type: "string" },
     root: { type: "string", default: join(here, "..", "..") },
+    /** Extra URL query for the game (e.g. a look variant while the style is being chosen). */
+    query: { type: "string", default: "" },
+    "no-results": { type: "boolean", default: false },
   },
 });
 const root = resolve(args.root);
 const outDir = resolve(args.out ?? join(here, "output", "shots", args.quality ?? "default"));
 mkdirSync(outDir, { recursive: true });
 const PORT = 4173;
-const URL = `http://localhost:${PORT}/`;
+const URL = `http://localhost:${PORT}/${args.query ? `?${args.query}` : ""}`;
+const LAPS = 3;
 /** 11 opponents: a full 12-car grid. */
 const OPPONENTS = 11;
 /** The chase shot is taken when the player is this far along the lap, m (inside turn 1). */
@@ -92,14 +98,20 @@ try {
   await page.waitForFunction(() => window.__gameE2E !== undefined);
   await page.locator('[data-screen="start"]').waitFor({ state: "visible", timeout: 60_000 });
   await page.click(`[data-option="opponents"] [data-value="${OPPONENTS}"]`);
+  await page.click(`[data-option="laps"] [data-value="${LAPS}"]`);
   if (args.quality) await page.click(`[data-option="quality"] [data-value="${args.quality}"]`);
+  await page.waitForTimeout(800);
+  await page.screenshot({ path: join(outDir, "0-start-screen.png") });
+  console.log("  0-start-screen.png");
   // Freeze the clock so the cars stay on the grid during the countdown.
   await page.evaluate(() => window.__gameE2E.setTimeScale(0));
   await page.click('[data-action="start"]');
   await page.locator('[data-screen="start"]').waitFor({ state: "hidden" });
   await page.waitForTimeout(500);
   // Hide the HUD so only the 3D scene is in the pictures.
-  await page.addStyleTag({ content: ".hud, .race-hud, .debug-hud { display: none !important; }" });
+  const hideHud = await page.addStyleTag({
+    content: ".hud, .race-hud, .debug-hud { display: none !important; }",
+  });
 
   // Renderer numbers per view (draw calls, triangles, texture memory), if the build has them.
   const stats = {};
@@ -143,6 +155,25 @@ try {
   await page.waitForTimeout(1200);
   await page.screenshot({ path: join(outDir, "4-chase-view-turn.png") });
   await recordStats("4-chase-view-turn");
+  // The same moment with the race HUD.
+  await hideHud.evaluate((node) => node.remove());
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: join(outDir, "7-race-hud-turn.png") });
+  console.log("  7-race-hud-turn.png");
+
+  if (!args["no-results"]) {
+    // Results: drive on until the player finishes; the camera looks at the sky meanwhile so
+    // software rendering keeps up.
+    await page.evaluate(() => {
+      window.__gameE2E.setCamera({ position: [0, 400, 0], target: [0, 800, 1] });
+      window.__gameE2E.setTimeScale(4);
+    });
+    await page.locator('[data-screen="results"]').waitFor({ state: "visible", timeout: 300_000 });
+    await page.evaluate(() => window.__gameE2E.setCamera(null));
+    await page.waitForTimeout(1500);
+    await page.screenshot({ path: join(outDir, "8-results.png") });
+    console.log("  8-results.png");
+  }
   writeFileSync(join(outDir, "stats.json"), `${JSON.stringify(stats, null, 2)}\n`);
   console.log(`Screenshots in ${outDir}`);
 } finally {
