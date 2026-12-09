@@ -9,13 +9,31 @@
  * lane exactly, so how far a car runs wide measures the physics, not the driver (B1).
  * Throttle: flat out, or lift to a fixed throttle while in (or approaching) a turn.
  */
-import { fullLockYawRate, stepCar } from "../car/physics.js";
+import { availableGrip, fullLockYawRate, steeringLimitSpeed, stepCar } from "../car/physics.js";
 import { createCarState } from "../car/state.js";
 import { STOCK_CAR } from "../car/stock.js";
 import type { CarInput, CarParams, CarState } from "../car/types.js";
-import { abs, atan2, clamp, cos, length2d, max, min, sin, wrapAngle } from "../math/index.js";
+import {
+  abs,
+  atan2,
+  clamp,
+  cos,
+  length2d,
+  max,
+  min,
+  sign,
+  sin,
+  sqrt,
+  wrapAngle,
+} from "../math/index.js";
 import { STEPS_PER_SECOND } from "../sim/timestep.js";
-import { curvatureAt, poseAt, projectToTrack, startLineCrossing } from "../track/track.js";
+import {
+  bankingAt,
+  curvatureAt,
+  poseAt,
+  projectToTrack,
+  startLineCrossing,
+} from "../track/track.js";
 import type { Track } from "../track/types.js";
 
 export type Lane = "inside" | "centre" | "outside";
@@ -27,8 +45,28 @@ export const LANE_OFFSET: Readonly<Record<Lane, number>> = {
   outside: 6,
 };
 
+/**
+ * Lateral offset of a lane on any track: two thirds of the half-width either side of the
+ * centreline (±6 m on the 18 m Proving Oval, the same as LANE_OFFSET; the AI's lanes use
+ * the same share).
+ */
+export function laneLateral(track: Track, lane: Lane): number {
+  const side = lane === "inside" ? -1 : lane === "outside" ? 1 : 0;
+  return (side * track.halfWidth * 2) / 3;
+}
+
 export type ThrottlePlan =
   | { readonly kind: "flat" }
+  | {
+      /**
+       * The fastest way round a track whose turns need a lift or a brake: keep to the speed
+       * at which `use` × the grip the physics gives (banking included) holds the line's
+       * curvature, looking ahead and braking at `decel` to get there.
+       */
+      readonly kind: "grip";
+      readonly use: number;
+      readonly decel: number;
+    }
   | {
       readonly kind: "lift";
       readonly turnThrottle: number;
@@ -59,8 +97,54 @@ const LIFT_ANTICIPATION_SECONDS = 1;
 /** Throttle per m/s above a turn speed cap. */
 const TURN_CAP_GAIN = 1;
 
-export function laneSetup(lane: Lane, plan: ThrottlePlan): DriverSetup {
-  return { straightLateral: LANE_OFFSET[lane], turnLateral: LANE_OFFSET[lane], plan };
+/**
+ * Holds `lane` all the way round. Without a track the lane is LANE_OFFSET (the Proving
+ * Oval's ±6 m); with one it is `laneLateral` (the same share of any track's width).
+ */
+export function laneSetup(lane: Lane, plan: ThrottlePlan, track?: Track): DriverSetup {
+  const lateral = track === undefined ? LANE_OFFSET[lane] : laneLateral(track, lane);
+  return { straightLateral: lateral, turnLateral: lateral, plan };
+}
+
+/** How far ahead (m) and how finely the "grip" plan looks for turns. */
+const GRIP_PLAN_DISTANCE = 300;
+const GRIP_PLAN_STEP = 5;
+/** Throttle per m/s under the target speed, brake per m/s over it (grip plan). */
+const GRIP_THROTTLE_GAIN = 1;
+const GRIP_BRAKE_GAIN = 0.5;
+const GRIP_BRAKE_MARGIN = 0.5;
+
+/**
+ * Speed (m/s) at which the car holds lateral line `lat` at distance s, times `use`: the
+ * lower of what the grip allows (banking included) and what full steering lock allows.
+ */
+function lineSpeed(track: Track, params: CarParams, s: number, lat: number, use: number) {
+  const k = curvatureAt(track, s);
+  if (k === 0) return Number.POSITIVE_INFINITY;
+  const radius = max(1, 1 / abs(k) + sign(k) * lat);
+  const grip = availableGrip(params, bankingAt(track, s), k > 0 ? 1 : 0, 0);
+  return min(sqrt(grip * radius), steeringLimitSpeed(params, radius)) * use;
+}
+
+/** Throttle and brake of the "grip" plan at `speed`, distance s, on lateral line `lat`. */
+function gripPlanInput(
+  track: Track,
+  params: CarParams,
+  s: number,
+  lat: number,
+  speed: number,
+  use: number,
+  decel: number,
+): { throttle: number; brake: number } {
+  let target = Number.POSITIVE_INFINITY;
+  for (let d = 0; d <= GRIP_PLAN_DISTANCE; d += GRIP_PLAN_STEP) {
+    const v = lineSpeed(track, params, s + d, lat, use);
+    if (v !== Number.POSITIVE_INFINITY) target = min(target, sqrt(v * v + 2 * decel * d));
+  }
+  return {
+    throttle: clamp(1 + (target - speed) * GRIP_THROTTLE_GAIN, 0, 1),
+    brake: clamp((speed - target - GRIP_BRAKE_MARGIN) * GRIP_BRAKE_GAIN, 0, 1),
+  };
 }
 
 /** Input the test driver would give in `state` (driving a car with `params`). */
@@ -87,6 +171,10 @@ export function driverInput(
   const steer = clamp(-wantYaw / fullLock, -1, 1);
 
   let throttle = 1;
+  if (setup.plan.kind === "grip") {
+    const { use, decel } = setup.plan;
+    return { steer, ...gripPlanInput(track, params, here.s, lateral, speed, use, decel) };
+  }
   if (setup.plan.kind === "lift") {
     const anticipation = speed * (setup.plan.anticipationSeconds ?? LIFT_ANTICIPATION_SECONDS);
     const inTurn =

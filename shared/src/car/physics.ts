@@ -124,6 +124,19 @@ export function fullLockYawRate(params: CarParams, speed: number): number {
 }
 
 /**
+ * Highest speed (m/s) at which full steering lock (`fullLockYawRate`) still turns the car
+ * round a circle of `radius` metres: v / radius = rate / (1 + v / falloff), solved for v.
+ * On tight turns (a short oval) this, not the grip, sets how fast a car can go round: past
+ * it the car runs wide however much grip is left. Not used by `stepCar` itself; the AI and
+ * the tools plan with it. Ignores the fade below `steeringMinSpeed` (turns that tight are
+ * not on any track).
+ */
+export function steeringLimitSpeed(params: CarParams, radius: number): number {
+  const f = params.steeringFalloffSpeed;
+  return (f / 2) * (sqrt(1 + (4 * radius * params.steeringRate) / f) - 1);
+}
+
+/**
  * One physics step. `dragFactor` scales air drag (1 = alone; less than 1 in a draft, see
  * ./draft.ts). A car on its own always passes 1, so drafting cannot change solo driving.
  */

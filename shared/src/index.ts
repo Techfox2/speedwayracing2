@@ -15,6 +15,7 @@ export {
   fullLockYawRate,
   GRAVITY,
   grassFraction,
+  steeringLimitSpeed,
   stepCar,
 } from "./car/physics.js";
 export { createCarState } from "./car/state.js";
@@ -33,13 +34,16 @@ export {
   DEFAULT_OPPONENT_COUNT,
   DEFAULT_PLAYER_GRID_SLOT,
   DEFAULT_RACE_CONFIG,
+  defaultLapCount,
   isLapCount,
   isOpponentCount,
-  LAP_COUNT_CHOICES,
+  lapChoices,
   OPPONENT_COUNT_CHOICES,
   playerSlot,
   resolveRaceConfig,
   SOLO_RACE_CONFIG,
+  TRACK_DATA,
+  TRACK_LIST,
   TRACKS,
 } from "./race/config.js";
 export type { LapProgress, LapRecord, TrackPoint } from "./race/laps.js";
@@ -80,7 +84,20 @@ export { simulateRace } from "./race/simulate-race.js";
 export { hashCarState, hashCarStates } from "./sim/hash.js";
 export { simulate } from "./sim/simulate.js";
 export { FIXED_DT, STEPS_PER_SECOND } from "./sim/timestep.js";
-export { PROVING_OVAL, PROVING_OVAL_LAYOUT } from "./track/proving-oval.js";
+export {
+  BRINECLIFF_SPEEDWAY,
+  BRINECLIFF_SPEEDWAY_DATA,
+  BRINECLIFF_SPEEDWAY_LAYOUT,
+} from "./track/brinecliff-speedway.js";
+export { DUSTVALE_BOWL, DUSTVALE_BOWL_DATA, DUSTVALE_BOWL_LAYOUT } from "./track/dustvale-bowl.js";
+export {
+  LARKMOOR_SUPERSPEEDWAY,
+  LARKMOOR_SUPERSPEEDWAY_DATA,
+  LARKMOOR_SUPERSPEEDWAY_LAYOUT,
+} from "./track/larkmoor-superspeedway.js";
+export type { Bend, OvalKinkSpec, OvalLayout, OvalSpec, OvalTurnSpec } from "./track/oval.js";
+export { bendsOf, MAJOR_TURN_ANGLE, ovalCheckpoints, ovalTrack } from "./track/oval.js";
+export { PROVING_OVAL, PROVING_OVAL_DATA, PROVING_OVAL_LAYOUT } from "./track/proving-oval.js";
 export {
   bankingAt,
   bankingEase,
@@ -95,12 +112,19 @@ export {
   surfaceBankAt,
   surfaceHeight,
   surfacePose,
+  traceSegments,
 } from "./track/track.js";
 export type {
   BuiltSegment,
   Pose,
+  SceneryKind,
   Track,
+  TrackAiTuning,
+  TrackData,
   TrackDef,
   TrackProjection,
   TrackSegmentDef,
+  TrackType,
+  VenueEnvironment,
+  VenueTheme,
 } from "./track/types.js";

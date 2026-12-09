@@ -1,17 +1,54 @@
 import { AI_DIFFICULTIES, type AiDifficulty } from "../ai/skill.js";
 import { STOCK_CAR } from "../car/stock.js";
 import type { CarParams } from "../car/types.js";
-import { PROVING_OVAL } from "../track/proving-oval.js";
+import { BRINECLIFF_SPEEDWAY_DATA } from "../track/brinecliff-speedway.js";
+import { DUSTVALE_BOWL_DATA } from "../track/dustvale-bowl.js";
+import { LARKMOOR_SUPERSPEEDWAY_DATA } from "../track/larkmoor-superspeedway.js";
+import { PROVING_OVAL, PROVING_OVAL_DATA } from "../track/proving-oval.js";
 import { buildTrack } from "../track/track.js";
-import type { Track, TrackDef } from "../track/types.js";
+import type { Track, TrackData, TrackDef } from "../track/types.js";
 
-/** Lap counts the player can choose from (docs/game-design/game-modes.md). */
-export const LAP_COUNT_CHOICES = [3, 5, 10] as const;
-export type LapCount = (typeof LAP_COUNT_CHOICES)[number];
+/**
+ * Every track a race can be held on, in menu order: the SRL Stock tracks, then the practice
+ * track. Each track's data holds its geometry, lap choices and venue theme.
+ */
+export const TRACK_LIST: readonly TrackData[] = [
+  DUSTVALE_BOWL_DATA,
+  BRINECLIFF_SPEEDWAY_DATA,
+  LARKMOOR_SUPERSPEEDWAY_DATA,
+  PROVING_OVAL_DATA,
+];
 
-// TODO(open-question #6): the default race length per track type is still open (needs
-// playtests). 3 laps is a prototype default only; change it here and nowhere else.
-export const DEFAULT_LAP_COUNT: LapCount = 3;
+/** Track data by id. */
+export const TRACK_DATA: Readonly<Record<string, TrackData>> = Object.fromEntries(
+  TRACK_LIST.map((t) => [t.def.id, t]),
+);
+
+/** Track definitions by id. */
+export const TRACKS: Readonly<Record<string, TrackDef>> = Object.fromEntries(
+  TRACK_LIST.map((t) => [t.def.id, t.def]),
+);
+
+/** A number of laps (one of the track's choices, see `lapChoices`). */
+export type LapCount = number;
+
+/** Lap counts the player can choose from on a track (docs/game-design/game-modes.md). */
+export function lapChoices(trackId: string): readonly LapCount[] {
+  return TRACK_DATA[trackId]?.laps.choices ?? [];
+}
+
+/**
+ * The default lap count on a track. TODO(open-question #6): race lengths per track are
+ * still open (needs playtests); the numbers live in each track's data.
+ */
+export function defaultLapCount(trackId: string): LapCount {
+  const data = TRACK_DATA[trackId];
+  if (data === undefined) throw new Error(`Unknown track: ${trackId}`);
+  return data.laps.default;
+}
+
+/** The Proving Oval's default (3 laps): the default race config's length. */
+export const DEFAULT_LAP_COUNT: LapCount = PROVING_OVAL_DATA.laps.default;
 
 /** Numbers of AI opponents the player can choose from (M1 asks for 5–11). */
 export const OPPONENT_COUNT_CHOICES = [5, 7, 11] as const;
@@ -38,11 +75,6 @@ export interface RaceConfig {
   /** Grid slot of the player (0 = pole; negative counts from the back). */
   readonly playerGridSlot: number;
 }
-
-/** Tracks a race can be held on, by id. */
-export const TRACKS: Readonly<Record<string, TrackDef>> = {
-  [PROVING_OVAL.id]: PROVING_OVAL,
-};
 
 /** Car classes a race can use, by id. */
 export const CAR_CLASSES: Readonly<Record<string, CarParams>> = {
@@ -78,8 +110,9 @@ export function playerSlot(config: RaceConfig): number {
   return slot < 0 ? 0 : slot >= n ? n - 1 : slot;
 }
 
-export function isLapCount(value: unknown): value is LapCount {
-  return (LAP_COUNT_CHOICES as readonly unknown[]).includes(value);
+/** True if `value` is one of the lap choices of track `trackId`. */
+export function isLapCount(value: unknown, trackId: string): value is LapCount {
+  return (lapChoices(trackId) as readonly unknown[]).includes(value);
 }
 
 /** Looks up the track and car class of a config; throws if either is unknown. */
@@ -91,7 +124,8 @@ export function resolveRaceConfig(config: RaceConfig): {
   const params = CAR_CLASSES[config.carClass];
   if (trackDef === undefined) throw new Error(`Unknown track: ${config.trackId}`);
   if (params === undefined) throw new Error(`Unknown car class: ${config.carClass}`);
-  if (!isLapCount(config.laps)) throw new Error(`Unsupported lap count: ${config.laps}`);
+  if (!isLapCount(config.laps, config.trackId))
+    throw new Error(`Unsupported lap count: ${config.laps}`);
   if (!isOpponentCount(config.opponents)) {
     throw new Error(`Unsupported opponent count: ${config.opponents}`);
   }

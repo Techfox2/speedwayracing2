@@ -1,7 +1,4 @@
 import {
-  DEFAULT_AI_DIFFICULTY,
-  DEFAULT_LAP_COUNT,
-  DEFAULT_OPPONENT_COUNT,
   DEFAULT_RACE_CONFIG,
   distanceAlongTrack,
   FIXED_DT,
@@ -27,8 +24,9 @@ import { defaultQuality, type Quality } from "./render/quality.js";
 import { GameRenderer, type LookAssets } from "./render/scene.js";
 import { LoadingOverlay } from "./ui/loading-overlay.js";
 import { PauseOverlay } from "./ui/pause-overlay.js";
+import { defaultChoices, loadChoices, type RaceChoices, saveChoices } from "./ui/race-choices.js";
 import { ResultsScreen } from "./ui/results-screen.js";
-import { type RaceChoices, StartScreen } from "./ui/start-screen.js";
+import { StartScreen } from "./ui/start-screen.js";
 import "./style.css";
 
 /** The results screen appears this long after the player crosses the line, s. */
@@ -59,14 +57,14 @@ try {
 }
 loading.hide();
 
-const { track, params } = resolveRaceConfig(DEFAULT_RACE_CONFIG);
-let renderer = new GameRenderer(
-  track,
-  platform.root,
-  models,
-  defaultQuality(platform.hardware()),
-  look,
+// The start-screen choices from the last visit, if the browser kept them (else defaults).
+let choices: RaceChoices = loadChoices(
+  platform.storage,
+  defaultChoices(defaultQuality(platform.hardware())),
 );
+/** The track and car of the chosen race (the track changes on the start screen). */
+let { track, params } = resolveRaceConfig({ ...DEFAULT_RACE_CONFIG, trackId: choices.trackId });
+let renderer = new GameRenderer(track, platform.root, models, choices.quality, look);
 const raceHud = new RaceHud(platform.root);
 const debugHud = new DebugHud(platform.root);
 const pauseOverlay = new PauseOverlay(platform.root);
@@ -74,12 +72,6 @@ const fps = new RateMeter();
 const stepsPerSecond = new RateMeter();
 
 let screen: Screen = "start";
-let choices: RaceChoices = {
-  laps: DEFAULT_LAP_COUNT,
-  opponents: DEFAULT_OPPONENT_COUNT,
-  difficulty: DEFAULT_AI_DIFFICULTY,
-  quality: renderer.quality,
-};
 let session = newSession();
 let paused = false;
 let accumulator = 0;
@@ -95,6 +87,7 @@ function newSession(): RaceSession {
   const seed = Math.floor(Math.random() * 2 ** 32);
   const config = {
     ...DEFAULT_RACE_CONFIG,
+    trackId: choices.trackId,
     laps: choices.laps,
     opponents: choices.opponents,
     aiDifficulty: choices.difficulty,
@@ -111,23 +104,30 @@ function carLooks(race: RaceSession) {
   }));
 }
 
-/** Rebuilds the renderer for another graphics preset (anti-aliasing needs a new canvas). */
-function applyQuality(quality: Quality): void {
-  if (renderer.quality === quality) return;
+/**
+ * Applies new start-screen choices: another track rebuilds the venue and puts a new grid on
+ * it; another graphics preset rebuilds the renderer (anti-aliasing needs a new canvas).
+ * The choices are remembered for the next visit.
+ */
+function applyChoices(chosen: RaceChoices): void {
+  const trackChanged = chosen.trackId !== track.def.id;
+  choices = chosen;
+  saveChoices(platform.storage, chosen);
+  if (trackChanged) {
+    ({ track, params } = resolveRaceConfig({ ...DEFAULT_RACE_CONFIG, trackId: chosen.trackId }));
+  }
+  if (trackChanged || renderer.quality !== chosen.quality) rebuildRenderer(chosen.quality);
+  if (trackChanged) session = newSession();
+}
+
+function rebuildRenderer(quality: Quality): void {
   renderer.dispose();
   renderer = new GameRenderer(track, platform.root, models, quality, look);
   renderer.setCars(carLooks(session));
   renderer.resize(platform.viewport());
 }
 
-const startScreen = new StartScreen(
-  platform.root,
-  GAME_NAME,
-  track.def.name,
-  choices,
-  startRace,
-  (chosen) => applyQuality(chosen.quality),
-);
+const startScreen = new StartScreen(platform.root, GAME_NAME, choices, startRace, applyChoices);
 const resultsScreen = new ResultsScreen(platform.root, () => startRace(choices), showStart);
 
 const sources: InputSource[] = [
@@ -140,7 +140,8 @@ if (import.meta.env.MODE === "e2e") {
   const { installE2EHooks } = await import("./e2e/hooks.js");
   sources.push(
     installE2EHooks({
-      track,
+      track: () => track,
+      params: () => params,
       car: () => (screen === "race" ? session.current : undefined),
       view: () => ({
         screen,
@@ -187,8 +188,7 @@ function setPaused(value: boolean, reason?: string): void {
 }
 
 function startRace(chosen: RaceChoices): void {
-  choices = chosen;
-  applyQuality(chosen.quality);
+  applyChoices(chosen);
   session = newSession();
   playerContacts = 0;
   playerOnWall = false;

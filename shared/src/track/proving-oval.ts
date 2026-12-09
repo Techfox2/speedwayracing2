@@ -1,5 +1,5 @@
 import { degToRad, PI } from "../math/index.js";
-import type { TrackDef } from "./types.js";
+import type { TrackData, TrackDef } from "./types.js";
 
 // Placeholder oval for the M1 prototype. Original, fictional layout: two straights joined
 // by two 180-degree banked turns, run counter-clockwise. Each turn eases in and out with a
@@ -103,3 +103,18 @@ export const PROVING_OVAL_LAYOUT = {
   backStraightEnd: HALF_STRAIGHT + TURN_LENGTH + STRAIGHT_LENGTH,
   turn2Apex: HALF_STRAIGHT + TURN_LENGTH + STRAIGHT_LENGTH + TURN_LENGTH / 2,
 } as const;
+
+/** The Proving Oval as a race venue: the practice track (not part of a series). */
+export const PROVING_OVAL_DATA: TrackData = {
+  def: PROVING_OVAL,
+  type: "practice-oval",
+  series: "practice",
+  // About 23 s a lap: 3 / 5 / 10 laps ≈ 1.2 / 1.9 / 3.9 minutes (prompt 02's choices).
+  laps: { choices: [3, 5, 10], default: 3 },
+  venue: {
+    environment: "parkland",
+    scenery: { conifer: 5, broadleaf: 4, palm: 0, cactus: 0, rock: 0, bush: 3 },
+    grandstands: { front: 11, turns: 9, back: 0, tall: false },
+    sponsors: ["ZOOMBERRY", "MAPLEFLUX", "HALVIK", "KESTRAFIN", "TOVELLO", "COBALTINE"],
+  },
+};

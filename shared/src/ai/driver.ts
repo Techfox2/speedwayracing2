@@ -11,7 +11,7 @@
  * reaction delay) it decides on lanes, drafts and passes, and may start a small mistake.
  * Lanes come from the track width, so it works on any track the track system describes.
  */
-import { availableGrip } from "../car/physics.js";
+import { availableGrip, steeringLimitSpeed } from "../car/physics.js";
 import type { CarInput, CarParams, CarState } from "../car/types.js";
 import {
   abs,
@@ -48,7 +48,10 @@ const EDGE_MARGIN = 1.5;
 const MIN_LOOKAHEAD = 12;
 const LOOKAHEAD_SECONDS = 0.45;
 const STEER_GAIN = 5;
-/** Deceleration assumed when planning the speed for a turn ahead, m/s². */
+/**
+ * Deceleration assumed when planning the speed for a turn ahead, m/s², unless the track's
+ * data says otherwise (`TrackDef.ai.planDecel`: a short oval's turns need a real brake).
+ */
 const PLAN_DECEL = 4;
 /** How far ahead (m) and how finely the speed planner looks for turns. */
 const PLAN_DISTANCE = 260;
@@ -166,10 +169,14 @@ function wrapSigned(value: number, length: number): number {
   return wrapPositive(value + length / 2, length) - length / 2;
 }
 
-/** Distance (m) to the next turn ahead; 0 if already in one. */
+/**
+ * Distance (m) to the next turn ahead; 0 if already in one. A bend gentler than the
+ * track's `ai.straightCurvature` (a tri-oval kink taken flat out) counts as straight.
+ */
 function straightLeft(track: Track, s: number): number {
+  const straight = track.def.ai?.straightCurvature ?? 0;
   for (let d = 0; d <= PLAN_DISTANCE * 2; d += PLAN_STEP) {
-    if (curvatureAt(track, s + d) !== 0) return d;
+    if (abs(curvatureAt(track, s + d)) > straight) return d;
   }
   return PLAN_DISTANCE * 2;
 }
@@ -177,8 +184,10 @@ function straightLeft(track: Track, s: number): number {
 /**
  * Fastest speed (m/s) the AI will take at track distance s on lateral line `lat`: the
  * speed at which the grip the physics gives (`availableGrip`, banking included) exactly
- * holds that line's curvature, times `use`. Works on spirals too (their curvature is
- * smaller, so the speed is higher).
+ * holds that line's curvature, or the speed at which full steering lock still turns that
+ * tight (`steeringLimitSpeed`, which binds only on tight turns such as a short oval's),
+ * whichever is lower, times `use`. Works on spirals too (their curvature is smaller, so
+ * the speed is higher).
  */
 function cornerSpeed(track: Track, params: CarParams, s: number, lat: number, use: number) {
   const k = curvatureAt(track, s);
@@ -186,7 +195,7 @@ function cornerSpeed(track: Track, params: CarParams, s: number, lat: number, us
   const radius = max(1, 1 / abs(k) + sign(k) * lat);
   // Banking helps only when turning towards the low side (left turns, as in the physics).
   const grip = availableGrip(params, bankingAt(track, s), k > 0 ? 1 : 0, 0);
-  return sqrt(grip * radius) * use;
+  return min(sqrt(grip * radius), steeringLimitSpeed(params, radius)) * use;
 }
 
 interface Ahead {
@@ -327,10 +336,14 @@ export function aiStep(
 
   // --- Speed ----------------------------------------------------------------------------------
   const use = skill.gripUse + (mistake === "lateLift" ? LATE_LIFT_GRIP_BONUS : 0);
+  const planDecel = track.def.ai?.planDecel ?? PLAN_DECEL;
   let desired = Number.POSITIVE_INFINITY;
+  const turnCap = skill.turnSpeedShare * params.topSpeed;
   for (let d = 0; d <= PLAN_DISTANCE; d += PLAN_STEP) {
-    const v = cornerSpeed(track, params, point.s + d, line, use);
-    if (v !== Number.POSITIVE_INFINITY) desired = min(desired, sqrt(v * v + 2 * PLAN_DECEL * d));
+    let v = cornerSpeed(track, params, point.s + d, line, use);
+    // A driver short of commitment lifts in every turn, even one it could take flat out.
+    if (skill.turnSpeedShare < 1 && v !== Number.POSITIVE_INFINITY) v = min(v, turnCap);
+    if (v !== Number.POSITIVE_INFINITY) desired = min(desired, sqrt(v * v + 2 * planDecel * d));
   }
   const aheadLat = ahead?.view.point.lateral ?? 0;
   const inPath =

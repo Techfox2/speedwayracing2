@@ -7,11 +7,14 @@ import { projectToTrack } from "../track/track.js";
 import {
   DEFAULT_LAP_COUNT,
   DEFAULT_RACE_CONFIG,
-  LAP_COUNT_CHOICES,
+  defaultLapCount,
+  isLapCount,
   type LapCount,
+  lapChoices,
   type RaceConfig,
   resolveRaceConfig,
   SOLO_RACE_CONFIG,
+  TRACK_LIST,
 } from "./config.js";
 import {
   COUNTDOWN_STEPS,
@@ -55,9 +58,32 @@ function driveRace(
 }
 
 describe("race config", () => {
-  it("offers 3, 5 and 10 laps, with the default from one constant", () => {
-    expect(LAP_COUNT_CHOICES).toEqual([3, 5, 10]);
+  it("offers 3, 5 and 10 laps on the Proving Oval, with the default from its data", () => {
+    expect(lapChoices("proving-oval")).toEqual([3, 5, 10]);
     expect(DEFAULT_RACE_CONFIG.laps).toBe(DEFAULT_LAP_COUNT);
+    expect(defaultLapCount("proving-oval")).toBe(3);
+  });
+
+  it("gives every track three lap choices, in order, with the default among them", () => {
+    for (const t of TRACK_LIST) {
+      const choices = lapChoices(t.def.id);
+      expect(choices).toHaveLength(3);
+      expect([...choices].sort((a, b) => a - b)).toEqual(choices);
+      expect(choices).toContain(defaultLapCount(t.def.id));
+      for (const laps of choices) {
+        expect(isLapCount(laps, t.def.id)).toBe(true);
+        expect(() =>
+          resolveRaceConfig({ ...SOLO_RACE_CONFIG, trackId: t.def.id, laps }),
+        ).not.toThrow();
+      }
+    }
+  });
+
+  it("checks the lap count against the chosen track's choices", () => {
+    expect(() =>
+      resolveRaceConfig({ ...SOLO_RACE_CONFIG, trackId: "dustvale-bowl", laps: 3 }),
+    ).toThrow();
+    expect(isLapCount(6, "proving-oval")).toBe(false);
   });
 
   it("rejects unknown tracks, car classes and lap counts", () => {

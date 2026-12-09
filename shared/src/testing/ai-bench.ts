@@ -7,6 +7,7 @@ import type { AiDifficulty } from "../ai/skill.js";
 import { abs, max, min } from "../math/index.js";
 import {
   type LapCount,
+  lapChoices,
   type RaceConfig,
   resolveRaceConfig,
   SOLO_RACE_CONFIG,
@@ -22,7 +23,9 @@ import {
   stepRace,
 } from "../race/race.js";
 import { STEPS_PER_SECOND } from "../sim/timestep.js";
-import { driverInput, laneSetup } from "./driver.js";
+import { PROVING_OVAL } from "../track/proving-oval.js";
+import type { Track } from "../track/types.js";
+import { type DriverSetup, driverInput, laneSetup } from "./driver.js";
 
 /**
  * The bench driver: centre lane, flat out, with the turn speed capped at 78 m/s (so it lifts
@@ -70,17 +73,38 @@ export interface RaceSetup {
   readonly seed: number;
   readonly laps: LapCount;
   readonly drivers: readonly DriverSpec[];
+  /** Track id (default: the Proving Oval). */
+  readonly trackId?: string;
 }
+
+/**
+ * The bench driver on any track: BENCH_DRIVER's plan on the Proving Oval; elsewhere the
+ * centre lane with the "grip" plan (the fastest clean way round, lifting and braking where
+ * the turns need it), so it races like a good player on every track.
+ */
+export function benchDriverFor(track: Track): DriverSetup {
+  if (track.def.id === PROVING_OVAL.id) return BENCH_DRIVER;
+  return laneSetup("centre", BENCH_GRIP_PLAN, track);
+}
+
+/** The bench driver's plan away from the Proving Oval: 97% of the grip, braking at 15 m/s². */
+export const BENCH_GRIP_PLAN = { kind: "grip", use: 0.97, decel: 15 } as const;
 
 /** Runs one race; any "human" slots are driven by BENCH_DRIVER. */
 export function runRace(setup: RaceSetup): RaceStats {
   const config: RaceConfig = {
     ...SOLO_RACE_CONFIG,
+    trackId: setup.trackId ?? SOLO_RACE_CONFIG.trackId,
     laps: setup.laps,
     opponents: setup.drivers.length - 1,
     seed: setup.seed,
   };
-  const { track, params } = resolveRaceConfig(config);
+  // The bench may race any number of laps, not only the track's menu choices.
+  const { track, params } = resolveRaceConfig({
+    ...config,
+    laps: lapChoices(config.trackId)[0] ?? config.laps,
+  });
+  const bench = benchDriverFor(track);
   let race: RaceState = createRace(config, track, setup.drivers);
   const n = race.cars.length;
   const lapGrass = new Array<boolean>(n).fill(false);
@@ -95,7 +119,7 @@ export function runRace(setup: RaceSetup): RaceStats {
   while (race.phase !== "finished" && race.step < maxSteps) {
     const human = race.cars
       .filter((c) => c.driver.kind === "human")
-      .map((c) => driverInput(c.car, track, BENCH_DRIVER));
+      .map((c) => driverInput(c.car, track, bench, params));
     const prevLaps = race.cars.map((c) => c.progress.laps.length);
     const prev = race.cars;
     race = stepRace(race, human, track, params);

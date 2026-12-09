@@ -22,6 +22,13 @@ export interface AiSkill {
    * round, and flat out on the banking); otherwise it picks any lane from its seed.
    */
   readonly insideLaneChance: number;
+  /**
+   * Commitment: the highest share of top speed it carries through a turn, however much
+   * grip the banking gives. 1 = flat out wherever the car holds; Easy lifts a little on
+   * banking that would hold it flat out (on a superspeedway the grip never limits anyone,
+   * so without this Easy and Medium would be equally fast there, target A4).
+   */
+  readonly turnSpeedShare: number;
 }
 
 export const AI_SKILLS: Readonly<Record<AiDifficulty, AiSkill>> = {
@@ -32,6 +39,7 @@ export const AI_SKILLS: Readonly<Record<AiDifficulty, AiSkill>> = {
     draftUse: 0.3,
     mistakesPerMinute: 3,
     insideLaneChance: 0,
+    turnSpeedShare: 0.96,
   },
   medium: {
     lineWander: 0.5,
@@ -40,5 +48,6 @@ export const AI_SKILLS: Readonly<Record<AiDifficulty, AiSkill>> = {
     draftUse: 0.5,
     mistakesPerMinute: 1,
     insideLaneChance: 0.8,
+    turnSpeedShare: 1,
   },
 };

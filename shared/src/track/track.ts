@@ -196,17 +196,24 @@ function spiralSamples(start: Pose, k0: number, k1: number, length: number) {
   return { samples, step, bx, by, radius: radius + SPIRAL_BOUND_MARGIN };
 }
 
-/** Precomputes segment poses and checks that the centreline closes into a loop. */
-export function buildTrack(def: TrackDef): Track {
-  const count = def.segments.length;
-  if (count === 0) throw new Error(`Track ${def.id} has no segments`);
-  validateSpirals(def);
+/**
+ * Lays out the first `count` segments of a closed segment list from `start` (a spiral takes
+ * the curvature and banking of its neighbours in the list, wrapping round): the built
+ * segments, the pose where the last one ends and the distance covered. `buildTrack` lays out
+ * all of them; track layouts use a part of the list to work out a closing length.
+ */
+export function traceSegments(
+  start: Pose,
+  list: readonly TrackSegmentDef[],
+  count = list.length,
+): { readonly segments: BuiltSegment[]; readonly end: Pose; readonly length: number } {
+  const total = list.length;
   const segments: BuiltSegment[] = [];
-  let pose: Pose = def.start;
+  let pose: Pose = start;
   let s = 0;
-  def.segments.forEach((segDef, index) => {
-    const prev = def.segments[wrapPositive(index - 1, count)] ?? segDef;
-    const next = def.segments[wrapPositive(index + 1, count)] ?? segDef;
+  list.slice(0, count).forEach((segDef, index) => {
+    const prev = list[wrapPositive(index - 1, total)] ?? segDef;
+    const next = list[wrapPositive(index + 1, total)] ?? segDef;
     const spiral = segDef.kind === "spiral";
     const length = segDef.kind === "arc" ? abs(segDef.angle) * segDef.radius : segDef.length;
     const dir = segDef.kind === "arc" ? sign(segDef.angle) : 0;
@@ -241,6 +248,15 @@ export function buildTrack(def: TrackDef): Track {
       : poseOnSegment(seg, length);
     s += length;
   });
+  return { segments, end: pose, length: s };
+}
+
+/** Precomputes segment poses and checks that the centreline closes into a loop. */
+export function buildTrack(def: TrackDef): Track {
+  const count = def.segments.length;
+  if (count === 0) throw new Error(`Track ${def.id} has no segments`);
+  validateSpirals(def);
+  const { segments, end: pose, length: s } = traceSegments(def.start, def.segments);
   const gap = length2d(pose.x - def.start.x, pose.y - def.start.y);
   if (gap > CLOSURE_TOLERANCE) {
     throw new Error(`Track ${def.id} does not close: end is ${gap} m from the start`);

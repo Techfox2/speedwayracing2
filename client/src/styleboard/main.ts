@@ -425,8 +425,7 @@ function frame(title: string, background: HTMLCanvasElement): HTMLElement {
     new StartScreen(
       startInner,
       GAME_NAME,
-      track.def.name,
-      { laps: 3, opponents, difficulty: "medium", quality: "high" },
+      { trackId: track.def.id, laps: 3, opponents, difficulty: "medium", quality: "high" },
       () => {},
     ).show();
   }

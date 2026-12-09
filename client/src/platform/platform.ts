@@ -1,7 +1,7 @@
 /**
  * Platform layer: the only place that touches browser globals (window, document,
  * performance). The PC wrapper (desktop/, later) can supply its own implementation of this
- * interface and reuse the rest of the client unchanged. Storage will be added here later.
+ * interface and reuse the rest of the client unchanged.
  */
 import type { GamepadLike } from "../input/gamepad.js";
 import type { HardwareHints } from "../render/quality.js";
@@ -10,6 +10,55 @@ export interface Viewport {
   readonly width: number;
   readonly height: number;
   readonly pixelRatio: number;
+}
+
+/** Small key/value storage for settings. Never throws; may forget everything (fallback). */
+export interface KeyValueStore {
+  get(key: string): string | null;
+  set(key: string, value: string): void;
+}
+
+/** Storage that lives only as long as the page (when the browser blocks localStorage). */
+export function memoryStore(): KeyValueStore {
+  const values = new Map<string, string>();
+  return {
+    get: (key) => values.get(key) ?? null,
+    set: (key, value) => {
+      values.set(key, value);
+    },
+  };
+}
+
+/** localStorage when it works (it can throw in private modes or when disabled). */
+function browserStore(): KeyValueStore {
+  const fallback = memoryStore();
+  let local: Storage | undefined;
+  try {
+    local = window.localStorage;
+    const probe = "__probe__";
+    local.setItem(probe, probe);
+    local.removeItem(probe);
+  } catch {
+    local = undefined;
+  }
+  if (!local) return fallback;
+  const store = local;
+  return {
+    get: (key) => {
+      try {
+        return store.getItem(key);
+      } catch {
+        return fallback.get(key);
+      }
+    },
+    set: (key, value) => {
+      try {
+        store.setItem(key, value);
+      } catch {
+        fallback.set(key, value);
+      }
+    },
+  };
 }
 
 export interface Platform {
@@ -34,6 +83,8 @@ export interface Platform {
   hardware(): HardwareHints;
   /** Reloads the page (after a loading error). */
   reload(): void;
+  /** Settings storage (start-screen choices). */
+  readonly storage: KeyValueStore;
 }
 
 /** Reads the GPU's name from a throwaway WebGL context (undefined if unavailable). */
@@ -86,5 +137,6 @@ export function createBrowserPlatform(rootSelector: string): Platform {
       memoryGb: (navigator as { deviceMemory?: number }).deviceMemory,
     }),
     reload: () => window.location.reload(),
+    storage: browserStore(),
   };
 }

@@ -64,6 +64,82 @@ export interface TrackDef {
    * passed in order. Each gate spans the racing surface plus a small margin.
    */
   readonly checkpoints: readonly number[];
+  /**
+   * Optional AI tuning for this track (general AI rules read these numbers; there is no
+   * per-track AI code). Leaving a value out keeps the default.
+   */
+  readonly ai?: TrackAiTuning;
+}
+
+/** Track-specific numbers the AI driver reads (see ../ai/driver.ts). */
+export interface TrackAiTuning {
+  /**
+   * Deceleration the AI plans with when slowing for a turn ahead, m/s² (default 4: it lifts
+   * early and gently, enough on banking that holds nearly flat out). Tracks whose turns
+   * need a real brake (a short oval) plan with more, or the AI lifts half a straight early.
+   */
+  readonly planDecel?: number;
+  /**
+   * Curvature (1/m) up to which the AI still treats the track as straight when it decides
+   * on drafts and passes (default 0: any bend is a turn). A tri-oval kink that is taken flat
+   * out is no reason to give up a pass.
+   */
+  readonly straightCurvature?: number;
+}
+
+/** Kinds of track, for menus and docs. */
+export type TrackType = "practice-oval" | "short-oval" | "tri-oval" | "superspeedway";
+
+/**
+ * Environment of a venue. The client maps each to colours tuned to the palette (design
+ * language, "Venue themes"); nothing here is a colour.
+ */
+export type VenueEnvironment = "parkland" | "desert" | "coastal" | "plains";
+
+/** Scenery kinds placed around a venue (props in venue_props_01.glb). */
+export type SceneryKind = "conifer" | "broadleaf" | "palm" | "cactus" | "rock" | "bush";
+
+/**
+ * A venue's identity: environment, scenery mix, grandstand sizes and the made-up sponsors on
+ * its signs. Purely visual; read by the client's venue builder, never by the simulation.
+ */
+export interface VenueTheme {
+  readonly environment: VenueEnvironment;
+  /** Relative share of each scenery kind among the trees and plants placed (0 = none). */
+  readonly scenery: Readonly<Record<SceneryKind, number>>;
+  /** Grandstand sections (each 24 m long). */
+  readonly grandstands: {
+    /** Sections along the outside of the front straight, centred on the line. */
+    readonly front: number;
+    /** Sections round the outside of each turn. */
+    readonly turns: number;
+    /** Sections along the outside of the back straight (a short-track bowl). */
+    readonly back: number;
+    /** Tall sections (more rows) on the front straight: a superspeedway's main stand. */
+    readonly tall: boolean;
+  };
+  /** Sponsor names on the billboards (made-up decal sponsors), at most six. */
+  readonly sponsors: readonly string[];
+  /** Water on the outside of the back straight (a coastal venue), m from the centreline. */
+  readonly shoreDistance?: number;
+}
+
+/**
+ * Everything about a track a race needs beyond its geometry: what it is, which series races
+ * there, its race lengths and its venue. One object per track; the roster is in
+ * ../race/config.ts.
+ */
+export interface TrackData {
+  readonly def: TrackDef;
+  readonly type: TrackType;
+  /** The series that races here, or "practice" for the practice track. */
+  readonly series: "stock" | "practice";
+  /**
+   * Lap counts the player can choose from (aimed at about 1.5, 3 and 5 minutes of racing),
+   * and the default. TODO(open-question #6): final numbers come from playtests.
+   */
+  readonly laps: { readonly choices: readonly number[]; readonly default: number };
+  readonly venue: VenueTheme;
 }
 
 export interface Pose {

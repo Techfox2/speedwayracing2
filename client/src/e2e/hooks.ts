@@ -3,7 +3,7 @@
  * (`vite build --mode e2e`); main.ts imports this module behind that compile-time check,
  * so the regular production build drops it entirely.
  */
-import type { CarState, RaceResult, Track } from "@game/shared";
+import type { CarParams, CarState, RaceResult, Track } from "@game/shared";
 import type { ClassificationRow } from "../game/standings.js";
 import type { InputSource } from "../input/input-source.js";
 import type { CameraView, RenderStats } from "../render/scene.js";
@@ -25,7 +25,9 @@ export interface E2EView {
 }
 
 export interface E2EHost {
-  readonly track: Track;
+  /** The current track and car (they change with the start-screen track choice). */
+  track(): Track;
+  params(): CarParams;
   car(): CarState | undefined;
   view(): E2EView;
   /** Multiplies the game clock (to run a race faster than real time). */
@@ -50,8 +52,8 @@ declare global {
   interface Window {
     __gameE2E?: {
       setAutopilot(enabled: boolean): void;
-      /** Lateral offset the autopilot drives at, m (default -6, the inside lane). */
-      setAutopilotLane(lateral: number): void;
+      /** Lateral offset the autopilot drives at, m; null = the track's inside lane (default). */
+      setAutopilotLane(lateral: number | null): void;
       setTimeScale(scale: number): void;
       view(): E2EView;
       setCamera(view: CameraView | null): void;
@@ -63,13 +65,17 @@ declare global {
 
 /** Installs the hooks on `window` and returns the autopilot input source to add. */
 export function installE2EHooks(host: E2EHost): InputSource {
-  const autopilot = createAutopilot(() => host.car(), host.track);
+  const autopilot = createAutopilot(
+    () => host.car(),
+    () => host.track(),
+    () => host.params(),
+  );
   window.__gameE2E = {
     setAutopilot: (enabled) => {
       autopilot.enabled = enabled;
     },
     setAutopilotLane: (lateral) => {
-      autopilot.lane = lateral;
+      autopilot.lane = lateral ?? undefined;
     },
     setTimeScale: (scale) => host.setTimeScale(scale),
     view: () => host.view(),
