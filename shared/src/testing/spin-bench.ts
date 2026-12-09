@@ -195,6 +195,8 @@ export interface ContactScenarioResult {
   readonly hit: Pick<ScenarioResult, "maxSlip" | "spun" | "endSpeed">;
   /** Steps the two cars touched. */
   readonly contactSteps: number;
+  /** The hitting car's speed at the end, m/s. */
+  readonly hitterEndSpeed: number;
 }
 
 /**
@@ -240,5 +242,9 @@ export function contactScenario(
     if (hypot(b.speed, b.lateralSpeed) > SPIN_MIN_SPEED) maxSlip = max(maxSlip, abs(slipAngle(b)));
     spun ||= isSpinning(b);
   }
-  return { hit: { maxSlip, spun, endSpeed: hypot(b.speed, b.lateralSpeed) }, contactSteps };
+  return {
+    hit: { maxSlip, spun, endSpeed: hypot(b.speed, b.lateralSpeed) },
+    contactSteps,
+    hitterEndSpeed: hypot(a.speed, a.lateralSpeed),
+  };
 }

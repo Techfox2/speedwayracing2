@@ -34,6 +34,8 @@ export const BRINECLIFF_SPEEDWAY_DATA: TrackData = {
   series: "stock",
   // About 31.5 s a lap: 3 / 6 / 10 laps ≈ 1.6 / 3.2 / 5.3 minutes.
   laps: { choices: [3, 6, 10], default: 3 },
+  // SRL Open (prompt 10): about 1.5 / 3 / 5 minutes with the open-wheel car.
+  openLaps: { choices: [3, 6, 11], default: 3 },
   venue: {
     environment: "coastal",
     scenery: { conifer: 0, broadleaf: 2, palm: 5, cactus: 0, rock: 1, bush: 3 },

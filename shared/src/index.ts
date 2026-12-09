@@ -9,14 +9,17 @@ export type { Contact } from "./car/contact.js";
 export { CONTACT_TOUCH_MARGIN, resolveContacts } from "./car/contact.js";
 export type { DraftState } from "./car/draft.js";
 export { computeDrafts, draftAmount } from "./car/draft.js";
+export * from "./car/open.js";
 export {
   availableGrip,
   axleSlipAngles,
   bankedGrip,
+  downforceGrip,
   fullLockAngle,
   fullLockYawRate,
   GRAVITY,
   grassFraction,
+  gripTurnSpeed,
   limitDecel,
   longitudinalDecel,
   maxTurnDecel,
@@ -42,6 +45,7 @@ export {
   DEFAULT_PLAYER_GRID_SLOT,
   DEFAULT_RACE_CONFIG,
   defaultLapCount,
+  hostsCarClass,
   isLapCount,
   isOpponentCount,
   lapChoices,

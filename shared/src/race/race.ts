@@ -169,7 +169,7 @@ export function createRace(
 function coolDown(car: RaceCar, steer: number, params: CarParams): CarInput {
   const { speed, yawRate } = car.car;
   const rolling = speed > COOL_DOWN_STOP_SPEED;
-  const share = abs(yawRate * speed) / availableGrip(params, 0, 0, 0);
+  const share = abs(yawRate * speed) / availableGrip(params, 0, 0, 0, speed);
   const pedals = limitDecel(
     params,
     speed,

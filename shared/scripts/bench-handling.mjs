@@ -1,23 +1,35 @@
 // Prints the handling benchmark table and the drafting table. Run from the repo root with `pnpm bench:handling`
 // (builds @game/shared first, then imports the compiled benchmark from dist/).
 // Proving Oval first (targets B1–B5, D1–D3), then every SRL Stock track (targets T1–T4).
-// Optional argument: one track id, e.g. `pnpm bench:handling dustvale-bowl`.
+// Optional argument: one track id, e.g. `pnpm bench:handling dustvale-bowl`, or `open` for the
+// SRL Open open-wheel class against the stock car (prompt 10, targets O1–O6).
 import {
+  availableGrip,
   BRINECLIFF_SPEEDWAY_DATA,
   BRINECLIFF_SPEEDWAY_LAYOUT,
+  buildTrack,
+  createCarState,
   DUSTVALE_BOWL_DATA,
   DUSTVALE_BOWL_LAYOUT,
+  draftAmount,
   LARKMOOR_SUPERSPEEDWAY_DATA,
   LARKMOOR_SUPERSPEEDWAY_LAYOUT,
+  OPEN_CAR,
+  PROVING_OVAL,
+  PROVING_OVAL_LAYOUT,
   STOCK_CAR,
+  stepCar,
+  TRACK_LIST,
 } from "../dist/index.js";
 import { DRAFT_STRAIGHT_END, runDraftBenchmark } from "../dist/testing/draft-bench.js";
+import { driveLaps, laneSetup } from "../dist/testing/driver.js";
 import {
   DRAFT_SPEED,
   LANES,
   runHandlingBenchmark,
   turnEntry,
 } from "../dist/testing/handling-bench.js";
+import { contactScenario } from "../dist/testing/spin-bench.js";
 import { runTrackBenchmark } from "../dist/testing/track-bench.js";
 
 const only = process.argv[2];
@@ -30,8 +42,86 @@ const SRL_TRACKS = [
 const KMH = 3.6;
 const deg = (a) => ((a * 180) / Math.PI).toFixed(2);
 
-if (only === undefined || only === "proving-oval") provingOval();
-for (const [data, layout] of SRL_TRACKS) srlTrack(data, layout);
+if (only === "open") openWheel();
+else {
+  if (only === undefined || only === "proving-oval") provingOval();
+  for (const [data, layout] of SRL_TRACKS) srlTrack(data, layout);
+}
+
+/** SRL Open against the stock car: laps (O1, O3), grip (O2), braking (O4), draft (O5), contact (O6). */
+function openWheel() {
+  const cars = [STOCK_CAR, OPEN_CAR];
+  console.log("\n== SRL Open open-wheel class vs the stock car\n");
+  const laps = [];
+  for (const data of TRACK_LIST.filter((d) => d.openLaps !== undefined)) {
+    const track = buildTrack(data.def);
+    for (const lane of LANES) {
+      const row = { track: data.def.name, lane };
+      for (const car of cars) {
+        const r = driveLaps(track, car, laneSetup(lane, { kind: "flat" }, track), 2);
+        row[`${car.id} lap (s)`] = r.lapTime?.toFixed(2);
+        row[`${car.id} wide / slip`] =
+          `${r.maxWide.toFixed(1)} m / ${((r.maxSlip * 180) / Math.PI).toFixed(2)}°`;
+        row[`${car.id} wall`] = r.wallStepsPerLap;
+      }
+      row.gain = `${((1 - row["open lap (s)"] / row["stock lap (s)"]) * 100).toFixed(1)}%`;
+      laps.push(row);
+    }
+  }
+  console.log("Flat-out laps (O1, O3):");
+  console.table(laps);
+  console.log("Grip on flat tarmac vs speed, m/s² (O2):");
+  console.table(
+    [10, 30, 50, 70, 86].map((v) => ({
+      "speed (m/s)": v,
+      stock: availableGrip(STOCK_CAR, 0, 0, 0, v).toFixed(1),
+      open: availableGrip(OPEN_CAR, 0, 0, 0, v).toFixed(1),
+      ratio: (availableGrip(OPEN_CAR, 0, 0, 0, v) / availableGrip(STOCK_CAR, 0, 0, 0, v)).toFixed(
+        2,
+      ),
+    })),
+  );
+  const proving = buildTrack(PROVING_OVAL);
+  const moving = (s, v) => {
+    const c = createCarState(proving, s, 0);
+    return { ...c, speed: v, vx: v * Math.cos(c.heading), vy: v * Math.sin(c.heading) };
+  };
+  const braking = (car) => {
+    let c = moving(PROVING_OVAL_LAYOUT.turn1Start - 400, car.topSpeed);
+    let d = 0;
+    while (c.speed > car.topSpeed / 2) {
+      const n = stepCar(c, { steer: 0, throttle: 0, brake: 1 }, car, proving);
+      d += Math.hypot(n.x - c.x, n.y - c.y);
+      c = n;
+    }
+    return d;
+  };
+  const both = (r) => r.hit.endSpeed + r.hitterEndSpeed;
+  const spinsAt = (car) => {
+    for (let closing = 4; closing <= 30; closing++) {
+      if (contactScenario(proving, 745, 50, closing, 1.2, 4, car).hit.spun) return closing;
+    }
+    return Infinity;
+  };
+  console.log("Braking, draft and contact (O4–O6):");
+  console.table(
+    cars.map((car) => ({
+      car: car.id,
+      "top → half speed (m)": braking(car).toFixed(1),
+      "drag saved at 2 / 8 / 15 m": [2, 8, 15]
+        .map(
+          (gap) =>
+            `${(draftAmount(moving(400 - 2 * car.halfLength - gap, 70), moving(400, 70), car) * car.draftStrength * 100).toFixed(1)}%`,
+        )
+        .join(" / "),
+      "push at 10 m/s: speed lost (both cars)": (
+        both(contactScenario(proving, 745, 50, 10, 4, 1, car)) -
+        both(contactScenario(proving, 745, 50, 10, 0, 1, car))
+      ).toFixed(2),
+      "rear-quarter spin from (m/s closing)": spinsAt(car),
+    })),
+  );
+}
 
 function provingOval() {
   console.log("== Proving Oval");

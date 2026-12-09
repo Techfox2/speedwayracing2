@@ -25,18 +25,32 @@ const TIMEOUT_MS = 300_000;
  * never spin; Easy may now and then, mostly when a mistake leaves it in someone's way.
  */
 const A6_MAX_SPINS = { medium: 0.05, easy: 0.25 } as const;
+/**
+ * A2's fewest overtakes in any one race. SRL Open (prompt 10) asks for 5, not 10: its draft is
+ * deliberately weaker (pack racing matters less), so a short race can be processional.
+ * TODO(open-question #48): confirm after a playtest. The average stays at 20.
+ */
+const A2_MIN_PER_RACE: Readonly<Record<string, number>> = { stock: 10, open: 5 };
 
-/** The middle of a track's three lap choices. */
-const middleLaps = (data: TrackData): number => data.laps.choices[1] ?? data.laps.default;
+/** The middle of a track's three lap choices for a car class. */
+const middleLaps = (data: TrackData, carClass: string): number => {
+  const laps = carClass === "open" ? data.openLaps : data.laps;
+  if (laps === undefined) throw new Error(`no ${carClass} races on ${data.def.id}`);
+  return laps.choices[1] ?? laps.default;
+};
 
-export function describeTrackAiTargets(data: TrackData): void {
-  describe(`T5 on ${data.def.name}`, () => {
+/**
+ * `carClass` "open" runs the same targets for SRL Open races (prompt 10, target O8).
+ */
+export function describeTrackAiTargets(data: TrackData, carClass = "stock"): void {
+  const label = carClass === "stock" ? "T5" : `O8 (${carClass})`;
+  describe(`${label} on ${data.def.name}`, () => {
     const trackId = data.def.id;
-    const laps = middleLaps(data);
+    const laps = middleLaps(data, carClass);
     const races: Record<string, RaceStats[]> = {};
     const aiOnly = (difficulty: "easy" | "medium") => {
       races[difficulty] ??= SEEDS.map((seed) =>
-        runRace({ seed, laps, trackId, drivers: field(difficulty, 12) }),
+        runRace({ seed, laps, trackId, carClass, drivers: field(difficulty, 12) }),
       );
       return races[difficulty];
     };
@@ -46,7 +60,13 @@ export function describeTrackAiTargets(data: TrackData): void {
       () => {
         for (const seed of SEEDS) {
           const difficulty = seed % 2 === 0 ? "medium" : "easy";
-          const stats = runRace({ seed, laps, trackId, drivers: field(difficulty, 11, true) });
+          const stats = runRace({
+            seed,
+            laps,
+            trackId,
+            carClass,
+            drivers: field(difficulty, 11, true),
+          });
           expect(stats.results).toHaveLength(12);
           expect(stats.dnfs, `seed ${seed}`).toBe(0);
           expect(stats.invalidLaps, `seed ${seed}`).toBe(0);
@@ -59,9 +79,10 @@ export function describeTrackAiTargets(data: TrackData): void {
     it(
       "A2: overtakes happen in every race",
       () => {
+        const fewest = A2_MIN_PER_RACE[carClass] ?? 10;
         for (const difficulty of ["easy", "medium"] as const) {
           const stats = aiOnly(difficulty);
-          for (const s of stats) expect(s.overtakes, difficulty).toBeGreaterThanOrEqual(10);
+          for (const s of stats) expect(s.overtakes, difficulty).toBeGreaterThanOrEqual(fewest);
           expect(summarise(difficulty, stats).overtakesPerRace).toBeGreaterThanOrEqual(20);
         }
       },
@@ -91,7 +112,7 @@ export function describeTrackAiTargets(data: TrackData): void {
       "A4: Medium beats Easy in mixed races, and a Medium car wins",
       () => {
         for (const seed of SEEDS) {
-          const stats = runRace({ seed, laps, trackId, drivers: mixedField(12, seed) });
+          const stats = runRace({ seed, laps, trackId, carClass, drivers: mixedField(12, seed) });
           const mean = (d: string) => {
             const rows = stats.results.filter((r) => stats.drivers[r.carId] === d);
             return rows.reduce((sum, r) => sum + r.position, 0) / rows.length;

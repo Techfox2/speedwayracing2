@@ -61,6 +61,15 @@ export interface CarParams {
   /** Maximum sideways acceleration on flat tarmac, m/s². */
   readonly lateralGrip: number;
   /**
+   * Downforce (prompt 10, ADR 0010): extra grip, m/s² per (m/s)², that grows with the square
+   * of speed: `downforce × speed²` is added to the tyres' grip (less on grass, and less in a
+   * draft, in proportion to the air the car still gets). 0 for the stock car. Its drag is
+   * part of `dragCoefficient`, which is derived from the top speed.
+   */
+  readonly downforce: number;
+  /** Share (0..1) of the downforce on the front axle; the rest is on the rear. */
+  readonly downforceFront: number;
+  /**
    * Share (0..1) of the extra tyre load from a banked turn that the tyres turn into grip.
    * Banking grip follows the banked-turn formula (`bankedGrip` in physics.ts): the slope
    * carries part of the turn by itself, and the turn presses the car into the slope. With

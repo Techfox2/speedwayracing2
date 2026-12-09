@@ -212,6 +212,8 @@ export const STOCK_CAR: CarParams = {
   rollingResistance: STOCK_ROLLING_RESISTANCE,
   dragCoefficient: STOCK_DRAG,
   lateralGrip: STOCK_LATERAL_GRIP,
+  downforce: 0,
+  downforceFront: 0.5,
   bankingLoadFactor: STOCK_BANKING_LOAD_FACTOR,
   steeringRate: STOCK_STEERING_RATE,
   steeringFalloffSpeed: STOCK_STEERING_FALLOFF_SPEED,

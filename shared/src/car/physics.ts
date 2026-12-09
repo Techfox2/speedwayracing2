@@ -218,10 +218,42 @@ export function availableGrip(
   banking: number,
   intoCorner: number,
   onGrass: number,
+  speed = 0,
+  dragFactor = 1,
 ): number {
   const banked = intoCorner > 0 ? bankedGrip(params, banking) : params.lateralGrip;
   const tyres = params.lateralGrip + (banked - params.lateralGrip) * intoCorner;
-  return tyres * lerp(1, params.offTrackGripFactor, onGrass);
+  return (
+    tyres * lerp(1, params.offTrackGripFactor, onGrass) +
+    downforceGrip(params, speed, onGrass, dragFactor)
+  );
+}
+
+/**
+ * Grip from downforce at `speed` (m/s²): `downforce × speed²`, scaled like the tyres' grip
+ * on grass, and by `dragFactor` in a draft (less air over the car, less downforce: the
+ * open-wheel car loses some grip close behind another car). 0 for a car without downforce.
+ */
+export function downforceGrip(
+  params: CarParams,
+  speed: number,
+  onGrass: number,
+  dragFactor = 1,
+): number {
+  return (
+    params.downforce * speed * speed * dragFactor * lerp(1, params.offTrackGripFactor, onGrass)
+  );
+}
+
+/**
+ * Fastest steady speed (m/s) through a turn of `radius` m with tyre grip `grip` (m/s², e.g.
+ * `availableGrip` at speed 0, banking included): v² = grip / (1/radius − downforce). Without
+ * downforce that is √(grip × radius); with it the grip grows with speed, and a turn wider
+ * than 1 / downforce can be taken at any speed (Infinity).
+ */
+export function gripTurnSpeed(params: CarParams, grip: number, radius: number): number {
+  const spare = 1 - params.downforce * radius;
+  return spare > 0 ? sqrt((grip * radius) / spare) : Number.POSITIVE_INFINITY;
 }
 
 /**
@@ -410,6 +442,8 @@ export function stepCar(
   const towardsLow = cos(state.heading - here.heading); // car's left vs the track's left
   const gripFor = (forceLeft: number) =>
     availableGrip(params, banking, max(0, sign(forceLeft) * towardsLow), onGrass);
+  // Downforce (prompt 10): grip that does not move with the load transfer; 0 for the stock car.
+  const aero = downforceGrip(params, speed, onGrass, dragFactor);
   // Two wheels on the grass drag one side of the car back: a yaw disturbance.
   const grassSide = sign(here.lateral) * sign(towardsLow); // +1 = the car's right side
   const grassYaw =
@@ -438,10 +472,11 @@ export function stepCar(
     const latF = -u * sd + vFront * cd;
     const lonF = u * cd + vFront * sd;
     frontSlip = atan2(latF, abs(lonF));
-    const capF = gripFor(-latF) * frontLoad;
+    const capF = gripFor(-latF) * frontLoad + aero * params.downforceFront;
     const forceF = axleForce(params, capF, frontSlip, latF, h, 1 + (front * front) / k2);
     rearSlip = atan2(vRear, abs(u));
-    const gripR = gripFor(-vRear) * rearLoad * params.rearGripBias;
+    const gripR =
+      (gripFor(-vRear) * rearLoad + aero * (1 - params.downforceFront)) * params.rearGripBias;
     const traction = clamp(driveForce / max(gripR, MIN_GRIP), 0, 1);
     const capR = gripR * sqrt(1 - traction * traction);
     const forceR = axleForce(params, capR, rearSlip, vRear, h, 1 + (rear * rear) / k2);

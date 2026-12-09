@@ -34,6 +34,8 @@ export const LARKMOOR_SUPERSPEEDWAY_DATA: TrackData = {
   series: "stock",
   // About 53.5 s a lap: 2 / 3 / 6 laps ≈ 1.8 / 2.7 / 5.4 minutes.
   laps: { choices: [2, 3, 6], default: 2 },
+  // SRL Open (prompt 10): about 1.5 / 3 / 5 minutes with the open-wheel car.
+  openLaps: { choices: [2, 4, 6], default: 2 },
   venue: {
     environment: "plains",
     scenery: { conifer: 3, broadleaf: 3, palm: 0, cactus: 0, rock: 0, bush: 2 },

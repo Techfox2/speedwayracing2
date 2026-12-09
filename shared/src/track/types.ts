@@ -139,6 +139,12 @@ export interface TrackData {
    * and the default. TODO(open-question #6): final numbers come from playtests.
    */
   readonly laps: { readonly choices: readonly number[]; readonly default: number };
+  /**
+   * SRL Open lap choices (prompt 10), aimed at the same race lengths with the faster car.
+   * A track hosts SRL Open races only if it has them (Dustvale Bowl is too tight: none).
+   * TODO(open-question #6): final numbers come from playtests.
+   */
+  readonly openLaps?: { readonly choices: readonly number[]; readonly default: number };
   readonly venue: VenueTheme;
 }
 

@@ -4,7 +4,8 @@
  * its numbers and `pnpm bench:ai` prints them. Not part of the public API of @game/shared.
  */
 import type { AiDifficulty } from "../ai/skill.js";
-import { abs, max, min } from "../math/index.js";
+import type { CarInput, CarParams, CarState } from "../car/types.js";
+import { abs, atan2, clamp, max, min, sign } from "../math/index.js";
 import {
   type LapCount,
   lapChoices,
@@ -81,6 +82,8 @@ export interface RaceSetup {
   readonly drivers: readonly DriverSpec[];
   /** Track id (default: the Proving Oval). */
   readonly trackId?: string;
+  /** Car class id (default: the stock car). */
+  readonly carClass?: string;
 }
 
 /**
@@ -88,19 +91,33 @@ export interface RaceSetup {
  * centre lane with the "grip" plan (the fastest clean way round, lifting and braking where
  * the turns need it), so it races like a good player on every track.
  */
-export function benchDriverFor(track: Track): DriverSetup {
-  if (track.def.id === PROVING_OVAL.id) return BENCH_DRIVER;
+export function benchDriverFor(track: Track, params?: CarParams): DriverSetup {
+  // BENCH_DRIVER's turn-speed cap is tuned for the stock car; other classes take the grip plan.
+  const stock = params === undefined || params.id === "stock";
+  if (track.def.id === PROVING_OVAL.id && stock) return BENCH_DRIVER;
   return laneSetup("centre", BENCH_GRIP_PLAN, track);
 }
 
 /** The bench driver's plan away from the Proving Oval: 97% of the grip, braking at 15 m/s². */
 export const BENCH_GRIP_PLAN = { kind: "grip", use: 0.97, decel: 15 } as const;
 
+/**
+ * The bench driver's input: its plan, except while spinning (prompt 10), when it brakes and
+ * steers into the slide like the AI, so a spun bench driver stops and drives on instead of
+ * spinning again and again on full throttle.
+ */
+function benchInput(car: CarState, track: Track, setup: DriverSetup, params: CarParams): CarInput {
+  if (!isSpinning(car)) return driverInput(car, track, setup, params);
+  const slip = atan2(car.lateralSpeed, abs(car.speed));
+  return { steer: clamp(sign(slip) * sign(car.speed), -1, 1), throttle: 0, brake: 1 };
+}
+
 /** Runs one race; any "human" slots are driven by BENCH_DRIVER. */
 export function runRace(setup: RaceSetup): RaceStats {
   const config: RaceConfig = {
     ...SOLO_RACE_CONFIG,
     trackId: setup.trackId ?? SOLO_RACE_CONFIG.trackId,
+    carClass: setup.carClass ?? SOLO_RACE_CONFIG.carClass,
     laps: setup.laps,
     opponents: setup.drivers.length - 1,
     seed: setup.seed,
@@ -108,9 +125,9 @@ export function runRace(setup: RaceSetup): RaceStats {
   // The bench may race any number of laps, not only the track's menu choices.
   const { track, params } = resolveRaceConfig({
     ...config,
-    laps: lapChoices(config.trackId)[0] ?? config.laps,
+    laps: lapChoices(config.trackId, config.carClass)[0] ?? config.laps,
   });
-  const bench = benchDriverFor(track);
+  const bench = benchDriverFor(track, params);
   let race: RaceState = createRace(config, track, setup.drivers);
   const n = race.cars.length;
   const lapGrass = new Array<boolean>(n).fill(false);
@@ -127,7 +144,7 @@ export function runRace(setup: RaceSetup): RaceStats {
   while (race.phase !== "finished" && race.step < maxSteps) {
     const human = race.cars
       .filter((c) => c.driver.kind === "human")
-      .map((c) => driverInput(c.car, track, bench, params));
+      .map((c) => benchInput(c.car, track, bench, params));
     const prevLaps = race.cars.map((c) => c.progress.laps.length);
     const prev = race.cars;
     race = stepRace(race, human, track, params);

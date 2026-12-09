@@ -3,6 +3,8 @@
 // Optional arguments: number of seeds per row (default 20) and one track id, e.g.
 // `pnpm bench:ai 50` or `pnpm bench:ai 6 dustvale-bowl`. Every track by default: the Proving
 // Oval at 10 laps (targets A1–A5), each SRL Stock track at its middle lap choice (T5).
+// A car class first runs that class on the tracks that host it (prompt 10, target O8):
+// `pnpm bench:ai open` or `pnpm bench:ai open 6 brinecliff-speedway`.
 
 import {
   createRace,
@@ -20,11 +22,16 @@ import {
   summarise,
 } from "../dist/testing/ai-bench.js";
 
-const SEED_COUNT = Number(process.argv[2] ?? 20);
-const ONLY = process.argv[3];
+const args = process.argv.slice(2);
+const CAR_CLASS = args[0] === "open" || args[0] === "stock" ? args.shift() : "stock";
+const SEED_COUNT = Number(args[0] ?? 20);
+const ONLY = args[1];
 const list = seeds(SEED_COUNT);
 /** The Proving Oval's AI targets are measured over 10 laps; other tracks use the middle choice. */
-const lapsFor = (data) => (data.def.id === "proving-oval" ? 10 : data.laps.choices[1]);
+const lapsFor = (data) => {
+  if (CAR_CLASS === "open") return data.openLaps?.choices[1];
+  return data.def.id === "proving-oval" ? 10 : data.laps.choices[1];
+};
 
 const row = (summary) => ({
   races: summary.races,
@@ -46,17 +53,17 @@ function benchTrack(data) {
   const trackId = data.def.id;
   const LAPS = lapsFor(data);
   console.log(
-    `\n== AI benchmark: ${data.def.name}, 12 cars, ${LAPS} laps, ${SEED_COUNT} seeds per row (stock car)\n`,
+    `\n== AI benchmark: ${data.def.name}, 12 cars, ${LAPS} laps, ${SEED_COUNT} seeds per row (${CAR_CLASS} car)\n`,
   );
   const table = {};
   for (const difficulty of ["easy", "medium"]) {
     const stats = list.map((seed) =>
-      runRace({ seed, laps: LAPS, trackId, drivers: field(difficulty, 12) }),
+      runRace({ seed, laps: LAPS, trackId, carClass: CAR_CLASS, drivers: field(difficulty, 12) }),
     );
     table[`${difficulty} (12 AI)`] = row(summarise(difficulty, stats));
   }
   const mixed = list.map((seed) =>
-    runRace({ seed, laps: LAPS, trackId, drivers: mixedField(12, seed) }),
+    runRace({ seed, laps: LAPS, trackId, carClass: CAR_CLASS, drivers: mixedField(12, seed) }),
   );
   table["mixed (6 easy + 6 medium)"] = row(summarise("mixed", mixed));
   console.table(table);
@@ -83,7 +90,13 @@ function benchTrack(data) {
   const vsBench = {};
   for (const difficulty of ["easy", "medium"]) {
     const stats = list.map((seed) =>
-      runRace({ seed, laps: LAPS, trackId, drivers: field(difficulty, 11, true) }),
+      runRace({
+        seed,
+        laps: LAPS,
+        trackId,
+        carClass: CAR_CLASS,
+        drivers: field(difficulty, 11, true),
+      }),
     );
     const positions = stats.map((s) => positionOf(s, "human")).sort((a, b) => a - b);
     const median = (positions[(positions.length - 1) >> 1] + positions[positions.length >> 1]) / 2;
@@ -96,7 +109,7 @@ function benchTrack(data) {
     };
   }
   console.log(
-    trackId === "proving-oval"
+    trackId === "proving-oval" && CAR_CLASS === "stock"
       ? "Bench driver (centre lane, flat out, turn speed cap 78 m/s), starting last:"
       : "Bench driver (centre lane, grip plan at 97%), starting last:",
   );
@@ -108,6 +121,7 @@ function benchTrack(data) {
   const perfConfig = {
     ...DEFAULT_RACE_CONFIG,
     trackId,
+    carClass: CAR_CLASS,
     opponents: 11,
     aiDifficulty: "medium",
     laps: LAPS,
@@ -126,5 +140,6 @@ function benchTrack(data) {
 }
 
 for (const data of TRACK_LIST) {
+  if (lapsFor(data) === undefined) continue; // the class does not race here
   if (ONLY === undefined || data.def.id === ONLY) benchTrack(data);
 }

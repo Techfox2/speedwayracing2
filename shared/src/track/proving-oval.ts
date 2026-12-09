@@ -111,6 +111,8 @@ export const PROVING_OVAL_DATA: TrackData = {
   series: "practice",
   // About 23 s a lap: 3 / 5 / 10 laps ≈ 1.2 / 1.9 / 3.9 minutes (prompt 02's choices).
   laps: { choices: [3, 5, 10], default: 3 },
+  // SRL Open (prompt 10): about 1.5 / 3 / 5 minutes with the open-wheel car.
+  openLaps: { choices: [4, 9, 15], default: 4 },
   venue: {
     environment: "parkland",
     scenery: { conifer: 5, broadleaf: 4, palm: 0, cactus: 0, rock: 0, bush: 3 },

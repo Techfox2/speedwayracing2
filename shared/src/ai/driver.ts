@@ -19,6 +19,7 @@
 import {
   availableGrip,
   grassFraction,
+  gripTurnSpeed,
   limitDecel,
   maxTurnDecel,
   steeringLimitSpeed,
@@ -248,7 +249,7 @@ function cornerSpeed(track: Track, params: CarParams, s: number, lat: number, us
   const radius = max(1, 1 / abs(k) + sign(k) * lat);
   // Banking helps only when turning towards the low side (left turns, as in the physics).
   const grip = availableGrip(params, bankingAt(track, s), k > 0 ? 1 : 0, 0);
-  return min(sqrt(grip * radius), steeringLimitSpeed(params, radius)) * use;
+  return min(gripTurnSpeed(params, grip, radius), steeringLimitSpeed(params, radius)) * use;
 }
 
 interface Ahead {
@@ -461,6 +462,7 @@ export function aiStep(
     bankingAt(track, point.s),
     car.yawRate > 0 ? 1 : 0,
     grassFraction(point.lateral, track, params),
+    speed,
   );
   const lateralShare = abs(car.yawRate * speed) / surfaceGrip;
   const slipFeel = abs(atan2(car.lateralSpeed, max(abs(speed), TRACTION_SLIP_SPEED)));
