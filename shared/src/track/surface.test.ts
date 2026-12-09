@@ -9,8 +9,9 @@
  *   - roll and pitch of a car resting on its four wheels: ≤ 0.35° driving along the track
  *     at 75 m/s (the smooth banking change itself is up to 0.27° per step), ≤ 1.5°
  *     crossing the apron sideways at 15 m/s (a hard swerve);
- *   - sin(banking) used for the grip bonus: ≤ 0.01 along the track, ≤ 0.03 crossing the
- *     apron sideways at 15 m/s (it fades over the 4 m apron).
+ *   - sin(sideways slope), which sets the banking grip (`bankedGrip`, a smooth function
+ *     of it): ≤ 0.01 along the track, ≤ 0.03 crossing the apron sideways at 15 m/s (it
+ *     fades over the 4 m apron).
  * The pre-fix code failed these by far: the drawn roll jumped 18° in one step when the
  * car's centre crossed the inner edge in a turn, and the grip bonus jumped 0.31.
  */
@@ -97,7 +98,7 @@ describe("eased banking", () => {
     }
   });
 
-  it("blends 4° to 18° over 120 m centred on the turn entry, smoothly", () => {
+  it("blends 4° to 18° along the 120 m entry spiral (140–260 m), smoothly", () => {
     expect(bankingAt(track, 140) / DEG).toBeCloseTo(4, 9);
     expect(bankingAt(track, 200) / DEG).toBeCloseTo(11, 9);
     expect(bankingAt(track, 260) / DEG).toBeCloseTo(18, 9);

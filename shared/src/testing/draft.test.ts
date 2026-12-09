@@ -1,6 +1,6 @@
 /**
- * Drafting targets D1–D3 (docs/game-design/cars.md). D4 (handling targets H1–H8 still
- * pass) is handling.test.ts, which runs unchanged. Numbers: `pnpm bench:handling`.
+ * Drafting targets D1–D3 (docs/game-design/cars.md). D4 (the handling targets still pass)
+ * is handling.test.ts. Numbers: `pnpm bench:handling`.
  */
 import { describe, expect, it } from "vitest";
 import { draftAmount } from "../car/draft.js";
@@ -51,6 +51,8 @@ describe("draftAmount", () => {
   });
 });
 
+// "The back straight" here is the 400 m between the half-way points of the spirals either
+// side of it (DRAFT_STRAIGHT_END in draft-bench.ts), and "the turn" is its end.
 describe("D1: a close draft closes a 1–2 car-length gap on the back straight", () => {
   for (const { draft, noDraft } of bench.close) {
     it(`${draft.startLengths} car lengths: closes, pulls out and is alongside by the turn`, () => {
@@ -67,8 +69,10 @@ describe("D2: pulling out late with a run passes; without a run staying behind i
     const run = bench.passWithRun;
     expect(run.pulledOutAt).toBeGreaterThanOrEqual(LATE_PULL_OUT);
     expect(passed(run.gapAtTurn, params)).toBe(true);
-    // ... and it still leads at the middle of the turn.
-    expect(run.gapAtApex).toBeLessThan(-2 * params.halfLength);
+    // ... and is still at least alongside at the middle of the turn. (Since prompt 06 the
+    // lead car no longer lifts in the turn, so the passing car on the longer outside line
+    // stops gaining there: the pass has to be made on the straight.)
+    expect(alongside(run.gapAtApex, params)).toBe(true);
   });
   it("without a run, pulling out leaves the car further back than staying in the draft", () => {
     expect(bench.pullOutNoRun.gapAtTurn).toBeGreaterThan(bench.stayBehindNoRun.gapAtTurn);

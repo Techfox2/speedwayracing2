@@ -31,3 +31,4 @@ One line per idea: `YYYY-MM-DD – idea – #tags`. Unsorted; anyone can append 
 - 2026-12-08 – Tyre marks and sparks on wall contact, drawn from the visual car motion (no physics change) – #cars #ui
 - 2026-12-08 – Animated crowd (stand up and wave as the leader passes) using the instanced spectators – #tracks
 - 2026-12-08 – Draw calls and triangles in the debug HUD – #tech
+- 2026-12-09 – Gravity drift on the banking: a slow car drifts down the slope unless it steers up it (left out of prompt 06: banking must not change a turn away from the corner, target H6, and the AI would need to correct for it) – #cars

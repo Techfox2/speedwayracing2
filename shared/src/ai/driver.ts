@@ -5,11 +5,13 @@
  * input directly (no keyboard smoothing).
  *
  * Every step: steer by pure pursuit towards a point ahead on its target line; choose a
- * speed from what the car can take in the turns ahead (curvature, banking and grip) and
+ * speed from what the car can take in the turns ahead (curvature, and the physics' own grip
+ * model with banking) and
  * from the car in front; keep clear of cars alongside. Every `reactionSteps` steps (its
  * reaction delay) it decides on lanes, drafts and passes, and may start a small mistake.
  * Lanes come from the track width, so it works on any track the track system describes.
  */
+import { availableGrip } from "../car/physics.js";
 import type { CarInput, CarParams, CarState } from "../car/types.js";
 import {
   abs,
@@ -133,10 +135,16 @@ export function laneOffsets(track: Track): readonly number[] {
   return [-f, 0, f];
 }
 
-export function createAiMemory(seed: number, startLateral: number, track: Track): AiMemory {
+export function createAiMemory(
+  seed: number,
+  startLateral: number,
+  track: Track,
+  skill: AiSkill,
+): AiMemory {
   const rng = new Random(seed);
   const lanes = laneOffsets(track);
-  const preferredLane = lanes[rng.int(lanes.length)] ?? 0;
+  const anyLane = lanes[rng.int(lanes.length)] ?? 0;
+  const preferredLane = rng.chance(skill.insideLaneChance) ? (lanes[0] ?? 0) : anyLane;
   return {
     rng: rng.state,
     preferredLane,
@@ -166,14 +174,19 @@ function straightLeft(track: Track, s: number): number {
   return PLAN_DISTANCE * 2;
 }
 
-/** Fastest speed (m/s) the AI will take at track distance s on lateral line `lat`. */
+/**
+ * Fastest speed (m/s) the AI will take at track distance s on lateral line `lat`: the
+ * speed at which the grip the physics gives (`availableGrip`, banking included) exactly
+ * holds that line's curvature, times `use`. Works on spirals too (their curvature is
+ * smaller, so the speed is higher).
+ */
 function cornerSpeed(track: Track, params: CarParams, s: number, lat: number, use: number) {
   const k = curvatureAt(track, s);
   if (k === 0) return Number.POSITIVE_INFINITY;
   const radius = max(1, 1 / abs(k) + sign(k) * lat);
   // Banking helps only when turning towards the low side (left turns, as in the physics).
-  const bank = k > 0 ? params.bankingGripGain * sin(bankingAt(track, s)) : 0;
-  return sqrt((params.lateralGrip + bank) * radius) * use;
+  const grip = availableGrip(params, bankingAt(track, s), k > 0 ? 1 : 0, 0);
+  return sqrt(grip * radius) * use;
 }
 
 interface Ahead {

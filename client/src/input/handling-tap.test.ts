@@ -10,6 +10,7 @@ import {
   FIXED_DT,
   fullLockYawRate,
   PROVING_OVAL,
+  PROVING_OVAL_LAYOUT,
   poseAt,
   projectToTrack,
   STEPS_PER_SECOND,
@@ -20,11 +21,13 @@ import { describe, expect, it } from "vitest";
 import { type DigitalControls, digitalToCarInput } from "./steering.js";
 
 const track = buildTrack(PROVING_OVAL);
-const TURN_1_START = 200;
-const TURN_1_END = TURN_1_START + 150 * Math.PI;
-const TURN_RADIUS = 150;
-/** Throttle the handling benchmark's best laps use in the turns (H1). */
-const TURN_THROTTLE = 0.92;
+/** Turn 1 of the proving oval: where its spiral entry starts, and its constant-radius part. */
+const TURN_1_START = PROVING_OVAL_LAYOUT.turn1Start;
+const TURN_1_ARC_START = PROVING_OVAL_LAYOUT.turn1ArcStart;
+const TURN_1_ARC_END = PROVING_OVAL_LAYOUT.turn1ArcEnd;
+const TURN_RADIUS = PROVING_OVAL_LAYOUT.turnRadius;
+/** Throttle in the turns: since prompt 06 the banking holds top speed flat out (B1). */
+const TURN_THROTTLE = 1;
 const KEYS_OFF: DigitalControls = { left: false, right: false, throttle: true, brake: false };
 const AIM_DISTANCE = 25;
 
@@ -77,14 +80,13 @@ const tapDriver = (lane: number) => (_step: number, s: CarState) => {
 };
 
 /**
- * Lanes of the proving oval with a keyboard driver's speed arriving at the turn, a little
- * early off the throttle (about the lowest speed of the handling benchmark's best laps on
- * that lane, H1).
+ * Lanes of the proving oval with a keyboard driver's speed arriving at the turn: top speed,
+ * because the banking holds every lane flat out (B1).
  */
 const LANES = [
-  [-6, 64],
-  [0, 66],
-  [6, 68],
+  [-6, 75],
+  [0, 75],
+  [6, 75],
 ] as const;
 
 describe("K1: steering responds quickly at any speed", () => {
@@ -94,7 +96,7 @@ describe("K1: steering responds quickly at any speed", () => {
       const needed = speed / TURN_RADIUS; // centre lane of the proving oval's turns
       let reachedAt = Number.POSITIVE_INFINITY;
       drive(
-        carAt(TURN_1_START + 100, 0, speed),
+        carAt(TURN_1_ARC_START + 40, 0, speed),
         STEPS_PER_SECOND / 2,
         () => ({ ...KEYS_OFF, left: true }),
         TURN_THROTTLE,
@@ -108,15 +110,13 @@ describe("K1: steering responds quickly at any speed", () => {
 });
 
 describe("K2: holding the key follows the corner", () => {
-  it("full lock asks for 1.2–1.4× the racing line's turn rate at racing speed", () => {
-    // Mean speed through the turns of the handling benchmark's best lap on each lane (H1).
-    for (const [lane, speed] of [
-      [-6, 67.5],
-      [0, 69.4],
-      [6, 71.5],
-    ] as const) {
+  it("full lock asks for 1.1–1.4× the racing line's turn rate at racing speed", () => {
+    // Racing speed in the turns: top speed on every lane (B1). Until prompt 06 the turns
+    // were taken at 67–72 m/s and the lower bound was 1.2; the steering itself is unchanged,
+    // the faster turns ask for more of it (1.15× on the inside lane at 75 m/s).
+    for (const [lane, speed] of LANES) {
       const ratio = fullLockYawRate(STOCK_CAR, speed) / (speed / (TURN_RADIUS + lane));
-      expect(ratio, `lane ${lane} at ${speed} m/s`).toBeGreaterThanOrEqual(1.2);
+      expect(ratio, `lane ${lane} at ${speed} m/s`).toBeGreaterThanOrEqual(1.1);
       expect(ratio, `lane ${lane} at ${speed} m/s`).toBeLessThanOrEqual(1.4);
     }
   });
@@ -134,7 +134,7 @@ describe("K2: holding the key follows the corner", () => {
         (i, s) => {
           const k = keys(i, s);
           const here = projectToTrack(track, s.x, s.y);
-          if (here.s > TURN_1_START + 30 && here.s < TURN_1_END - 30) {
+          if (here.s > TURN_1_ARC_START && here.s < TURN_1_ARC_END - 30) {
             steps++;
             if (k.left) keyDown++;
             if (k.right) rightPressed = true;
@@ -144,7 +144,7 @@ describe("K2: holding the key follows the corner", () => {
         },
         TURN_THROTTLE,
       );
-      expect(steps, `lane ${lane}: drove through the turn`).toBeGreaterThan(300);
+      expect(steps, `lane ${lane}: drove through the turn`).toBeGreaterThan(200);
       expect(rightPressed, `lane ${lane}`).toBe(false);
       expect(worst, `lane ${lane}: within 1.5 m of the lane`).toBeLessThan(1.5);
       // The key is down most of the time: the car follows the corner on a held key with
@@ -243,7 +243,7 @@ describe("K4: releasing the key centres the steering quickly", () => {
     const hold = Math.round(0.4 * STEPS_PER_SECOND);
     let yaw = 1;
     drive(
-      carAt(TURN_1_START + 100, 0, 66),
+      carAt(TURN_1_ARC_START + 40, 0, 66),
       hold + Math.round(0.2 * STEPS_PER_SECOND),
       (i) => ({ ...KEYS_OFF, left: i < hold }),
       TURN_THROTTLE,

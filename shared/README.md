@@ -13,7 +13,7 @@
 - **Several cars:** drafting (`computeDrafts`, `draftAmount`; `stepCar` takes a drag factor) and car contact (`resolveContacts`), both per car class ([cars.md](../docs/game-design/cars.md)).
 - **AI opponents** (`src/ai/`): Easy and Medium drivers (`aiStep`, `AI_SKILLS`) and the one random-number generator (`Random`, `deriveSeed`). Pure and seeded ([ADR 0007](../docs/decisions/0007-ai-in-shared.md), [ai-opponents.md](../docs/game-design/ai-opponents.md)).
 - **Simulation:** `simulate(initial, inputs, params, track)` for replays and tests; `hashCarState` / `hashCarStates` for exact comparisons.
-- **Benchmarks** (`src/testing/`, not exported): a test driver and the benchmarks behind the handling tests H1–H8, the draft tests D1–D3 ([cars.md](../docs/game-design/cars.md)) and the AI tests A1–A5 ([ai-opponents.md](../docs/game-design/ai-opponents.md)). Print them with `pnpm bench:handling` (handling and draft tables) and `pnpm bench:ai` from the repo root.
+- **Benchmarks** (`src/testing/`, not exported): a test driver and the benchmarks behind the handling tests B1–B5 and H2–H8, the draft tests D1–D3 ([cars.md](../docs/game-design/cars.md)) and the AI tests A1–A5 ([ai-opponents.md](../docs/game-design/ai-opponents.md)). Print them with `pnpm bench:handling` (handling and draft tables) and `pnpm bench:ai` from the repo root; `pnpm trace:turn [speed] [dragFactor]` prints a turn-1 trace on each lane (speed, needed vs available grip, slip angle, distance from the lane).
 
 ## Rules
 

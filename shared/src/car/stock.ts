@@ -2,7 +2,7 @@ import { degToRad } from "../math/index.js";
 import type { CarParams } from "./types.js";
 
 // Placeholder "stock" class (docs/game-design/cars.md). Tune here; the handling tests
-// (src/testing/handling.test.ts, targets H1–H8) and `pnpm bench:handling` measure the
+// (src/testing/handling.test.ts, targets B1–B5 and H2–H8) and `pnpm bench:handling` measure the
 // result. Units: metres, seconds, radians.
 
 // --- Straight-line pace -------------------------------------------------------------
@@ -18,8 +18,8 @@ export const STOCK_REVERSE_TOP_SPEED = 10;
 /**
  * Engine braking per unit of throttle lifted at top speed, m/s² (it scales with speed, so
  * it fades out when slow and a part-throttle car can always pull away, even on grass).
- * Makes a partial lift (85–95%) slow the car noticeably before a turn, so lifting beats
- * sliding (H1).
+ * Makes a partial lift slow the car noticeably, e.g. to hold the inside lane in a draft
+ * (B4).
  */
 export const STOCK_ENGINE_BRAKING = 8;
 /** Constant rolling resistance, m/s². */
@@ -27,14 +27,19 @@ export const STOCK_ROLLING_RESISTANCE = 1;
 
 // --- Cornering ----------------------------------------------------------------------
 /**
- * Sideways grip on flat tarmac, m/s². With the banking bonus this sets the fastest
- * cornering speed: v = sqrt(grip × radius). Tuned so the inside lane of the proving oval
- * (radius ≈ 144 m, 18° banking) holds at about 71 m/s: arriving flat out (≈ 73 m/s) runs
- * wide and scrubs; a small lift (~92% throttle) holds the lane and is faster (H1).
+ * Sideways grip on flat tarmac, m/s² (≈ 2.65 g). With the banking this sets the fastest
+ * cornering speed: v = sqrt(grip × radius). On flat ground the proving oval's middle lane
+ * (150 m) holds at about 62 m/s, 83% of top speed (B3): banking is what makes it fast.
  */
 export const STOCK_LATERAL_GRIP = 26;
-/** Grip added per unit of sin(banking), m/s², only when turning into the corner (H6). */
-export const STOCK_BANKING_GRIP_GAIN = 30;
+/**
+ * Share of the extra tyre load in a banked turn that counts as grip (`bankedGrip` in
+ * physics.ts; only when turning into the corner, H6). 0.375 gives 43.1 m/s² on 18°
+ * banking: top speed (75 m/s) holds every lane of the proving oval flat out with ~10% to
+ * spare on the inside (B1), while about 80 m/s in a draft runs wide on the inside lane
+ * (needs 44.4) but holds the middle (42.7) and outside (41.0) lanes (B4).
+ */
+export const STOCK_BANKING_LOAD_FACTOR = 0.375;
 /** Turn rate with full steering at low speed, rad/s. */
 export const STOCK_STEERING_RATE = 1.6;
 /**
@@ -42,16 +47,29 @@ export const STOCK_STEERING_RATE = 1.6;
  * for every input device, while keeping enough authority at top speed to reach the grip
  * limit (full lock at 75 m/s ≈ 0.6 rad/s). How fast keys reach full lock (H3) is
  * keyboard-specific and lives in the client.
+ * TODO(open-question #37): full lock is only ~1.15× the inside lane's turn rate at top speed
+ * since the banking holds 75 m/s (target K2); more lock at speed would change K3 (#34).
  */
 export const STOCK_STEERING_FALLOFF_SPEED = 45;
 /** Below this speed steering fades out (no turning on the spot), m/s. */
 export const STOCK_STEERING_MIN_SPEED = 5;
-/** The car may rotate this much faster than its grip can turn its path; the rest slides (H4). */
-export const STOCK_SLIDE_YAW_FACTOR = 1.25;
-/** Largest slide angle between heading and travel (H4: small, readable slides). */
-export const STOCK_MAX_SLIP_ANGLE = degToRad(8);
-/** Tyre scrub: forward deceleration per m/s of slide, 1/s. Makes sliding slower than lifting (H1). */
-export const STOCK_SLIDE_DRAG = 2;
+/**
+ * The car may rotate this much faster than its grip can turn its path; the rest slides
+ * (H4). Was 1.25 until prompt 06: with the larger slip cap the nose ran far ahead of the
+ * path. 1.1 keeps a small, readable slide past the grip limit (B5).
+ */
+export const STOCK_SLIDE_YAW_FACTOR = 1.1;
+/**
+ * Largest angle between the nose and the direction of travel (H4: small, readable slides).
+ * B5: past the grip the car understeers with its nose within this of its path. Was 8°.
+ */
+export const STOCK_MAX_SLIP_ANGLE = degToRad(3);
+/**
+ * Tyre scrub: forward deceleration per m/s of slide, 1/s. A slide costs speed, so sawing
+ * at the wheel is slow, but not so much that running out of grip becomes a sudden brake:
+ * a car too fast for its line mostly runs wide (B4). Was 2.
+ */
+export const STOCK_SLIDE_DRAG = 0.5;
 /** Speed lost per m/s² of turn asked for beyond the slide limit, 1/s (understeer). */
 export const STOCK_UNDERSTEER_SCRUB = 0.5;
 
@@ -80,8 +98,8 @@ export const STOCK_HALF_LENGTH = 2.3;
 export const STOCK_WALL_IMPACT_LOSS = 1;
 /**
  * Fraction of the along-wall speed lost on the first step of each contact: ~7 m/s for a
- * brush at top speed. This is what stops "flat out and let the wall catch you" on the
- * outside lane from beating a clean lift (H1), and makes rattling along the wall slow.
+ * brush at top speed. This makes "flat out and let the wall catch you" and rattling along
+ * the wall slow (H2).
  */
 export const STOCK_WALL_HIT_LOSS = 0.1;
 /**
@@ -164,7 +182,7 @@ export const STOCK_CAR: CarParams = {
   rollingResistance: STOCK_ROLLING_RESISTANCE,
   dragCoefficient: STOCK_DRAG,
   lateralGrip: STOCK_LATERAL_GRIP,
-  bankingGripGain: STOCK_BANKING_GRIP_GAIN,
+  bankingLoadFactor: STOCK_BANKING_LOAD_FACTOR,
   steeringRate: STOCK_STEERING_RATE,
   steeringFalloffSpeed: STOCK_STEERING_FALLOFF_SPEED,
   steeringMinSpeed: STOCK_STEERING_MIN_SPEED,

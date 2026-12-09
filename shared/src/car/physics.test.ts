@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { degToRad, PI } from "../math/index.js";
 import { STEPS_PER_SECOND } from "../sim/timestep.js";
-import { PROVING_OVAL } from "../track/proving-oval.js";
+import { PROVING_OVAL, PROVING_OVAL_LAYOUT } from "../track/proving-oval.js";
 import { buildTrack, projectToTrack } from "../track/track.js";
 import type { TrackDef } from "../track/types.js";
-import { stepCar } from "./physics.js";
+import { availableGrip, bankedGrip, stepCar } from "./physics.js";
 import { createCarState } from "./state.js";
 import { STOCK_CAR, STOCK_GRASS_TOP_SPEED } from "./stock.js";
 import { type CarInput, type CarState, NEUTRAL_INPUT, Surface } from "./types.js";
@@ -137,13 +137,47 @@ describe("stepCar – steering and grip", () => {
     const speed = 70;
     const left: CarInput = { steer: -1, throttle: 1, brake: 0 };
     const straight = stepCar(withSpeed(createCarState(oval, 100), speed), left, STOCK_CAR, oval);
-    const turnMid = 200 + (PI * 150) / 2;
+    const turnMid = PROVING_OVAL_LAYOUT.turn1Apex;
     const banked = stepCar(withSpeed(createCarState(oval, turnMid), speed), left, STOCK_CAR, oval);
 
-    const flatGrip = STOCK_CAR.lateralGrip + STOCK_CAR.bankingGripGain * Math.sin(degToRad(4));
+    const flatGrip = bankedGrip(STOCK_CAR, degToRad(4));
     const maxYaw = (flatGrip * STOCK_CAR.slideYawFactor) / speed;
     expect(Math.abs(straight.yawRate)).toBeLessThanOrEqual(maxYaw + 1e-9);
     expect(Math.abs(banked.yawRate)).toBeGreaterThan(Math.abs(straight.yawRate));
+  });
+
+  it("banking grip follows the banked-turn formula: tyre grip on the flat, more the steeper", () => {
+    expect(bankedGrip(STOCK_CAR, 0)).toBe(STOCK_CAR.lateralGrip);
+    expect(bankedGrip(STOCK_CAR, degToRad(4))).toBeCloseTo(28.68, 2);
+    expect(bankedGrip(STOCK_CAR, degToRad(18))).toBeCloseTo(43.11, 2);
+    // Each extra degree of banking adds more grip than the one before.
+    let lastGain = 0;
+    for (let deg = 1; deg <= 30; deg++) {
+      const gain = bankedGrip(STOCK_CAR, degToRad(deg)) - bankedGrip(STOCK_CAR, degToRad(deg - 1));
+      expect(gain).toBeGreaterThan(lastGain);
+      lastGain = gain;
+    }
+    // Finite on any banking.
+    expect(Number.isFinite(bankedGrip(STOCK_CAR, degToRad(80)))).toBe(true);
+  });
+
+  it("available grip: no banking help when not turning into the corner, less on grass", () => {
+    const bank = degToRad(18);
+    expect(availableGrip(STOCK_CAR, bank, 0, 0)).toBe(STOCK_CAR.lateralGrip);
+    expect(availableGrip(STOCK_CAR, bank, 1, 0)).toBe(bankedGrip(STOCK_CAR, bank));
+    expect(availableGrip(STOCK_CAR, 0, 1, 1)).toBeCloseTo(
+      STOCK_CAR.lateralGrip * STOCK_CAR.offTrackGripFactor,
+      12,
+    );
+  });
+
+  it("keeps the nose within the slip cap of the path, however hard it is steered", () => {
+    let car = withSpeed(createCarState(oval, PROVING_OVAL_LAYOUT.turn1Apex), 85);
+    for (let i = 0; i < 120; i++) {
+      car = stepCar(car, { steer: -1, throttle: 1, brake: 0 }, STOCK_CAR, oval);
+      const slip = Math.abs(Math.atan2(car.lateralSpeed, car.speed));
+      expect(slip).toBeLessThanOrEqual(STOCK_CAR.maxSlipAngle + 1e-9);
+    }
   });
 
   it("loses speed when asking for more turn than the grip allows (understeer)", () => {

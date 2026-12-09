@@ -42,7 +42,11 @@ export const GRID_DISTANCE_AFTER_LINE = 3;
 /** Distance between grid rows, m, and lateral offset of the two columns. */
 export const GRID_ROW_SPACING = 10;
 export const GRID_COLUMN_OFFSET = 3;
-/** After finishing, a car coasts with this much brake until it is nearly stopped. */
+/**
+ * After finishing, a car coasts with this much brake until it is nearly stopped. On the
+ * proving oval the finishers stop together at the start of turn 1 and nudge each other.
+ * TODO(open-question #36): keep, move finished cars out of the way, or no contact after the flag.
+ */
 const COOL_DOWN_BRAKE = 0.3;
 const COOL_DOWN_STOP_SPEED = 1;
 /** After the winner finishes, the others have this long to cross the line, s. */
@@ -132,7 +136,12 @@ export function createRace(
         : {
             kind: "ai",
             difficulty: spec,
-            memory: createAiMemory(deriveSeed(config.seed, i), point.lateral, track),
+            memory: createAiMemory(
+              deriveSeed(config.seed, i),
+              point.lateral,
+              track,
+              AI_SKILLS[spec],
+            ),
           };
     return {
       id: i,

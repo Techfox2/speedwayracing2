@@ -21,6 +21,18 @@ export type TrackSegmentDef =
       readonly angle: number;
       /** Banking angle in radians (outside edge higher). */
       readonly banking: number;
+    }
+  | {
+      /**
+       * Spiral (transition curve, "easement"): its curvature changes linearly along its
+       * length from the curvature of the segment before to that of the segment after, and
+       * its banking blends between theirs along an eased curve, so curvature and banking
+       * build up together into a turn and fade out together after it. Its neighbours must
+       * be straights or arcs. It turns by (k_before + k_after) / 2 × length radians.
+       */
+      readonly kind: "spiral";
+      /** Length in metres. */
+      readonly length: number;
     };
 
 export interface TrackDef {
@@ -32,8 +44,9 @@ export interface TrackDef {
   /** Start pose of the centreline. Distance 0 along the track is the start/finish line. */
   readonly start: { readonly x: number; readonly y: number; readonly heading: number };
   /**
-   * Distance in metres over which banking blends between neighbouring segments, centred
-   * on the boundary, along an eased curve. Must not be longer than any segment.
+   * Distance in metres over which banking blends between neighbouring segments that meet
+   * without a spiral between them, centred on the boundary, along an eased curve. Must not
+   * be longer than any segment. Spirals carry their own banking change.
    */
   readonly bankingTransition: number;
   /**
@@ -66,6 +79,22 @@ export interface BuiltSegment {
   readonly s0: number;
   readonly length: number;
   readonly start: Pose;
+  /** Signed curvature (1/m, positive = left) at the start and end of the segment. */
+  readonly k0: number;
+  readonly k1: number;
+  /** Banking (radians) at the start and end; they differ only on a spiral. */
+  readonly bank0: number;
+  readonly bank1: number;
+  /**
+   * Spiral only: poses every `sampleStep` metres from the start (both ends included), and
+   * a circle containing the whole segment, used to skip it quickly when projecting.
+   * Empty / zero for straights and arcs.
+   */
+  readonly samples: readonly Pose[];
+  readonly sampleStep: number;
+  readonly boundX: number;
+  readonly boundY: number;
+  readonly boundRadius: number;
   /** Arc only: centre, start angle (from centre to start point) and turn direction (+1 left, -1 right). */
   readonly cx: number;
   readonly cy: number;

@@ -61,10 +61,13 @@ export interface CarParams {
   /** Maximum sideways acceleration on flat tarmac, m/s². */
   readonly lateralGrip: number;
   /**
-   * Extra sideways grip per unit of sin(banking angle), m/s². Only applies when turning
-   * towards the low side of the banking (into the corner).
+   * Share (0..1) of the extra tyre load from a banked turn that the tyres turn into grip.
+   * Banking grip follows the banked-turn formula (`bankedGrip` in physics.ts): the slope
+   * carries part of the turn by itself, and the turn presses the car into the slope. With
+   * an arcade tyre grip of ~2.6 g the full extra load would make steep banking bottomless,
+   * so only this share counts. Only applies when turning towards the low side.
    */
-  readonly bankingGripGain: number;
+  readonly bankingLoadFactor: number;
   /** Maximum turning rate at low speed with full steering, rad/s. */
   readonly steeringRate: number;
   /** Speed at which the steering rate has halved, m/s (keeps high-speed steering calm). */
@@ -74,10 +77,14 @@ export interface CarParams {
   /**
    * How far the car may rotate beyond what the grip can follow, as a multiple of the grip
    * limit (1 = never slides, 1.3 = may rotate 30% faster than it can turn its path).
-   * The difference builds up as a slide.
+   * The difference builds up as a slide, up to `maxSlipAngle`.
    */
   readonly slideYawFactor: number;
-  /** Largest slide angle (radians) between heading and direction of travel. */
+  /**
+   * Largest angle (radians) between the nose and the direction of travel. Once a slide
+   * reaches it the nose cannot turn further in than the path does (understeer): asking
+   * for more turn only scrubs speed.
+   */
   readonly maxSlipAngle: number;
   /** Forward deceleration per m/s of sideways slide, 1/s (tyre scrub: sliding costs speed). */
   readonly slideDrag: number;

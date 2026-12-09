@@ -40,8 +40,8 @@ Code: `shared/src/ai/` ([ADR 0007](../decisions/0007-ai-in-shared.md)). The AI i
 | Behaviour | How |
 |---|---|
 | Lanes | Inside, middle and outside lanes at −⅔, 0 and +⅔ of the track's half-width, taken from the track data (works on any track). Steering is pure pursuit towards a point ahead on the target line. |
-| Preferred lane | Picked from the seed at the start; the AI returns to it when the lane is free. Lane changes are smooth (3 m/s sideways). |
-| Speed control | Plans the speed for the turns ahead from curvature, banking and grip (`v = √((grip + banking bonus) × radius)`), assuming 4 m/s² of slowing. Skill (`gripUse`) decides how close to that limit it goes. |
+| Preferred lane | Picked from the seed at the start; the AI returns to it when the lane is free. Lane changes are smooth (3 m/s sideways). Line choice is a skill (`insideLaneChance`, prompt 06): a Medium driver usually prefers the inside lane, the shortest way round. |
+| Speed control | Plans the speed for the turns ahead (spirals included) from the physics' own grip model: `v = √(availableGrip × radius)` for its line, with `availableGrip` the banked grip the car gets turning into the corner (prompt 06; before, a linear banking bonus), assuming 4 m/s² of slowing. Skill (`gripUse`) decides how close to that limit it goes. Since prompt 06 the banked turns hold more than top speed, so the limit matters only in a draft or, for Easy, below top speed. |
 | Drafting | On a straight with a car up to 40 m ahead, it tucks in behind (chance per decision = `draftUse`) and closes to a 2 m gap. |
 | Passing | Pulls out when within 10 m with a run (in the draft or closing), with at least 80 m of straight left, into a lane that is free. It gives the pass up and tucks back in if it is not alongside 40 m before the turn, or if the lane closes. |
 | Traffic awareness | Never steers into a car alongside (keeps 2.7 m centre to centre); keeps a following gap (6 m + 0.1 s × speed; 0.08 s before prompt 05) behind a car in its path, also while it is still behind it during a lane change. |
@@ -52,26 +52,28 @@ Not built yet: **defending** (blocking the inside before a turn) and personaliti
 
 ### Difficulty table (`AI_SKILLS` in `shared/src/ai/skill.ts`)
 
-| Level | Line accuracy (`lineWander`) | Reaction (`reactionSteps`) | Turn speed (`gripUse`) | Draft usage (`draftUse`) | Mistakes per minute |
-|---|---|---|---|---|---|
-| Easy | Loose: ±1.2 m | Slow: 24 steps (0.4 s) | 92% of the limit | Rarely: 0.3 | Often: 3 |
-| Medium | Good: ±0.5 m | Normal: 12 steps (0.2 s) | 99% of the limit | Sometimes: 0.5 | Sometimes: 1 |
+| Level | Line accuracy (`lineWander`) | Reaction (`reactionSteps`) | Turn speed (`gripUse`) | Draft usage (`draftUse`) | Mistakes per minute | Line choice (`insideLaneChance`) |
+|---|---|---|---|---|---|---|
+| Easy | Loose: ±1.2 m | Slow: 24 steps (0.4 s) | 87% of the limit (≈ 70 m/s in the turns) | Rarely: 0.3 | Often: 3 | Any lane: 0 |
+| Medium | Good: ±0.5 m | Normal: 12 steps (0.2 s) | 99% of the limit (flat out) | Sometimes: 0.5 | Sometimes: 1 | Mostly inside: 0.8 |
 
 ### Targets
 
-Each target is an automated test (`shared/src/testing/ai-finish.test.ts`, `ai-targets.test.ts`). `pnpm bench:ai` prints the full benchmark (20 seeds per row by default). "Bench driver" = the best prompt-02 solo bench driver (centre lane, lift to 95% from 1.5 s before a turn), with no traffic awareness, starting last.
+Each target is an automated test (`shared/src/testing/ai-finish.test.ts`, `ai-targets.test.ts`). `pnpm bench:ai` prints the full benchmark (20 seeds per row by default). "Bench driver" = the best solo bench driver (since prompt 06: centre lane, flat out, turn speed capped at 78 m/s so a draft does not push it wide; before: lift to 95% from 1.5 s before a turn), with no traffic awareness, starting last. Contacts count only cars still racing: touches while cars coast to a stop after the flag are listed separately ("after-flag contacts").
 
 | # | Target | Test | Bench (20 seeds, 12 cars, 10 laps) |
 |---|---|---|---|
 | A1 | In a 10-lap race with 11 AI cars every car finishes with only valid laps | 20 seeds (Easy and Medium alternating), bench driver included | 0 DNFs, 0 invalid laps in all 100 bench races |
-| A2 | Overtakes happen | ≥ 10 in every race, ≥ 20 per race on average (6 seeds) | 76 per race (Easy), 70 (Medium); position swaps between pairs, sampled once a second |
-| A3 | Contact is rare | < 0.1 contacts per car per lap (6 seeds) | 0.072 (Easy), 0.087 (Medium): about one touch per car every 11–14 laps. Mixed fields: 0.12 (bigger speed differences). Prompt 05: the eased banking raised these to 0.087 / 0.122 (many of the extra touches were cars running into one that had just taken the flag); a following gap of 0.1 s × speed (was 0.08) brought them back under 0.1 |
-| A4 | Medium beats Easy in mixed races | Medium's mean position is better in every race, and a Medium car wins (6 seeds) | Medium wins 20/20; mean position Medium 3.5, Easy 9.5 |
-| A5 | The bench driver from the back wins most races against Easy and finishes mid-pack against Medium | Wins > half vs Easy; median position 4–9 of 12 vs Medium, at most one win | Easy: wins 20/20. Medium: median P4.5 (best P3, worst P10), 0 wins |
+| A2 | Overtakes happen | ≥ 10 in every race, ≥ 20 per race on average (6 seeds) | 52.5 per race (Easy), 36.9 (Medium), 62.5 (mixed); position swaps between pairs, sampled once a second. Medium is lower than before (70) because most Medium cars now run the inside lane at the same speed |
+| A3 | Contact is rare | < 0.1 contacts per car per lap (6 seeds) | 0.029 (Easy), 0.017 (Medium), 0.021 (mixed), while racing. After the flag: 5.6 / 14.3 / 10.3 touches per race, cars bumping at walking pace where they coast to a stop on the turn-1 spiral (not counted since prompt 06; before, they were counted and made up much of 0.072 / 0.087 / 0.12) |
+| A4 | Medium beats Easy in mixed races | Medium's mean position is better in every race, and a Medium car wins (6 seeds) | Medium wins 19/20; mean position Medium 4.4, Easy 8.6 |
+| A5 | The bench driver from the back wins most races against Easy and finishes mid-pack against Medium | Wins > half vs Easy; median position 4–9 of 12 vs Medium, at most one win (6 seeds) | Easy: wins 20/20. Medium: median P4 (best P1, worst P9), 2 wins in 20 |
 
-Finish spread (winner to last car): 5.8 s (Easy), 5.5 s (Medium) over 10 laps. Laps with a wall touch: 9% (Easy), 6% (Medium), mostly "running wide" mistakes on the outside lane. No laps on the grass.
+Finish spread (winner to last car): 6.5 s (Easy), 9.1 s (Medium) over 10 laps. Laps with a wall touch: 9.0% (Easy), 2.4% (Medium), mostly "running wide" mistakes. No laps on the grass. Step time with 12 cars: 80 µs in Node 26 (0.5% of a 60 Hz frame).
 
 **Tuning notes.** Medium started at 96% grip use and 0.7 draft use, and the bench driver beat it too easily (P1–P5). At 99% the bench driver ends mid-pack. Contacts halved (0.13 → 0.06 per car per lap) once the AI also kept its following gap to a car it was still behind during a lane change. Earlier it only did that for cars on its target line.
+
+**Retune in prompt 06.** The banked turns now hold more than top speed, so turn speed stopped separating the levels: at 92% grip use Easy was flat out too, and the bench driver lost every race against Easy (it had been lifting for nothing). Changes: the bench driver goes flat out (above); Easy takes the turns at 87% of the limit (≈ 70 m/s), close to where it was relative to the old grip; and since a lap on the inside lane is about 1 s shorter than on the outside when everyone is flat out, Medium now prefers the inside lane 80% of the time (`insideLaneChance`; at 0.5 the bench driver beat Medium too easily, median P3; at 1, Easy had the better mean position in one of six mixed races). Tried and dropped: more draft use for Medium (the bench driver at the back of a draft train gains most from it) and treating the gentle start of a spiral as straight for passing (more contact). Before the retune: Easy and Medium contacts 0.162 / 0.133, Medium won 11 of 20 mixed races, bench driver 0/20 wins against Easy.
 
 ## Questions this doc must answer
 

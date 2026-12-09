@@ -22,6 +22,7 @@ const row = (summary) => ({
   "finish spread (s)": summary.spreadSeconds.toFixed(1),
   "overtakes/race": summary.overtakesPerRace.toFixed(1),
   "contacts/car/lap": summary.contactsPerCarLap.toFixed(3),
+  "after-flag contacts/race": summary.coolDownContactsPerRace.toFixed(1),
   "grass laps": `${(summary.grassLapShare * 100).toFixed(1)}%`,
   "wall laps": `${(summary.wallLapShare * 100).toFixed(1)}%`,
   DNFs: summary.dnfs,
@@ -74,7 +75,7 @@ for (const difficulty of ["easy", "medium"]) {
     ...row(summarise(difficulty, stats)),
   };
 }
-console.log("Prompt-02 bench driver (centre lane, lift 0.95 @1.5 s), starting last:");
+console.log("Bench driver (centre lane, flat out, turn speed cap 78 m/s), starting last:");
 console.table(vsBench);
 console.log(`(${((performance.now() - started) / 1000).toFixed(1)} s)`);
 

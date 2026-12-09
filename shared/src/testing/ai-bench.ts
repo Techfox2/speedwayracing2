@@ -24,11 +24,17 @@ import {
 import { STEPS_PER_SECOND } from "../sim/timestep.js";
 import { driverInput, laneSetup } from "./driver.js";
 
-/** The prompt-02 best solo bench driver: centre lane, lift to 95% from 1.5 s before a turn. */
+/**
+ * The bench driver: centre lane, flat out, with the turn speed capped at 78 m/s (so it lifts
+ * only when a draft has pushed it past what the centre lane holds, target B4). Since prompt
+ * 06 the banking holds top speed, so this is the best solo plan; until then it lifted to 95%
+ * from 1.5 s before a turn (the prompt-02 plan).
+ */
 export const BENCH_DRIVER = laneSetup("centre", {
   kind: "lift",
-  turnThrottle: 0.95,
-  anticipationSeconds: 1.5,
+  turnThrottle: 1,
+  anticipationSeconds: 1,
+  turnSpeedCap: 78,
 });
 
 /** Overtakes are counted from positions sampled this often (steps), so side-by-side swaps are not counted many times. */
@@ -45,8 +51,13 @@ export interface RaceStats {
   readonly spreadSeconds: number;
   /** Position changes between pairs of cars (sampled once a second, after lap 1 starts). */
   readonly overtakes: number;
-  /** Contact events per car per lap. */
+  /**
+   * Contact events per car per lap, counting only contacts of cars still racing: touches
+   * while cars coast to a stop after the flag are not racing contact.
+   */
   readonly contactsPerCarLap: number;
+  /** Contact events of cars that had already taken the flag (not in contactsPerCarLap). */
+  readonly coolDownContacts: number;
   /** Laps (of all cars) in which a car touched the grass / the wall at least once. */
   readonly grassLaps: number;
   readonly wallLaps: number;
@@ -77,6 +88,8 @@ export function runRace(setup: RaceSetup): RaceStats {
   let grassLaps = 0;
   let wallLaps = 0;
   let overtakes = 0;
+  let contacts = 0;
+  let coolDownContacts = 0;
   let last: number[] | undefined;
   const maxSteps = MAX_RACE_SECONDS * STEPS_PER_SECOND;
   while (race.phase !== "finished" && race.step < maxSteps) {
@@ -84,8 +97,13 @@ export function runRace(setup: RaceSetup): RaceStats {
       .filter((c) => c.driver.kind === "human")
       .map((c) => driverInput(c.car, track, BENCH_DRIVER));
     const prevLaps = race.cars.map((c) => c.progress.laps.length);
+    const prev = race.cars;
     race = stepRace(race, human, track, params);
     race.cars.forEach((c, i) => {
+      const before = prev[i];
+      const touched = c.contacts - (before?.contacts ?? c.contacts);
+      if (before?.finished) coolDownContacts += touched;
+      else contacts += touched;
       if (c.finished) return;
       if (abs(c.point.lateral) > track.halfWidth) lapGrass[i] = true;
       if (c.car.wallContact) lapWall[i] = true;
@@ -114,7 +132,6 @@ export function runRace(setup: RaceSetup): RaceStats {
   const results = raceResults(race, track);
   const times = results.flatMap((r) => (r.totalSeconds === undefined ? [] : [r.totalSeconds]));
   const laps = results.reduce((sum, r) => sum + r.laps.length, 0);
-  const contacts = race.cars.reduce((sum, c) => sum + c.contacts, 0);
   return {
     seed: setup.seed,
     results,
@@ -123,6 +140,7 @@ export function runRace(setup: RaceSetup): RaceStats {
     overtakes,
     // A car's count goes up for every contact it is part of.
     contactsPerCarLap: laps > 0 ? contacts / laps : 0,
+    coolDownContacts,
     grassLaps,
     wallLaps,
     laps,
@@ -150,6 +168,8 @@ export interface BenchSummary {
   readonly spreadSeconds: number;
   readonly overtakesPerRace: number;
   readonly contactsPerCarLap: number;
+  /** Contacts after the flag (cool-down), per race (not in contactsPerCarLap). */
+  readonly coolDownContactsPerRace: number;
   /** Share of laps (all cars) with grass / wall contact. */
   readonly grassLapShare: number;
   readonly wallLapShare: number;
@@ -167,6 +187,7 @@ export function summarise(name: string, stats: readonly RaceStats[]): BenchSumma
     spreadSeconds: mean((s) => s.spreadSeconds),
     overtakesPerRace: mean((s) => s.overtakes),
     contactsPerCarLap: mean((s) => s.contactsPerCarLap),
+    coolDownContactsPerRace: mean((s) => s.coolDownContacts),
     grassLapShare: stats.reduce((sum, s) => sum + s.grassLaps, 0) / max(1, laps),
     wallLapShare: stats.reduce((sum, s) => sum + s.wallLaps, 0) / max(1, laps),
     dnfs: stats.reduce((sum, s) => sum + s.dnfs, 0),

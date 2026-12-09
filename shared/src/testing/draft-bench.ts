@@ -1,7 +1,7 @@
 /**
  * The drafting benchmark: fixed two- and three-car runs on the proving oval whose results
  * the draft tests check (targets D1–D3, docs/game-design/cars.md) and `pnpm bench:handling`
- * prints. The cars use the prompt-02 test driver, plus simple gap keeping and pull-out
+ * prints. The cars use the test driver (./driver.ts), plus simple gap keeping and pull-out
  * rules. Not game AI and not part of the public API of @game/shared.
  */
 import { resolveContacts } from "../car/contact.js";
@@ -10,29 +10,35 @@ import { stepCar } from "../car/physics.js";
 import { createCarState } from "../car/state.js";
 import { STOCK_CAR } from "../car/stock.js";
 import type { CarInput, CarParams, CarState } from "../car/types.js";
-import { clamp, cos, max, min, PI, sin } from "../math/index.js";
+import { clamp, cos, max, min, sin } from "../math/index.js";
 import { STEPS_PER_SECOND } from "../sim/timestep.js";
-import { PROVING_OVAL } from "../track/proving-oval.js";
+import { PROVING_OVAL, PROVING_OVAL_LAYOUT } from "../track/proving-oval.js";
 import { buildTrack, projectToTrack, startLineCrossing } from "../track/track.js";
 import type { Track } from "../track/types.js";
 import { type DriverSetup, driverInput, laneSetup, type ThrottlePlan } from "./driver.js";
-import { REFERENCE_LIFT } from "./handling-bench.js";
 
-/** Where the back straight of the proving oval starts and ends (track distance, m). */
-const BACK_STRAIGHT_START = 200 + PI * 150;
-export const BACK_STRAIGHT_END = BACK_STRAIGHT_START + 400;
-const TURN_APEX = BACK_STRAIGHT_END + (PI * 150) / 2;
+/**
+ * The stretch of the proving oval the straight runs use (track distance, m): from half way
+ * along turn 1's exit spiral to half way along turn 2's entry spiral, where the curvature
+ * is under half the turn's. It is 400 m, as long as the back straight was before the turns
+ * had spirals (prompt 06), so D1 and D2 measure the same thing. "The turn" below is its
+ * end.
+ */
+const HALF_SPIRAL = PROVING_OVAL_LAYOUT.spiralLength / 2;
+const DRAFT_STRAIGHT_START = PROVING_OVAL_LAYOUT.backStraightStart - HALF_SPIRAL;
+export const DRAFT_STRAIGHT_END = PROVING_OVAL_LAYOUT.backStraightEnd + HALF_SPIRAL;
+const TURN_APEX = PROVING_OVAL_LAYOUT.turn2Apex;
 /**
  * Throttle plan of the drafting runs: flat on the straights and, from 1 s before a turn,
- * no faster than 72 m/s (the best solo cap on the centre line). A fixed lift (REFERENCE_LIFT)
- * is not used here because a drafting car arrives faster and a fixed lift then overcooks
- * the turn: in traffic the driver has to manage the speed into the turn.
+ * no faster than 78 m/s, a little under the ~80 m/s the centre lane holds (B4). Flat out
+ * alone is the fastest solo lap (B1), but a drafting car arrives faster than top speed:
+ * in traffic the driver has to manage the speed into the turn.
  */
 export const LINE_PLAN: ThrottlePlan = {
   kind: "lift",
   turnThrottle: 1,
   anticipationSeconds: 1,
-  turnSpeedCap: 72,
+  turnSpeedCap: 78,
 };
 /** Lateral target of a car that pulls out to pass (to the outside of the lead car). */
 const PASS_LATERAL = 3.5;
@@ -54,7 +60,8 @@ const LINE_MAX_SECONDS = 200;
 /** Controller of one benchmark car: input from its own state and everyone's states. */
 type Controller = (self: CarState, s: number, cars: readonly CarState[]) => CarInput;
 
-const reference = laneSetup("centre", REFERENCE_LIFT);
+/** The reference (solo) driver: centre lane, flat out (the fastest solo lap, B1). */
+const reference = laneSetup("centre", { kind: "flat" });
 
 /** Runs cars with drafting and contact (as stepRace does) until `stop` says so. */
 function runCars(
@@ -83,7 +90,7 @@ function runCars(
   return { cars, s, steps: maxSteps, contacts };
 }
 
-/** State of the reference driver (centre lane, best lift) arriving at track distance `s` on its second lap. */
+/** State of the reference driver (centre lane, flat out) arriving at track distance `s` on its second lap. */
 function referenceStateAt(track: Track, params: CarParams, s: number): CarState {
   let car = createCarState(track, 0);
   let prevS = 0;
@@ -149,7 +156,7 @@ export function passed(gap: number, params: CarParams): boolean {
 type PullOut = "never" | "closing" | { readonly at: number };
 
 /**
- * Two cars in the centre lane at the start of the back straight, the trailing one
+ * Two cars in the centre lane at the start of the straight stretch, the trailing one
  * `lengths` car lengths behind. Both drive LINE_PLAN (flat on the straight, turn speed
  * capped). The trailing car either keeps its foot down until it pulls out ("closing": when
  * within PULL_OUT_GAP) or holds station FOLLOW_GAP behind until it pulls out at a fixed
@@ -163,7 +170,7 @@ function straightRun(
   lengths: number,
   pullOut: PullOut,
 ): StraightResult {
-  const lead = referenceStateAt(track, params, BACK_STRAIGHT_START + 5);
+  const lead = referenceStateAt(track, params, DRAFT_STRAIGHT_START + 5);
   const trailing = behind(lead, 2 * params.halfLength + lengths * 2 * params.halfLength);
   const centre = laneSetup("centre", LINE_PLAN);
   const outside: DriverSetup = {
@@ -198,7 +205,7 @@ function straightRun(
     controllers,
     (_cars, s) => {
       const s0 = s[0] as number;
-      if (gapAtTurn === undefined && s0 >= BACK_STRAIGHT_END) {
+      if (gapAtTurn === undefined && s0 >= DRAFT_STRAIGHT_END) {
         gapAtTurn = gapTo(s0, s[1] as number, params);
       }
       return s0 >= TURN_APEX;
@@ -286,8 +293,8 @@ export interface DraftBenchmark {
   readonly lines: readonly LineResult[];
 }
 
-/** A late pull-out: within the last 250 m of the 400 m back straight. */
-export const LATE_PULL_OUT = BACK_STRAIGHT_START + 150;
+/** A late pull-out: within the last 250 m of the 400 m stretch. */
+export const LATE_PULL_OUT = DRAFT_STRAIGHT_END - 250;
 /** Starting gap of the D2 run, car lengths: far enough back that the run is built late. */
 export const D2_RUN_LENGTHS = 2;
 
@@ -309,7 +316,7 @@ export function runDraftBenchmark(
     })),
     passWithRun: straightRun(track, params, "D2 run, late pull-out", D2_RUN_LENGTHS, "closing"),
     pullOutNoRun: straightRun(track, params, "D2 no run, pull out", 1, {
-      at: BACK_STRAIGHT_START,
+      at: DRAFT_STRAIGHT_START,
     }),
     stayBehindNoRun: straightRun(track, params, "D2 no run, stay behind", 1, "never"),
     lines: [1, 2, 3].map((n) => lineRun(track, params, n)),

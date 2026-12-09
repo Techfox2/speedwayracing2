@@ -2,23 +2,86 @@ import {
   abs,
   atan,
   atan2,
+  ceil,
   clamp,
   cos,
+  floor,
   length2d,
   lerp,
+  max,
   min,
   PI,
   sign,
   sin,
+  sqrt,
   TAU,
   tan,
   wrapAngle,
   wrapPositive,
 } from "../math/index.js";
-import type { BuiltSegment, Pose, Track, TrackDef, TrackProjection } from "./types.js";
+import type {
+  BuiltSegment,
+  Pose,
+  Track,
+  TrackDef,
+  TrackProjection,
+  TrackSegmentDef,
+} from "./types.js";
 
 /** Maximum gap allowed between the end of the last segment and the start, in metres. */
 const CLOSURE_TOLERANCE = 0.01;
+/** A projection this close before the end of the lap is on the start/finish line, m. */
+const LINE_SNAP = 1e-6;
+/** Largest spacing of the precomputed poses along a spiral, m. */
+const SPIRAL_SAMPLE_STEP = 1;
+/** The nearest-point search on a spiral first checks every this many samples. */
+const SPIRAL_COARSE_STRIDE = 8;
+/** Newton steps that refine the nearest point on a spiral from the nearest sample. */
+const SPIRAL_NEWTON_STEPS = 2;
+/** Added to a spiral's bounding circle, m (covers the chord between samples). */
+const SPIRAL_BOUND_MARGIN = 0.05;
+/**
+ * Three-point Gauss–Legendre rule on [0, 1]: integrates the spiral's position between
+ * samples (error far below a micrometre over a 1 m step).
+ */
+const GAUSS_NODES = [0.5 - sqrt(0.15), 0.5, 0.5 + sqrt(0.15)] as const;
+const GAUSS_WEIGHTS = [5 / 18, 8 / 18, 5 / 18] as const;
+
+/** Signed curvature of a straight or arc definition (1/m, positive = left). */
+function defCurvature(def: TrackSegmentDef): number {
+  return def.kind === "arc" ? sign(def.angle) / def.radius : 0;
+}
+
+function defBanking(def: TrackSegmentDef): number {
+  return def.kind === "spiral" ? 0 : def.banking;
+}
+
+/** Heading of a spiral `t` metres from its start (curvature linear from k0 to k1). */
+function spiralHeading(heading0: number, k0: number, k1: number, length: number, t: number) {
+  return heading0 + k0 * t + ((k1 - k0) * t * t) / (2 * length);
+}
+
+/** Position on a spiral at `t1`, integrated from the known point `from` at `t0`. */
+function spiralAdvance(
+  from: { readonly x: number; readonly y: number },
+  heading0: number,
+  k0: number,
+  k1: number,
+  length: number,
+  t0: number,
+  t1: number,
+): { x: number; y: number } {
+  const span = t1 - t0;
+  let x = from.x;
+  let y = from.y;
+  for (let j = 0; j < GAUSS_NODES.length; j++) {
+    const h = spiralHeading(heading0, k0, k1, length, t0 + (GAUSS_NODES[j] ?? 0) * span);
+    const w = (GAUSS_WEIGHTS[j] ?? 0) * span;
+    x += w * cos(h);
+    y += w * sin(h);
+  }
+  return { x, y };
+}
 
 function arcCentre(start: Pose, radius: number, dir: number): { cx: number; cy: number } {
   // The centre is on the left for a left turn (dir = +1), on the right for a right turn.
@@ -30,6 +93,17 @@ function arcCentre(start: Pose, radius: number, dir: number): { cx: number; cy: 
 
 function poseOnSegment(seg: BuiltSegment, t: number): Pose {
   const { def, start } = seg;
+  if (def.kind === "spiral") {
+    const n = seg.samples.length - 1;
+    const i = clamp(floor(t / seg.sampleStep), 0, n - 1);
+    const from = seg.samples[i] ?? start;
+    const p = spiralAdvance(from, start.heading, seg.k0, seg.k1, seg.length, i * seg.sampleStep, t);
+    return {
+      x: p.x,
+      y: p.y,
+      heading: wrapAngle(spiralHeading(start.heading, seg.k0, seg.k1, seg.length, t)),
+    };
+  }
   if (def.kind === "straight") {
     return {
       x: start.x + t * cos(start.heading),
@@ -65,6 +139,20 @@ function validateCheckpoints(def: TrackDef, length: number): void {
   }
 }
 
+function validateSpirals(def: TrackDef): void {
+  const n = def.segments.length;
+  def.segments.forEach((seg, i) => {
+    if (seg.kind !== "spiral") return;
+    const prev = def.segments[wrapPositive(i - 1, n)];
+    const next = def.segments[wrapPositive(i + 1, n)];
+    if (!(seg.length > 0) || prev?.kind === "spiral" || next?.kind === "spiral") {
+      throw new Error(
+        `Track ${def.id}: spiral ${i} must have a positive length and a straight or arc on each side`,
+      );
+    }
+  });
+}
+
 function validateBanking(def: TrackDef, segments: readonly BuiltSegment[]): void {
   if (!(def.bankingTransition >= 0 && def.apronWidth > 0)) {
     throw new Error(`Track ${def.id}: bankingTransition must be ≥ 0 and apronWidth > 0`);
@@ -80,30 +168,79 @@ function validateBanking(def: TrackDef, segments: readonly BuiltSegment[]): void
   }
 }
 
+/** Poses every ~SPIRAL_SAMPLE_STEP metres along a spiral, and a circle containing them. */
+function spiralSamples(start: Pose, k0: number, k1: number, length: number) {
+  const n = max(1, ceil(length / SPIRAL_SAMPLE_STEP));
+  const step = length / n;
+  const samples: Pose[] = [start];
+  for (let i = 1; i <= n; i++) {
+    const prev = samples[i - 1] ?? start;
+    const p = spiralAdvance(prev, start.heading, k0, k1, length, (i - 1) * step, i * step);
+    const heading = wrapAngle(spiralHeading(start.heading, k0, k1, length, i * step));
+    samples.push({ x: p.x, y: p.y, heading });
+  }
+  let x0 = start.x;
+  let x1 = start.x;
+  let y0 = start.y;
+  let y1 = start.y;
+  for (const p of samples) {
+    x0 = min(x0, p.x);
+    x1 = max(x1, p.x);
+    y0 = min(y0, p.y);
+    y1 = max(y1, p.y);
+  }
+  const bx = (x0 + x1) / 2;
+  const by = (y0 + y1) / 2;
+  let radius = 0;
+  for (const p of samples) radius = max(radius, length2d(p.x - bx, p.y - by));
+  return { samples, step, bx, by, radius: radius + SPIRAL_BOUND_MARGIN };
+}
+
 /** Precomputes segment poses and checks that the centreline closes into a loop. */
 export function buildTrack(def: TrackDef): Track {
-  if (def.segments.length === 0) throw new Error(`Track ${def.id} has no segments`);
+  const count = def.segments.length;
+  if (count === 0) throw new Error(`Track ${def.id} has no segments`);
+  validateSpirals(def);
   const segments: BuiltSegment[] = [];
   let pose: Pose = def.start;
   let s = 0;
-  for (const segDef of def.segments) {
-    const length = segDef.kind === "straight" ? segDef.length : abs(segDef.angle) * segDef.radius;
+  def.segments.forEach((segDef, index) => {
+    const prev = def.segments[wrapPositive(index - 1, count)] ?? segDef;
+    const next = def.segments[wrapPositive(index + 1, count)] ?? segDef;
+    const spiral = segDef.kind === "spiral";
+    const length = segDef.kind === "arc" ? abs(segDef.angle) * segDef.radius : segDef.length;
     const dir = segDef.kind === "arc" ? sign(segDef.angle) : 0;
     const centre = segDef.kind === "arc" ? arcCentre(pose, segDef.radius, dir) : { cx: 0, cy: 0 };
+    const k0 = spiral ? defCurvature(prev) : defCurvature(segDef);
+    const k1 = spiral ? defCurvature(next) : defCurvature(segDef);
+    const bounds = spiral
+      ? spiralSamples(pose, k0, k1, length)
+      : { samples: [], step: 0, bx: 0, by: 0, radius: 0 };
     const seg: BuiltSegment = {
       def: segDef,
       s0: s,
       length,
       start: pose,
+      k0,
+      k1,
+      bank0: spiral ? defBanking(prev) : defBanking(segDef),
+      bank1: spiral ? defBanking(next) : defBanking(segDef),
+      samples: bounds.samples,
+      sampleStep: bounds.step,
+      boundX: bounds.bx,
+      boundY: bounds.by,
+      boundRadius: bounds.radius,
       cx: centre.cx,
       cy: centre.cy,
       a0: pose.heading - (dir * PI) / 2,
       dir,
     };
     segments.push(seg);
-    pose = poseOnSegment(seg, length);
+    pose = spiral
+      ? (bounds.samples[bounds.samples.length - 1] ?? pose)
+      : poseOnSegment(seg, length);
     s += length;
-  }
+  });
   const gap = length2d(pose.x - def.start.x, pose.y - def.start.y);
   if (gap > CLOSURE_TOLERANCE) {
     throw new Error(`Track ${def.id} does not close: end is ${gap} m from the start`);
@@ -147,35 +284,43 @@ export function bankingEase(t: number): number {
 }
 
 /**
- * Banking angle (radians) at distance `s`. Banking blends between neighbouring segments
- * over `bankingTransition` metres centred on each segment boundary, along an eased curve
- * (`bankingEase`), so it changes smoothly at both ends of the transition.
+ * Banking angle (radians) at distance `s`. On a spiral the banking blends from the segment
+ * before to the segment after along an eased curve (`bankingEase`) over the spiral's whole
+ * length, so it is full where the curvature is full. Where a straight and an arc meet
+ * without a spiral, it blends over `bankingTransition` metres centred on the boundary,
+ * along the same curve. Either way it changes smoothly at both ends.
  */
 export function bankingAt(track: Track, s: number): number {
   const sw = wrapPositive(s, track.length);
   const index = segmentIndexAt(track, sw);
   const seg = segmentAt(track, index);
-  const half = track.def.bankingTransition / 2;
   const fromStart = sw - seg.s0;
+  if (seg.def.kind === "spiral") {
+    return lerp(seg.bank0, seg.bank1, bankingEase(fromStart / seg.length));
+  }
+  const half = track.def.bankingTransition / 2;
   const toEnd = seg.length - fromStart;
-  if (half > 0 && fromStart < half) {
-    const prev = segmentAt(track, index - 1);
-    return lerp(prev.def.banking, seg.def.banking, bankingEase(0.5 + fromStart / (2 * half)));
+  const prev = segmentAt(track, index - 1);
+  const next = segmentAt(track, index + 1);
+  if (half > 0 && fromStart < half && prev.def.kind !== "spiral") {
+    return lerp(prev.bank1, seg.bank0, bankingEase(0.5 + fromStart / (2 * half)));
   }
-  if (half > 0 && toEnd < half) {
-    const next = segmentAt(track, index + 1);
-    return lerp(seg.def.banking, next.def.banking, bankingEase(0.5 - toEnd / (2 * half)));
+  if (half > 0 && toEnd < half && next.def.kind !== "spiral") {
+    return lerp(seg.bank1, next.bank0, bankingEase(0.5 - toEnd / (2 * half)));
   }
-  return seg.def.banking;
+  return seg.bank0;
 }
 
 /**
  * Signed curvature (1/m) of the centreline at distance `s`: positive for a left turn,
- * negative for a right turn, 0 on a straight.
+ * negative for a right turn, exactly 0 on a straight. Constant on an arc; on a spiral it
+ * changes linearly from one end to the other.
  */
 export function curvatureAt(track: Track, s: number): number {
-  const seg = segmentAt(track, segmentIndexAt(track, wrapPositive(s, track.length)));
-  return seg.def.kind === "arc" ? seg.dir / seg.def.radius : 0;
+  const sw = wrapPositive(s, track.length);
+  const seg = segmentAt(track, segmentIndexAt(track, sw));
+  if (seg.k0 === seg.k1) return seg.k0;
+  return seg.k0 + (seg.k1 - seg.k0) * ((sw - seg.s0) / seg.length);
 }
 
 interface Candidate {
@@ -218,23 +363,87 @@ function nearestOnArc(seg: BuiltSegment, radius: number, x: number, y: number): 
   };
 }
 
-/** Finds the nearest centreline point to (x, y). */
+function nearestOnSpiral(seg: BuiltSegment, x: number, y: number): Candidate {
+  const { samples, sampleStep } = seg;
+  const n = samples.length - 1;
+  const distSq = (i: number) => {
+    const p = samples[i] ?? seg.start;
+    return (x - p.x) * (x - p.x) + (y - p.y) * (y - p.y);
+  };
+  // Nearest sample: a coarse pass, then every sample around the coarse winner.
+  let bestI = 0;
+  let bestD = distSq(0);
+  for (let i = SPIRAL_COARSE_STRIDE; i < n + SPIRAL_COARSE_STRIDE; i += SPIRAL_COARSE_STRIDE) {
+    const j = min(i, n);
+    const d = distSq(j);
+    if (d < bestD) {
+      bestD = d;
+      bestI = j;
+    }
+  }
+  const lo = max(0, bestI - SPIRAL_COARSE_STRIDE);
+  const hi = min(n, bestI + SPIRAL_COARSE_STRIDE);
+  for (let i = lo; i <= hi; i++) {
+    const d = distSq(i);
+    if (d < bestD) {
+      bestD = d;
+      bestI = i;
+    }
+  }
+  // Newton on g(t) = (P - c(t)) · T(t), whose root is the foot of the perpendicular;
+  // g'(t) = -1 + k(t) (P - c(t)) · N(t), with N the left normal.
+  let t = bestI * sampleStep;
+  for (let k = 0; k < SPIRAL_NEWTON_STEPS; k++) {
+    const c = poseOnSegment(seg, t);
+    const dx = x - c.x;
+    const dy = y - c.y;
+    const g = dx * cos(c.heading) + dy * sin(c.heading);
+    const curvature = seg.k0 + (seg.k1 - seg.k0) * (t / seg.length);
+    const slope = -1 + curvature * (-dx * sin(c.heading) + dy * cos(c.heading));
+    if (!(slope < 0)) break;
+    t = clamp(t - g / slope, 0, seg.length);
+  }
+  const c = poseOnSegment(seg, t);
+  const dx = x - c.x;
+  const dy = y - c.y;
+  return { distSq: dx * dx + dy * dy, t, lateral: dx * sin(c.heading) - dy * cos(c.heading) };
+}
+
+function nearestOnSegment(seg: BuiltSegment, x: number, y: number): Candidate {
+  const { def } = seg;
+  if (def.kind === "straight") return nearestOnStraight(seg, x, y);
+  if (def.kind === "arc") return nearestOnArc(seg, def.radius, x, y);
+  return nearestOnSpiral(seg, x, y);
+}
+
+/**
+ * Finds the nearest centreline point to (x, y). Straights and arcs are checked first;
+ * a spiral is then skipped when its bounding circle is further away than the best so far.
+ */
 export function projectToTrack(track: Track, x: number, y: number): TrackProjection {
   let best: Candidate | undefined;
   let bestIndex = 0;
-  track.segments.forEach((seg, i) => {
-    const c =
-      seg.def.kind === "straight"
-        ? nearestOnStraight(seg, x, y)
-        : nearestOnArc(seg, seg.def.radius, x, y);
+  const consider = (seg: BuiltSegment, i: number) => {
+    const c = nearestOnSegment(seg, x, y);
     if (!best || c.distSq < best.distSq) {
       best = c;
       bestIndex = i;
     }
+  };
+  track.segments.forEach((seg, i) => {
+    if (seg.def.kind !== "spiral") consider(seg, i);
+  });
+  track.segments.forEach((seg, i) => {
+    if (seg.def.kind !== "spiral") return;
+    const gap = length2d(x - seg.boundX, y - seg.boundY) - seg.boundRadius;
+    if (best && gap > 0 && gap * gap > best.distSq) return;
+    consider(seg, i);
   });
   if (!best) throw new Error("track has no segments");
   const seg = segmentAt(track, bestIndex);
-  const s = wrapPositive(seg.s0 + best.t, track.length);
+  const along = wrapPositive(seg.s0 + best.t, track.length);
+  // The last segment ends on the start only to rounding: a point on the line is at 0.
+  const s = track.length - along < LINE_SNAP ? 0 : along;
   return {
     s,
     lateral: best.lateral,

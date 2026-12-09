@@ -17,15 +17,21 @@ export interface AiSkill {
   readonly draftUse: number;
   /** Small mistakes per minute (late lift, running wide, missed draft). */
   readonly mistakesPerMinute: number;
+  /**
+   * Line choice: chance that the lane it likes best is the inside lane (the shortest way
+   * round, and flat out on the banking); otherwise it picks any lane from its seed.
+   */
+  readonly insideLaneChance: number;
 }
 
 export const AI_SKILLS: Readonly<Record<AiDifficulty, AiSkill>> = {
   easy: {
     lineWander: 1.2,
     reactionSteps: 24,
-    gripUse: 0.92,
+    gripUse: 0.87,
     draftUse: 0.3,
     mistakesPerMinute: 3,
+    insideLaneChance: 0,
   },
   medium: {
     lineWander: 0.5,
@@ -33,5 +39,6 @@ export const AI_SKILLS: Readonly<Record<AiDifficulty, AiSkill>> = {
     gripUse: 0.99,
     draftUse: 0.5,
     mistakesPerMinute: 1,
+    insideLaneChance: 0.8,
   },
 };

@@ -45,7 +45,7 @@ const HUMAN_INPUTS: CarInput[][] = RECORDED_INPUTS.map((input) => [input]);
  *   3. say in the commit message that races changed (old race replays will not match).
  * The solo golden hash in ../sim/simulate.test.ts must not change for AI or contact work.
  */
-const GOLDEN_RACE_HASH = "b4f78e54";
+const GOLDEN_RACE_HASH = "bf8c37c7";
 
 describe("multi-car race config", () => {
   it("offers 5, 7 or 11 opponents, with the default from one constant", () => {

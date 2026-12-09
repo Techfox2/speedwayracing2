@@ -5,7 +5,7 @@ import { COUNTDOWN_STEPS, createRace, type RaceState, stepRace } from "../race/r
 import { poseAt, projectToTrack } from "../track/track.js";
 import { createAiMemory, laneOffsets } from "./driver.js";
 import { deriveSeed, nextRandom, Random } from "./random.js";
-import { AI_DIFFICULTIES, AI_SKILLS } from "./skill.js";
+import { AI_DIFFICULTIES, AI_SKILLS, type AiSkill } from "./skill.js";
 
 const config: RaceConfig = { ...DEFAULT_RACE_CONFIG, opponents: 0, laps: 3 };
 const { track, params } = resolveRaceConfig(config);
@@ -55,14 +55,20 @@ describe("AI setup", () => {
   });
 
   it("picks a preferred lane from its seed", () => {
-    const lanes = new Set(
+    const preferred = (skill: AiSkill) =>
       Array.from(
         { length: 40 },
-        (_, i) => createAiMemory(deriveSeed(5, i), 0, track).preferredLane,
-      ),
+        (_, i) => createAiMemory(deriveSeed(5, i), 0, track, skill).preferredLane,
+      );
+    expect(new Set(preferred(AI_SKILLS.easy)).size).toBe(3);
+    expect(createAiMemory(9, 0, track, AI_SKILLS.medium)).toEqual(
+      createAiMemory(9, 0, track, AI_SKILLS.medium),
     );
-    expect(lanes.size).toBe(3);
-    expect(createAiMemory(9, 0, track)).toEqual(createAiMemory(9, 0, track));
+    // Line choice: the better driver favours the inside lane (the shortest way round).
+    const inside = laneOffsets(track)[0];
+    const share = (skill: AiSkill) => preferred(skill).filter((l) => l === inside).length;
+    expect(share(AI_SKILLS.medium)).toBeGreaterThan(share(AI_SKILLS.easy));
+    expect(share({ ...AI_SKILLS.easy, insideLaneChance: 1 })).toBe(40);
   });
 
   it("has a skill table for Easy and Medium only, Medium the better driver", () => {

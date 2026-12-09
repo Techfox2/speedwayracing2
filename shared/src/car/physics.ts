@@ -9,12 +9,17 @@
  *    grass) slow the car towards zero.
  * 2. Steering: full lock asks for a turn rate that shrinks with speed (`fullLockYawRate`,
  *    the same for every input device). The car may rotate up to `slideYawFactor` × what
- *    the grip can follow; asking for more scrubs speed (understeer).
- * 3. Grip and slide: after rotating, the old velocity has a sideways part in the new
- *    frame. Grip removes up to `grip × dt` of it per step; anything left is a slide
- *    (travel lags heading), capped at `maxSlipAngle`, and scrubs forward speed. Banking
- *    adds grip (from the sideways slope of the ground under the car, `surfaceBankAt`) only
- *    when turning towards the low side; grass reduces grip.
+ *    the grip can follow; asking for more scrubs speed (understeer). Grip comes from the
+ *    tyres plus the banking (`bankedGrip`, from the sideways slope of the ground under the
+ *    car, `surfaceBankAt`), which helps only when turning towards the low side; grass
+ *    reduces grip.
+ * 3. Grip and slide: after rotating, the path (velocity) lags the nose. Grip turns the
+ *    path towards the nose by at most `grip × dt / speed` per step, so the path never
+ *    turns faster than the grip allows; what is left is a slide, which scrubs forward
+ *    speed (`slideDrag`). The nose may point at most `maxSlipAngle` inside the direction of
+ *    travel: beyond that, this step's rotation is taken back, so a car asking for more
+ *    turn than the grip allows runs wide with its nose and path together (understeer)
+ *    instead of pointing in while sliding out.
  * 4. Move (semi-implicit Euler).
  * 5. Outer wall: push back inside, remove the velocity into the wall, lose extra speed in
  *    proportion to how hard the hit was, scrape while touching, and turn the car parallel
@@ -22,8 +27,10 @@
  */
 import {
   abs,
+  atan2,
   clamp,
   cos,
+  length2d,
   lerp,
   max,
   min,
@@ -39,6 +46,14 @@ import { FIXED_DT } from "../sim/timestep.js";
 import { projectToTrack, surfaceBankAt } from "../track/track.js";
 import type { Track } from "../track/types.js";
 import { type CarInput, type CarParams, type CarState, Surface } from "./types.js";
+
+/** Acceleration due to gravity, m/s². */
+export const GRAVITY = 9.81;
+/**
+ * Smallest denominator of the banked-turn formula in `bankedGrip`: keeps the grip finite
+ * on any banking (it reaches this only beyond ~40° with the stock car).
+ */
+const MIN_BANKING_DIVISOR = 0.2;
 
 /** Speeds below this (m/s) count as stopped, so brake switches to reverse. */
 const STOP_SPEED = 0.05;
@@ -56,6 +71,41 @@ export function grassFraction(lateral: number, track: Track, params: CarParams):
     0,
     1,
   );
+}
+
+/**
+ * Sideways grip (m/s², horizontal) of a car turning towards the low side of ground banked
+ * at `banking` radians: the banked-turn formula. With tyre grip G = μ·g (`lateralGrip`),
+ * the friction the tyres must supply in a turn of horizontal acceleration a is
+ * a·cos θ − g·sin θ (the slope carries the rest), and the tyres can give μ times their load
+ * g·cos θ + a·sin θ. Solving gives a = (G·cos θ + g·sin θ) / (cos θ − μ·sin θ). Arcade grip
+ * (μ ≈ 2.6) would make 21° of banking bottomless, so only `bankingLoadFactor` of the extra
+ * load counts: μ in the divisor becomes μ × bankingLoadFactor. Equals `lateralGrip` on
+ * flat ground and grows faster the steeper the banking (stock car: 26 m/s² flat, 28.7 at
+ * 4°, 43.1 at 18°).
+ */
+export function bankedGrip(params: CarParams, banking: number): number {
+  const c = cos(banking);
+  const s = sin(banking);
+  const mu = params.lateralGrip / GRAVITY;
+  const divisor = max(MIN_BANKING_DIVISOR, c - mu * params.bankingLoadFactor * s);
+  return (params.lateralGrip * c + GRAVITY * s) / divisor;
+}
+
+/**
+ * Grip available to a car (m/s²): `bankedGrip` scaled by how much the car turns into the
+ * corner (`intoCorner`, 0..1: 0 = no banking help, as on flat ground), then by the grass.
+ * The physics, the AI's turn-speed model and the tools all use this one function.
+ */
+export function availableGrip(
+  params: CarParams,
+  banking: number,
+  intoCorner: number,
+  onGrass: number,
+): number {
+  const banked = intoCorner > 0 ? bankedGrip(params, banking) : params.lateralGrip;
+  const tyres = params.lateralGrip + (banked - params.lateralGrip) * intoCorner;
+  return tyres * lerp(1, params.offTrackGripFactor, onGrass);
 }
 
 /**
@@ -129,31 +179,55 @@ export function stepCar(
   // track: the car's left, compared with the track's left, weighted by direction.
   const turningLeft = sign(speed * requestedYaw);
   const intoCorner = max(0, turningLeft * cos(state.heading - here.heading));
-  const bankBonus = params.bankingGripGain * sin(banking) * intoCorner;
-  const grip = (params.lateralGrip + bankBonus) * lerp(1, params.offTrackGripFactor, onGrass);
+  const grip = availableGrip(params, banking, intoCorner, onGrass);
 
   const turnSpeed = max(speedAbs, MIN_TURN_SPEED);
   const maxYaw = (grip * params.slideYawFactor) / turnSpeed;
-  const yawRate = clamp(requestedYaw, -maxYaw, maxYaw);
-  const excessLateral = (abs(requestedYaw) - abs(yawRate)) * speedAbs;
-  if (excessLateral > 0) speed = moveTowards(speed, 0, params.understeerScrub * excessLateral * dt);
   const oldHeading = state.heading;
-  let heading = wrapAngle(oldHeading + yawRate * dt);
+  let heading = wrapAngle(oldHeading + clamp(requestedYaw, -maxYaw, maxYaw) * dt);
 
   // 3. Grip and slide -------------------------------------------------------------------
-  // Velocity from the old frame (updated forward speed, previous slide)...
+  // Velocity from the old frame (updated forward speed, previous slide).
   const oldRightX = sin(oldHeading);
   const oldRightY = -cos(oldHeading);
   let vx = speed * cos(oldHeading) + state.lateralSpeed * oldRightX;
   let vy = speed * sin(oldHeading) + state.lateralSpeed * oldRightY;
-  // ...seen from the new heading.
+  const pathSpeed = length2d(vx, vy);
   let forward = vx * cos(heading) + vy * sin(heading);
+  // Grip turns the path towards the nose by at most grip × dt / speed this step (all the
+  // sideways acceleration the tyres can give); it does not change the speed itself.
+  let travel = atan2(vy, vx);
+  // Reversing: the path points backwards, so compare it with the tail.
+  const behind = forward < 0 ? PI : 0;
+  const slipBefore = wrapAngle(heading - behind - travel);
+  const maxPathTurn = (grip * dt) / max(pathSpeed, MIN_TURN_SPEED);
+  travel = wrapAngle(travel + clamp(slipBefore, -maxPathTurn, maxPathTurn));
+  vx = pathSpeed * cos(travel);
+  vy = pathSpeed * sin(travel);
+  // The nose may point at most maxSlipAngle away from the path: take back as much of this
+  // step's rotation as needed (never more). Understeer, not pointing in.
+  const slip = wrapAngle(heading - behind - travel);
+  const turned = wrapAngle(heading - oldHeading);
+  const over = slip - clamp(slip, -params.maxSlipAngle, params.maxSlipAngle);
+  if (over !== 0 && sign(over) === sign(turned) && pathSpeed > STOP_SPEED) {
+    heading = wrapAngle(heading - sign(over) * min(abs(over), abs(turned)));
+  }
+  forward = vx * cos(heading) + vy * sin(heading);
   let lateral = vx * sin(heading) - vy * cos(heading);
-  lateral = moveTowards(lateral, 0, grip * dt);
+  // Scrub slows the car along its path (the slip angle stays as it is): turn asked for
+  // beyond what the car actually turned (understeer), and the slide itself (tyre scrub).
+  const yawRate = wrapAngle(heading - oldHeading) / dt;
+  const excessLateral = max(0, (abs(requestedYaw) - abs(yawRate)) * speedAbs);
+  const scrub = (params.understeerScrub * excessLateral + params.slideDrag * abs(lateral)) * dt;
+  const moving = length2d(forward, lateral);
+  if (moving > 0) {
+    const kept = max(0, moving - scrub) / moving;
+    forward *= kept;
+    lateral *= kept;
+  }
+  // Anything still beyond the cap (a slide from a bump, not from steering) is cut off.
   const maxLateral = abs(forward) * tan(params.maxSlipAngle);
   lateral = clamp(lateral, -maxLateral, maxLateral);
-  // Tyre scrub: a sliding car loses forward speed in proportion to the slide.
-  forward = moveTowards(forward, 0, params.slideDrag * abs(lateral) * dt);
 
   // 4. Move ------------------------------------------------------------------------------
   vx = forward * cos(heading) + lateral * sin(heading);

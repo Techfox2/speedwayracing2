@@ -195,9 +195,14 @@ export function buildVenue(track: Track, model: Group, kit: CarKit, preset: Qual
 
   // Billboards: behind the wall on the back straight, and in the turn infields.
   const boards: { matrix: Matrix4; brand: number }[] = [];
-  const back0 = 200 + Math.PI * 150;
+  // Six boards centred on the back straight (the longest straight segment).
+  const back = track.segments.reduce((a, b) =>
+    b.def.kind === "straight" && b.length > a.length ? b : a,
+  );
+  const boardStep = Math.min(56, (back.length - 40) / 5);
+  const back0 = back.s0 + (back.length - 5 * boardStep) / 2;
   for (let k = 0; k < 6; k++) {
-    boards.push({ matrix: outside(track, back0 + 40 + k * 56, hw + 15), brand: k });
+    boards.push({ matrix: outside(track, back0 + k * boardStep, hw + 15), brand: k });
   }
   boards.push({ matrix: inside(track, 435, hw + 22), brand: 6 });
   boards.push({ matrix: inside(track, 1307, hw + 22), brand: 7 });
