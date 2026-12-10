@@ -1,9 +1,12 @@
 import { defaultClientConditions, defaultServerConditions } from "vite";
 import { defineConfig } from "vitest/config";
+import { trackEditorSave } from "./src/editor/save-plugin.mjs";
 
 // "source" makes workspace packages (e.g. @game/shared) resolve to their TypeScript
 // source, so editing shared code hot-reloads without a separate build step.
 export default defineConfig({
+  // The track editor's Save (dev server only, never in a build).
+  plugins: [trackEditorSave()],
   resolve: { conditions: ["source", ...defaultClientConditions] },
   ssr: { resolve: { conditions: ["source", ...defaultServerConditions] } },
   build: {

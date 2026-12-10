@@ -65,6 +65,11 @@ export class ChaseCamera {
 
   constructor(private readonly camera: PerspectiveCamera) {}
 
+  /** The next update jumps straight behind the car (the track editor's preview). */
+  reset(): void {
+    this.initialised = false;
+  }
+
   /**
    * `roll` is the car's roll on the ground, rad (positive: its right side is higher);
    * `vx`, `vy` its world velocity (physics axes), for the direction of travel.

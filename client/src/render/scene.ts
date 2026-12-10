@@ -1,4 +1,10 @@
-import { PROVING_OVAL_DATA, surfacePose, TRACK_DATA, type Track } from "@game/shared";
+import {
+  PROVING_OVAL_DATA,
+  surfacePose,
+  TRACK_DATA,
+  type Track,
+  type TrackData,
+} from "@game/shared";
 import {
   AmbientLight,
   BasicShadowMap,
@@ -25,7 +31,7 @@ import { type CarShape, carShape } from "./car-motion.js";
 import { ChaseCamera } from "./chase-camera.js";
 import { carModelFor, type GameModels } from "./models.js";
 import { QUALITY_PRESETS, type Quality, type QualityPreset } from "./quality.js";
-import type { SignageStyle, TimingTower, TowerInfo } from "./signage.js";
+import { type SignageStyle, type TimingTower, type TowerInfo, timingTower } from "./signage.js";
 import { buildHills, buildSkyDome } from "./sky.js";
 import { setAnisotropy } from "./textures.js";
 import { lightIntensities, setOutlinePreset, setOutlineViewport } from "./toon.js";
@@ -87,23 +93,41 @@ export interface World {
   readonly textures: readonly Texture[];
 }
 
-/** Builds the world for a preset and look (also used by the consistency test). */
+/**
+ * Builds the world for a preset and look (also used by the consistency test). `data` is the
+ * track's data when it is not in the game's list (the track editor); otherwise it is looked
+ * up by the track's own id.
+ */
 export function buildWorld(
   track: Track,
   models: GameModels,
   preset: QualityPreset,
   look: LookAssets,
+  trackData?: TrackData,
 ): World {
   const group = new Group();
-  // The venue's theme comes with the track's data (looked up by the track's own id).
-  const data = TRACK_DATA[track.def.id] ?? PROVING_OVAL_DATA;
+  // The venue's theme comes with the track's data.
+  const data = trackData ?? TRACK_DATA[track.def.id] ?? PROVING_OVAL_DATA;
   const env = ENVIRONMENTS[data.venue.environment];
-  const layout = venueLayout(track, data);
   const sky = buildSkyDome(SKY_RADIUS, SUN_DIRECTION, env);
   const kit = new CarKit(models.car, preset, look.atlas);
   const trackMeshes = buildTrackMeshes(track, preset, env);
+  group.add(sky, trackMeshes.group);
+  if (track.def.road) {
+    // Road-course venues come in prompt 14 part 4: for now the road, its run-off and barriers.
+    const tower = timingTower(look.signage);
+    return {
+      group,
+      sky,
+      kit,
+      env,
+      tower,
+      textures: [...trackMeshes.textures, tower.texture],
+    };
+  }
+  const layout = venueLayout(track, data);
   const venue = buildVenue(track, data, models.venue, kit, preset, look.signage, env);
-  group.add(sky, buildHills(layout.hillsInner, env, layout.shoreY), trackMeshes.group, venue.group);
+  group.add(buildHills(layout.hillsInner, env, layout.shoreY), venue.group);
   return {
     group,
     sky,
@@ -145,6 +169,7 @@ export class GameRenderer {
     private readonly models: GameModels,
     readonly quality: Quality,
     private readonly look: LookAssets,
+    trackData?: TrackData,
   ) {
     const preset = QUALITY_PRESETS[quality];
     this.preset = preset;
@@ -163,7 +188,7 @@ export class GameRenderer {
     this.renderer.domElement.dataset.quality = quality;
     container.prepend(this.renderer.domElement);
 
-    const world = buildWorld(track, models, preset, look);
+    const world = buildWorld(track, models, preset, look, trackData);
     this.scene.background = new Color(world.env.haze);
     this.scene.fog = new Fog(world.env.haze, FOG_NEAR, FOG_FAR);
     const intensity = lightIntensities();
@@ -259,6 +284,11 @@ export class GameRenderer {
   /** A small, purely visual camera shake (contact with a car or the wall). */
   bump(strength = 1): void {
     this.shake = Math.max(this.shake, SHAKE_AMPLITUDE * strength);
+  }
+
+  /** The chase camera jumps behind the followed car on the next frame (no smoothing). */
+  snapCamera(): void {
+    this.chase.reset();
   }
 
   setCameraOverride(view: CameraView | undefined): void {

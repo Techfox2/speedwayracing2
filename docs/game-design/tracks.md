@@ -125,6 +125,24 @@ Every track is a **spec** (`TrackSpec`, `shared/src/track/spec.ts`), one file pe
 
 The four existing ovals were converted to specs without changing a single number: `shared/src/track/specs.test.ts` compares them with a frozen copy of the old helpers (`shared/src/track/fixtures/`), and the golden hashes are unchanged.
 
+## Track editor (prompt 14)
+
+**Implemented (prompt 14, part 3):** a **dev-only visual editor** for the same specs, for people who prefer dragging to typing. It is a page of the client's dev server (`client/editor.html`, code in `client/src/editor/`) and is not part of the game: `pnpm build` builds only `index.html`, and Save exists only on the dev server.
+
+**Run it:** `pnpm dev`, then open `http://localhost:5173/editor.html`. `?spec=<id>` opens a track, `?template=<kind>` starts from a template (`road-course`, `street-circuit`, `roval`, `short-oval`…).
+
+**What it does:**
+- **Open** a track from `TRACK_SPECS` or start **from a template**. Oval templates (`oval` specs) show their numbers and a **Convert to pieces** button, which turns them into a piece list with the same shape.
+- **Top-down plan** (left): asphalt by width, kerbs, run-off coloured by surface, barriers, gates, the start line, piece numbers and the AI racing line (cyan). Click a piece to select it (yellow); the wheel zooms and dragging empty space pans.
+- **Drag handles** on the selected piece: yellow changes a straight's length, pink a turn's radius, teal a turn's angle. Values are rounded (1 m, 1°) and clamped (length ≥ 5 m, radius ≥ 10 m, angle 5–270°).
+- **Piece fields** (panel): type, direction, length, radius, angle, banking (+ = outside higher), spirals in and out, and for road specs width, elevation at the end of the piece, kerbs and run-off per side (surface and width). Spec fields: id, name, width and the road block (kerb width, default run-off). **Insert** a straight, left or right turn after the selected piece, **move** it up or down, **delete** it; **Undo** (Ctrl+Z) keeps the last 200 edits.
+- **Auto close** marks the longest straight `close: "along"`, the straight most nearly perpendicular to it `close: "across"` and the last turn `closesHeading`, so the builder closes the loop exactly ([step 3 above](#how-to-add-a-track-prompt-14)). Marks the spec already has are kept.
+- **Live track check** (panel): the builder's problems and how far it had to move the closing pieces, the shape checks of `pnpm track check` (closing, crossing, corridors, curvature, banking and height jumps, grid room, and on road specs barrier corridors, width changes, grades and crests), the road summary (width, elevation, steepest grade, barrier distances) and whether the AI line stays inside the track. Lap times, the AI race and the render budget stay in `pnpm track check`, which is still the check before a track is committed.
+- **3D preview** (right) in the game look, rebuilt 0.4 s after an edit with the real renderer at a chosen graphics quality (ovals with their venue; road specs get a venue in part 4); the camera parks behind the selected piece. **Drive** puts SRL Stock or SRL Open on the track with the real physics and the keyboard controls (click the preview first); **AI race** runs 8 mixed AI cars; **Stop** goes back to editing. The HUD shows speed, lap, surface and track-limit warnings.
+- **Save** writes `shared/src/track/specs/<id>.ts` through the dev server (a small Vite plugin, `client/src/editor/save-plugin.mjs`) and formats it with Biome. The id must be lowercase letters, digits and dashes. Saving an existing id replaces that file; a **new** id is written but not added to the game: add it to `TRACK_SPECS` (`shared/src/track/specs/index.ts`) and give it a track file as in step 1, then run `pnpm track check <id>`.
+
+**Not in the editor, on purpose:** importing or tracing real circuits (every layout is built from pieces and must be original, see the status note at the top), venue editing (venues come from the track data), and anything for players: a player-facing editor is a separate long-term idea.
+
 ## Road courses (prompt 14)
 
 **Implemented (prompt 14, part 2):** the track system takes road courses and street circuits as well as ovals. A spec with a `road` block (`RoadSpec`: kerb width, default run-off, and how far width changes and barrier moves are eased) builds a `TrackDef` with `road` data (`RoadDef` in `shared/src/track/types.ts`, read through `shared/src/track/road.ts`). Ovals have no `road` data and take exactly the old code paths, so their golden hashes are unchanged.

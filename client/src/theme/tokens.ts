@@ -66,6 +66,20 @@ export const UI = {
   scrim: SWATCH.ink,
 } as const satisfies Record<string, Hex>;
 
+/** The dev track editor's top-down plan (prompt 14): marks drawn over the track colours. */
+export const EDITOR_PLAN = {
+  selected: SWATCH.yellow,
+  racingLine: SWATCH.cyan,
+  startLine: WHITE,
+  gate: SWATCH.periwinkle,
+  label: SWATCH.ink,
+  labelMuted: blend(SWATCH.ink, SWATCH.warmGrey, 0.22),
+  handleLength: SWATCH.yellow,
+  handleRadius: SWATCH.pink,
+  handleAngle: SWATCH.teal,
+  handleOutline: SWATCH.ink,
+} as const satisfies Record<string, Hex>;
+
 // --- Environment (natural colours tuned to sit with the palette) -------------------------
 
 export const ENV = {
