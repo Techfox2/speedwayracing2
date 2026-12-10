@@ -12,6 +12,8 @@ export type InputAction =
   | "toggleDebug"
   /** Show or hide the standings list during a race. */
   | "toggleStandings"
+  /** Show or hide the tyre panel during a race (prompt 12). */
+  | "toggleTyres"
   /** The active gamepad was disconnected: the game must pause (not toggle). */
   | "forcePause";
 

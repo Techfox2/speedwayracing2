@@ -51,5 +51,9 @@ function mixCarState(start: number, state: CarState): number {
   h = mixFloat64(h, state.yawRate);
   h = mixByte(h, state.surface);
   h = mixByte(h, state.wallContact ? 1 : 0);
+  h = mixFloat64(h, state.tyreWear.fl);
+  h = mixFloat64(h, state.tyreWear.fr);
+  h = mixFloat64(h, state.tyreWear.rl);
+  h = mixFloat64(h, state.tyreWear.rr);
   return h;
 }

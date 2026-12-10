@@ -40,6 +40,13 @@ export const STOCK_LATERAL_GRIP = 26;
  * (needs 44.4) but holds the middle (42.7) and outside (41.0) lanes (B4).
  */
 export const STOCK_BANKING_LOAD_FACTOR = 0.375;
+/**
+ * Cornering drag (prompt 12, targets C1–C5): each axle loses forward speed by this ×
+ * |its sideways force| × (slip / peak slip)². Tuned so a turn at the limit at top speed
+ * costs a few per cent of top speed by the apex (C2) while a keyboard tap on a straight
+ * costs almost nothing (C1).
+ */
+export const STOCK_CORNER_DRAG = 0.15;
 /** Turn rate with full steering at low speed, rad/s. */
 export const STOCK_STEERING_RATE = 1.6;
 /**
@@ -96,6 +103,26 @@ export const STOCK_TRACTION_SPEED = 15;
  * push never spins it. 2 spun cars from 15 m/s but turned lap-1 bumps into pile-ups.
  */
 export const STOCK_CONTACT_SPIN = 1;
+
+// --- Tyre wear (prompt 12, ./tyres.ts; targets W1–W6) --------------------------------
+/**
+ * Wear per unit of tyre power (m²/s³ × s): chosen so a normal driver's tyres lose a few per
+ * cent of grip over the longest race on offer (W3: 1–3% of lap time), never forcing a stop.
+ */
+export const STOCK_TYRE_WEAR_RATE = 5e-5;
+/** Share of the braking and drive forces that counts as tyre work. */
+export const STOCK_TYRE_WEAR_LONGITUDINAL = 0.1;
+/**
+ * Lateral load transfer: the outside tyre takes 0.5 + this × the sideways acceleration of
+ * the work (a heavy car with a high centre of mass: 0.8 at about 37 m/s²).
+ */
+export const STOCK_TYRE_LATERAL_TRANSFER = 0.008;
+/** Grip lost at full wear along the gentle part of the curve. */
+export const STOCK_TYRE_WEAR_GRIP_LOSS = 0.4;
+/** The cliff: past this wear the grip falls away faster ... */
+export const STOCK_TYRE_WEAR_CLIFF = 0.7;
+/** ... losing this much more by full wear (as the square of the wear past the cliff). */
+export const STOCK_TYRE_WEAR_CLIFF_LOSS = 0.25;
 
 // --- Grass (H7) ---------------------------------------------------------------------
 /**
@@ -215,6 +242,13 @@ export const STOCK_CAR: CarParams = {
   downforce: 0,
   downforceFront: 0.5,
   bankingLoadFactor: STOCK_BANKING_LOAD_FACTOR,
+  cornerDrag: STOCK_CORNER_DRAG,
+  tyreWearRate: STOCK_TYRE_WEAR_RATE,
+  tyreWearLongitudinal: STOCK_TYRE_WEAR_LONGITUDINAL,
+  tyreLateralTransfer: STOCK_TYRE_LATERAL_TRANSFER,
+  tyreWearGripLoss: STOCK_TYRE_WEAR_GRIP_LOSS,
+  tyreWearCliff: STOCK_TYRE_WEAR_CLIFF,
+  tyreWearCliffLoss: STOCK_TYRE_WEAR_CLIFF_LOSS,
   steeringRate: STOCK_STEERING_RATE,
   steeringFalloffSpeed: STOCK_STEERING_FALLOFF_SPEED,
   steeringMinSpeed: STOCK_STEERING_MIN_SPEED,

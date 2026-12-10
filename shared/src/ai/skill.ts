@@ -29,6 +29,21 @@ export interface AiSkill {
    * so without this Easy and Medium would be equally fast there, target A4).
    */
   readonly turnSpeedShare: number;
+  /**
+   * Racecraft (prompt 12): chance, rolled when a pass starts, that it commits to it: near
+   * the turn it goes on side by side if it will be alongside soon after the turn entry,
+   * instead of giving up unless nearly alongside already.
+   */
+  readonly passCommit: number;
+  /** Whether it pulls out alongside a slower car in a turn, on the inside. */
+  readonly turnPasses: boolean;
+  /**
+   * Consistency between drivers (prompt 12): each driver's grip use and turn commitment
+   * are scaled down by its own pace, rolled from its seed between 0 and this share slower
+   * (never faster than its difficulty allows). Easy drivers differ a little, so an Easy
+   * field does not run as a train nobody can pass; Medium drivers all drive alike.
+   */
+  readonly paceSpread: number;
 }
 
 export const AI_SKILLS: Readonly<Record<AiDifficulty, AiSkill>> = {
@@ -40,6 +55,9 @@ export const AI_SKILLS: Readonly<Record<AiDifficulty, AiSkill>> = {
     mistakesPerMinute: 3,
     insideLaneChance: 0,
     turnSpeedShare: 0.96,
+    passCommit: 1,
+    turnPasses: true,
+    paceSpread: 0.0175,
   },
   medium: {
     lineWander: 0.5,
@@ -49,5 +67,8 @@ export const AI_SKILLS: Readonly<Record<AiDifficulty, AiSkill>> = {
     mistakesPerMinute: 1,
     insideLaneChance: 0.8,
     turnSpeedShare: 1,
+    passCommit: 1,
+    turnPasses: true,
+    paceSpread: 0,
   },
 };

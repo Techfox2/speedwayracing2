@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CarState } from "../car/types.js";
+import { FRESH_TYRES } from "../car/tyres.js";
 import { DEFAULT_RACE_CONFIG, type RaceConfig, resolveRaceConfig } from "../race/config.js";
 import { COUNTDOWN_STEPS, createRace, type RaceState, stepRace } from "../race/race.js";
 import { poseAt, projectToTrack } from "../track/track.js";
@@ -107,6 +108,7 @@ function carAt(s: number, lateral: number, headingOffset: number): CarState {
     yawRate: 0,
     surface: 0,
     wallContact: false,
+    tyreWear: FRESH_TYRES,
   } as CarState;
 }
 

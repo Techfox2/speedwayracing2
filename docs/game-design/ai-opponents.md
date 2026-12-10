@@ -43,7 +43,7 @@ Code: `shared/src/ai/` ([ADR 0007](../decisions/0007-ai-in-shared.md)). The AI i
 | Preferred lane | Picked from the seed at the start; the AI returns to it when the lane is free. Lane changes are smooth (3 m/s sideways). Line choice is a skill (`insideLaneChance`, prompt 06): a Medium driver usually prefers the inside lane, the shortest way round. |
 | Speed control | Plans the speed for the turns ahead (spirals included) from the physics' own grip model: `v = √(availableGrip × radius)` for its line, with `availableGrip` the banked grip the car gets turning into the corner (prompt 06; before, a linear banking bonus), assuming 4 m/s² of slowing. Skill (`gripUse`) decides how close to that limit it goes. Since prompt 06 the banked turns hold more than top speed, so the limit matters only in a draft or, for Easy, below top speed. |
 | Drafting | On a straight with a car up to 40 m ahead, it tucks in behind (chance per decision = `draftUse`) and closes to a 2 m gap. |
-| Passing | Pulls out when within 10 m with a run (in the draft or closing), with at least 80 m of straight left, into a lane that is free. It gives the pass up and tucks back in if it is not alongside 40 m before the turn, or if the lane closes. |
+| Passing | Pulls out when within 10 m with a run (in the draft or closing), with at least 80 m of straight left, into a lane that is free. It gives the pass up and tucks back in if it is not alongside 40 m before the turn, or if the lane closes. *Since prompt 12: earlier with a good run, committed passes that go side by side into the turn, inside moves in the turns; see [below](#passing-tyre-wear-and-the-cornering-drag-prompt-12).* |
 | Traffic awareness | Never steers into a car alongside (keeps 2.7 m centre to centre); keeps a following gap (6 m + 0.1 s × speed; 0.08 s before prompt 05) behind a car in its path, also while it is still behind it during a lane change. |
 | Mistakes | Small and short: a late lift (+3.5% grip use for 2 s), running 1.5 m wide in a turn (2.5 s), or a missed draft (5 s). Easy makes them more often. |
 | Recovery | Facing the wrong way: turns round at half throttle. Stopped for 1.5 s: reverses for a moment, then carries on. Grass and wall: the normal line pulls it back (tests: back up to speed in under 8–12 s). |
@@ -128,7 +128,7 @@ No grass laps worth counting, no AI DNFs, no invalid laps. Step time with 12 car
 
 The same AI drives the open-wheel car; nothing in it is per class except what it reads from `CarParams`. Corner and line speeds use `gripTurnSpeed` (the corner speed with downforce), and the grip the AI feels includes the downforce at its current speed. The test driver and the bench driver do the same; the bench driver (a human slot in the benches) now brakes and steers into the slide while it is spinning, so a spun bench car recovers instead of sitting across the track (it is a test tool, not a player model).
 
-O8: A1–A6 hold in open-wheel races on each of its three tracks (`shared/src/testing/tracks-ai-open-*.test.ts`), with **A2 restated per class**: at least **5** overtakes in every SRL Open race (10 for SRL Stock), and at least 20 per race on average. The open car's smaller draft and hard braking make passing rarer in the closest races: on Brinecliff two test seeds had 7 and 9 overtakes. Open question #48.
+O8: A1–A6 hold in open-wheel races on each of its three tracks (`shared/src/testing/tracks-ai-open-*.test.ts`), with **A2 restated per class**: at least **5** overtakes in every SRL Open race (10 for SRL Stock), and at least 20 per race on average. The open car's smaller draft and hard braking make passing rarer in the closest races: on Brinecliff two test seeds had 7 and 9 overtakes. Open question #48 (*answered in prompt 12: with bolder passing both series ask for 10 again*).
 
 `pnpm bench:ai open 10` (10 seeds per row, 12 cars, the open lap counts' middle choice):
 
@@ -145,6 +145,45 @@ O8: A1–A6 hold in open-wheel races on each of its three tracks (`shared/src/te
 | | Mixed | 13.1 | 30.2 | 0.026 | 5.4 % | 0 / 0 | Easy 0.05, Medium 0.02 |
 
 In mixed races Medium finishes ahead (mean position 4.2 vs 8.8 on Brinecliff, 3.6 vs 9.4 on Larkmoor, 5.4 vs 7.6 on the Proving Oval). Step time with 12 open cars: 81–109 µs on Node 26.15.0 (under 1 % of a 60 Hz frame).
+
+### Passing, tyre wear and the cornering drag (prompt 12)
+
+The task: more overtakes than after prompt 09, with the AI committing to passes, going side by side and using line choice, while staying as clean (A3 under 0.1 contacts per car per lap, A6 spins). Targets: SRL Stock at least ~60% of the pre-prompt-09 overtakes on every track; SRL Open at least 10 per race on Brinecliff and Larkmoor. Nothing makes the AI faster than its car: every change is about when and where it pulls out, not speed. All general rules in `shared/src/ai/driver.ts` and `skill.ts`:
+
+- **Earlier, longer passes on a run.** The pull-out gap grows with the closing speed: 10 m plus 4 m per m/s of closing, up to 22 m (`PASS_GAP`, `PASS_GAP_PER_CLOSING`, `PASS_GAP_MAX`). The straight left must be 80 m or 1.1 s at the current speed, whichever is less, so Dustvale's short straights count (`PASS_MIN_STRAIGHT_SECONDS`).
+- **Commit.** A pass that starts is committed (`passCommit`, 1 for both levels): near the turn it carries on if, at its closing speed, it will be alongside within 1 s of the turn entry, or is no more than 3 m behind already (`PASS_COMMIT_SECONDS`, `PASS_COMMIT_GAP`); it goes through the turn side by side in its own lane. Before, it gave up 40 m before the turn unless already alongside, which killed most passes on Dustvale (about 8 of 90 started passes were completed in a diagnostic run).
+- **Line choice.** A passing car picks the lane on the inside of the next turn first, then the nearest. In a turn it may also pull out on the **inside** of a slower car it is closing on (more than 0.5 m/s, within the following gap + 3 m; `turnPasses`, `TURN_PASS_GAP`, `TURN_PASS_CLOSING`), never on the outside: outside moves in the turns caused wall hits and contact in testing.
+- **Easy drivers differ a little.** Each Easy driver's grip use and commitment are lowered by its own pace, rolled from the seed between 0 and 1.75% slower (`paceSpread`; Medium 0). An all-Easy field at exactly the same pace ran as a train on Dustvale (one seed: 8 overtakes in a race). The value is a choice from a sweep: 0.5% and 1.75% passed the tests, 1–1.5% did not, so the result is sensitive to the seed (see below).
+- **Clean racing kept.** A "wide" mistake now stays 1 m inside the line's edge from where the car actually is (`WIDE_WALL_ROOM`), so it cannot run a Medium car into the wall. A car facing nearly backwards near an edge turns round away from the wall (`REVERSED_ANGLE`). At racing speed a stopped car is seen 200 m ahead (`OBSTACLE_SIGHT`) and passed in a lane at least a car's width from it, on the AI's own side where possible; a stopped car that is mostly ahead no longer boxes in a car alongside it (lapped-car tests).
+- **Tyre wear and the cornering drag.** Corner speeds use `carWearGrip`, the grip the wear leaves the weaker axle, so the AI lifts a little more on worn tyres instead of sliding (a 15-lap open-wheel race on the Proving Oval costs Medium about 1.4% and Easy about 3.3% a lap by the end). The cornering drag itself needs no AI change: the AI drives the same physics and its speed plan already reads the turns.
+
+**Bench, before → after** (`pnpm bench:ai 20` and `pnpm bench:ai open 10`, 12 cars, the middle lap choice; the "before" run is prompt 11's code). Overtakes per race:
+
+| Track (laps) | Easy | Medium | Mixed | Pre-09 (Easy / Medium) and the 60% target |
+|---|---|---|---|---|
+| Proving Oval (10) | 37.7 → **44.2** | 26.8 → **39.6** | 42.4 → 50.1 | 50 / 37 → ≥ 30 / 22 ✅ |
+| Dustvale Bowl (12) | 21.6 → **26.0** | 17.4 → **22.5** | 34.0 → 53.5 | 74 / 40 → ≥ 44 / 24 ❌ (59% and 94% of the target) |
+| Brinecliff Speedway (6) | 41.1 → **41.9** | 31.6 → **37.8** | 48.7 → 47.5 | 60 / 46 → ≥ 36 / 28 ✅ |
+| Larkmoor Superspeedway (3) | 45.3 → **43.5** | 47.0 → **46.5** | 47.7 → 47.5 | 68 / 73 → ≥ 41 / 44 ✅ |
+| SRL Open, Brinecliff (6) | 29.6 → **38.9** | 25.2 → **31.7** | 41.5 → 44.0 | ≥ 10 every race: fewest 23 / 23 / 29 ✅ |
+| SRL Open, Larkmoor (4) | 42.1 → **46.3** | 40.3 → **39.2** | 49.0 → 45.5 | ≥ 10 every race: fewest 31 / 18 / 31 ✅ |
+| SRL Open, Proving Oval (9) | 28.0 → **36.5** | 25.5 → **24.8** | 30.2 → 37.6 | (fewest 18 / 15 / 22) |
+
+Contacts per car per lap, wall laps and spins, before → after:
+
+| Track | Contacts Easy / Medium / mixed | Wall laps Easy / Medium | Spins/car/race Easy / Medium |
+|---|---|---|---|
+| Proving Oval | 0.033 / 0.022 / 0.023 → 0.022 / 0.008 / 0.020 | 8.5% / 1.2% → 11.6% / 2.3% | 0.01 / 0.00 → 0.03 / 0.00 |
+| Dustvale Bowl | 0.003 / 0.004 / 0.027 → 0.005 / 0.017 / 0.022 | 4.7% / 4.2% → 1.6% / 6.0% | 0.00 / 0.00 → 0.00 / 0.00 |
+| Brinecliff Speedway | 0.021 / 0.019 / 0.038 → 0.008 / 0.007 / 0.003 | 6.8% / 1.5% → 2.9% / 0.3% | 0.01 / 0.00 → 0.00 / 0.00 |
+| Larkmoor Superspeedway | 0.000 / 0.011 / 0.000 → 0.000 / 0.022 / 0.003 | 0.3% / 0.1% → 0.4% / 0.1% | 0.00 / 0.00 → 0.00 / 0.00 |
+| SRL Open, Brinecliff | 0.014 / 0.003 / 0.028 → 0.000 / 0.003 / 0.003 | 4.6% / 1.4% → 2.6% / 0.6% | 0.00 / 0.00 → 0.00 / 0.00 |
+| SRL Open, Larkmoor | 0.000 / 0.000 / 0.000 → 0.004 / 0.000 / 0.000 | 0% / 0% → 0.2% / 0% | 0.00 / 0.00 → 0.00 / 0.00 |
+| SRL Open, Proving Oval | 0.004 / 0.013 / 0.026 → 0.006 / 0.006 / 0.015 | 4.6% / 1.1% → 6.9% / 0.5% | mixed Easy 0.05 → 0.10 (Medium 0.02 → 0.00) |
+
+No DNFs, no invalid laps. Medium wins every mixed race on every track (the open Proving Oval: 10/10, was 8/10). A3 (under 0.1) and A6 (Medium under 0.05, Easy under 0.25) hold everywhere; the highest Easy spin rate is 0.10 per car per race in mixed SRL Open races on the Proving Oval. Wall laps rose on the Proving Oval (Easy 8.5% → 11.6%, Medium 1.2% → 2.3%) and for Medium on Dustvale (4.2% → 6.0%): cars side by side into a turn leave the outside car less room, and they are brushes (no spins). Step time with 12 cars: 71–128 µs (Node 26.15.0; the benches ran alongside other work, so treat it as rough).
+
+**Dustvale shortfall.** SRL Stock on Dustvale is short of 60% of the pre-09 numbers: Easy 26.0 against 44, Medium 22.5 against 24. Up 20% and 29% on prompt 11, A2 holds (at least 10 in every test race, 20 on average) and mixed races have 53.5. Why not more, cleanly: the bowl's 107 m straights leave about 1.4 s to get alongside, and Easy drivers at nearly the same pace rarely close fast enough. What got more passes broke something else: outside moves in the turns, a 12 m turn-pass gap or 0.8 s minimum straights put Medium cars in the wall (22% of laps) and caused contact; the Easy pace spread must stay small (an Easy driver may never be quicker than its difficulty allows, or Easy would start to beat Medium, A4), and the passes it creates swing with the seed (1–1.5% failed A2's per-race minimum on one test seed where 1.75% passed). Pre-09's 74 Easy overtakes came with contact rates 20 times higher (0.062). Open question #47.
 
 ## Questions this doc must answer
 

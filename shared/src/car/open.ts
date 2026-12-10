@@ -47,6 +47,22 @@ export const OPEN_LATERAL_GRIP = 28;
 export const OPEN_DOWNFORCE = 0.0012;
 /** Share of the downforce on the front axle: slightly rear-biased, stable at speed. */
 export const OPEN_DOWNFORCE_FRONT = 0.45;
+/**
+ * Cornering drag (prompt 12, C5): two thirds of the stock car's (0.15). Downforce presses
+ * the wide slicks into the track, so they hold the same turn with less scrub: the open car
+ * loses a smaller share of its speed in the same corner and stays faster in the turns.
+ */
+export const OPEN_CORNER_DRAG = 0.1;
+/**
+ * Tyre wear (prompt 12): 60% of the stock car's rate per unit of tyre work. The open car
+ * does more work per lap (it corners faster, and wear grows with speed), and its slicks are
+ * built for the loads downforce puts on them; at 60% its tyres wear about as much as the
+ * stock car's over the same race length. Less lateral load transfer (0.006 against 0.008:
+ * a low centre of mass between wide-set wheels), so its left and right tyres wear more
+ * evenly.
+ */
+export const OPEN_TYRE_WEAR_RATE = 3e-5;
+export const OPEN_TYRE_LATERAL_TRANSFER = 0.006;
 /** Sharper steering: more turn rate at low speed and it falls off later (stock 1.6 / 45). */
 export const OPEN_STEERING_RATE = 1.8;
 export const OPEN_STEERING_FALLOFF_SPEED = 52;
@@ -82,6 +98,9 @@ export const OPEN_CAR: CarParams = {
   lateralGrip: OPEN_LATERAL_GRIP,
   downforce: OPEN_DOWNFORCE,
   downforceFront: OPEN_DOWNFORCE_FRONT,
+  cornerDrag: OPEN_CORNER_DRAG,
+  tyreWearRate: OPEN_TYRE_WEAR_RATE,
+  tyreLateralTransfer: OPEN_TYRE_LATERAL_TRANSFER,
   steeringRate: OPEN_STEERING_RATE,
   steeringFalloffSpeed: OPEN_STEERING_FALLOFF_SPEED,
   wheelbase: OPEN_WHEELBASE,

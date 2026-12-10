@@ -75,6 +75,16 @@ export const DEFAULT_AI_DIFFICULTY: AiDifficulty = "easy";
  */
 export const DEFAULT_PLAYER_GRID_SLOT = -1;
 
+/**
+ * Tyre wear multiplier of a race (prompt 12): 1 = the default rate, where today's short
+ * races (about 1.5–5 minutes) lose about 1–3% of lap time to wear by the end and never
+ * need a stop. Higher values (e.g. 3) are how longer races and pit-stop strategy will be
+ * tested. TODO(open-question #49): whether the menu offers wear settings.
+ */
+export const DEFAULT_TYRE_WEAR = 1;
+/** Highest tyre wear multiplier a race accepts. */
+export const MAX_TYRE_WEAR = 10;
+
 /** Everything that defines a race. Plain data, so it can travel to a server later. */
 export interface RaceConfig {
   readonly trackId: string;
@@ -88,6 +98,8 @@ export interface RaceConfig {
   readonly seed: number;
   /** Grid slot of the player (0 = pole; negative counts from the back). */
   readonly playerGridSlot: number;
+  /** Tyre wear multiplier (`DEFAULT_TYRE_WEAR` = 1; 0 = no wear, up to `MAX_TYRE_WEAR`). */
+  readonly tyreWear: number;
 }
 
 /** Car classes a race can use, by id. */
@@ -104,6 +116,7 @@ export const DEFAULT_RACE_CONFIG: RaceConfig = {
   aiDifficulty: DEFAULT_AI_DIFFICULTY,
   seed: 1,
   playerGridSlot: DEFAULT_PLAYER_GRID_SLOT,
+  tyreWear: DEFAULT_TYRE_WEAR,
 };
 
 /** A race with no AI cars (time trial style; used by tests and benchmarks). */
@@ -152,6 +165,9 @@ export function resolveRaceConfig(config: RaceConfig): {
   }
   if (!AI_DIFFICULTIES.includes(config.aiDifficulty)) {
     throw new Error(`Unknown AI difficulty: ${config.aiDifficulty}`);
+  }
+  if (!(config.tyreWear >= 0 && config.tyreWear <= MAX_TYRE_WEAR)) {
+    throw new Error(`Tyre wear must be between 0 and ${MAX_TYRE_WEAR}: ${config.tyreWear}`);
   }
   if (!Number.isInteger(config.seed) || config.seed < 0 || config.seed > 0xffffffff) {
     throw new Error(`Seed must be an unsigned 32-bit integer: ${config.seed}`);

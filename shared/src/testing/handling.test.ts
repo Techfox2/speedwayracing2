@@ -11,6 +11,7 @@ import type { CarInput, CarState } from "../car/types.js";
 import { DUSTVALE_BOWL } from "../track/dustvale-bowl.js";
 import { PROVING_OVAL, PROVING_OVAL_LAYOUT } from "../track/proving-oval.js";
 import { buildTrack, projectToTrack } from "../track/track.js";
+import { C2_MAX_LOSS } from "./corner-bench.js";
 import { driverInput, laneSetup } from "./driver.js";
 import {
   type BenchResult,
@@ -40,11 +41,22 @@ const { turn1Start, turn1ArcStart, turn1Apex, backStraightStart } = PROVING_OVAL
 const DEG = Math.PI / 180;
 /** B1, B2: at top speed the nose stays within this of the path (it does not slide). */
 const B1_MAX_SLIP = 0.5 * DEG;
-/** B2: turn entry may be at most this much worse than mid-turn (rounding). */
-const B2_SLIP_MARGIN = 0.05 * DEG;
+/**
+ * B2: turn entry may be at most this much worse than mid-turn. 0.05° until prompt 12; since
+ * the cornering drag the car slows 3–6% through the turn, so its mid-turn slip is lower than
+ * at the faster entry (inside lane: 0.25° against 0.32° at top speed, 0.38° against 0.49°
+ * at 80 m/s). A spike would be several times larger.
+ */
+const B2_SLIP_MARGIN = 0.15 * DEG;
 const B2_WIDE_MARGIN = 0.1;
-/** B4: flat out at draft speed on the inside lane runs at least this wide, m. */
+/** B4: flat out at a strong draft's speed on the inside lane runs at least this wide, m. */
 const B4_MIN_WIDE = 2;
+/**
+ * B4 (restated in prompt 12): the speed at which flat out on the inside lane runs wide. At
+ * 80 m/s the cornering drag now scrubs enough speed through the turn (to ~76 m/s) that the
+ * inside lane holds (0.2 m wide); from about 83 m/s (a strong draft) it runs wide.
+ */
+const B4_SPEED = 83;
 /** B3: lifting to hold the middle lane with no banking, share of top speed. */
 const B3_MIN_SHARE = 0.75;
 const B3_MAX_SHARE = 0.85;
@@ -71,10 +83,12 @@ const FLAT_OUT: CarInput = { steer: 0, throttle: 1, brake: 0 };
 const FLAT_OUT_OFF: CarInput = { steer: 0, throttle: 0, brake: 0 };
 
 describe("B1: at top speed, flat out holds every lane with steering only", () => {
+  // Restated in prompt 12: no lift is needed, but the cornering drag may cost up to C2's 8%
+  // of top speed through the turn (it is gained back on the straight).
   it.each(LANES)("the %s lane: at most 1 m wide, slip under 0.5°, no wall", (lane) => {
     const r = benchResult(bench, "flat", lane);
     lap(r);
-    expect(r.minSpeed).toBeGreaterThan(STOCK_CAR.topSpeed - 1);
+    expect(r.minSpeed).toBeGreaterThan(STOCK_CAR.topSpeed * (1 - C2_MAX_LOSS));
     expect(r.maxWide).toBeLessThanOrEqual(HOLD_MAX_WIDE);
     expect(r.maxSlip).toBeLessThan(B1_MAX_SLIP);
     expect(r.wallStepsPerLap).toBe(0);
@@ -108,12 +122,26 @@ describe("B3: banking matters", () => {
 });
 
 describe("B4: skill at draft speed", () => {
-  it("flat out at ~80 m/s on the inside lane runs more than 2 m wide (or hits the wall)", () => {
-    const r = turnEntry("inside", DRAFT_SPEED);
+  it("flat out at 83 m/s on the inside lane runs more than 2 m wide (or hits the wall)", () => {
+    const r = turnEntry("inside", B4_SPEED);
     expect(r.middle.maxWide > B4_MIN_WIDE || r.wall).toBe(true);
   });
 
-  it("the middle and outside lanes hold at ~80 m/s flat out", () => {
+  it("at ~80 m/s the inside lane is the closest to the limit: it runs wider than the others", () => {
+    const inside = turnEntry("inside", DRAFT_SPEED);
+    for (const lane of ["centre", "outside"] as const) {
+      expect(inside.middle.maxWide, lane).toBeGreaterThan(
+        turnEntry(lane, DRAFT_SPEED).middle.maxWide,
+      );
+    }
+  });
+
+  it("the middle and outside lanes hold at 80 and 83 m/s flat out", () => {
+    for (const lane of ["centre", "outside"] as const) {
+      const r = turnEntry(lane, B4_SPEED);
+      expect(r.middle.maxWide, lane).toBeLessThanOrEqual(HOLD_MAX_WIDE);
+      expect(r.wall, lane).toBe(false);
+    }
     for (const lane of ["centre", "outside"] as const) {
       const r = turnEntry(lane, DRAFT_SPEED);
       expect(r.middle.maxWide, lane).toBeLessThanOrEqual(HOLD_MAX_WIDE);
@@ -224,8 +252,10 @@ describe("S5: spins end sensibly", () => {
 
 describe("S6: contact spins", () => {
   // Back straight of the Proving Oval at 50 m/s; car B does not try to catch anything.
-  const S6_SPIN_CLOSING = 20;
-  it("a hit on the rear quarter at 20 m/s closing speed spins the hit car", () => {
+  // 20 m/s until prompt 12: the cornering drag of the sliding tyres slows the slide a
+  // little, so a 20 m/s hit now gives a ~44° slide and the spin starts at about 22 m/s.
+  const S6_SPIN_CLOSING = 22;
+  it("a hit on the rear quarter at 22 m/s closing speed spins the hit car", () => {
     expect(contactScenario(track, 745, 50, S6_SPIN_CLOSING, 1.2).hit.spun).toBe(true);
   });
   it("a straight push from behind at the same closing speed does not", () => {
@@ -321,11 +351,13 @@ describe("H2: riding the wall is slow", () => {
 
 describe("H4: small, readable slides that recover", () => {
   // Restated in prompt 09: there is no slip-angle cap any more. Pushing past the grip at
-  // draft speed slides a little and runs wide (the front tyres give up first), never spins.
-  it("pushing past the grip at draft speed slides a little (over 0.5°), but never spins", () => {
-    const draft = benchResult(bench, "draft", "inside");
-    expect(draft.maxSlip).toBeGreaterThan(0.5 * DEG);
-    expect(draft.maxSlip).toBeLessThan(SPIN_ANGLE / 3);
+  // a strong draft's speed runs wide (the front tyres give up first) and slides a little,
+  // never spinning. Prompt 12: at 83 m/s (B4), since at 80 the cornering drag holds the lane.
+  it("pushing past the grip at draft speed runs wide and slides a little, but never spins", () => {
+    const r = turnEntry("inside", B4_SPEED);
+    expect(r.middle.maxWide).toBeGreaterThan(B4_MIN_WIDE);
+    expect(r.middle.maxSlip).toBeGreaterThan(0.4 * DEG);
+    expect(r.middle.maxSlip).toBeLessThan(SPIN_ANGLE / 3);
   });
 
   it("releasing the steering ends the slide within half a second", () => {

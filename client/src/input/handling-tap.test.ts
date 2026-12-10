@@ -263,3 +263,19 @@ describe("K4: releasing the key centres the steering quickly", () => {
     expect(Math.abs(yaw)).toBeLessThan(0.01);
   });
 });
+
+describe("C1: a keyboard correction on the straight costs almost no speed (prompt 12)", () => {
+  it("a 0.15 s tap through the real key ramp at top speed costs under 0.5 km/h", () => {
+    // Cornering drag (docs/game-design/cars.md, C1–C5) charges for sideways work; a short
+    // correction barely loads the tyres, so it must stay nearly free. Measured 1 s after
+    // the tap against the same second with no keys, on the front straight.
+    const start = () => carAt(track.length - 150, 0, STOCK_CAR.topSpeed);
+    const steps = Math.round(1.15 * STEPS_PER_SECOND);
+    const tap = Math.round(0.15 * STEPS_PER_SECOND);
+    const tapped = drive(start(), steps, (i) => ({ ...KEYS_OFF, right: i < tap }));
+    const untouched = drive(start(), steps, () => KEYS_OFF);
+    const costKmh = (untouched.speed - tapped.speed) * 3.6;
+    expect(costKmh).toBeGreaterThanOrEqual(0);
+    expect(costKmh).toBeLessThan(0.5);
+  });
+});

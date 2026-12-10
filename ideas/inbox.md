@@ -7,7 +7,7 @@ One line per idea: `YYYY-MM-DD – idea – #tags`. Unsorted; anyone can append 
 - 2026-12-08 – *(example)* Car livery editor: layers, shapes, decals, share liveries with friends – #cars #ui #social
 - 2026-12-08 – *(example)* Weekly time-trial leaderboard on a featured track with a cosmetic reward for the top 10% – #tracks #leveling
 - 2026-12-08 – *(example)* Drafting/slipstream mechanic with a visible "draft meter" and slingshot pass – #cars #tech — **partly built in prompt 03:** drafting physics and a HUD draft meter exist; no special slingshot effect beyond the draft itself
-- 2026-12-08 – *(example)* Pit stops in longer races (tyre wear + quick pit-lane mini-game) – #tracks #cars
+- 2026-12-08 – *(example)* Pit stops in longer races (tyre wear + quick pit-lane mini-game) – #tracks #cars — **tyre wear built in prompt 12**; pit stops thought through in [backlog/2026-12-10-pit-stops.md](backlog/2026-12-10-pit-stops.md)
 - 2026-12-08 – *(example)* Weather: rain races with lower grip and spray that hides cars ahead – #tracks #tech
 - 2026-12-08 – *(example)* Ranked seasons with exclusive season cosmetics by peak tier – #ranked #monetisation
 - 2026-12-08 – *(example)* Daily challenges (3 per day, one free reroll) – #leveling
@@ -43,9 +43,12 @@ One line per idea: `YYYY-MM-DD – idea – #tags`. Unsorted; anyone can append 
 - 2026-12-09 – Split big instanced meshes (crowd, trees) into chunks by area so stands and trees far round a superspeedway are culled – #tech
 - 2026-12-09 – Visible damage from spins and hard hits (dents, a loose bumper), cosmetic first; a performance effect only after the damage question is decided – #cars
 - 2026-12-09 – A "reset car" key for a car stuck facing the wall after a spin (puts it back on the track at walking pace, costs time) – #cars #ui
-- 2026-12-09 – Optional keyboard stability assist that damps a sliding car's rotation (see open question #46) – #cars #controls
+- 2026-12-09 – Optional keyboard stability assist that damps a sliding car's rotation (see open question #46) – #cars #controls *(not for now: owner, prompt 12)*
 - 2026-12-09 – Tyre squeal that rises with the rear slip angle, and a scrub sound on the grass (pairs with the smoke and skid marks) – #audio
 - 2026-12-09 – Skid marks that fade over a few laps instead of only being reused when the pool is full – #ui
 - 2026-12-10 – SRL Open on the Dustvale Bowl as a "short-track special" (very short races, open-wheel cars on a half-mile bowl) – #tracks #cars
 - 2026-12-10 – Rain light on the open-wheel car that blinks when a car is slow or spinning ahead (a warning for the cars behind) – #cars #ui
 - 2026-12-10 – Wing angle as an open-wheel setup choice (more downforce for grip, less for top speed), once upgrades exist – #cars
+- 2026-12-10 – Tyre temperature as a short-term layer on top of wear (cold tyres on the first lap, overheating after slides), shown in the tyre panel – #cars
+- 2026-12-10 – Per-track tyre wear rate in the track data, so a 1× race costs about the same share of lap time on every oval (see open question #50) – #cars #tracks
+- 2026-12-10 – Spotter call or HUD flash when a tyre passes the cliff ("right front is going") – #ui #audio

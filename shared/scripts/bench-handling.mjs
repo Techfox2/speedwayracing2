@@ -21,6 +21,7 @@ import {
   stepCar,
   TRACK_LIST,
 } from "../dist/index.js";
+import { cornerLoss, sawing } from "../dist/testing/corner-bench.js";
 import { DRAFT_STRAIGHT_END, runDraftBenchmark } from "../dist/testing/draft-bench.js";
 import { driveLaps, laneSetup } from "../dist/testing/driver.js";
 import {
@@ -33,6 +34,7 @@ import { contactScenario } from "../dist/testing/spin-bench.js";
 import { runTrackBenchmark } from "../dist/testing/track-bench.js";
 
 const only = process.argv[2];
+const PROVING_OVAL_DATA_DEF = PROVING_OVAL;
 const SRL_TRACKS = [
   [DUSTVALE_BOWL_DATA, DUSTVALE_BOWL_LAYOUT],
   [BRINECLIFF_SPEEDWAY_DATA, BRINECLIFF_SPEEDWAY_LAYOUT],
@@ -46,6 +48,44 @@ if (only === "open") openWheel();
 else {
   if (only === undefined || only === "proving-oval") provingOval();
   for (const [data, layout] of SRL_TRACKS) srlTrack(data, layout);
+}
+if (only === undefined || only === "open") cornerSpeedLoss();
+
+/**
+ * Cornering speed loss (prompt 12, targets C2–C5): flat out on each lane from top speed,
+ * the lowest speed in the turns against top speed, and the flying-lap time; the centre lane
+ * also with sawing at the wheel (C3). Dustvale's turns need the brake, so it is left out.
+ */
+function cornerSpeedLoss() {
+  const started = performance.now();
+  const tracks = [
+    PROVING_OVAL_DATA_DEF,
+    BRINECLIFF_SPEEDWAY_DATA.def,
+    LARKMOOR_SUPERSPEEDWAY_DATA.def,
+  ];
+  for (const params of [STOCK_CAR, OPEN_CAR]) {
+    console.log(`\n== Cornering speed loss, ${params.id} car (C2–C5), flat out from top speed`);
+    const rows = [];
+    for (const def of tracks) {
+      const track = buildTrack(def);
+      const runs = [
+        ...LANES.map((lane) => [lane, cornerLoss(track, params, lane)]),
+        ["centre, sawing", cornerLoss(track, params, "centre", sawing(track))],
+      ];
+      for (const [lane, r] of runs)
+        rows.push({
+          track: def.name,
+          lane,
+          "entry km/h": (r.entrySpeed * KMH).toFixed(1),
+          "apex km/h": (r.apexSpeed * KMH).toFixed(1),
+          "loss (% of top)": (r.lossShare * 100).toFixed(2),
+          "lap (s)": r.lapTime?.toFixed(2) ?? "—",
+          "wall steps": r.wallSteps,
+        });
+    }
+    console.table(rows);
+  }
+  console.log(`(${((performance.now() - started) / 1000).toFixed(1)} s)`);
 }
 
 /** SRL Open against the stock car: laps (O1, O3), grip (O2), braking (O4), draft (O5), contact (O6). */

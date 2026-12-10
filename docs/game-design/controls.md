@@ -33,15 +33,17 @@
 | Menus: back | Esc or Backspace | B |
 | Debug overlay | F3 | Back / Select |
 | Show / hide standings (prompt 03) | L | Y |
+| Show / hide the tyre panel (prompt 12) | T | X |
 | Menus: move between rows (prompt 03) | ↑/↓ (also W/S) | D-pad up/down |
 
 - **Keyboard and gamepad work at the same time.** For each control the stronger input wins: the larger steering deflection, and the higher throttle and brake.
 - **Gamepad defaults** live in one place, `GAMEPAD_SETTINGS` in `client/src/input/gamepad.ts`: stick dead zone 0.12, sensitivity 1, response exponent 1.5 (finer near the centre), trigger dead zone 0.05. There is no settings UI yet.
 - The **active pad** is the last standard-mapping pad that was touched. If it disconnects during a race, the game pauses with "Controller disconnected". Pads that do not report the standard mapping are ignored for now.
-- **Debug overlay (F3):** speed, sideways slide speed, the front and rear slip angles ("Slip F / R", prompt 09: the rear larger than the front means the rear is stepping out), physics steps per second, frames per second, surface (track/grass/wall), the next checkpoint gate, the race seed and the average time of one race step. Hidden by default.
+- **Debug overlay (F3):** speed, sideways slide speed, the front and rear slip angles ("Slip F / R", prompt 09: the rear larger than the front means the rear is stepping out), physics steps per second, frames per second, surface (track/grass/wall), the next checkpoint gate, the race seed and the average time of one race step. Since prompt 12 also the wear of each tyre ("Wear FL FR RL RR", 0% = new) and the grip the wear leaves each axle ("Tyre grip F / R"). Hidden by default.
 - **Standings list (L / Y):** shown by default during a race; the choice lasts until the page is reloaded.
+- **Tyre panel (T / X, prompt 12):** the four tyres and the worst tyre's life, shown by default during a race; hiding it works like the standings (until the page is reloaded). See [cars.md](cars.md#tyre-wear-prompt-12-w1w6) and [design-language.md](../art-and-audio/design-language.md).
 - **Keyboard steering ramp (prompt 05):** 4/s towards full lock at every speed (full lock in 0.25 s), 7/s back to centre (0.14 s). How much the car turns at full lock falls with speed in the shared physics, the same for every device. See [cars.md](cars.md) (K1–K4).
-- **Catching slides (prompt 09):** since the rear can step out, counter-steering matters. Neither the key ramp nor the stick curve changed: the ramp reaches full counter-lock in 0.25 s, enough to catch a 20° slide within 2 s on keyboard and on a gamepad, and a keyboard-only driver laps every track clean (targets S4 and S7 in [cars.md](cars.md), `client/src/input/spin-catch.test.ts`). A keyboard stability assist (damping the yaw rate) is not built; whether assists are allowed in ranked is open question #46.
+- **Catching slides (prompt 09):** since the rear can step out, counter-steering matters. Neither the key ramp nor the stick curve changed: the ramp reaches full counter-lock in 0.25 s, enough to catch a 20° slide within 2 s on keyboard and on a gamepad, and a keyboard-only driver laps every track clean (targets S4 and S7 in [cars.md](cars.md), `client/src/input/spin-catch.test.ts`). **No keyboard stability assist for now** (the owner's decision after playtest 02: "Catching spins feels good on keyboard"; #46's assist part is closed). Whether assists are allowed in ranked at all stays open (#46).
 
 ## Assists – Draft
 
@@ -51,7 +53,7 @@
 | Auto-accelerate | Holds throttle (touch default) | **Open question** |
 | Racing line | Shows ideal line | Yes (visual only) |
 | Brake assist | Brakes automatically before the wall | No |
-| Stability assist (idea, prompt 09) | Damps a sliding car's rotation so slides are easier to catch on keyboard | **Open question #46** |
+| ~~Stability assist (idea, prompt 09)~~ | ~~Damps a sliding car's rotation so slides are easier to catch on keyboard~~ | **Not built** (owner, prompt 12: catching spins on keyboard already feels good) |
 
 ## Rebinding and settings
 

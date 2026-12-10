@@ -1,11 +1,17 @@
 // Checks that the text of every slanted HUD block sits inside the block's slanted outline
 // (docs/art-and-audio/design-language.md, "Slanted blocks"): the standings list with 6, 8
-// and 12 cars, the position/lap panel, the speed, the draft meter, the wrong-way warning and
-// the debug overlay, at 1280×720, 1920×1080 and a narrow 800×600 window. Run from the repo
-// root after `pnpm --filter @game/client build:e2e` (`pnpm e2e` does both):
+// and 12 cars, the position/lap panel, the speed, the draft meter, the tyre panel, the
+// wrong-way warning and the debug overlay, at 1280×720, 1920×1080 and a narrow 800×600
+// window, and that no two blocks come closer than MIN_GAP (prompt 12: the wrong-way warning
+// at 800×600). Before the races it checks that the whole start screen fits each window with
+// both series (prompt 12): nothing scrolls or is cut off, every choice stays inside the
+// panel, every row label fits whole beside its choices, and no text is smaller than the
+// design language's 14 px. Run from the repo root
+// after `pnpm --filter @game/client build:e2e` (`pnpm e2e` does both):
 //   node tests/e2e/hud-slant.e2e.mjs [--shots <folder>] [--results]
 // --shots saves the race HUD at device scale factor 2 for each field size (the player's
-// highlight moved to the middle of the list); --results also races to the results screen.
+// highlight moved to the middle of the list) and the start screen at 1280×720 for each
+// series; --results also races to the results screen.
 import { spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -43,12 +49,19 @@ const VIEWPORTS = [
 ];
 /** Least room between a block's text and the inner edge of its slanted outline, CSS px. */
 const MIN_PADDING = 6;
+/** Least room between two blocks' outlines, CSS px (prompt 12: blocks must not touch). */
+const MIN_GAP = 12;
+/** The design language's smallest text size, CSS px. */
+const MIN_TEXT_PX = 14;
+/** The two series on the start screen. */
+const SERIES = ["stock", "open"];
 /** The slanted HUD blocks and the text cells measured inside each. */
 const BLOCKS = [
   { block: ".standings", cells: ".standings li > *" },
   { block: ".hud-panel", cells: ".hud-panel .position, .hud-panel .row > *" },
   { block: ".speedo", cells: ".speedo > *" },
   { block: ".draft-meter", cells: ".draft-meter > *" },
+  { block: ".tyre-panel", cells: ".tyre-panel > span:not(.tyres), .tyre-panel > .tyre-life" },
   { block: ".wrong-way", cells: ".wrong-way" },
   { block: ".debug-hud", cells: ".debug-hud .row > *" },
 ];
@@ -73,7 +86,7 @@ async function waitForServer(url, timeoutMs = 30_000) {
  * edges of the block's slanted outline (negative = the text crosses the outline), and
  * whether the block stays in the window and clear of the other blocks.
  */
-function measure(blocks) {
+function measure({ blocks, minGap }) {
   const slantDeg = Number.parseFloat(
     getComputedStyle(document.documentElement).getPropertyValue("--size-slant"),
   );
@@ -143,21 +156,73 @@ function measure(blocks) {
     out.push({ block, worst, where, inWindow, rows: el.querySelectorAll("li").length });
     outlines.push({ block, hull, left, right });
   }
-  // The standings list is the block whose size changes (with the field): its outline must
-  // stay clear of the others. All outlines share the slant, so where two blocks share rows
-  // the sideways gap between them is the same at every height.
+  // No two outlines may overlap (prompt 12: every pair, not only the standings list, so the
+  // wrong-way warning in a narrow window is checked too). All outlines share the slant, so
+  // where two blocks share rows the sideways gap between them is the same at every height.
   const overlaps = [];
-  const list = outlines.find((o) => o.block === ".standings");
-  for (const o of outlines) {
-    if (!list || o === list) continue;
-    const a = list.hull;
-    const b = o.hull;
-    if (!(a.y0 < b.y1 && b.y0 < a.y1)) continue;
-    const y = Math.max(a.y0, b.y0);
-    const gap = Math.max(o.left(y) - list.right(y), list.left(y) - o.right(y)) - 2 * outline;
-    if (gap < 0) overlaps.push(`${list.block} / ${o.block} (${gap.toFixed(1)} px)`);
+  for (let i = 0; i < outlines.length; i++) {
+    for (let j = i + 1; j < outlines.length; j++) {
+      const p = outlines[i];
+      const o = outlines[j];
+      const a = p.hull;
+      const b = o.hull;
+      if (!(a.y0 < b.y1 && b.y0 < a.y1)) continue;
+      const y = Math.max(a.y0, b.y0);
+      const gap = Math.max(o.left(y) - p.right(y), p.left(y) - o.right(y)) - 2 * outline;
+      if (gap < minGap) overlaps.push(`${p.block} / ${o.block} (${gap.toFixed(1)} px apart)`);
+    }
   }
   return { blocks: out, overlaps };
+}
+
+/**
+ * In the page: whether the start screen fits the window whole (prompt 12). Returns the
+ * problems found: scrolling, the panel or a choice outside the window or panel, text under
+ * the minimum size.
+ */
+function measureStart(minText) {
+  const out = [];
+  const screen = document.querySelector('[data-screen="start"]');
+  const panel = screen.querySelector(".panel.start");
+  const p = panel.getBoundingClientRect();
+  if (screen.scrollHeight > screen.clientHeight + 1 || screen.scrollWidth > screen.clientWidth + 1)
+    out.push(
+      `scrolls (${screen.scrollWidth}×${screen.scrollHeight} in ${screen.clientWidth}×${screen.clientHeight})`,
+    );
+  if (p.top < 0 || p.left < 0 || p.bottom > innerHeight || p.right > innerWidth)
+    out.push(
+      `panel leaves the window (${p.left.toFixed(0)},${p.top.toFixed(0)}–${p.right.toFixed(0)},${p.bottom.toFixed(0)})`,
+    );
+  for (const el of panel.querySelectorAll(".choice, .primary, .hint, .label, .title")) {
+    const r = el.getBoundingClientRect();
+    if (
+      r.left < p.left - 1 ||
+      r.right > p.right + 1 ||
+      r.top < p.top - 1 ||
+      r.bottom > p.bottom + 1
+    )
+      out.push(`"${el.textContent.trim().slice(0, 24)}" outside the panel`);
+  }
+  // Labels beside their choices: the whole word fits, clear of the first choice.
+  for (const row of panel.querySelectorAll(".option-row")) {
+    const label = row.querySelector(".label");
+    const first = row.querySelector(".choice");
+    if (!label || !first) continue;
+    const range = document.createRange();
+    range.selectNodeContents(label);
+    const text = range.getBoundingClientRect();
+    const l = label.getBoundingClientRect();
+    const c = first.getBoundingClientRect();
+    const beside = c.top < l.bottom && c.bottom > l.top;
+    if (text.width > l.width + 1 || (beside && text.right > c.left - 4))
+      out.push(`label "${label.textContent.trim()}" runs into its choices`);
+  }
+  for (const el of panel.querySelectorAll("*")) {
+    const own = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
+    const size = Number.parseFloat(getComputedStyle(el).fontSize);
+    if (own && size < minText) out.push(`"${el.textContent.trim().slice(0, 24)}" at ${size} px`);
+  }
+  return { problems: out, height: p.height };
 }
 
 const server = spawn("pnpm", ["--filter", "@game/client", "preview:e2e"], {
@@ -172,6 +237,31 @@ try {
     args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
   });
   const problems = [];
+  {
+    // The start screen, whole, at every window size and with both series (prompt 12).
+    const page = await browser.newPage({ viewport: VIEWPORTS[0], deviceScaleFactor: 2 });
+    await page.goto(URL);
+    await page.waitForFunction(() => window.__gameE2E !== undefined);
+    await page.locator('[data-screen="start"]').waitFor({ state: "visible", timeout: 60_000 });
+    for (const vp of VIEWPORTS) {
+      await page.setViewportSize(vp);
+      for (const series of SERIES) {
+        await page.click(`[data-option="series"] [data-value="${series}"]`);
+        await page.waitForTimeout(200);
+        const m = await page.evaluate(measureStart, MIN_TEXT_PX);
+        const label = `start screen, ${series}, ${vp.width}×${vp.height}`;
+        for (const p of m.problems) problems.push(`${label}: ${p}`);
+        console.log(
+          `${label}: panel ${m.height.toFixed(0)} px tall, ${m.problems.length} problems`,
+        );
+        if (shotsDir && vp === VIEWPORTS[0]) {
+          await page.screenshot({ path: join(shotsDir, `start-${series}.png`) });
+          console.log(`  start-${series}.png`);
+        }
+      }
+    }
+    await page.close();
+  }
   for (const opponents of FIELDS) {
     const cars = opponents + 1;
     const page = await browser.newPage({ viewport: VIEWPORTS[0], deviceScaleFactor: 2 });
@@ -206,7 +296,7 @@ try {
     for (const vp of VIEWPORTS) {
       await page.setViewportSize(vp);
       await page.waitForTimeout(300);
-      const m = await page.evaluate(measure, BLOCKS);
+      const m = await page.evaluate(measure, { blocks: BLOCKS, minGap: MIN_GAP });
       const size = `${vp.width}×${vp.height}`;
       for (const b of m.blocks) {
         const label = `${cars} cars, ${size}, ${b.block}`;
@@ -221,7 +311,8 @@ try {
       const known = m.blocks.map((b) => b.block);
       for (const { block } of BLOCKS)
         if (!known.includes(block)) problems.push(`${cars} cars, ${size}: ${block} not shown`);
-      for (const o of m.overlaps) problems.push(`${cars} cars, ${size}: ${o} overlap`);
+      for (const o of m.overlaps)
+        problems.push(`${cars} cars, ${size}: ${o}, less than ${MIN_GAP} px`);
       const standings = m.blocks.find((b) => b.block === ".standings");
       console.log(
         `${cars} cars, ${size}: standings text ≥ ${standings?.worst.toFixed(1)} px inside the ` +

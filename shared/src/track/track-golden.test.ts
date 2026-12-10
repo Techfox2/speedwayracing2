@@ -31,12 +31,13 @@ import { DUSTVALE_BOWL_DATA } from "./dustvale-bowl.js";
 import { LARKMOOR_SUPERSPEEDWAY_DATA } from "./larkmoor-superspeedway.js";
 import { buildTrack } from "./track.js";
 
-// Changed in prompt 09 (tyre model, contact spin, pack draft, wall, AI): see
-// ../sim/simulate.test.ts and ../race/multi-car.test.ts.
+// Changed in prompt 09 (tyre model, contact spin, pack draft, wall, AI) and in prompt 12
+// (cornering drag, tyre wear, AI passing): see ../sim/simulate.test.ts and
+// ../race/multi-car.test.ts.
 const GOLDEN: Record<string, { readonly solo: string; readonly race: string }> = {
-  [DUSTVALE_BOWL_DATA.def.id]: { solo: "a02bd6c3", race: "8bbd4066" },
-  [BRINECLIFF_SPEEDWAY_DATA.def.id]: { solo: "c20e02f0", race: "4606f411" },
-  [LARKMOOR_SUPERSPEEDWAY_DATA.def.id]: { solo: "e6203cca", race: "1ed4a265" },
+  [DUSTVALE_BOWL_DATA.def.id]: { solo: "07e71523", race: "abe24fa4" },
+  [BRINECLIFF_SPEEDWAY_DATA.def.id]: { solo: "46b069f4", race: "963559e9" },
+  [LARKMOOR_SUPERSPEEDWAY_DATA.def.id]: { solo: "27d00d3f", race: "021b927a" },
 };
 
 const HUMAN_INPUTS: CarInput[][] = RECORDED_INPUTS.map((input) => [input]);

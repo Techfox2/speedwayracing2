@@ -486,6 +486,8 @@ function frame(title: string, background: HTMLCanvasElement): HTMLElement {
         position: 3,
         cars: 12,
         draft: 0.65,
+        tyres: { fl: 0.12, fr: 0.31, rl: 0.15, rr: 0.26 },
+        tyreCliff: 0.7,
       },
       68.6,
       60,
