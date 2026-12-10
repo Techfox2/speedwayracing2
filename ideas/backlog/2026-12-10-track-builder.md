@@ -1,7 +1,7 @@
 # Track builder
 
 - **Date:** 2026-12-10
-- **Status:** Backlog
+- **Status:** Backlog — layer 1 built in prompt 14 part 1 (spec, builder, templates, `pnpm track check`; see [ADR 0011](../../docs/decisions/0011-track-specs-builder-track-check.md) and [How to add a track](../../docs/game-design/tracks.md#how-to-add-a-track-prompt-14)); the visual editor follows in part 3
 - **Tags:** #tracks #tech
 
 ## Problem or opportunity
@@ -74,3 +74,5 @@ A **track builder** in two layers that share one track format.
 - The benches in `shared/src/testing/` and the screenshot scripts in `tests/e2e/`.
 
 ## Decision (when moved to planned/shipped/rejected)
+
+Prompt 14 part 1 (2026-12-10): spec as typed TypeScript whose values are plain JSON data (ADR 0011), built before the road courses so they are built with it.

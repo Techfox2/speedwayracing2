@@ -95,7 +95,16 @@ export interface TrackAiTuning {
 }
 
 /** Kinds of track, for menus and docs. */
-export type TrackType = "practice-oval" | "short-oval" | "tri-oval" | "superspeedway";
+export type TrackType =
+  | "practice-oval"
+  | "short-oval"
+  | "tri-oval"
+  | "superspeedway"
+  | "flat-oval"
+  | "egg-oval"
+  | "roval"
+  | "road-course"
+  | "street-circuit";
 
 /**
  * Environment of a venue. The client maps each to colours tuned to the palette (design

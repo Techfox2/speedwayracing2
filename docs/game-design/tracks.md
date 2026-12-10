@@ -29,7 +29,7 @@ Desert, coastal, city at night, mountain, industrial, winter. Themes change scen
 
 ## SRL Stock tracks (prompt 08) – Implemented
 
-Three original ovals for the SRL Stock series, built from one shared helper (`ovalTrack` in `shared/src/track/oval.ts`): a front stretch, two turns made of spiral → arc → spiral, an optional tri-oval kink in the middle of the front stretch (the start/finish line sits on its apex), and checkpoints placed by the Proving Oval rules (line, each turn apex, middle of the back stretch, and a final gate behind the back row of a 12-car grid). All names and layouts are made up.
+Three original ovals for the SRL Stock series, built from one shared oval template (since prompt 14 the `oval` field of a track spec, see [How to add a track](#how-to-add-a-track-prompt-14); `ovalTrack` in `shared/src/track/oval.ts` still builds one from the same numbers): a front stretch, two turns made of spiral → arc → spiral, an optional tri-oval kink in the middle of the front stretch (the start/finish line sits on its apex), and checkpoints placed by the Proving Oval rules (line, each turn apex, middle of the back stretch, and a final gate behind the back row of a 12-car grid). All names and layouts are made up.
 
 | | Dustvale Bowl | Brinecliff Speedway | Larkmoor Superspeedway |
 |---|---|---|---|
@@ -97,7 +97,31 @@ Lap rules (`shared/src/race/laps.ts`):
 
 Visual only, not in the physics: the apron is still grass in the physics (only its shape is shared, see above), and the pit wall, buildings and gantry legs have no collision (open questions [#30 and #31](../../roadmap/open-questions.md)).
 
-Each track will eventually need: centre line spline, width, banking per segment, pit lane (if pit stops exist), start/finish line, checkpoints (done), sectors, AI racing lines, spawn grid. Built with a track editor in [`tools/`](../../tools/README.md).
+Each track will eventually need: centre line spline, width, banking per segment, pit lane (if pit stops exist), start/finish line, checkpoints (done), sectors, AI racing lines, spawn grid. Built from a spec and checked with `pnpm track check` ([How to add a track](#how-to-add-a-track-prompt-14)).
+
+## How to add a track (prompt 14)
+
+Every track is a **spec** (`TrackSpec`, `shared/src/track/spec.ts`), one file per track in `shared/src/track/specs/`, listed in `TRACK_SPECS` (menu order). The **builder** (`buildTrackSpec`, `shared/src/track/builder.ts`) turns it into the `TrackDef` and `TrackData` the game reads; a generated `TrackDef` is never edited by hand. Why a typed spec and not JSON: [ADR 0011](../decisions/0011-track-specs-builder-track-check.md).
+
+**The loop: spec → `track check` → adjust.**
+1. **Start from a template.** `TRACK_TEMPLATES` (`shared/src/track/templates.ts`) has one for each roster type: short oval, tri-oval, superspeedway, flat oval, egg-shaped oval, roval, road course and street circuit. Copy one into `shared/src/track/specs/<id>.ts`, give it an original made-up name and id, and add it to `TRACK_SPECS` and to the track file that exports its `TrackDef`/`TrackData` (see `dustvale-bowl.ts`).
+2. **Describe the pieces.** A spec is either an oval template (`oval`: front straight, turn radius, spiral length, banking, optional kink; the builder works out the back straight) or a list of `pieces`:
+   - `straight` with a `length` and optional `bankingDeg`;
+   - `turn` with a `direction` (`left`/`right`), `radius`, `angleDeg`, `bankingDeg` and optional `spiralIn`/`spiralOut` (clothoid entry and exit lengths, metres); two turns in a row share one spiral between them (the first turn's `spiralOut` plus the second's `spiralIn`), which is how esses and chicanes flow;
+   - `kink`: a gentle turn, listed as K1, K2… in reports instead of a corner number.
+3. **Let the builder close the loop.** Mark one straight `close: "along"` and, if the end can also be off sideways, one roughly perpendicular straight `close: "across"`; mark one turn `closesHeading: true` so the turns add up to exactly 360°. The builder sets those straights' lengths exactly and reports how far off the loop was and how much each piece changed. If it can't close (the two straights nearly parallel, or a length would go negative) the error names the piece to change.
+4. **Run `pnpm track check <id>`** (or `--all`). It prints and writes to `tests/e2e/output/track-check/<id>/`:
+   - **shape:** closing gap before and after, self-crossing, track corridors closer than 3 m to each other, jumps in curvature, banking or surface height, room for a 12-car grid behind the line;
+   - **corners:** number, direction, radius, angle, banking and the predicted speed per class on the centreline;
+   - **driving:** the best clean lap per class with the handling bench driver, average speed, and the race lengths of the lap choices;
+   - **AI:** one 8-car race per class at the shortest lap choice: finishers, invalid laps, overtakes, contacts per car per lap, spins;
+   - **targets:** the general targets every track should meet, each marked met or MISS: race lengths of the lap choices per class (≈ 1.5 / 3 / 5 min, within 1–2, 2.3–3.7 and 4–6 min at the best lap), and in the AI race A1 (all finish, valid laps), A2 (at least 5 overtakes in the short race) and A6 (at most 0.25 spins per car). The track's own targets (T1–T5, O8, R1–R6…) are tests next to it;
+   - **performance:** draw calls and triangles of the real renderer at Low quality in three views against the Low budget (100 draw calls, 700k triangles);
+   - **pictures:** `map.svg` (top-down, corner numbers and speeds, checkpoints, start line) and `grid.png`, `corner.png` (slowest corner), `wide.png` rendered by the game.
+   `--no-render` skips the pictures and the performance draw (a few seconds a track); `--no-ai` skips the race. It exits with an error on shape problems, an over-budget venue or page errors.
+5. **Adjust and repeat** until the shape is clean, the lap times and race lengths fit the [targets](#srl-stock-tracks-prompt-08--implemented) for its type, the AI finishes cleanly and the pictures look right. Then add the track's targets as tests, as for the existing tracks.
+
+The four existing ovals were converted to specs without changing a single number: `shared/src/track/specs.test.ts` compares them with a frozen copy of the old helpers (`shared/src/track/fixtures/`), and the golden hashes are unchanged.
 
 ## Questions this doc must answer
 

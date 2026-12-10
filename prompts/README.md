@@ -28,5 +28,5 @@ Each prompt should say: goal, what to read first (always [`CLAUDE.md`](../CLAUDE
 | 11 | [Make the standings list fit its slanted outline](11-hud-standings-slant.md) | Done (HUD fix) |
 | 12 | [Cornering speed loss, tyre wear, more overtakes, and UI leftovers](12-cornering-scrub-overtakes.md) | Done (2026-12-10) |
 | 13 | [Snap keyboard steering and per-track tyre wear](13-snap-steering-track-wear.md) | Done (2026-12-10) |
-| 14 | [Track builder and editor, road courses, pit lanes and pit stops](14-track-builder-road-courses-pit-stops.md) | Ready to run (five parts, committed one by one) |
+| 14 | [Track builder and editor, road courses, pit lanes and pit stops](14-track-builder-road-courses-pit-stops.md) | In progress: part 1 done (track specs, builder, `track check`) |
 | 15 | *(to write: championship mode, audio, how-to-play, web release preparation)* | Not written |

@@ -34,6 +34,12 @@ flowchart LR
 - [x] SRL Open: the open-wheel car class (downforce, lighter, sharper, harder braking, smaller draft, costly contact), its original model and 12 liveries, SRL Open races on the Proving Oval, Brinecliff and Larkmoor, and a series choice on the start screen ([prompt 10](../prompts/10-srl-open-car.md); targets O1–O8, see [cars.md](../docs/game-design/cars.md#the-open-wheel-class-srl-open-prompt-10); A2 restated per class, open question #48)
 - [x] Cornering speed loss and tyre wear (the foundation for pit stops), bolder AI passing, start screen and wrong-way fit in small windows, after playtest 02 ([prompt 12](../prompts/12-cornering-scrub-overtakes.md); targets C1–C5 and W1–W6, see [cars.md](../docs/game-design/cars.md#cornering-drag-prompt-12-c1c5); pit stops next: [ideas/backlog/2026-12-10-pit-stops.md](../ideas/backlog/2026-12-10-pit-stops.md))
 - [x] Snap keyboard steering (tap to steer) and a tyre wear factor per track, after the owner played the prompt 12 build ([prompt 13](../prompts/13-snap-steering-track-wear.md); targets K1–K4 and W3, see [cars.md](../docs/game-design/cars.md#keyboard-steering-targets-prompts-05-and-13); W3 is still short on Larkmoor, Dustvale and for the open car on Brinecliff, open question #50)
+- [ ] Track builder, road courses, pit lanes and pit stops ([prompt 14](../prompts/14-track-builder-road-courses-pit-stops.md), five parts)
+  - [x] Part 1: track specs, builder with automatic closing, templates for every roster type, `pnpm track check` ([ADR 0011](../docs/decisions/0011-track-specs-builder-track-check.md), [How to add a track](../docs/game-design/tracks.md#how-to-add-a-track-prompt-14))
+  - [ ] Part 2: road-course track system (right turns, kerbs, run-off, barriers, elevation, track limits, AI racing lines)
+  - [ ] Part 3: visual track editor (dev only)
+  - [ ] Part 4: a road course and a street circuit
+  - [ ] Part 5: pit lanes and pit stops
 
 **Exit:** a 3–5 minute race against AI that playtesters want to replay.
 

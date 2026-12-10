@@ -115,6 +115,19 @@ export {
   BRINECLIFF_SPEEDWAY_DATA,
   BRINECLIFF_SPEEDWAY_LAYOUT,
 } from "./track/brinecliff-speedway.js";
+export type {
+  BuiltGeometry,
+  BuiltTrackSpec,
+  ClosingReport,
+  PieceLayout,
+  TrackGeometrySpec,
+} from "./track/builder.js";
+export {
+  buildTrackDef,
+  buildTrackSpec,
+  CLOSE_TOLERANCE,
+  TrackSpecError,
+} from "./track/builder.js";
 export { DUSTVALE_BOWL, DUSTVALE_BOWL_DATA, DUSTVALE_BOWL_LAYOUT } from "./track/dustvale-bowl.js";
 export {
   LARKMOOR_SUPERSPEEDWAY,
@@ -122,8 +135,34 @@ export {
   LARKMOOR_SUPERSPEEDWAY_LAYOUT,
 } from "./track/larkmoor-superspeedway.js";
 export type { Bend, OvalKinkSpec, OvalLayout, OvalSpec, OvalTurnSpec } from "./track/oval.js";
-export { bendsOf, MAJOR_TURN_ANGLE, ovalCheckpoints, ovalTrack } from "./track/oval.js";
+export {
+  bendsOf,
+  layoutCheckpoints,
+  MAJOR_TURN_ANGLE,
+  ovalCheckpoints,
+  ovalTrack,
+} from "./track/oval.js";
+export { ovalTemplatePieces } from "./track/oval-template.js";
+export { expandPieces } from "./track/pieces.js";
 export { PROVING_OVAL, PROVING_OVAL_DATA, PROVING_OVAL_LAYOUT } from "./track/proving-oval.js";
+export type {
+  CheckpointSpec,
+  LapChoices,
+  OvalTemplateSpec,
+  PieceSpec,
+  StraightPiece,
+  TrackSpec,
+  TurnPiece,
+} from "./track/spec.js";
+export {
+  BRINECLIFF_SPEEDWAY_SPEC,
+  DUSTVALE_BOWL_SPEC,
+  LARKMOOR_SUPERSPEEDWAY_SPEC,
+  PROVING_OVAL_SPEC,
+  TRACK_SPECS,
+} from "./track/specs/index.js";
+export type { TemplateKind } from "./track/templates.js";
+export { TRACK_TEMPLATES } from "./track/templates.js";
 export {
   bankingAt,
   bankingEase,

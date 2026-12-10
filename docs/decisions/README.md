@@ -38,3 +38,4 @@ Accepted ADRs are not edited for substance; a change of mind is a new ADR that s
 | [0008](0008-script-generated-gltf-models.md) | 3D asset pipeline: script-generated glTF models | Accepted |
 | [0009](0009-cel-shaded-rendering-and-outlines.md) | Cel-shaded rendering and outlines | Accepted |
 | [0010](0010-two-axle-tyre-model.md) | Two-axle tyre model with oversteer | Accepted |
+| [0011](0011-track-specs-builder-track-check.md) | Track specs, builder and `track check` | Accepted |

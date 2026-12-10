@@ -9,6 +9,11 @@ export const TRACK_TYPE_LABELS: Readonly<Record<TrackType, string>> = {
   "short-oval": "Short oval",
   "tri-oval": "Tri-oval",
   superspeedway: "Superspeedway",
+  "flat-oval": "Flat oval",
+  "egg-oval": "Egg-shaped oval",
+  roval: "Roval",
+  "road-course": "Road course",
+  "street-circuit": "Street circuit",
 };
 
 const METRES_PER_MILE = 1609.344;

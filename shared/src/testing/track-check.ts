@@ -1,0 +1,503 @@
+/**
+ * `pnpm track check` (ADR 0011, docs/game-design/tracks.md "How to add a track"): everything
+ * that answers "is this track good?" that can be worked out without a renderer. Shape (closes,
+ * no self-crossing, no jumps in curvature, banking, width or height, valid checkpoints),
+ * corners (radius, angle, banking, predicted speed per class), driving (predicted lap time per
+ * class from the handling bench's best-lap search) and a short AI race per class. The CLI
+ * (tools/track/track.mjs) prints it, writes the SVG map and adds the renderer's numbers and
+ * pictures. Not part of the public API of @game/shared; never import it from game code.
+ */
+import { availableGrip, gripTurnSpeed, steeringLimitSpeed } from "../car/physics.js";
+import type { CarParams } from "../car/types.js";
+import { abs, ceil, cos, floor, max, min, PI, sin, wrapPositive } from "../math/index.js";
+import { CAR_CLASSES } from "../race/config.js";
+import { GRID_DISTANCE_AFTER_LINE, GRID_ROW_SPACING } from "../race/race.js";
+import type { BuiltGeometry } from "../track/builder.js";
+import type { TurnPiece } from "../track/spec.js";
+import { bankingAt, curvatureAt, poseAt, projectToTrack, surfaceHeight } from "../track/track.js";
+import type { Track, TrackData } from "../track/types.js";
+import { mixedField, runRace } from "./ai-bench.js";
+import { driveLaps, laneSetup } from "./driver.js";
+import { HOLD_MAX_WIDE, LANES } from "./handling-bench.js";
+import { isSpinning } from "./spin-bench.js";
+import { BEST_LAP_DECEL, BEST_LAP_USES } from "./track-bench.js";
+
+const DEG = 180 / PI;
+
+/** Sampling step of the shape checks, m. */
+const SAMPLE_STEP = 0.5;
+/** A curvature change larger than this between two samples is a jump (1/m). */
+export const MAX_CURVATURE_STEP = 0.004;
+/** A banking change larger than this between two samples is a jump, radians. */
+export const MAX_BANKING_STEP = (0.5 * PI) / 180;
+/** A height change of the centreline larger than this between two samples is a step, m. */
+export const MAX_HEIGHT_STEP = 0.1;
+/** The corridor beyond each edge that must belong to this part of the track alone, m. */
+export const CORRIDOR_CLEARANCE = 3;
+/** Every grid slot of the biggest grid (12 cars) must start this far past the last gate, m. */
+const GRID_CARS = 12;
+
+export interface ShapeIssue {
+  readonly level: "error" | "warning";
+  readonly message: string;
+  /** Where along the lap, m (if it is at one place). */
+  readonly s?: number;
+}
+
+export interface ShapeReport {
+  readonly length: number;
+  readonly closes: boolean;
+  readonly gapBefore: number;
+  readonly gapAfter: number;
+  readonly checkpoints: number;
+  readonly issues: readonly ShapeIssue[];
+}
+
+/** Shape checks (see the module comment). */
+export function checkShape(track: Track, built?: BuiltGeometry): ShapeReport {
+  const issues: ShapeIssue[] = [];
+  const L = track.length;
+  const n = ceil(L / SAMPLE_STEP);
+  const step = L / n;
+  // Jumps in curvature, banking and height along the centreline.
+  let k0 = curvatureAt(track, 0);
+  let b0 = bankingAt(track, 0);
+  let h0 = surfaceHeight(track, 0, 0);
+  let worstK = { d: 0, s: 0 };
+  let worstB = { d: 0, s: 0 };
+  let worstH = { d: 0, s: 0 };
+  for (let i = 1; i <= n; i++) {
+    const s = i * step;
+    const k = curvatureAt(track, s);
+    const b = bankingAt(track, s);
+    const h = surfaceHeight(track, s, 0);
+    if (abs(k - k0) > worstK.d) worstK = { d: abs(k - k0), s };
+    if (abs(b - b0) > worstB.d) worstB = { d: abs(b - b0), s };
+    if (abs(h - h0) > worstH.d) worstH = { d: abs(h - h0), s };
+    k0 = k;
+    b0 = b;
+    h0 = h;
+  }
+  if (worstK.d > MAX_CURVATURE_STEP) {
+    issues.push({
+      level: "warning",
+      message: `curvature jumps by ${worstK.d.toFixed(4)} 1/m (a turn without a spiral)`,
+      s: worstK.s,
+    });
+  }
+  if (worstB.d > MAX_BANKING_STEP) {
+    issues.push({
+      level: "error",
+      message: `banking jumps by ${(worstB.d * DEG).toFixed(2)}° within ${step.toFixed(2)} m`,
+      s: worstB.s,
+    });
+  }
+  if (worstH.d > MAX_HEIGHT_STEP) {
+    issues.push({
+      level: "error",
+      message: `the surface height steps by ${worstH.d.toFixed(2)} m`,
+      s: worstH.s,
+    });
+  }
+  // Self-crossing: the centreline must not cross itself, and the corridor just beyond each
+  // edge must be nearer to this part of the track than to any other.
+  const pts = Array.from({ length: n }, (_, i) => poseAt(track, i * step));
+  const crossings = selfCrossings(pts);
+  for (const c of crossings.slice(0, 3)) {
+    issues.push({ level: "error", message: "the centreline crosses itself", s: c * step });
+  }
+  const reach = track.halfWidth + CORRIDOR_CLEARANCE;
+  let overlap: number | undefined;
+  for (let i = 0; i < n && overlap === undefined; i += 4) {
+    const p = pts[i];
+    if (!p) continue;
+    for (const side of [-1, 1]) {
+      const x = p.x + side * reach * sin(p.heading);
+      const y = p.y - side * reach * cos(p.heading);
+      const q = projectToTrack(track, x, y);
+      const ds = abs(wrapPositive(q.s - i * step + L / 2, L) - L / 2);
+      if (ds > reach + 1) overlap = i * step;
+    }
+  }
+  if (overlap !== undefined && crossings.length === 0) {
+    issues.push({
+      level: "error",
+      message: `another part of the track comes within ${reach.toFixed(0)} m of the edge`,
+      s: overlap,
+    });
+  }
+  // Checkpoints: the whole 12-car grid must start past the last gate, so lap 1 counts.
+  const cps = track.checkpoints;
+  const last = cps[cps.length - 1] ?? 0;
+  const gridBack = (ceil(GRID_CARS / 2) - 1) * GRID_ROW_SPACING - GRID_DISTANCE_AFTER_LINE;
+  if (L - last < gridBack + 5) {
+    issues.push({
+      level: "error",
+      message: `the last gate (${last.toFixed(0)} m) is inside the 12-car grid; move it ${(gridBack + 5 - (L - last)).toFixed(0)} m earlier`,
+      s: last,
+    });
+  }
+  const closing = built?.closing;
+  const gapAfter = closing?.gapAfter ?? 0;
+  if (closing && abs(closing.headingError) > 1e-6) {
+    issues.push({
+      level: "error",
+      message: `the turns add up to ${(360 + closing.headingError).toFixed(3)}°, not 360°`,
+    });
+  }
+  return {
+    length: L,
+    closes: gapAfter < 0.01,
+    gapBefore: closing?.gapBefore ?? 0,
+    gapAfter,
+    checkpoints: cps.length,
+    issues,
+  };
+}
+
+/** Indices where the polyline through `pts` (closed) crosses itself. */
+function selfCrossings(pts: readonly { x: number; y: number }[]): number[] {
+  const n = pts.length;
+  const found: number[] = [];
+  const seg = (i: number) => [pts[i % n], pts[(i + 1) % n]] as const;
+  // Bounding-box grid to keep this quick on long tracks.
+  const cell = 40;
+  const grid = new Map<string, number[]>();
+  for (let i = 0; i < n; i++) {
+    const [a, b] = seg(i);
+    if (!a || !b) continue;
+    for (let gx = floor(min(a.x, b.x) / cell); gx <= floor(max(a.x, b.x) / cell); gx++) {
+      for (let gy = floor(min(a.y, b.y) / cell); gy <= floor(max(a.y, b.y) / cell); gy++) {
+        const key = `${gx},${gy}`;
+        const list = grid.get(key) ?? [];
+        list.push(i);
+        grid.set(key, list);
+      }
+    }
+  }
+  const seen = new Set<string>();
+  for (const list of grid.values()) {
+    for (let u = 0; u < list.length; u++) {
+      for (let v = u + 1; v < list.length; v++) {
+        const i = list[u] as number;
+        const j = list[v] as number;
+        const gap = min(abs(i - j), n - abs(i - j));
+        if (gap < 3) continue;
+        const key = `${min(i, j)},${max(i, j)}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        const [a, b] = seg(i);
+        const [c, d] = seg(j);
+        if (a && b && c && d && segmentsCross(a, b, c, d)) found.push(min(i, j));
+      }
+    }
+  }
+  return found.sort((a, b) => a - b);
+}
+
+type P = { readonly x: number; readonly y: number };
+function segmentsCross(a: P, b: P, c: P, d: P): boolean {
+  const orient = (p: P, q: P, r: P) => (q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x);
+  const d1 = orient(c, d, a);
+  const d2 = orient(c, d, b);
+  const d3 = orient(a, b, c);
+  const d4 = orient(a, b, d);
+  return d1 * d2 < 0 && d3 * d4 < 0;
+}
+
+export interface CornerInfo {
+  /** Corner number (kinks are listed with K and their own count). */
+  readonly number: string;
+  readonly label: string;
+  readonly direction: "left" | "right";
+  readonly radius: number;
+  readonly angleDeg: number;
+  readonly bankingDeg: number;
+  /** Middle of the arc, m along the lap. */
+  readonly apex: number;
+  readonly arcStart: number;
+  readonly arcEnd: number;
+  /** Predicted corner speed per car class, m/s (Infinity = flat out). */
+  readonly speeds: Readonly<Record<string, number>>;
+}
+
+/**
+ * Fastest steady speed (m/s) of a car class round a turn of `radius` m banked `banking` rad
+ * (positive = towards the inside), on the centreline: the physics' own grip and steering
+ * limits (`availableGrip`, `gripTurnSpeed`, `steeringLimitSpeed`). Infinity when the turn is
+ * taken flat out at top speed.
+ */
+export function predictedCornerSpeed(params: CarParams, radius: number, banking: number): number {
+  const grip = availableGrip(params, abs(banking), banking > 0 ? 1 : 0, 0);
+  const v = min(gripTurnSpeed(params, grip, radius), steeringLimitSpeed(params, radius));
+  return v >= params.topSpeed ? Number.POSITIVE_INFINITY : v;
+}
+
+/** The car classes that race on a track (the stock car always; SRL Open if it has laps). */
+export function classesFor(data: TrackData): CarParams[] {
+  const list: CarParams[] = [];
+  const stock = CAR_CLASSES.stock;
+  const open = CAR_CLASSES.open;
+  if (stock) list.push(stock);
+  if (open && data.openLaps) list.push(open);
+  return list;
+}
+
+/** The numbered corner list from the built pieces. A kink split by the line is listed once. */
+export function cornerList(built: BuiltGeometry, classes: readonly CarParams[]): CornerInfo[] {
+  const out: CornerInfo[] = [];
+  let corner = 0;
+  let kink = 0;
+  const pieces = built.layout;
+  pieces.forEach((p, i) => {
+    if (p.piece.kind === "straight") return;
+    const turn = p.piece as TurnPiece;
+    const first = pieces[0];
+    // The second half of a kink centred on the line was counted with the first.
+    if (
+      i === pieces.length - 1 &&
+      turn.kind === "kink" &&
+      first?.piece.kind === "kink" &&
+      first.piece.direction === turn.direction
+    ) {
+      return;
+    }
+    const isKink = turn.kind === "kink";
+    const number = isKink ? `K${++kink}` : `${++corner}`;
+    const banking = (turn.bankingDeg * PI) / 180;
+    const speeds = Object.fromEntries(
+      classes.map((c) => [c.id, predictedCornerSpeed(c, turn.radius, banking)]),
+    );
+    const splitKink = isKink && i === 0 && pieces[pieces.length - 1]?.piece.kind === "kink";
+    out.push({
+      number,
+      label: turn.label ?? (isKink ? "Kink" : `Turn ${corner}`),
+      direction: turn.direction,
+      radius: turn.radius,
+      angleDeg: abs(p.angle) * DEG * (splitKink ? 2 : 1),
+      bankingDeg: turn.bankingDeg,
+      apex: splitKink ? 0 : (p.apex ?? (p.s0 + p.s1) / 2),
+      arcStart: p.arcStart ?? p.s0,
+      arcEnd: p.arcEnd ?? p.s1,
+      speeds,
+    });
+  });
+  return out;
+}
+
+export interface LapPrediction {
+  readonly carClass: string;
+  /** The fastest clean lap of the bench's best-lap search, s (undefined if none held). */
+  readonly lapTime: number | undefined;
+  readonly lane: string | undefined;
+  readonly use: number | undefined;
+  /** Average speed of that lap, m/s. */
+  readonly averageSpeed: number | undefined;
+  readonly maxSlip: number | undefined;
+}
+
+/**
+ * Predicted lap time: the handling bench's best-lap search (./track-bench.ts) on any track,
+ * the "grip" plan in every lane and at every grip share, keeping the fastest lap that holds
+ * its lane (no wall, at most HOLD_MAX_WIDE wide).
+ */
+export function predictLap(track: Track, params: CarParams): LapPrediction {
+  let best: LapPrediction | undefined;
+  for (const lane of LANES) {
+    for (const use of BEST_LAP_USES) {
+      const setup = laneSetup(lane, { kind: "grip", use, decel: BEST_LAP_DECEL }, track);
+      const stats = driveLaps(track, params, setup, 1);
+      const holds =
+        stats.lapTime !== undefined &&
+        stats.maxWide <= HOLD_MAX_WIDE &&
+        stats.wallStepsPerLap === 0;
+      if (!holds || stats.lapTime === undefined) continue;
+      if (best?.lapTime !== undefined && stats.lapTime >= best.lapTime) continue;
+      best = {
+        carClass: params.id,
+        lapTime: stats.lapTime,
+        lane,
+        use,
+        averageSpeed: track.length / stats.lapTime,
+        maxSlip: stats.maxSlip,
+      };
+    }
+  }
+  return (
+    best ?? {
+      carClass: params.id,
+      lapTime: undefined,
+      lane: undefined,
+      use: undefined,
+      averageSpeed: undefined,
+      maxSlip: undefined,
+    }
+  );
+}
+
+export interface AiSummary {
+  readonly carClass: string;
+  readonly laps: number;
+  readonly cars: number;
+  readonly finished: number;
+  readonly invalidLaps: number;
+  readonly overtakes: number;
+  readonly contactsPerCarLap: number;
+  readonly spins: number;
+  readonly winnerSeconds: number | undefined;
+}
+
+/** One AI race per class: 8 cars, Easy and Medium alternating, the shortest lap choice. */
+export function aiSummary(data: TrackData, params: CarParams, seed = 1): AiSummary {
+  const laps = (params.id === "open" ? data.openLaps : data.laps)?.choices[0] ?? 1;
+  const stats = runRace({
+    seed,
+    laps,
+    trackId: data.def.id,
+    carClass: params.id,
+    drivers: mixedField(8, seed),
+  });
+  return {
+    carClass: params.id,
+    laps,
+    cars: stats.results.length,
+    finished: stats.results.filter((r) => r.finished).length,
+    invalidLaps: stats.invalidLaps,
+    overtakes: stats.overtakes,
+    contactsPerCarLap: stats.contactsPerCarLap,
+    spins: stats.spins.reduce((a, b) => a + b, 0),
+    winnerSeconds: stats.results[0]?.totalSeconds,
+  };
+}
+
+/** Re-exported for the CLI: a car sliding past the spin angle. */
+export { isSpinning };
+
+const fmt = (v: number, digits = 1) => (Number.isFinite(v) ? v.toFixed(digits) : "flat");
+
+/** Top-down SVG map: the track ribbon, corner numbers with speeds, checkpoints and the line. */
+export function trackMapSvg(
+  track: Track,
+  corners: readonly CornerInfo[],
+  classes: readonly CarParams[],
+): string {
+  const step = 4;
+  const hw = track.halfWidth;
+  const pts: { x: number; y: number; h: number }[] = [];
+  for (let s = 0; s <= track.length; s += step) {
+    const p = poseAt(track, s);
+    pts.push({ x: p.x, y: p.y, h: p.heading });
+  }
+  const side = (k: number) => pts.map((p) => [p.x + k * sin(p.h), p.y - k * cos(p.h)] as const);
+  const all = [...side(hw + 30), ...side(-hw - 30)];
+  const xs = all.map((p) => p[0]);
+  const ys = all.map((p) => p[1]);
+  const x0 = xs.reduce((a, b) => min(a, b));
+  const y0 = ys.reduce((a, b) => min(a, b));
+  const w = xs.reduce((a, b) => max(a, b)) - x0;
+  const h = ys.reduce((a, b) => max(a, b)) - y0;
+  const scale = 1000 / max(w, h);
+  const X = (x: number) => ((x - x0) * scale + 20).toFixed(1);
+  const Y = (y: number) => ((y0 + h - y) * scale + 20).toFixed(1);
+  const path = (list: readonly (readonly [number, number])[]) =>
+    `M${list.map(([x, y]) => `${X(x)},${Y(y)}`).join("L")}Z`;
+  const ribbon = `<path d="${path(side(hw))} ${path(side(-hw))}" fill="#3a3f4b" fill-rule="evenodd" stroke="#1b1e24" stroke-width="1.5"/>`;
+  const centre = `<path d="${path(side(0))}" fill="none" stroke="#f4f1e8" stroke-width="0.8" stroke-dasharray="4 6"/>`;
+  const gates = track.checkpoints
+    .map((cp, i) => {
+      const p = poseAt(track, cp);
+      const a = [p.x + (hw + 4) * sin(p.heading), p.y - (hw + 4) * cos(p.heading)];
+      const b = [p.x - (hw + 4) * sin(p.heading), p.y + (hw + 4) * cos(p.heading)];
+      const colour = i === 0 ? "#f4f1e8" : "#2bb3a3";
+      return `<line x1="${X(a[0] ?? 0)}" y1="${Y(a[1] ?? 0)}" x2="${X(b[0] ?? 0)}" y2="${Y(b[1] ?? 0)}" stroke="${colour}" stroke-width="${i === 0 ? 4 : 2.5}"/><text x="${X(b[0] ?? 0)}" y="${Y(b[1] ?? 0)}" font-size="13" fill="#2bb3a3">${i === 0 ? "S/F" : `G${i}`}</text>`;
+    })
+    .join("");
+  const labels = corners
+    .map((c) => {
+      const p = poseAt(track, c.apex);
+      const out = c.direction === "left" ? 1 : -1;
+      const d = hw + 22;
+      const x = p.x + out * d * sin(p.heading);
+      const y = p.y - out * d * cos(p.heading);
+      const speeds = classes
+        .map((k) => `${k.id} ${fmt(c.speeds[k.id] ?? Number.NaN, 0)}`)
+        .join(" · ");
+      return `<circle cx="${X(x)}" cy="${Y(y)}" r="13" fill="#ff5a36" stroke="#1b1e24" stroke-width="2"/><text x="${X(x)}" y="${Number(Y(y)) + 5}" font-size="14" font-weight="bold" text-anchor="middle" fill="#fff">${c.number}</text><text x="${X(x)}" y="${Number(Y(y)) + 28}" font-size="11" text-anchor="middle" fill="#1b1e24">${speeds} m/s</text>`;
+    })
+    .join("");
+  const width = (w * scale + 40).toFixed(0);
+  const height = (h * scale + 40).toFixed(0);
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" font-family="sans-serif"><rect width="100%" height="100%" fill="#cfe3b4"/>${ribbon}${centre}${gates}${labels}<text x="20" y="${Number(height) - 8}" font-size="13" fill="#1b1e24">${track.def.name} · ${(track.length / 1000).toFixed(2)} km · corner speeds on the centreline</text></svg>\n`;
+}
+
+/** Re-export for scripts that print a corner's speed. */
+export const formatSpeed = fmt;
+
+/**
+ * Race lengths the lap choices aim at (tracks.md, open question #6): about 1.5, 3 and 5
+ * minutes. `track check` accepts each within these bounds (minutes, at the bench's best lap;
+ * a race runs a little longer).
+ */
+export const RACE_LENGTH_TARGETS: readonly (readonly [number, number])[] = [
+  [1, 2],
+  [2.3, 3.7],
+  [4, 6],
+];
+/** A6's Easy limit (spins per AI car per race), used for the short `track check` race. */
+export const CHECK_MAX_SPINS_PER_CAR = 0.25;
+/** Fewest overtakes in the short `track check` race (A2 asks for 10 in a ~3-minute race). */
+export const CHECK_MIN_OVERTAKES = 5;
+
+export interface TargetResult {
+  readonly id: string;
+  readonly text: string;
+  readonly ok: boolean;
+}
+
+/**
+ * The general targets every track should meet, from its lap predictions and AI races. Each
+ * track's own targets (T1–T5, O8, R1–R6) are tests next to the track; `track check` names them.
+ */
+export function generalTargets(
+  data: TrackData,
+  laps: readonly LapPrediction[],
+  ai: readonly AiSummary[],
+): TargetResult[] {
+  const out: TargetResult[] = [];
+  for (const lap of laps) {
+    const choices = (lap.carClass === "open" ? data.openLaps : data.laps)?.choices ?? [];
+    if (lap.lapTime === undefined) {
+      out.push({ id: `clean lap (${lap.carClass})`, text: "no clean lap found", ok: false });
+      continue;
+    }
+    const time = lap.lapTime;
+    const minutes = choices.map((n) => (n * time) / 60);
+    const ok = minutes.every((m, i) => {
+      const [lo, hi] = RACE_LENGTH_TARGETS[i] ?? [0, Number.POSITIVE_INFINITY];
+      return m >= lo && m <= hi;
+    });
+    out.push({
+      id: `race lengths (${lap.carClass})`,
+      text: `${minutes.map((m) => m.toFixed(1)).join(" / ")} min, aim ≈ 1.5 / 3 / 5`,
+      ok,
+    });
+  }
+  for (const s of ai) {
+    out.push({
+      id: `A1 (${s.carClass})`,
+      text: `${s.finished}/${s.cars} finished, ${s.invalidLaps} invalid laps`,
+      ok: s.finished === s.cars && s.invalidLaps === 0,
+    });
+    out.push({
+      id: `A2 (${s.carClass})`,
+      text: `${s.overtakes} overtakes, at least ${CHECK_MIN_OVERTAKES}`,
+      ok: s.overtakes >= CHECK_MIN_OVERTAKES,
+    });
+    out.push({
+      id: `A6 (${s.carClass})`,
+      text: `${(s.spins / s.cars).toFixed(2)} spins per car, at most ${CHECK_MAX_SPINS_PER_CAR}`,
+      ok: s.spins / s.cars <= CHECK_MAX_SPINS_PER_CAR,
+    });
+  }
+  return out;
+}
