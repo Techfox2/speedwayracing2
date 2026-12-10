@@ -43,7 +43,17 @@ Option B. `stepCar` integrates a two-axle model in 4 substeps per step: forward 
 
 The model is shared by every car class; a class is a `CarParams` record (`CAR_CLASSES` in `shared/src/race/config.ts`, id = series id). Prompt 10 added the open-wheel class and one new term, **downforce**: `downforceGrip = downforce × v² × dragFactor` (none on grass), split front/rear by `downforceFront` and added to each axle's grip after the load transfer, so the tyre curve, the friction circle and the yaw response are unchanged. The steady corner speed becomes `v² = grip·R / (1 − D·R)` (`gripTurnSpeed`). The stock car has `downforce: 0`, so its simulation is bit-identical and its golden hashes did not change; the open car has its own goldens (`shared/src/track/open-golden.test.ts`). Like every physics constant, the per-class values are game rules: they stay in `shared/` and the server re-checks them. No new ADR: this extends the decision above rather than replacing it.
 
+### Addendum (prompt 12): cornering drag and tyre wear
+
+Two additions inside the same model, after playtest 02 ("Maybe the speed could drop while steering"; "Can it also include tyre usage, so this can turn into pit stops later on"):
+
+- **Cornering drag.** Until now a tyre within its grip cost no speed. Now each axle loses forward speed by `cornerDrag × |sideways force| × min(1, slip / peak slip)²` per substep, against its direction of travel (`withTyreDrag`), with the slide scrub on top past the peak. Quadratic in the slip: a keyboard correction on a straight costs ~0.15 km/h (C1), a turn at the limit 3.5–6.4% of top speed on the Proving Oval and Brinecliff (C2). Per class: stock 0.15, open 0.1 (C5). Restated with it: B1 (up to 8% lost through the turn), B2's entry margin (0.15°), B4 (83 m/s), S6 (22 m/s), the open car's S3 catch (0.25 s).
+- **Tyre wear.** Four wear values in `CarState.tyreWear`, hashed and replayed. Each axle's tyre work (cornering drag, scrub and a share of the braking and drive force, × speed) adds wear, split left/right by a lateral load-transfer rule; each axle's grip is scaled by its two tyres' average wear on a gentle line with a cliff (`wearGripFactor`, `shared/src/car/tyres.ts`). A race setting `tyreWear` scales it (default 1). `fitFreshTyres` is the hook for pit stops.
+
+Both are pure, deterministic and all maths goes through `shared/src/math`; the constants are game rules in `shared/` (`STOCK_CAR`, `OPEN_CAR`) and the race's `tyreWear` is validated by `resolveRaceConfig`, so the server can re-check results. Every golden hash changed (solo hashes through the drag and the wear, race hashes also through the AI's passing changes); old replays no longer match. No new ADR: this extends the tyre model rather than replacing it. Targets and values: [cars.md](../game-design/cars.md#cornering-drag-prompt-12-c1c5) (C1–C5, W1–W6).
+
 ## Open questions
 
 - #45: Brinecliff's inside lane now holds at draft speed (T2 asked for a lift).
-- #46: a keyboard stability assist, and whether assists are allowed in ranked.
+- #46: whether assists are allowed in ranked (the keyboard stability assist itself is not built: owner, prompt 12).
+- #49: tyre wear settings in the menu; #50: wear on tracks other than the Proving Oval costs under 1% at 1×.

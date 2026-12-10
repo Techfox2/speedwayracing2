@@ -1,0 +1,214 @@
+// Tyre wear, targets W1–W6 (prompt 12, docs/game-design/cars.md): tyres wear as they work
+// and slowly lose grip, the foundation for pit stops later.
+import { describe, expect, it } from "vitest";
+import { stepCar } from "../car/physics.js";
+import { createCarState } from "../car/state.js";
+import { STOCK_CAR } from "../car/stock.js";
+import type { CarState, TyreWear } from "../car/types.js";
+import {
+  axleWearGrip,
+  carWearGrip,
+  FRESH_TYRES,
+  fitFreshTyres,
+  meanWear,
+  wearGripFactor,
+} from "../car/tyres.js";
+import { CAR_CLASSES, DEFAULT_RACE_CONFIG, resolveRaceConfig, TRACK_LIST } from "../race/config.js";
+import { createRace, stepRace } from "../race/race.js";
+import { hashCarState, hashCarStates } from "../sim/hash.js";
+import { PROVING_OVAL, PROVING_OVAL_LAYOUT } from "../track/proving-oval.js";
+import { buildTrack } from "../track/track.js";
+import { laneSetup } from "./driver.js";
+import { driveToMidTurn, hold, runScenario, SPIN_ANGLE, slidingCar } from "./spin-bench.js";
+import { tyreRun, wearLapCost } from "./tyre-bench.js";
+
+const proving = buildTrack(PROVING_OVAL);
+const DEG = Math.PI / 180;
+/** W1: rough driving wears at least this much more (mean of the four tyres). */
+const W1_MIN_RATIO = 1.1;
+/** W3: lap-time cost of wear by the end of the longest race at 1×, on the Proving Oval. */
+const W3_MIN = 0.01;
+const W3_MAX = 0.03;
+/**
+ * W3: on any track, never more than this at 1× (and the tyres stay short of the cliff).
+ * TODO(open-question #50): only the Proving Oval reaches the 1–3% band at 1×; the other
+ * tracks cost under 1% (Larkmoor's gentle turns hardly work the tyres).
+ */
+const W3_ANY_MAX = 0.03;
+/** W4: past the cliff each lap costs at least this many times more than before it. */
+const W4_CLIFF_RATIO = 3;
+
+const longest = (choices: readonly number[]) => choices[choices.length - 1] ?? 1;
+const axleMean = (w: TyreWear) => Math.max((w.fl + w.fr) / 2, (w.rl + w.rr) / 2);
+
+describe("W1: driving style matters", () => {
+  for (const data of TRACK_LIST.filter((d) => d.def.id !== "dustvale-bowl")) {
+    it(`${data.def.name}: sawing wears clearly more than smooth driving`, () => {
+      const track = buildTrack(data.def);
+      const laps = longest(data.laps.choices);
+      const smooth = tyreRun(track, STOCK_CAR, laps, 1, "smooth");
+      const rough = tyreRun(track, STOCK_CAR, laps, 1, "rough");
+      expect(meanWear(rough.final.tyreWear)).toBeGreaterThan(
+        meanWear(smooth.final.tyreWear) * W1_MIN_RATIO,
+      );
+    });
+  }
+
+  it("a slide wears far faster than a turn at the limit", () => {
+    // One second on the Proving Oval's apex: a 20° slide against the flat-out line.
+    const s = PROVING_OVAL_LAYOUT.turn1Apex;
+    const slide = runScenario(
+      proving,
+      slidingCar(proving, s, 0, 60, 20 * DEG),
+      hold({ steer: 0, throttle: 0, brake: 0 }),
+      1,
+    );
+    const grip = driveToMidTurn(proving, laneSetup("centre", { kind: "flat" }));
+    const turn = runScenario(proving, fitFreshTyres(grip.car), hold(grip.input), 1);
+    expect(meanWear(slide.final.tyreWear)).toBeGreaterThan(5 * meanWear(turn.final.tyreWear));
+  });
+});
+
+describe("W2: the right side wears faster on every oval", () => {
+  for (const data of TRACK_LIST) {
+    for (const params of Object.values(CAR_CLASSES)) {
+      const laps = params.id === "open" ? data.openLaps : data.laps;
+      if (laps === undefined) continue;
+      it(`${data.def.name}, ${params.id} car: front-right over front-left, rear-right over rear-left`, () => {
+        const run = tyreRun(buildTrack(data.def), params, longest(laps.choices), 1, "smooth");
+        const w = run.final.tyreWear;
+        expect(w.fr).toBeGreaterThan(w.fl);
+        expect(w.rr).toBeGreaterThan(w.rl);
+      });
+    }
+  }
+});
+
+describe("W3: wear costs time gradually", () => {
+  it("Proving Oval, longest race at 1×: a normal driver loses 1–3%, a little more every lap", () => {
+    const run = tyreRun(proving, STOCK_CAR, 10, 1, "smooth");
+    const cost = wearLapCost(run);
+    expect(cost).toBeGreaterThanOrEqual(W3_MIN);
+    expect(cost).toBeLessThanOrEqual(W3_MAX);
+    // Gradual: no flying lap is more than 0.5% slower than the one before.
+    for (let i = 2; i < run.laps.length; i++) {
+      const a = run.laps[i - 1]?.seconds ?? 0;
+      const b = run.laps[i]?.seconds ?? 0;
+      expect(b / a - 1).toBeLessThan(0.005);
+    }
+  });
+
+  for (const data of TRACK_LIST) {
+    for (const params of Object.values(CAR_CLASSES)) {
+      const laps = params.id === "open" ? data.openLaps : data.laps;
+      if (laps === undefined) continue;
+      it(`${data.def.name}, ${params.id} car: at 1× never over 3%, no axle past the cliff, no wall`, () => {
+        const run = tyreRun(buildTrack(data.def), params, longest(laps.choices), 1, "smooth");
+        expect(wearLapCost(run)).toBeLessThanOrEqual(W3_ANY_MAX);
+        expect(axleMean(run.final.tyreWear)).toBeLessThan(params.tyreWearCliff);
+        expect(run.wallSteps).toBe(0);
+        expect(run.maxSlip).toBeLessThan(SPIN_ANGLE / 10);
+      });
+    }
+  }
+});
+
+describe("W4: the cliff", () => {
+  it("the grip curve is gentle up to the cliff (70%) and falls steeply after it", () => {
+    const slope = (a: number, b: number) =>
+      (wearGripFactor(STOCK_CAR, a) - wearGripFactor(STOCK_CAR, b)) / (b - a);
+    expect(STOCK_CAR.tyreWearCliff).toBe(0.7);
+    expect(slope(0.6, 0.7)).toBeCloseTo(STOCK_CAR.tyreWearGripLoss, 6);
+    expect(slope(0.9, 1)).toBeGreaterThan(W4_CLIFF_RATIO * slope(0.6, 0.7));
+  });
+
+  it("at 3× on the Proving Oval laps slow far faster once a tyre passes the cliff", () => {
+    const run = tyreRun(proving, STOCK_CAR, 10, 3, "smooth");
+    const worst = (w: TyreWear) => Math.max(w.fl, w.fr, w.rl, w.rr);
+    const firstPast = run.laps.findIndex((l) => worst(l.wear) > STOCK_CAR.tyreWearCliff);
+    expect(firstPast).toBeGreaterThan(2);
+    const perLap = (from: number, to: number) =>
+      ((run.laps[to]?.seconds ?? 0) - (run.laps[from]?.seconds ?? 0)) / (to - from);
+    const before = perLap(1, firstPast);
+    const after = perLap(firstPast, run.laps.length - 1);
+    expect(after).toBeGreaterThan(W4_CLIFF_RATIO * Math.max(before, 0.01));
+  });
+
+  it("worn rear tyres make oversteer easier: a part lift mid-turn spins a worn car only", () => {
+    // Proving Oval, centre lane, flat out to mid-turn; then the throttle drops to 0.6 with
+    // the steering held. New tyres: a twitch. Rears 80% worn (fronts 48%): a spin.
+    const at = driveToMidTurn(proving, laneSetup("centre", { kind: "flat" }));
+    const lift = hold({ ...at.input, throttle: 0.6 });
+    const fresh = runScenario(proving, fitFreshTyres(at.car), lift, 2);
+    const worn: CarState = { ...at.car, tyreWear: { fl: 0.48, fr: 0.48, rl: 0.8, rr: 0.8 } };
+    expect(fresh.spun).toBe(false);
+    expect(fresh.maxSlip).toBeLessThan(10 * DEG);
+    expect(runScenario(proving, worn, lift, 2).spun).toBe(true);
+  });
+});
+
+describe("W5: a fresh set", () => {
+  it("restores full grip exactly, and the car drives bit for bit like one that never wore", () => {
+    const run = tyreRun(proving, STOCK_CAR, 3, 3, "rough");
+    expect(meanWear(run.final.tyreWear)).toBeGreaterThan(0.1);
+    const fresh = fitFreshTyres(run.final);
+    expect(fresh.tyreWear).toEqual(FRESH_TYRES);
+    expect(axleWearGrip(STOCK_CAR, fresh.tyreWear)).toEqual({ front: 1, rear: 1 });
+    expect(carWearGrip(STOCK_CAR, fresh.tyreWear)).toBe(1);
+    expect(wearGripFactor(STOCK_CAR, 0)).toBe(1);
+    // Everything else about the car is kept.
+    expect({ ...fresh, tyreWear: run.final.tyreWear }).toEqual(run.final);
+    // From the same pose, a car on a fresh set and a brand-new car step identically.
+    const brandNew = { ...createCarState(proving, 300, 2), speed: 60 };
+    const refitted = fitFreshTyres({ ...brandNew, tyreWear: run.final.tyreWear });
+    let a = brandNew;
+    let b = refitted;
+    for (let i = 0; i < 120; i++) {
+      a = stepCar(a, { steer: -0.3, throttle: 1, brake: 0 }, STOCK_CAR, proving);
+      b = stepCar(b, { steer: -0.3, throttle: 1, brake: 0 }, STOCK_CAR, proving);
+    }
+    expect(hashCarState(b)).toBe(hashCarState(a));
+  });
+});
+
+describe("W6: deterministic", () => {
+  it("wear is part of the hashed state", () => {
+    const c = createCarState(proving, 0);
+    expect(hashCarState({ ...c, tyreWear: { ...FRESH_TYRES, rr: 1e-12 } })).not.toBe(
+      hashCarState(c),
+    );
+  });
+
+  it("the same race twice gives the same wear and the same hashes", () => {
+    const config = { ...DEFAULT_RACE_CONFIG, opponents: 7, seed: 3, tyreWear: 3 };
+    const run = () => {
+      const { track, params } = resolveRaceConfig(config);
+      let race = createRace(config, track);
+      for (let i = 0; i < 60 * 30; i++) race = stepRace(race, [], track, params);
+      return race.cars.map((c) => c.car);
+    };
+    const a = run();
+    const b = run();
+    expect(a.map((c) => c.tyreWear)).toEqual(b.map((c) => c.tyreWear));
+    expect(hashCarStates(a)).toBe(hashCarStates(b));
+    // Every AI car has worn its tyres (the player's car, with no input, stays on the grid).
+    expect(a.slice(0, -1).every((c) => meanWear(c.tyreWear) > 0)).toBe(true);
+  });
+
+  it("the race's tyreWear setting scales wear: 0 = none, and it is checked", () => {
+    const run = (tyreWear: number) => {
+      const config = { ...DEFAULT_RACE_CONFIG, opponents: 0, tyreWear };
+      const { track, params } = resolveRaceConfig(config);
+      let race = createRace(config, track);
+      for (let i = 0; i < 60 * 20; i++) {
+        race = stepRace(race, [{ steer: -0.2, throttle: 1, brake: 0 }], track, params);
+      }
+      return race.cars[0]?.car.tyreWear ?? FRESH_TYRES;
+    };
+    expect(run(0)).toEqual(FRESH_TYRES);
+    expect(meanWear(run(3))).toBeGreaterThan(2.5 * meanWear(run(1)));
+    expect(() => resolveRaceConfig({ ...DEFAULT_RACE_CONFIG, tyreWear: -1 })).toThrow();
+    expect(() => resolveRaceConfig({ ...DEFAULT_RACE_CONFIG, tyreWear: 11 })).toThrow();
+    expect(() => resolveRaceConfig({ ...DEFAULT_RACE_CONFIG, tyreWear: Number.NaN })).toThrow();
+  });
+});

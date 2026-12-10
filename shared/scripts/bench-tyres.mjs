@@ -1,0 +1,69 @@
+// Prints the tyre wear bench (prompt 12, targets W1–W4). Run from the repo root with
+// `pnpm bench:tyres` (builds @game/shared first, then imports the compiled bench from dist/).
+// For every track and car class it hosts, a lone test driver runs the longest lap choice at
+// the default wear rate (1×) and at 3×, driving smoothly and roughly (sawing in the turns),
+// and the bench prints the lap time and the four tyres' wear after every lap, then a
+// summary. Optional arguments: a car class (`stock` or `open`) and/or a track id, e.g.
+// `pnpm bench:tyres open` or `pnpm bench:tyres stock dustvale-bowl`; `--laps` prints every
+// lap (by default only the summary and a few laps).
+import { buildTrack, CAR_CLASSES, carWearGrip, TRACK_LIST } from "../dist/index.js";
+import { tyreRun, wearLapCost } from "../dist/testing/tyre-bench.js";
+
+const args = process.argv.slice(2);
+const allLaps = args.includes("--laps");
+const rest = args.filter((a) => a !== "--laps");
+const classes = rest.filter((a) => CAR_CLASSES[a] !== undefined);
+const tracks = rest.filter((a) => CAR_CLASSES[a] === undefined);
+const pct = (w) => `${(w * 100).toFixed(1)}%`;
+const summary = [];
+
+for (const id of classes.length > 0 ? classes : Object.keys(CAR_CLASSES)) {
+  const params = CAR_CLASSES[id];
+  for (const data of TRACK_LIST) {
+    if (tracks.length > 0 && !tracks.includes(data.def.id)) continue;
+    const laps = id === "open" ? data.openLaps : data.laps;
+    if (laps === undefined) continue;
+    const track = buildTrack(data.def);
+    const count = laps.choices[laps.choices.length - 1];
+    for (const rate of [1, 3]) {
+      for (const style of ["smooth", "rough"]) {
+        const started = performance.now();
+        const run = tyreRun(track, params, count, rate, style);
+        const last = run.laps[run.laps.length - 1];
+        const rows = run.laps
+          .filter((_l, i) => allLaps || i < 2 || i === run.laps.length - 1 || (i + 1) % 5 === 0)
+          .map((l) => ({
+            lap: l.lap,
+            "time (s)": l.seconds.toFixed(3),
+            FL: pct(l.wear.fl),
+            FR: pct(l.wear.fr),
+            RL: pct(l.wear.rl),
+            RR: pct(l.wear.rr),
+            grip: pct(carWearGrip(params, l.wear)),
+          }));
+        console.log(
+          `\n== ${data.def.name}, ${id} car, ${count} laps, wear ${rate}×, ${style} (${((performance.now() - started) / 1000).toFixed(1)} s)`,
+        );
+        console.table(rows);
+        summary.push({
+          track: data.def.name,
+          car: id,
+          laps: count,
+          wear: `${rate}×`,
+          style,
+          "lap 2 (s)": run.laps[1]?.seconds.toFixed(3),
+          "last lap (s)": last?.seconds.toFixed(3),
+          "lap cost (W3)": pct(wearLapCost(run)),
+          "FL / FR / RL / RR": last
+            ? [last.wear.fl, last.wear.fr, last.wear.rl, last.wear.rr].map(pct).join(" / ")
+            : "",
+          "grip left": last ? pct(carWearGrip(params, last.wear)) : "",
+          "max slip°": ((run.maxSlip * 180) / Math.PI).toFixed(2),
+          wall: run.wallSteps,
+        });
+      }
+    }
+  }
+}
+console.log("\n== Summary (lap cost = last lap against lap 2, the first flying lap)");
+console.table(summary);

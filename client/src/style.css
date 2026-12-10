@@ -38,6 +38,7 @@ button {
 .hud-panel,
 .standings,
 .draft-meter,
+.tyre-panel,
 .speedo,
 .wrong-way,
 .debug-hud {
@@ -49,6 +50,7 @@ button {
 .hud-panel::before,
 .standings::before,
 .draft-meter::before,
+.tyre-panel::before,
 .speedo::before,
 .wrong-way::before,
 .debug-hud::before {
@@ -206,8 +208,10 @@ button {
   box-shadow: var(--size-shadow-offset) var(--size-shadow-offset) 0 var(--ui-secondary);
 }
 
-/* Start screen: track cards (map, name, facts) in the first row. Compact enough for a
-   720 px tall window; on a smaller one the screen scrolls instead of cutting the panel. */
+/* Start screen: the league mark and title on one line, the series and track cards, the
+   four small rows two by two with their labels beside the choices, start and the hint.
+   Fits a 1280 × 720 and an 800 × 600 window whole (prompt 12; e2e start-fit); on a smaller
+   one the screen scrolls instead of cutting the panel. */
 .start-screen {
   overflow-y: auto;
   align-items: safe center;
@@ -218,17 +222,38 @@ button {
   max-width: 720px;
   grid-template-columns: 1fr 1fr;
   column-gap: 12px;
-  margin: 12px 0;
-  padding: 18px 36px 22px;
+  margin: 8px 0;
+  padding: 14px 36px 16px;
+}
+
+.start-head {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  margin-bottom: 6px;
+}
+
+.panel.start .start-head .league {
+  width: 96px;
+  margin: 0;
+}
+
+.panel.start .start-head .title {
+  margin: 0;
+}
+
+.panel.start .label {
+  margin-bottom: 4px;
+}
+
+.panel.start .hint {
+  margin-top: 10px;
 }
 
 /* Everything spans the panel except the four small rows, which sit two by two. */
 .panel.start > * {
   grid-column: 1 / -1;
-}
-
-.panel.start .choices {
-  margin-bottom: 8px;
 }
 
 .choices.tracks,
@@ -311,12 +336,37 @@ button {
 }
 
 .panel.start .option-row {
-  padding-top: 6px;
+  margin-bottom: 4px;
+  padding-top: 4px;
 }
 
-.panel.start > .option-row:not([data-option="track"]) {
+.panel.start .choices {
+  margin-bottom: 4px;
+}
+
+/* The four small rows: label beside the choices, two rows to a line. */
+.panel.start > .option-row:not([data-option="track"], [data-option="series"]) {
+  display: flex;
   grid-column: auto;
-  margin: 0 0 6px;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 4px;
+  padding: 4px 8px;
+}
+
+.panel.start > .option-row:not([data-option="track"], [data-option="series"]) .label {
+  flex: none;
+  width: 7.6em;
+  margin: 0;
+  white-space: nowrap;
+  text-align: left;
+}
+
+.panel.start > .option-row:not([data-option="track"], [data-option="series"]) .choices {
+  flex: 1;
+  justify-content: flex-start;
+  gap: 8px;
+  margin: 0;
 }
 
 .primary,
@@ -612,6 +662,66 @@ button {
   background: var(--ui-accent-2);
 }
 
+/* Tyre panel (prompt 12): four slanted tyre shapes as seen from above, each filled from
+   the bottom to its remaining life in a colour mixed from gain (fresh) to loss (worn), and
+   the most worn tyre's life in figures; a warning sign past the cliff (never colour alone). */
+.tyre-panel {
+  position: absolute;
+  right: 22px;
+  bottom: 124px;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 6px 14px;
+  color: var(--ui-text-muted);
+  font-size: var(--size-text-small);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.tyre-panel .tyre-life {
+  min-width: 3.4em;
+  color: var(--ui-text);
+  font-family: var(--font-display);
+  font-size: var(--size-text);
+  font-weight: var(--font-display-weight);
+  text-align: right;
+}
+
+.tyre-panel.worn .tyre-life {
+  color: var(--ui-text-on-dark);
+}
+
+.tyre-panel.worn::before {
+  background: var(--ui-loss);
+}
+
+.tyre-panel .tyres {
+  display: grid;
+  grid-template-columns: repeat(2, 12px);
+  gap: 4px 10px;
+}
+
+.tyre-panel .tyre {
+  --life: 100%;
+  position: relative;
+  width: 12px;
+  height: 20px;
+  overflow: hidden;
+  border: var(--outline) solid var(--ui-rule);
+  border-radius: var(--size-radius);
+  background: var(--ui-panel);
+  transform: skewX(var(--size-slant));
+}
+
+.tyre-panel .tyre .life {
+  position: absolute;
+  inset: auto 0 0;
+  height: var(--life);
+  background: color-mix(in srgb, var(--ui-gain) var(--life), var(--ui-loss));
+}
+
 .speedo {
   position: absolute;
   right: 22px;
@@ -670,6 +780,15 @@ button {
   box-shadow: var(--size-shadow-offset) var(--size-shadow-offset) 0 var(--ui-panel);
 }
 
+/* In a narrow window the warning sits between the standings and the position panel: a
+   smaller block keeps it clear of both (prompt 12; hud-slant e2e checks the gap). */
+@media (max-width: 1100px) {
+  .wrong-way {
+    padding: 8px 20px;
+    font-size: var(--size-text-large);
+  }
+}
+
 /* --- Debug overlay (F3) ------------------------------------------------------------- */
 
 .debug-hud {
@@ -704,6 +823,13 @@ button {
   .loading-fill {
     transition: none;
   }
+}
+
+/* The start screen's small rows use smaller choices (here, after the focus rules, so they
+   keep their own specificity order). */
+.panel.start > .option-row:not([data-option="track"], [data-option="series"]) .choice {
+  min-width: 48px;
+  padding: 6px 10px;
 }
 
 /* The start button stays its own width in the start panel's grid. */

@@ -28,6 +28,7 @@ export type GamepadSettings = typeof GAMEPAD_SETTINGS;
 export const STANDARD_BUTTON = {
   a: 0,
   b: 1,
+  x: 2,
   y: 3,
   leftTrigger: 6,
   rightTrigger: 7,
@@ -61,6 +62,7 @@ const BUTTON_ACTIONS: readonly (readonly [number, readonly InputAction[]])[] = [
   [STANDARD_BUTTON.dpadUp, ["up"]],
   [STANDARD_BUTTON.dpadDown, ["down"]],
   [STANDARD_BUTTON.y, ["toggleStandings"]],
+  [STANDARD_BUTTON.x, ["toggleTyres"]],
   [STANDARD_BUTTON.back, ["toggleDebug"]],
 ];
 

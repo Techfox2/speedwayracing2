@@ -1,5 +1,6 @@
 import {
   axleSlipAngles,
+  axleWearGrip,
   DEFAULT_RACE_CONFIG,
   distanceAlongTrack,
   FIXED_DT,
@@ -276,6 +277,7 @@ function frame(): void {
   const actions = input.consumeActions();
   if (actions.has("toggleDebug")) debugHud.toggle();
   if (actions.has("toggleStandings")) raceHud.toggleStandings();
+  if (actions.has("toggleTyres")) raceHud.toggleTyres();
 
   let alpha = 1;
   let steps = 0;
@@ -333,6 +335,8 @@ function frame(): void {
     framesPerSecond: fps.rate,
     offTrack: session.current.surface === Surface.Grass,
     wallContact: session.current.wallContact,
+    tyres: session.current.tyreWear,
+    tyreGrip: axleWearGrip(session.params, session.current.tyreWear),
     nextCheckpoint: session.player.progress.nextCheckpoint,
     checkpoints: track.checkpoints.length,
     seed: session.config.seed,

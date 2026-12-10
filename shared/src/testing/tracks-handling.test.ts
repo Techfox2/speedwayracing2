@@ -17,6 +17,7 @@ import {
 import type { OvalLayout } from "../track/oval.js";
 import { buildTrack } from "../track/track.js";
 import type { TrackData } from "../track/types.js";
+import { C2_MAX_LOSS } from "./corner-bench.js";
 import { driveLaps } from "./driver.js";
 import { HOLD_MAX_WIDE, LANES } from "./handling-bench.js";
 import { SPIN_ANGLE } from "./spin-bench.js";
@@ -110,7 +111,8 @@ describe("T2: Brinecliff Speedway (tri-oval) — flat alone, a lift in a draft o
     (lane) => {
       const r = trackRun(bench, "flat", lane);
       expect(holdsLane(r)).toBe(true);
-      expect(r.minSpeed).toBeGreaterThan(STOCK_CAR.topSpeed - 1);
+      // Prompt 12: the cornering drag may cost up to C2's 8% through the turns.
+      expect(r.minSpeed).toBeGreaterThan(STOCK_CAR.topSpeed * (1 - C2_MAX_LOSS));
       expect(r.maxSlip).toBeLessThan(MAX_HOLD_SLIP);
     },
   );

@@ -24,6 +24,7 @@ import { plannedSpeed } from "../car/speed-plan.js";
 import { createCarState } from "../car/state.js";
 import { STOCK_CAR } from "../car/stock.js";
 import type { CarInput, CarParams, CarState } from "../car/types.js";
+import { carWearGrip } from "../car/tyres.js";
 import { abs, atan2, clamp, cos, length2d, max, min, sign, sin, wrapAngle } from "../math/index.js";
 import { STEPS_PER_SECOND } from "../sim/timestep.js";
 import {
@@ -117,13 +118,21 @@ const GRIP_BRAKE_MARGIN = 0.5;
 
 /**
  * Speed (m/s) at which the car holds lateral line `lat` at distance s, times `use`: the
- * lower of what the grip allows (banking included) and what full steering lock allows.
+ * lower of what the grip allows (banking included, × `wear`, the worn tyres' share of their
+ * grip, prompt 12) and what full steering lock allows.
  */
-function lineSpeed(track: Track, params: CarParams, s: number, lat: number, use: number) {
+function lineSpeed(
+  track: Track,
+  params: CarParams,
+  s: number,
+  lat: number,
+  use: number,
+  wear: number,
+) {
   const k = curvatureAt(track, s);
   if (k === 0) return Number.POSITIVE_INFINITY;
   const radius = max(1, 1 / abs(k) + sign(k) * lat);
-  const grip = availableGrip(params, bankingAt(track, s), k > 0 ? 1 : 0, 0);
+  const grip = availableGrip(params, bankingAt(track, s), k > 0 ? 1 : 0, 0) * wear;
   return min(gripTurnSpeed(params, grip, radius), steeringLimitSpeed(params, radius)) * use;
 }
 
@@ -136,10 +145,11 @@ function gripPlanInput(
   speed: number,
   use: number,
   decel: number,
+  wear: number,
 ): { throttle: number; brake: number } {
   const target = plannedSpeed(
     params,
-    (d) => lineSpeed(track, params, s + d, lat, 1),
+    (d) => lineSpeed(track, params, s + d, lat, 1, wear),
     use,
     decel,
     TURN_DECEL_MARGIN,
@@ -175,14 +185,17 @@ export function driverInput(
   const fullLock = max(MIN_FULL_LOCK, fullLockYawRate(params, speed));
   const steer = clamp(-wantYaw / fullLock, -1, 1);
 
-  // Share of the grip the car is using right now (its sideways acceleration).
-  const grip = availableGrip(params, bankingAt(track, here.s), state.yawRate > 0 ? 1 : 0, 0, speed);
+  // Share of the grip the car is using right now (its sideways acceleration), on the grip
+  // its tyres have left.
+  const wear = carWearGrip(params, state.tyreWear);
+  const grip =
+    availableGrip(params, bankingAt(track, here.s), state.yawRate > 0 ? 1 : 0, 0, speed) * wear;
   const lateralShare = abs(state.yawRate * speed) / grip;
   const maxDecel = maxTurnDecel(params, lateralShare) * TURN_DECEL_MARGIN;
   let throttle = 1;
   if (setup.plan.kind === "grip") {
     const { use, decel } = setup.plan;
-    const pedals = gripPlanInput(track, params, here.s, lateral, speed, use, decel);
+    const pedals = gripPlanInput(track, params, here.s, lateral, speed, use, decel, wear);
     return { steer, ...limitDecel(params, speed, pedals, maxDecel) };
   }
   if (setup.plan.kind === "lift") {

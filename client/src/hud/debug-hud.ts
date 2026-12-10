@@ -1,3 +1,4 @@
+import type { TyreWear } from "@game/shared";
 import { el, setVisible } from "../ui/dom.js";
 import { formatSpeed } from "./format.js";
 
@@ -10,6 +11,9 @@ export interface DebugData {
   readonly framesPerSecond: number;
   readonly offTrack: boolean;
   readonly wallContact: boolean;
+  /** Wear of each tyre, 0..1, and the grip each axle keeps because of it (prompt 12). */
+  readonly tyres: TyreWear;
+  readonly tyreGrip: { readonly front: number; readonly rear: number };
   readonly nextCheckpoint: number;
   readonly checkpoints: number;
   /** Seed of the current race (AI behaviour), and the average cost of one race step. */
@@ -33,6 +37,8 @@ export class DebugHud {
       ["speed", "Speed"],
       ["slide", "Slide"],
       ["slip", "Slip F / R"],
+      ["wear", "Wear FL FR RL RR"],
+      ["tyreGrip", "Tyre grip F / R"],
       ["steps", "Steps/s"],
       ["fps", "FPS"],
       ["surface", "Surface"],
@@ -66,6 +72,10 @@ export class DebugHud {
     set("slide", `${data.lateralSpeed.toFixed(1)} m/s`);
     const deg = (rad: number) => `${((rad * 180) / Math.PI).toFixed(1)}°`;
     set("slip", `${deg(data.slip.front)} / ${deg(data.slip.rear)}`);
+    const pct = (share: number) => (share * 100).toFixed(1);
+    const t = data.tyres;
+    set("wear", `${pct(t.fl)} ${pct(t.fr)} ${pct(t.rl)} ${pct(t.rr)} %`);
+    set("tyreGrip", `${pct(data.tyreGrip.front)} / ${pct(data.tyreGrip.rear)} %`);
     set("steps", data.stepsPerSecond.toFixed(0));
     set("fps", data.framesPerSecond.toFixed(0));
     set("surface", data.wallContact ? "Wall" : data.offTrack ? "Grass" : "Track");

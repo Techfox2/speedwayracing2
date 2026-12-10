@@ -17,6 +17,20 @@ export const Surface = {
 } as const;
 export type Surface = (typeof Surface)[keyof typeof Surface];
 
+/**
+ * Wear of the four tyres (prompt 12), each 0 (new) to 1 (worn out). Front-left, front-right,
+ * rear-left, rear-right. Part of the car's state, so it is hashed, replayed and re-checked
+ * by the server like every other field. Shaped for pit stops later: a stop replaces this
+ * record (`fitFreshTyres` in ./tyres.ts), and a tyre choice would add a compound field
+ * without changing how wear builds up.
+ */
+export interface TyreWear {
+  readonly fl: number;
+  readonly fr: number;
+  readonly rl: number;
+  readonly rr: number;
+}
+
 /** Full simulation state of one car. Plain data, so it can be copied, hashed and sent. */
 export interface CarState {
   /** Position in metres (ground plane, x east, y north). */
@@ -39,6 +53,8 @@ export interface CarState {
   readonly surface: Surface;
   /** True if the car touched the outer wall in the last step. */
   readonly wallContact: boolean;
+  /** Wear of each tyre (prompt 12); grip falls with it (`wearGripFactor` in ./tyres.ts). */
+  readonly tyreWear: TyreWear;
 }
 
 /** Stats of a car class. All values are SI units (metres, seconds, radians). */
@@ -77,6 +93,38 @@ export interface CarParams {
    * so only this share counts. Only applies when turning towards the low side.
    */
   readonly bankingLoadFactor: number;
+  /**
+   * Cornering drag (prompt 12): a tyre working sideways drags. Each axle loses forward speed
+   * by `cornerDrag × |its sideways force| × (slip / peak slip)²` (slip share capped at 1;
+   * past the peak the slide scrub takes over). Small corrections cost almost nothing, a
+   * steady turn at the limit costs a steady amount, sawing costs more than one smooth input.
+   */
+  readonly cornerDrag: number;
+  // --- Tyre wear (prompt 12, ./tyres.ts) -------------------------------------------
+  /**
+   * Wear per unit of tyre work: each axle's tyre power (its drag and scrub forces plus its
+   * lengthways work, see `tyreWearLongitudinal`, times the speed, m²/s³) adds
+   * `tyreWearRate × power × dt` to the axle's average wear, split left/right by load.
+   */
+  readonly tyreWearRate: number;
+  /**
+   * Weight of the lengthways forces in the tyre work: an axle's braking or drive force F
+   * counts as `tyreWearLongitudinal × F × (F / its grip)`, so it wears in proportion to the
+   * share of the grip it uses, like the cornering drag (0 = braking and drive never wear).
+   */
+  readonly tyreWearLongitudinal: number;
+  /**
+   * Lateral load transfer: the outside tyre of an axle carries 0.5 + this × the sideways
+   * acceleration (m/s²) of the work, up to `MAX_OUTSIDE_SHARE`. On left-turning ovals the
+   * right-side tyres wear faster.
+   */
+  readonly tyreLateralTransfer: number;
+  /** Grip lost at full wear along the gentle part of the curve (0..1). */
+  readonly tyreWearGripLoss: number;
+  /** Wear (0..1) at which the cliff starts: the grip loss steepens from here. */
+  readonly tyreWearCliff: number;
+  /** Extra grip lost between the cliff and full wear (0..1), growing as the square. */
+  readonly tyreWearCliffLoss: number;
   /** Maximum turning rate at low speed with full steering, rad/s. */
   readonly steeringRate: number;
   /** Speed at which the steering rate has halved, m/s (keeps high-speed steering calm). */

@@ -48,8 +48,13 @@ const HUMAN_INPUTS: CarInput[][] = RECORDED_INPUTS.map((input) => [input]);
  * Changed in prompt 09: the tyre model, contact yaw kicks, the pack draft (#44), the wall
  * (#42), and the AI driving within the new limits (the friction-circle cool-down, creeping
  * round a stopped car, and slowing for a slower car in the lane it is moving into).
+ *
+ * Changed in prompt 12: cornering drag and tyre wear in the physics (see
+ * ../sim/simulate.test.ts), and the AI's passing (commits to passes, passes on the inside
+ * in turns, a stopped car seen further ahead, each Easy driver's own pace, wear in its
+ * grip model).
  */
-const GOLDEN_RACE_HASH = "b716ff43";
+const GOLDEN_RACE_HASH = "9f444cd5";
 
 describe("multi-car race config", () => {
   it("offers 5, 7 or 11 opponents, with the default from one constant", () => {

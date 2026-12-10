@@ -1,4 +1,4 @@
-import type { SeriesId } from "@game/shared";
+import type { SeriesId, TyreWear } from "@game/shared";
 import type { RaceHudData } from "../game/session.js";
 import type { StandingRow } from "../game/standings.js";
 import { el, seriesTag, setVisible } from "../ui/dom.js";
@@ -7,9 +7,18 @@ import { formatLapTime, speedKmh } from "./format.js";
 /** "GO!" stays on screen this long after the countdown, s. */
 const GO_SECONDS = 1;
 
+/** The four tyres in the order the panel draws them (as seen from above, nose up). */
+const TYRES = [
+  ["fl", "Front left"],
+  ["fr", "Front right"],
+  ["rl", "Rear left"],
+  ["rr", "Rear right"],
+] as const;
+
 /**
  * Race HUD (plain HTML): position, lap counter, lap times, speed, draft meter, countdown,
- * wrong-way warning, and a compact standings list (L / gamepad Y hides it).
+ * wrong-way warning, a compact standings list (L / gamepad Y hides it) and the tyre panel
+ * (T / gamepad X hides it, prompt 12).
  */
 export class RaceHud {
   private readonly root: HTMLElement;
@@ -26,9 +35,14 @@ export class RaceHud {
   private readonly wrongWay: HTMLElement;
   private readonly standings: HTMLOListElement;
   private readonly panel: HTMLElement;
+  private readonly tyrePanel: HTMLElement;
+  private readonly tyreLife: HTMLElement;
+  private readonly tyreShapes: Record<keyof TyreWear, HTMLElement>;
   private series: HTMLElement | undefined;
   private standingsKey = "";
+  private tyreKey = "";
   standingsVisible = true;
+  tyresVisible = true;
 
   constructor(container: HTMLElement) {
     this.root = el("div", "race-hud");
@@ -65,7 +79,33 @@ export class RaceHud {
     this.wrongWay.dataset.field = "wrong-way";
     this.standings = el("ol", "standings");
     this.standings.dataset.field = "standings";
-    this.root.append(this.standings, panel, this.draft, this.speed, this.countdown, this.wrongWay);
+    // Tyre panel: the four tyres as seen from above, each filled to its remaining life and
+    // coloured from gain (fresh) to loss (worn), and the most worn tyre's life in figures.
+    this.tyrePanel = el("div", "tyre-panel");
+    this.tyrePanel.dataset.field = "tyres";
+    const grid = el("div", "tyres");
+    grid.setAttribute("aria-hidden", "true");
+    const shapes: Partial<Record<keyof TyreWear, HTMLElement>> = {};
+    for (const [key, name] of TYRES) {
+      const tyre = el("span", `tyre ${key}`);
+      tyre.title = name;
+      tyre.append(el("span", "life"));
+      grid.append(tyre);
+      shapes[key] = tyre;
+    }
+    this.tyreShapes = shapes as Record<keyof TyreWear, HTMLElement>;
+    this.tyreLife = el("b", "tyre-life");
+    this.tyreLife.dataset.field = "tyre-life";
+    this.tyrePanel.append(grid, el("span", "", "Tyres"), this.tyreLife);
+    this.root.append(
+      this.standings,
+      panel,
+      this.tyrePanel,
+      this.draft,
+      this.speed,
+      this.countdown,
+      this.wrongWay,
+    );
     container.append(this.root);
     setVisible(this.root, false);
   }
@@ -90,6 +130,10 @@ export class RaceHud {
 
   toggleStandings(): void {
     this.standingsVisible = !this.standingsVisible;
+  }
+
+  toggleTyres(): void {
+    this.tyresVisible = !this.tyresVisible;
   }
 
   update(
@@ -120,6 +164,27 @@ export class RaceHud {
     setVisible(this.wrongWay, data.wrongWay);
     setVisible(this.standings, this.standingsVisible && data.cars > 1);
     if (this.standingsVisible) this.renderStandings(standings);
+    setVisible(this.tyrePanel, this.tyresVisible);
+    if (this.tyresVisible) this.renderTyres(data.tyres, data.tyreCliff);
+  }
+
+  /** Tyre panel: redrawn only when a tyre's whole-per-cent life or the cliff state changes. */
+  private renderTyres(wear: TyreWear, cliff: number): void {
+    const life = (w: number) => Math.round((1 - w) * 100);
+    const worst = Math.max(wear.fl, wear.fr, wear.rl, wear.rr);
+    const pastCliff = worst >= cliff;
+    const key = `${TYRES.map(([k]) => life(wear[k])).join("|")}|${pastCliff}`;
+    if (key === this.tyreKey) return;
+    this.tyreKey = key;
+    for (const [k, name] of TYRES) {
+      const shape = this.tyreShapes[k];
+      const percent = life(wear[k]);
+      shape.style.setProperty("--life", `${percent}%`);
+      shape.title = `${name} ${percent}%`;
+    }
+    // Never colour alone: past the cliff the figure carries a warning sign.
+    this.tyreLife.textContent = `${pastCliff ? "⚠ " : ""}${life(worst)}%`;
+    this.tyrePanel.classList.toggle("worn", pastCliff);
   }
 
   private renderStandings(rows: readonly StandingRow[]): void {

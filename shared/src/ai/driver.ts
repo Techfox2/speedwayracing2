@@ -27,6 +27,7 @@ import {
 } from "../car/physics.js";
 import { plannedSpeed } from "../car/speed-plan.js";
 import type { CarInput, CarParams, CarState } from "../car/types.js";
+import { carWearGrip } from "../car/tyres.js";
 import {
   abs,
   atan2,
@@ -97,12 +98,40 @@ const FOLLOW_GAP_PER_SPEED = 0.1;
 const FOLLOW_GAIN = 0.6;
 /** A draft is "on offer" when a car is this close ahead on a straight, m. */
 const DRAFT_SEEK = 40;
-/** Pull out to pass when this close behind (m) ... */
+/**
+ * Pull out to pass when this close behind (m), plus `PASS_GAP_PER_CLOSING` m per m/s of
+ * closing speed up to `PASS_GAP_MAX` (a good run off the turn starts the pass earlier,
+ * prompt 12) ...
+ */
 const PASS_GAP = 10;
-/** ... with at least this much straight left (m) ... */
+const PASS_GAP_PER_CLOSING = 4;
+const PASS_GAP_MAX = 22;
+/**
+ * ... with at least this much straight left (m), or this many seconds of it at the
+ * current speed if that is less (a short oval's straights are short) ...
+ */
 const PASS_MIN_STRAIGHT = 80;
-/** ... and give the pass up if not alongside this far before the turn, m. */
+const PASS_MIN_STRAIGHT_SECONDS = 1.1;
+/**
+ * ... and give the pass up if still behind this far before the turn, m, unless it is
+ * nearly alongside or committed and drawing alongside soon (`PASS_COMMIT_*`): then it goes
+ * side by side through the turn in its lane (prompt 12: more overtakes).
+ */
 const PASS_ABORT_STRAIGHT = 40;
+/**
+ * In a turn, pull out alongside when no more than this far (m) beyond the following gap
+ * behind and closing faster than this (m/s): a better line or run through the turn
+ * (prompt 12).
+ */
+const TURN_PASS_GAP = 3;
+const TURN_PASS_CLOSING = 0.5;
+/**
+ * Near the turn, a pass still behind goes on if at its closing speed it draws alongside
+ * within this many seconds of the turn entry (prompt 12: commit to passes).
+ */
+const PASS_COMMIT_SECONDS = 1;
+/** ... or if it is no more than this far behind (m, rear to front): it goes in alongside. */
+const PASS_COMMIT_GAP = 3;
 /** A lane is free if nobody is within this sideways distance of it ... */
 const LANE_CLEAR_HALF_WIDTH = 3;
 /** ... from this far behind to this far ahead, m. */
@@ -117,12 +146,18 @@ const SETTLED_SPEED = 35;
  */
 const OBSTACLE_SPEED = 3;
 const CREEP_SPEED = 6;
+/** A stopped car in its lane is seen this far ahead, m, to change lanes in time. */
+const OBSTACLE_SIGHT = 200;
 /** Mistakes. */
 const LATE_LIFT_GRIP_BONUS = 0.035;
 const WIDE_OFFSET = 1.5;
+/** A wide line stays this far inside the line's edge (`EDGE_MARGIN` from the track's), m. */
+const WIDE_WALL_ROOM = 1;
 const MISTAKE_SECONDS = { lateLift: 2, wide: 2.5, noDraft: 5 } as const;
 /** Recovery: facing more than this away from the track direction counts as wrong way. */
 const WRONG_WAY_ANGLE = (100 * PI) / 180;
+/** Facing further round than this near an edge, it turns round away from the edge. */
+const REVERSED_ANGLE = (150 * PI) / 180;
 const WRONG_WAY_THROTTLE = 0.5;
 /** Turning round from (nearly) stopped, the AI uses more throttle (grass slows it). */
 const TURN_ROUND_THROTTLE = 1;
@@ -174,6 +209,14 @@ export interface AiMemory {
   readonly mode: AiMode;
   /** Car being passed (index), or -1. */
   readonly passTarget: number;
+  /** Committed to the pass under way (`AiSkill.passCommit`, prompt 12). */
+  readonly committed: boolean;
+  /**
+   * This driver's own pace, between −`AiSkill.paceSpread` and 0, rolled from its seed:
+   * Easy drivers are not clones (prompt 12: an Easy field ran as a train nobody could
+   * pass). Lowers its grip use and its turn commitment by that share; never raises them.
+   */
+  readonly pace: number;
   readonly nextDecision: number;
   readonly mistake: AiMistake;
   readonly mistakeUntil: number;
@@ -202,6 +245,7 @@ export function createAiMemory(
   const lanes = laneOffsets(track);
   const anyLane = lanes[rng.int(lanes.length)] ?? 0;
   const preferredLane = rng.chance(skill.insideLaneChance) ? (lanes[0] ?? 0) : anyLane;
+  const pace = -rng.range(0, 1) * skill.paceSpread;
   return {
     rng: rng.state,
     preferredLane,
@@ -211,6 +255,8 @@ export function createAiMemory(
     wanderGoal: 0,
     mode: "follow",
     passTarget: -1,
+    committed: false,
+    pace,
     nextDecision: 0,
     mistake: "none",
     mistakeUntil: 0,
@@ -241,14 +287,22 @@ function straightLeft(track: Track, s: number): number {
  * holds that line's curvature, or the speed at which full steering lock still turns that
  * tight (`steeringLimitSpeed`, which binds only on tight turns such as a short oval's),
  * whichever is lower, times `use`. Works on spirals too (their curvature is smaller, so
- * the speed is higher).
+ * the speed is higher). `wear` is the share of their grip the car's tyres still have
+ * (`carWearGrip`, prompt 12), so the AI drives within the limit on worn tyres.
  */
-function cornerSpeed(track: Track, params: CarParams, s: number, lat: number, use: number) {
+function cornerSpeed(
+  track: Track,
+  params: CarParams,
+  s: number,
+  lat: number,
+  use: number,
+  wear: number,
+) {
   const k = curvatureAt(track, s);
   if (k === 0) return Number.POSITIVE_INFINITY;
   const radius = max(1, 1 / abs(k) + sign(k) * lat);
   // Banking helps only when turning towards the low side (left turns, as in the physics).
-  const grip = availableGrip(params, bankingAt(track, s), k > 0 ? 1 : 0, 0);
+  const grip = availableGrip(params, bankingAt(track, s), k > 0 ? 1 : 0, 0) * wear;
   return min(gripTurnSpeed(params, grip, radius), steeringLimitSpeed(params, radius)) * use;
 }
 
@@ -283,6 +337,8 @@ export function aiStep(
 
   // --- What is around ---------------------------------------------------------------------
   let ahead: Ahead | undefined;
+  /** At racing speed, the nearest stopped car in its lane, further than `ahead` looks. */
+  let stopped: Ahead | undefined;
   let minLat = -edge;
   let maxLat = edge;
   const rel = cars.map((c) => wrapSigned(c.point.s - point.s, track.length));
@@ -291,7 +347,10 @@ export function aiStep(
     const other = cars[j] as AiCarView;
     const ds = rel[j] ?? 0;
     const lat = other.point.lateral;
-    if (abs(ds) < length + 1.5 && abs(lat - point.lateral) < SIDE_GAP + 1.5) {
+    // A stopped car mostly ahead is an obstacle to steer round (below), not a car alongside
+    // to leave room for: boxing itself in against it, an AI could be stuck for good.
+    const stoppedAhead = abs(other.car.speed) < OBSTACLE_SPEED && ds > params.halfLength;
+    if (!stoppedAhead && abs(ds) < length + 1.5 && abs(lat - point.lateral) < SIDE_GAP + 1.5) {
       // Alongside: never steer into it; leave room.
       if (lat > point.lateral) maxLat = min(maxLat, lat - SIDE_GAP);
       else minLat = max(minLat, lat + SIDE_GAP);
@@ -300,14 +359,24 @@ export function aiStep(
       const gap = ds - length;
       if (ahead === undefined || gap < ahead.gap) ahead = { index: j, gap, view: other };
     }
+    if (
+      speed > SETTLED_SPEED &&
+      abs(other.car.speed) < OBSTACLE_SPEED &&
+      ds > 0 &&
+      ds < OBSTACLE_SIGHT &&
+      abs(lat - memory.target) < LANE_CLEAR_HALF_WIDTH &&
+      (stopped === undefined || ds < (rel[stopped.index] ?? 0))
+    ) {
+      stopped = { index: j, gap: ds - length, view: other };
+    }
   }
-  const laneFree = (lane: number, ignore: number) =>
+  const laneFree = (lane: number, ignore: number, behind = LANE_CLEAR_BEHIND) =>
     cars.every((c, j) => {
       if (j === self || j === ignore) return true;
       const ds = rel[j] ?? 0;
       return (
         abs(c.point.lateral - lane) >= LANE_CLEAR_HALF_WIDTH ||
-        ds < -LANE_CLEAR_BEHIND ||
+        ds < -behind ||
         ds > LANE_CLEAR_AHEAD
       );
     });
@@ -318,6 +387,7 @@ export function aiStep(
     plan,
     mode,
     passTarget,
+    committed,
     nextDecision,
     mistake,
     mistakeUntil,
@@ -338,6 +408,11 @@ export function aiStep(
       mistakeUntil = step + (mistake === "none" ? 0 : MISTAKE_SECONDS[mistake] * STEPS_PER_SECOND);
     }
 
+    // Passing lanes: the inside of the next turn first (the shorter way round, so a pass
+    // that goes on into the turn can still be made), then the nearest.
+    const turnSide = sign(curvatureAt(track, point.s + straight));
+    const passOrder = (a: number, b: number) =>
+      turnSide * (a - b) || abs(a - point.lateral) - abs(b - point.lateral);
     const target = passTarget >= 0 ? cars[passTarget] : undefined;
     if (mode === "pass" && target !== undefined) {
       const dsT = rel[passTarget] ?? 0;
@@ -346,7 +421,19 @@ export function aiStep(
         mode = "follow";
         passTarget = -1;
         preferredLane = nearestLane(lanes, plan);
-      } else if ((straight < PASS_ABORT_STRAIGHT && dsT > 0) || !laneFree(plan, passTarget)) {
+      } else if (
+        (straight > 0 &&
+          straight < PASS_ABORT_STRAIGHT &&
+          dsT - length >
+            PASS_COMMIT_GAP +
+              (committed
+                ? max(0, speed - target.car.speed) *
+                  (straight / max(speed, 1) + PASS_COMMIT_SECONDS)
+                : 0)) ||
+        dsT - length > PASS_GAP_MAX ||
+        // Committed: only a car ahead in the passing lane (not one behind) calls it off.
+        !laneFree(plan, passTarget, dsT > length ? LANE_CLEAR_BEHIND : 0)
+      ) {
         // It is not going to work: tuck back in behind.
         mode = "follow";
         passTarget = -1;
@@ -360,17 +447,41 @@ export function aiStep(
         plan = ahead.view.point.lateral;
       }
       const hasRun = mode === "draft" || closing > 0.5;
-      if (hasRun && ahead.gap < PASS_GAP && straight > PASS_MIN_STRAIGHT) {
+      const passGap = min(PASS_GAP_MAX, PASS_GAP + max(0, closing) * PASS_GAP_PER_CLOSING);
+      const minStraight = min(PASS_MIN_STRAIGHT, speed * PASS_MIN_STRAIGHT_SECONDS);
+      if (hasRun && ahead.gap < passGap && straight > minStraight) {
         const options = lanes
           .filter((lane) => abs(lane - ahead.view.point.lateral) > LANE_CLEAR_HALF_WIDTH)
           .filter((lane) => laneFree(lane, ahead.index))
-          .sort((a, b) => abs(a - point.lateral) - abs(b - point.lateral));
+          .sort(passOrder);
         const lane = options[0];
         if (lane !== undefined) {
           mode = "pass";
           passTarget = ahead.index;
+          committed = rng.chance(skill.passCommit);
           plan = lane;
         }
+      }
+    } else if (
+      skill.turnPasses &&
+      straight === 0 &&
+      ahead !== undefined &&
+      ahead.gap < FOLLOW_GAP + FOLLOW_GAP_PER_SPEED * speed + TURN_PASS_GAP &&
+      speed - ahead.view.car.speed > TURN_PASS_CLOSING &&
+      step >= START_SETTLE_STEPS
+    ) {
+      // A better run through the turn: go side by side on the inside if it is clear (round
+      // the outside of a tight turn the car pressed against the wall).
+      const options = lanes
+        .filter((lane) => turnSide * (ahead.view.point.lateral - lane) > LANE_CLEAR_HALF_WIDTH)
+        .filter((lane) => laneFree(lane, ahead.index))
+        .sort(passOrder);
+      const lane = options[0];
+      if (lane !== undefined) {
+        mode = "pass";
+        passTarget = ahead.index;
+        committed = true;
+        plan = lane;
       }
     } else if (straight > 0) {
       mode = "follow";
@@ -383,10 +494,22 @@ export function aiStep(
   // decision), and creep past.
   const obstacle =
     ahead !== undefined && abs(ahead.view.car.speed) < OBSTACLE_SPEED ? ahead : undefined;
-  if (obstacle !== undefined) {
+  // A stopped car far up the lane: move over now, in time to miss it at racing speed
+  // (prompt 12: `SIGHT` is too short to stop for it from top speed).
+  const avoid = obstacle ?? stopped;
+  if (avoid !== undefined) {
+    // The nearest lane clear of it. At racing speed: clear by the gap kept from a car
+    // alongside, and on the side the AI is already on if there is one (moving across the
+    // stopped car's line on the way would hit it, prompt 12).
+    const at = avoid.view.point.lateral;
+    const racing = speed > SETTLED_SPEED;
+    const side = sign(point.lateral - at) || 1;
+    const crosses = (l: number) => (racing && sign(l - at) !== side ? 1 : 0);
     const lane = lanes
-      .filter((l) => abs(l - obstacle.view.point.lateral) > LANE_CLEAR_HALF_WIDTH)
-      .sort((a, b) => abs(a - point.lateral) - abs(b - point.lateral))[0];
+      .filter((l) => (racing ? abs(l - at) >= SIDE_GAP : abs(l - at) > LANE_CLEAR_HALF_WIDTH))
+      .sort(
+        (a, b) => crosses(a) - crosses(b) || abs(a - point.lateral) - abs(b - point.lateral),
+      )[0];
     if (lane !== undefined) {
       plan = lane;
       mode = "follow";
@@ -397,22 +520,34 @@ export function aiStep(
   // --- Line -----------------------------------------------------------------------------------
   const wander = moveTowards(memory.wander, wanderGoal, skill.lineWander * FIXED_DT);
   const inTurn = curvatureAt(track, point.s) !== 0;
-  const wide = mistake === "wide" && inTurn ? WIDE_OFFSET : 0;
+  // Running wide stops `WIDE_WALL_ROOM` inside the line's edge, counted from where the car
+  // is if that is further out: in the outside lane at the limit the car already runs wide
+  // of its line, and a full offset on top put it into the wall (prompt 12, a race-deciding
+  // slow-down).
+  const wideRoom = max(0, edge - WIDE_WALL_ROOM - max(memory.target, point.lateral));
+  const wide = mistake === "wide" && inTurn ? min(WIDE_OFFSET, wideRoom) : 0;
   let target = moveTowards(memory.target, clamp(plan, -edge, edge), LANE_CHANGE_RATE * FIXED_DT);
   const line =
     minLat <= maxLat ? clamp(target + wander + wide, minLat, maxLat) : (minLat + maxLat) / 2;
   if (minLat <= maxLat) target = clamp(target, minLat, maxLat);
 
   // --- Speed ----------------------------------------------------------------------------------
-  const use = skill.gripUse + (mistake === "lateLift" ? LATE_LIFT_GRIP_BONUS : 0);
+  // Each driver's own pace (`AiMemory.pace`, 0 or slower): a little less grip use and commitment.
+  const use =
+    min(1, skill.gripUse * (1 + memory.pace)) + (mistake === "lateLift" ? LATE_LIFT_GRIP_BONUS : 0);
   const planDecel = track.def.ai?.planDecel ?? PLAN_DECEL;
-  const turnCap = skill.turnSpeedShare * params.topSpeed;
+  // The pace is never positive, but keep the guard: a driver's commitment must never rise
+  // above its difficulty's (an Easy driver turning flat out would beat Medium where the turns
+  // are flat, A4).
+  const turnShare = min(1, skill.turnSpeedShare * (1 + min(0, memory.pace)));
+  const turnCap = turnShare * params.topSpeed;
+  const wear = carWearGrip(params, car.tyreWear);
   let desired = plannedSpeed(
     params,
     (d) => {
-      const v = cornerSpeed(track, params, point.s + d, line, 1);
+      const v = cornerSpeed(track, params, point.s + d, line, 1, wear);
       // A driver short of commitment lifts in every turn, even one it could take flat out.
-      return skill.turnSpeedShare < 1 && v !== Number.POSITIVE_INFINITY ? min(v, turnCap / use) : v;
+      return turnShare < 1 && v !== Number.POSITIVE_INFINITY ? min(v, turnCap / use) : v;
     },
     use,
     planDecel,
@@ -457,13 +592,14 @@ export function aiStep(
     });
 
   // Never more throttle than the rear tyres put down (power oversteer at low speed).
-  const surfaceGrip = availableGrip(
-    params,
-    bankingAt(track, point.s),
-    car.yawRate > 0 ? 1 : 0,
-    grassFraction(point.lateral, track, params),
-    speed,
-  );
+  const surfaceGrip =
+    availableGrip(
+      params,
+      bankingAt(track, point.s),
+      car.yawRate > 0 ? 1 : 0,
+      grassFraction(point.lateral, track, params),
+      speed,
+    ) * wear;
   const lateralShare = abs(car.yawRate * speed) / surfaceGrip;
   const slipFeel = abs(atan2(car.lateralSpeed, max(abs(speed), TRACTION_SLIP_SPEED)));
   const maxThrottle = max(
@@ -483,7 +619,12 @@ export function aiStep(
     input = { steer: facing > 0 ? 1 : -1, throttle: 0, brake: 1 };
   } else if (abs(facing) > WRONG_WAY_ANGLE) {
     const throttle = abs(speed) < TURN_ROUND_SPEED ? TURN_ROUND_THROTTLE : WRONG_WAY_THROTTLE;
-    input = { steer: facing > 0 ? -1 : 1, throttle: min(throttle, maxThrottle), brake: 0 };
+    // Facing (nearly) backwards near an edge, either way round works: turn the nose away
+    // from that edge (prompt 12: a car spun against the outside wall turned into it and slid
+    // backwards along it).
+    const nearEdge = abs(point.lateral) > edge / 2;
+    const turnLeft = abs(facing) > REVERSED_ANGLE && nearEdge ? point.lateral < 0 : facing > 0;
+    input = { steer: turnLeft ? -1 : 1, throttle: min(throttle, maxThrottle), brake: 0 };
   } else {
     // Within the limit: never brake or lift harder in a turn than the rear tyres take.
     const maxDecel = maxTurnDecel(params, lateralShare) * TURN_DECEL_MARGIN;
@@ -506,6 +647,8 @@ export function aiStep(
       wanderGoal,
       mode,
       passTarget,
+      committed,
+      pace: memory.pace,
       nextDecision,
       mistake,
       mistakeUntil,

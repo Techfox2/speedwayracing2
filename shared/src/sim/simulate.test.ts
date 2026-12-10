@@ -21,8 +21,12 @@ const track = buildTrack(PROVING_OVAL);
  *
  * Changed in prompt 09: the two-axle tyre model (oversteer and spins) replaced the yaw-rate
  * limit and slip cap, and the wall's brush loss went up (#42).
+ *
+ * Changed in prompt 12: cornering drag (each axle loses speed in proportion to how hard it
+ * works sideways, ADR 0010) and tyre wear (four tyres in the car state and the hash; wear
+ * lowers grip). Replays recorded before prompt 12 no longer match.
  */
-const GOLDEN_FINAL_HASH = "5b2551e1";
+const GOLDEN_FINAL_HASH = "07d28f47";
 
 describe("simulate", () => {
   it("returns the initial state plus one state per input", () => {

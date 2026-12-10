@@ -173,7 +173,11 @@ export class StartScreen {
     this.root = el("div", "screen start-screen");
     this.root.dataset.screen = "start";
     const panel = el("div", "panel start");
-    panel.append(leagueMark(LEAGUE_ART_URLS.wordmark, LEAGUE.name), el("h1", "title", gameName));
+    // League mark and title share one line, so the whole screen fits a 720 px (and a
+    // 600 px) tall window (prompt 12).
+    const head = el("div", "start-head");
+    head.append(leagueMark(LEAGUE_ART_URLS.wordmark, LEAGUE.name), el("h1", "title", gameName));
+    panel.append(head);
     this.rows = ROWS.map((option, rowIndex) => {
       const row = el("div", "option-row");
       row.dataset.option = option.key === "trackId" ? "track" : option.key;

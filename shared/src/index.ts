@@ -14,6 +14,7 @@ export {
   availableGrip,
   axleSlipAngles,
   bankedGrip,
+  cornerDrag,
   downforceGrip,
   fullLockAngle,
   fullLockYawRate,
@@ -30,8 +31,19 @@ export {
 export { plannedSpeed } from "./car/speed-plan.js";
 export { createCarState } from "./car/state.js";
 export { dragForTopSpeed, grassSpeedDragFor, STOCK_CAR } from "./car/stock.js";
-export type { CarInput, CarParams, CarState } from "./car/types.js";
+export type { CarInput, CarParams, CarState, TyreWear } from "./car/types.js";
 export { NEUTRAL_INPUT, Surface } from "./car/types.js";
+export {
+  addWear,
+  axleWearGrip,
+  carWearGrip,
+  FRESH_TYRES,
+  fitFreshTyres,
+  MAX_OUTSIDE_SHARE,
+  meanWear,
+  rightShare,
+  wearGripFactor,
+} from "./car/tyres.js";
 export { GAME_NAME } from "./game-info.js";
 export type { SeriesId, SeriesInfo } from "./league.js";
 export { LEAGUE, SERIES } from "./league.js";
@@ -44,11 +56,13 @@ export {
   DEFAULT_OPPONENT_COUNT,
   DEFAULT_PLAYER_GRID_SLOT,
   DEFAULT_RACE_CONFIG,
+  DEFAULT_TYRE_WEAR,
   defaultLapCount,
   hostsCarClass,
   isLapCount,
   isOpponentCount,
   lapChoices,
+  MAX_TYRE_WEAR,
   OPPONENT_COUNT_CHOICES,
   playerSlot,
   resolveRaceConfig,

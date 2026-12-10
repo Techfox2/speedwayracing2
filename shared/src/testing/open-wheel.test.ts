@@ -15,6 +15,7 @@ import { LARKMOOR_SUPERSPEEDWAY } from "../track/larkmoor-superspeedway.js";
 import { PROVING_OVAL, PROVING_OVAL_LAYOUT } from "../track/proving-oval.js";
 import { buildTrack } from "../track/track.js";
 import type { TrackDef } from "../track/types.js";
+import { C2_MAX_LOSS } from "./corner-bench.js";
 import { driveLaps, laneSetup } from "./driver.js";
 import {
   catchAfter,
@@ -79,7 +80,8 @@ describe("O3 (and S1): flat out at its own top speed holds every lane", () => {
         expect(r.wallStepsPerLap, lane).toBe(0);
         expect(r.maxWide, lane).toBeLessThan(1);
         expect(r.maxSlip, lane).toBeLessThan(S1_MAX_SLIP);
-        expect(r.minSpeed, lane).toBeGreaterThan(OPEN_CAR.topSpeed - 1);
+        // Prompt 12: the cornering drag may cost up to C2's 8% through the turns.
+        expect(r.minSpeed, lane).toBeGreaterThan(OPEN_CAR.topSpeed * (1 - C2_MAX_LOSS));
       }
     });
   }
@@ -165,13 +167,16 @@ describe("O7: still catchable (S2–S5, S8 for the open car; S1 is O3, S7 is a c
     expect(caught.wallContact).toBe(false);
     expect(caught.endSlip).toBeLessThan(S1_MAX_SLIP);
   });
-  it("S3: brake and full lock spins; straightening after 0.3 s does not", () => {
+  // Prompt 12: straightening after 0.25 s (0.3 s before). The open car arrives at Dustvale's
+  // turn 1 at 61 m/s (the stock car: 53), and the cornering drag of the locked fronts makes
+  // the rear step out faster; at 0.3 s the slide reaches ~50° (0.25 s: 22°, caught).
+  it("S3: brake and full lock spins; straightening after 0.25 s does not", () => {
     const brakeTurned: CarInput = { steer: -1, throttle: 0, brake: 1 };
     expect(runScenario(short, atLimit.car, hold(brakeTurned), 5, OPEN_CAR).spun).toBe(true);
     const straightened = runScenario(
       short,
       atLimit.car,
-      (c, t) => (t < 0.3 ? brakeTurned : { steer: counterSteer(c), throttle: 0, brake: 1 }),
+      (c, t) => (t < 0.25 ? brakeTurned : { steer: counterSteer(c), throttle: 0, brake: 1 }),
       5,
       OPEN_CAR,
     );

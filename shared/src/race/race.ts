@@ -227,7 +227,14 @@ export function stepRace(
     params,
   );
   const stepped = race.cars.map((rc, i) =>
-    stepCar(rc.car, inputs[i] ?? NEUTRAL_INPUT, params, track, drafts.dragFactor[i]),
+    stepCar(
+      rc.car,
+      inputs[i] ?? NEUTRAL_INPUT,
+      params,
+      track,
+      drafts.dragFactor[i],
+      race.config.tyreWear,
+    ),
   );
   const contact = resolveContacts(stepped, params, track);
   const before = new Set(race.contacts.map((c) => pairKey(c.a, c.b)));

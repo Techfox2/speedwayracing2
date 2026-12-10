@@ -26,11 +26,12 @@ const TIMEOUT_MS = 300_000;
  */
 const A6_MAX_SPINS = { medium: 0.05, easy: 0.25 } as const;
 /**
- * A2's fewest overtakes in any one race. SRL Open (prompt 10) asks for 5, not 10: its draft is
- * deliberately weaker (pack racing matters less), so a short race can be processional.
- * TODO(open-question #48): confirm after a playtest. The average stays at 20.
+ * A2's fewest overtakes in any one race. SRL Open asked for 5 in prompt 10 (its weaker draft
+ * made short races processional); since prompt 12's bolder passing it has at least 15 in
+ * every bench race (18 on Brinecliff and Larkmoor), so both series ask for 10 again (open
+ * question #48 answered). The average stays at 20.
  */
-const A2_MIN_PER_RACE: Readonly<Record<string, number>> = { stock: 10, open: 5 };
+const A2_MIN_PER_RACE: Readonly<Record<string, number>> = { stock: 10, open: 10 };
 
 /** The middle of a track's three lap choices for a car class. */
 const middleLaps = (data: TrackData, carClass: string): number => {

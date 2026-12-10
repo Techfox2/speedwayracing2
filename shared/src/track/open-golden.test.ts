@@ -18,10 +18,12 @@ import { LARKMOOR_SUPERSPEEDWAY_DATA } from "./larkmoor-superspeedway.js";
 import { PROVING_OVAL_DATA } from "./proving-oval.js";
 import { buildTrack } from "./track.js";
 
+// Changed in prompt 12 (cornering drag, tyre wear, AI passing): see
+// ../sim/simulate.test.ts and ../race/multi-car.test.ts.
 const GOLDEN: Record<string, { readonly solo: string; readonly race: string }> = {
-  [PROVING_OVAL_DATA.def.id]: { solo: "477e0d54", race: "642d19ad" },
-  [BRINECLIFF_SPEEDWAY_DATA.def.id]: { solo: "fd55c19b", race: "26c2b06e" },
-  [LARKMOOR_SUPERSPEEDWAY_DATA.def.id]: { solo: "cf21a1f7", race: "285862d9" },
+  [PROVING_OVAL_DATA.def.id]: { solo: "0b89710d", race: "20b54555" },
+  [BRINECLIFF_SPEEDWAY_DATA.def.id]: { solo: "4e8a47ac", race: "2df173b0" },
+  [LARKMOOR_SUPERSPEEDWAY_DATA.def.id]: { solo: "2da2faa9", race: "b9e1c08a" },
 };
 
 const HUMAN_INPUTS: CarInput[][] = RECORDED_INPUTS.map((input) => [input]);

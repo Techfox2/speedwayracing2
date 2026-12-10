@@ -2,6 +2,7 @@ import { cos, sin } from "../math/index.js";
 import { poseAt } from "../track/track.js";
 import type { Track } from "../track/types.js";
 import { type CarState, Surface } from "./types.js";
+import { FRESH_TYRES } from "./tyres.js";
 
 /** A stationary car on the track at distance `s`, offset `lateral` metres to the right. */
 export function createCarState(track: Track, s: number, lateral = 0): CarState {
@@ -21,5 +22,6 @@ export function createCarState(track: Track, s: number, lateral = 0): CarState {
     yawRate: 0,
     surface: Surface.Track,
     wallContact: false,
+    tyreWear: FRESH_TYRES,
   };
 }

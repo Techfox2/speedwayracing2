@@ -15,6 +15,7 @@ import {
   STEPS_PER_SECOND,
   stepRace,
   type Track,
+  type TyreWear,
 } from "@game/shared";
 import { formatLapTime } from "../hud/format.js";
 import {
@@ -42,6 +43,10 @@ export interface RaceHudData {
   readonly cars: number;
   /** How much the player is drafting a car ahead, 0..1. */
   readonly draft: number;
+  /** Wear of each of the player's tyres, 0 (fresh) .. 1 (gone) (prompt 12). */
+  readonly tyres: TyreWear;
+  /** Wear at which the player's tyres reach their cliff (`CarParams.tyreWearCliff`). */
+  readonly tyreCliff: number;
 }
 
 /**
@@ -112,6 +117,8 @@ export class RaceSession {
       position: result.position,
       cars: this.race.cars.length,
       draft: car.draft,
+      tyres: car.car.tyreWear,
+      tyreCliff: this.params.tyreWearCliff,
     };
   }
 

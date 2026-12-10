@@ -17,6 +17,10 @@
  *    the driver steers (speed-sensitive, `fullLockAngle`) and caster turns them with a
  *    slide, by the rear axle's slip past the tyres' peak, up to the mechanical lock (`maxSteerAngle`): a
  *    slide wider than the lock cannot be caught.
+ *    Cornering drag (prompt 12): each axle loses forward speed in proportion to how hard it
+ *    works sideways (`cornerDrag` × |force| × (slip / peak)²), and a sliding tyre scrubs on
+ *    top of that. The axle grip is scaled by its tyres' wear (./tyres.ts), and the same
+ *    tyre work (drag, scrub, braking and drive, × speed) wears the four tyres.
  * 3. Move (semi-implicit Euler).
  * 4. Outer wall: push back inside, remove the velocity into the wall, lose extra speed in
  *    proportion to how hard the hit was, scrape while touching, turn the car parallel to
@@ -43,6 +47,7 @@ import { FIXED_DT } from "../sim/timestep.js";
 import { projectToTrack, surfaceBankAt } from "../track/track.js";
 import type { Track } from "../track/types.js";
 import { type CarInput, type CarParams, type CarState, Surface } from "./types.js";
+import { addWear, axleWearGrip, rightShare } from "./tyres.js";
 
 /** Acceleration due to gravity, m/s². */
 export const GRAVITY = 9.81;
@@ -112,20 +117,40 @@ function slideDragShare(params: CarParams, slip: number): number {
 }
 
 /**
- * Removes the part of force (fx, fy) along the unit direction (dx, dy) that `slideDragShare`
- * does not keep. Returns the new force.
+ * Cornering drag of one axle (prompt 12), m/s² against its direction of travel:
+ * `cornerDrag × |force| × (slip / peak slip)²`, the slip share capped at 1 (past the peak the
+ * slide scrub of `slideDragShare` takes over). Quadratic in the slip, so a small correction
+ * costs almost nothing, a turn at the limit a clear amount, and sawing at the wheel (the
+ * same average turn with peaks of higher slip) more than one smooth input.
  */
-function withoutGripDrag(
+export function cornerDrag(params: CarParams, force: number, slip: number): number {
+  const x = min(1, abs(slip) / params.tyrePeakSlip);
+  return params.cornerDrag * abs(force) * x * x;
+}
+
+/**
+ * Removes the part of force (fx, fy) along the unit direction (dx, dy) that `slideDragShare`
+ * does not keep, then adds `extraDrag` against that direction (cornering drag). Returns the
+ * new force and the total drag it applies (slide scrub plus cornering drag, m/s²: the tyre
+ * work that wears the tyres).
+ */
+function withTyreDrag(
   fx: number,
   fy: number,
   dx: number,
   dy: number,
   keep: number,
-): { readonly x: number; readonly y: number } {
+  extraDrag: number,
+): { readonly x: number; readonly y: number; readonly drag: number } {
   const along = fx * dx + fy * dy;
   // Only drag (a force against the travel) is removed, never a push.
   const removed = min(0, along) * (1 - keep);
-  return { x: fx - removed * dx, y: fy - removed * dy };
+  const scrub = -min(0, along) * keep;
+  return {
+    x: fx - (removed + extraDrag) * dx,
+    y: fy - (removed + extraDrag) * dy,
+    drag: scrub + extraDrag,
+  };
 }
 
 /**
@@ -367,6 +392,8 @@ export function limitDecel(
 /**
  * One physics step. `dragFactor` scales air drag (1 = alone; less than 1 in a draft, see
  * ./draft.ts). A car on its own always passes 1, so drafting cannot change solo driving.
+ * `wearRate` scales how fast the tyres wear (the race's `tyreWear` setting; 1 = default,
+ * 0 = no wear).
  */
 export function stepCar(
   state: CarState,
@@ -374,6 +401,7 @@ export function stepCar(
   params: CarParams,
   track: Track,
   dragFactor = 1,
+  wearRate = 1,
 ): CarState {
   const dt = FIXED_DT;
   // Inputs may come from the network one day: never trust their range.
@@ -405,6 +433,11 @@ export function stepCar(
     decel += brake * params.braking;
   } else drive -= brake * params.reverseAcceleration;
   decel += onGrass * (params.offTrackDrag + params.offTrackSpeedDrag * abs(speed));
+  // Braking force on the tyres (for wear; engine braking acts on the rear only).
+  const brakeDecel = movingForward ? brake * params.braking : 0;
+  const engineDecel = movingForward
+    ? (1 - throttle) * params.engineBraking * min(1, speed / params.topSpeed)
+    : 0;
 
   speed = moveTowards(speed + drive * dt, 0, decel * dt);
   // Top speed is where drag balances the engine; less drag in a draft raises it (exactly
@@ -430,6 +463,8 @@ export function stepCar(
     1 - MIN_AXLE_LOAD,
   );
   const rearLoad = 1 - frontLoad;
+  // Worn tyres grip less (prompt 12): each axle's grip × the average of its two tyres.
+  const wearGrip = axleWearGrip(params, state.tyreWear);
   // Drive force at low speed shares the rear tyres' grip (friction circle).
   const driveForce =
     speed > 0
@@ -459,6 +494,11 @@ export function stepCar(
   const du = (speed - state.speed) / TYRE_SUBSTEPS;
   let frontSlip = 0;
   let rearSlip = 0;
+  // Tyre work this step (prompt 12): each axle's drag and scrub (m/s²), and the sideways
+  // acceleration that sets the left/right split.
+  let workF = 0;
+  let workR = 0;
+  let sideways = 0;
   for (let i = 0; i < TYRE_SUBSTEPS; i++) {
     u += du;
     const vFront = v + front * r;
@@ -472,35 +512,43 @@ export function stepCar(
     const latF = -u * sd + vFront * cd;
     const lonF = u * cd + vFront * sd;
     frontSlip = atan2(latF, abs(lonF));
-    const capF = gripFor(-latF) * frontLoad + aero * params.downforceFront;
+    const capF = (gripFor(-latF) * frontLoad + aero * params.downforceFront) * wearGrip.front;
     const forceF = axleForce(params, capF, frontSlip, latF, h, 1 + (front * front) / k2);
     rearSlip = atan2(vRear, abs(u));
     const gripR =
-      (gripFor(-vRear) * rearLoad + aero * (1 - params.downforceFront)) * params.rearGripBias;
+      (gripFor(-vRear) * rearLoad + aero * (1 - params.downforceFront)) *
+      params.rearGripBias *
+      wearGrip.rear;
     const traction = clamp(driveForce / max(gripR, MIN_GRIP), 0, 1);
     const capR = gripR * sqrt(1 - traction * traction);
     const forceR = axleForce(params, capR, rearSlip, vRear, h, 1 + (rear * rear) / k2);
-    // Forces in the car's frame, without the drag a gripping tyre would add.
+    // Forces in the car's frame: the geometric drag a gripping tyre would add is replaced
+    // by the cornering drag (prompt 12); a sliding tyre scrubs on top of it.
     const speedF = max(length2d(lonF, latF), MIN_TURN_SPEED);
     const dirFx = (u / speedF) * 1;
     const dirFy = vFront / speedF;
-    const f = withoutGripDrag(
+    const f = withTyreDrag(
       -forceF * sd,
       forceF * cd,
       dirFx,
       dirFy,
       slideDragShare(params, frontSlip),
+      cornerDrag(params, forceF, frontSlip),
     );
     const speedR = max(length2d(u, vRear), MIN_TURN_SPEED);
-    const rf = withoutGripDrag(
+    const rf = withTyreDrag(
       0,
       forceR,
       u / speedR,
       vRear / speedR,
       slideDragShare(params, rearSlip),
+      cornerDrag(params, forceR, rearSlip),
     );
     const fx = f.x + rf.x;
     const fy = f.y + rf.y;
+    workF += f.drag / TYRE_SUBSTEPS;
+    workR += rf.drag / TYRE_SUBSTEPS;
+    sideways += fy / TYRE_SUBSTEPS;
     const yawAccel = (front * f.y - rear * rf.y + grassYaw) / k2;
     u += (fx + v * r) * h;
     v += (fy - u * r) * h;
@@ -510,6 +558,31 @@ export function stepCar(
   let forward = u;
   let lateral = -v;
   const yawRate = r;
+
+  // Tyre wear (prompt 12, ./tyres.ts): tyre power (work × speed) over this step. Braking is
+  // shared by load; engine braking and drive act on the rear. Like the cornering drag, a
+  // lengthways force wears in proportion to the share of the axle's grip it uses (a tyre
+  // cruising at top speed barely wears, a hard stop does).
+  const travel = length2d(u, v);
+  const capF = params.lateralGrip * frontLoad * wearGrip.front + aero * params.downforceFront;
+  const capR =
+    (params.lateralGrip * rearLoad + aero * (1 - params.downforceFront)) *
+    params.rearGripBias *
+    wearGrip.rear;
+  const longWork = (force: number, cap: number) =>
+    params.tyreWearLongitudinal * force * min(1, force / max(cap, MIN_GRIP));
+  const longF = longWork(brakeDecel * frontLoad, capF);
+  const longR = longWork(brakeDecel * rearLoad + engineDecel + driveForce, capR);
+  const perWork = params.tyreWearRate * max(0, wearRate) * travel * dt;
+  const tyreWear =
+    perWork > 0
+      ? addWear(
+          state.tyreWear,
+          (workF + longF) * perWork,
+          (workR + longR) * perWork,
+          rightShare(params, sideways),
+        )
+      : state.tyreWear;
 
   // 3. Move ------------------------------------------------------------------------------
   let vx = forward * cos(heading) + lateral * sin(heading);
@@ -570,5 +643,6 @@ export function stepCar(
     yawRate: yawRate * wallYawDamp,
     surface,
     wallContact,
+    tyreWear,
   };
 }
