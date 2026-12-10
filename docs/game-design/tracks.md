@@ -55,6 +55,17 @@ Golden hashes per track (solo and 12-car race) are in `shared/src/track/track-go
 
 **Venues from data.** The venue is laid out from the track and its theme (`client/src/render/venue-layout.ts`, pure and unit-tested): pit road length from turn 1, grandstand sections along the front stretch, turn entries and back stretch, light towers, billboards, an infield paddock fitted where there is room, the car park behind the main stand, scenery and bushes scattered by the theme's mix, hills outside the venue and, at a coastal venue, a beach and the sea. `PROVING_OVAL_LAYOUT` is no longer used by the renderer.
 
+## Which series each track hosts (prompt 10)
+
+| Track | SRL Stock laps (default first) | SRL Open laps (default first) |
+|---|---|---|
+| Proving Oval (practice) | **3** / 5 / 10 | **4** / 9 / 15 |
+| Dustvale Bowl | **6** / 12 / 20 | – (no SRL Open races) |
+| Brinecliff Speedway | **3** / 6 / 10 | **3** / 6 / 11 |
+| Larkmoor Superspeedway | **2** / 3 / 6 | **2** / 4 / 6 |
+
+A track hosts SRL Open when its `TrackData` has `openLaps` (`hostsCarClass(trackId, "open")`); `lapChoices(trackId, carClass)` and `defaultLapCount(trackId, carClass)` read the class's list. The open lap counts aim at the same race lengths (about 1.5, 3 and 5 minutes) with the open car's faster laps: Proving ≈ 19.8 s, Brinecliff ≈ 27.6 s, Larkmoor ≈ 46.2 s. Dustvale Bowl has no SRL Open races: the half-mile bowl suits the stock car, as in the [SRL roster idea](../../ideas/backlog/2026-12-08-srl-series-and-track-roster.md). TODO(open-question #6): race length is still a placeholder.
+
 ## Track data
 
 **Implemented (M1):** tracks are data (`TrackDef` in `shared/src/track/`): a start pose, a list of straight, arc and spiral segments with banking per segment, a width, a banking transition length and an apron width. The placeholder **Proving Oval** (two 280 m straights, two 180° turns banked 18° with a 150 m-radius middle part and 120 m spirals in and out, straights 4°, 18 m wide, run counter-clockwise; 1742.5 m a lap) is the only track so far. The outer wall sits at the outer edge; inside the inner edge is grass.

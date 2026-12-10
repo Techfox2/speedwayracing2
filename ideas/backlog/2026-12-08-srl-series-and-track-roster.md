@@ -36,14 +36,14 @@ Every track gets an **original layout and a fictional name**. Layouts can be ins
 
 The existing Proving Oval stays as the practice and tutorial track.
 
-**Progress (prompt 08, 2026-12-09):** the three SRL Stock ovals above are built, each with its own venue theme, lap choices and targets (T1–T5), plus a track select on the start screen (steps 2 and 6 below, for ovals). Details: [tracks.md](../../docs/game-design/tracks.md#srl-stock-tracks-prompt-08--implemented). Still to do: the flat and paperclip ovals, road and street courses, the open-wheel car, a championship mode and night racing. The idea stays in the backlog until the roster ships; no changelog entry yet.
+**Progress (prompt 08, 2026-12-09):** the three SRL Stock ovals above are built, each with its own venue theme, lap choices and targets (T1–T5), plus a track select on the start screen (steps 2 and 6 below, for ovals). Details: [tracks.md](../../docs/game-design/tracks.md#srl-stock-tracks-prompt-08--implemented). **Progress (prompt 10, 2026-12-10):** the open-wheel car is built (`OPEN_CAR` with downforce, model `car_open_01`, 12 liveries) and SRL Open races run on the Proving Oval, Brinecliff and Larkmoor, chosen with a series row on the start screen ([cars.md](../../docs/game-design/cars.md#the-open-wheel-class-srl-open-prompt-10)). Still to do: the flat and paperclip ovals, road and street courses, a championship mode and night racing. The idea stays in the backlog until the roster ships; no changelog entry yet.
 
 ### What it needs technically (rough order)
 
 1. **Track system**: right-hand turns, varying width, elevation changes, kerbs and run-off, spiral turn entries, multiple surfaces; a track data format and tooling (a track editor in `tools/` or script-generated layouts, like the models).
 2. **Track pipeline**: venue and scenery per track built from the design language, with a performance budget per track.
 3. **AI on new track types**: braking points and racing lines for road courses, pack behaviour on superspeedways.
-4. **Open-wheel car class**: new physics parameters (downforce: grip that grows with speed, lighter, sharper steering, smaller draft, harsher contact), new model, liveries.
+4. **Open-wheel car class**: new physics parameters (downforce: grip that grows with speed, lighter, sharper steering, smaller draft, harsher contact), new model, liveries. **Built (prompt 10).**
 5. **Championship / season mode**: a calendar of races per series, points table, standings; fits the "career/season" mode in `game-modes.md`.
 6. **Track and series selection** in the menus.
 

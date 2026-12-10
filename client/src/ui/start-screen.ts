@@ -2,10 +2,12 @@ import {
   AI_DIFFICULTIES,
   type AiDifficulty,
   buildTrack,
+  hostsCarClass,
   LEAGUE,
   lapChoices,
   OPPONENT_COUNT_CHOICES,
   SERIES,
+  type SeriesId,
   TRACK_DATA,
   TRACK_LIST,
   type TrackData,
@@ -14,7 +16,7 @@ import type { InputAction } from "../input/input-source.js";
 import { LEAGUE_ART_URLS } from "../render/decals.js";
 import { QUALITY_CHOICES, QUALITY_LABELS, type Quality } from "../render/quality.js";
 import { el, leagueMark, setVisible } from "./dom.js";
-import { type RaceChoices, withTrack } from "./race-choices.js";
+import { type RaceChoices, SERIES_CHOICES, withSeries, withTrack } from "./race-choices.js";
 import { trackFacts, trackMap } from "./track-info.js";
 
 export type { RaceChoices } from "./race-choices.js";
@@ -28,12 +30,14 @@ type Value = RaceChoices[keyof RaceChoices];
 
 interface OptionRow {
   readonly key: keyof RaceChoices;
-  readonly label: string;
+  /** Row label, which may depend on the choices (the track row names the series). */
+  readonly label: (choices: RaceChoices) => string;
   /** The values on offer, which may depend on the other choices (laps follow the track). */
   readonly values: (choices: RaceChoices) => readonly Value[];
   /** Fills a choice button for one value. */
   readonly fill: (button: HTMLButtonElement, value: Value) => void;
-  readonly wide?: boolean;
+  /** Card style: "tracks" (map cards) or "series" (badge cards). */
+  readonly wide?: "tracks" | "series";
 }
 
 const text = (format: (value: Value) => string) => (button: HTMLButtonElement, value: Value) => {
@@ -82,30 +86,55 @@ function fillTrackCard(button: HTMLButtonElement, value: Value): void {
   );
 }
 
+/** A series card: the series badge and its short name (the full name is the label). */
+function fillSeriesCard(button: HTMLButtonElement, value: Value): void {
+  const series = SERIES[value as SeriesId];
+  const badge = el("img", "series-badge");
+  badge.src = LEAGUE_ART_URLS[value as SeriesId];
+  badge.alt = "";
+  button.replaceChildren(badge, el("span", "series-name", series.short));
+  button.setAttribute("aria-label", series.name);
+}
+
+const label = (name: string) => () => name;
+
 const ROWS: readonly OptionRow[] = [
   {
-    key: "trackId",
-    label: `${SERIES.stock.name} · track`,
-    values: () => TRACK_ORDER.map((d) => d.def.id),
-    fill: fillTrackCard,
-    wide: true,
+    key: "series",
+    label: label("Series"),
+    values: () => SERIES_CHOICES,
+    fill: fillSeriesCard,
+    wide: "series",
   },
-  { key: "laps", label: "Laps", values: (c) => lapChoices(c.trackId), fill: text(String) },
+  {
+    key: "trackId",
+    label: (c) => `${SERIES[c.series].name} · track`,
+    values: (c) =>
+      TRACK_ORDER.filter((d) => hostsCarClass(d.def.id, c.series)).map((d) => d.def.id),
+    fill: fillTrackCard,
+    wide: "tracks",
+  },
+  {
+    key: "laps",
+    label: label("Laps"),
+    values: (c) => lapChoices(c.trackId, c.series),
+    fill: text(String),
+  },
   {
     key: "opponents",
-    label: "Opponents",
+    label: label("Opponents"),
     values: () => OPPONENT_COUNT_CHOICES,
     fill: text(String),
   },
   {
     key: "difficulty",
-    label: "Difficulty",
+    label: label("Difficulty"),
     values: () => AI_DIFFICULTIES,
     fill: text((v) => DIFFICULTY_LABELS[v as AiDifficulty]),
   },
   {
     key: "quality",
-    label: "Graphics",
+    label: label("Graphics"),
     values: () => QUALITY_CHOICES,
     fill: text((v) => QUALITY_LABELS[v as Quality]),
   },
@@ -114,13 +143,15 @@ const ROWS: readonly OptionRow[] = [
 interface RowView {
   readonly row: HTMLElement;
   readonly group: HTMLElement;
+  readonly label: HTMLElement;
   buttons: HTMLButtonElement[];
   /** The values the buttons were built for (rebuilt when they change). */
   built: string;
 }
 
 /**
- * Title screen: the track (SRL Stock first), laps (the selected track's choices), number of
+ * Title screen: the series (SRL Stock or SRL Open; it picks the car), the track (only that
+ * series' tracks, SRL Stock tracks first), laps (the selected track's choices), number of
  * AI opponents, their difficulty and the graphics preset, then start. Mouse, keyboard
  * (↑/↓ row, ←/→ value) or gamepad (D-pad).
  */
@@ -146,13 +177,13 @@ export class StartScreen {
     this.rows = ROWS.map((option, rowIndex) => {
       const row = el("div", "option-row");
       row.dataset.option = option.key === "trackId" ? "track" : option.key;
-      const group = el("div", option.wide ? "choices tracks" : "choices");
+      const group = el("div", option.wide ? `choices ${option.wide}` : "choices");
       group.setAttribute("role", "radiogroup");
-      group.setAttribute("aria-label", option.label);
+      const label = el("p", "label", option.label(this.choices));
       row.addEventListener("pointerdown", () => this.focus(rowIndex));
-      row.append(el("p", "label", option.label), group);
+      row.append(label, group);
       panel.append(row);
-      return { row, group, buttons: [], built: "" };
+      return { row, group, label, buttons: [], built: "" };
     });
     const start = el("button", "primary", "Start race");
     start.type = "button";
@@ -179,7 +210,9 @@ export class StartScreen {
     this.choices =
       key === "trackId"
         ? withTrack(this.choices, String(value))
-        : { ...this.choices, [key]: value };
+        : key === "series"
+          ? withSeries(this.choices, value as SeriesId)
+          : { ...this.choices, [key]: value };
     this.render();
     this.onChange(this.choices);
   }
@@ -191,7 +224,8 @@ export class StartScreen {
 
   private build(option: OptionRow, view: RowView, values: readonly Value[]): void {
     view.buttons = values.map((value) => {
-      const b = el("button", option.wide ? "choice track-card" : "choice");
+      const card = option.wide === "tracks" ? " track-card" : option.wide ? " series-card" : "";
+      const b = el("button", `choice${card}`);
       b.type = "button";
       b.setAttribute("role", "radio");
       b.dataset.value = String(value);
@@ -209,6 +243,9 @@ export class StartScreen {
       if (!view) return;
       const values = option.values(this.choices);
       if (values.join("|") !== view.built) this.build(option, view, values);
+      const name = option.label(this.choices);
+      if (view.label.textContent !== name) view.label.textContent = name;
+      view.group.setAttribute("aria-label", name);
       view.row.classList.toggle("focused", i === this.focusedRow);
       for (const b of view.buttons) {
         const on = b.dataset.value === String(this.choices[option.key]);

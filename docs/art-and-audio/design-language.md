@@ -19,9 +19,9 @@ The races in the game belong to a made-up league: the **Simulated Racing League 
 | Series | Placeholder name | Car | Status | Badge colour |
 |---|---|---|---|---|
 | Stock cars on ovals | **SRL Stock** (SRL Stock Series) | The stock car (`car_stock_01`, 4.6 × 2.0 m) | In the game | Teal plate, "STOCK" |
-| Open-wheel | **SRL Open** (SRL Open-Wheel Series) | Open-wheel car, about 5 m, open cockpit ([proportions](../../assets/source/models/reference/open-wheel-proportions.md), [cars.md](../game-design/cars.md)) | Planned, not built | Periwinkle plate, "OPEN" |
+| Open-wheel | **SRL Open** (SRL Open-Wheel Series) | The open-wheel car (`car_open_01`, 5.0 × 2.0 m, open cockpit; [proportions](../../assets/source/models/reference/open-wheel-proportions.md), [cars.md](../game-design/cars.md)) | In the game since prompt 10 | Periwinkle plate, "OPEN" |
 
-Both series share the palette, the toon rules, the sponsors and the number style. Per series, only the badge colour and the badge word change. The series names are placeholders until the owner confirms them.
+Both series share the palette, the toon rules, the sponsors and the number style. Per series, the badge colour and word, the car model and the AI livery set change (below); the start screen, HUD, results screen and timing tower show the series badge. The series names are placeholders until the owner confirms them.
 
 ## Principles
 
@@ -122,6 +122,27 @@ Rules:
 - **The player is the easiest car to spot**: the only yellow car, the brightest main colour, ink accents, number "00". Under a deuteranopia simulation, the nearest AI car to the player is Coral at a distance of 98 (sRGB units; above 60 reads as different). The closest pair of AI cars is Navy / Deep teal at 42, which their second colours (pink and cyan) separate.
 - Every car carries the same set of decals in the same places (below); only colours, number and sponsors change.
 - AI cars get sponsors by grid slot (hood sponsor `(slot × 3 + 2) mod 20`, side sponsor nine further on), so the field looks varied but stays the same every race.
+
+### SRL Open liveries (prompt 10)
+
+The open car shows less body and more wing, so its schemes pair a body colour with a contrasting **wing colour** (the second colour also paints the nose tip and the driver's helmet). The player keeps the stock scheme: yellow body, ink wings, number 00, so "you" is yellow in both series. No AI scheme repeats a stock scheme's main/second pair (`OPEN_LIVERIES` in `client/src/theme/tokens.ts`; a theme test checks it).
+
+| Car | Main (body) | Second (wings, helmet) | Number |
+|---|---|---|---|
+| **Player (00)** | yellow | ink | yellow |
+| 1 | cyan | ink | ink |
+| 2 | ink | yellow | yellow |
+| 3 | pink | cyan | cyan |
+| 4 | teal | ink | yellow |
+| 5 | periwinkle | pink | ink |
+| 6 | deep red | warm grey | light |
+| 7 | purple | yellow | yellow |
+| 8 | warm grey | teal | ink |
+| 9 | navy (periwinkle shade) | cyan | cyan |
+| 10 | coral (pink–yellow blend) | purple | ink |
+| 11 | deep teal (teal shade) | pink | light |
+
+Decals on the open car: numbers on the nose (reads from the front), the engine-cover sides and the rear wing's upper element (reads from the chase camera), sponsors on the sidepods, rear-wing endplates and front wing, the SRL Open badge on the nose sides, tyre lettering. Shape rules as for the stock car: lofted rounded sections for the tub, sidepods and engine cover; bevelled plates for wings and endplates; the helmet is the one round shape so the open cockpit reads at a glance.
 
 ## Cel shading
 

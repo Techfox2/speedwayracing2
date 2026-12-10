@@ -1,6 +1,7 @@
+import type { SeriesId } from "@game/shared";
 import type { RaceHudData } from "../game/session.js";
 import type { StandingRow } from "../game/standings.js";
-import { el, setVisible } from "../ui/dom.js";
+import { el, seriesTag, setVisible } from "../ui/dom.js";
 import { formatLapTime, speedKmh } from "./format.js";
 
 /** "GO!" stays on screen this long after the countdown, s. */
@@ -24,12 +25,15 @@ export class RaceHud {
   private readonly countdown: HTMLElement;
   private readonly wrongWay: HTMLElement;
   private readonly standings: HTMLOListElement;
+  private readonly panel: HTMLElement;
+  private series: HTMLElement | undefined;
   private standingsKey = "";
   standingsVisible = true;
 
   constructor(container: HTMLElement) {
     this.root = el("div", "race-hud");
     const panel = el("div", "hud-panel");
+    this.panel = panel;
     this.position = el("div", "position");
     this.position.dataset.field = "position";
     panel.append(this.position);
@@ -64,6 +68,16 @@ export class RaceHud {
     this.root.append(this.standings, panel, this.draft, this.speed, this.countdown, this.wrongWay);
     container.append(this.root);
     setVisible(this.root, false);
+  }
+
+  /** Shows the race's series badge at the top of the panel. */
+  setSeries(series: SeriesId): void {
+    if (this.series?.dataset.series === series) return;
+    const tag = seriesTag(series);
+    tag.dataset.field = "series";
+    if (this.series) this.series.replaceWith(tag);
+    else this.panel.prepend(tag);
+    this.series = tag;
   }
 
   show(): void {

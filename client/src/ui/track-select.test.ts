@@ -19,7 +19,10 @@ import {
   defaultChoices,
   loadChoices,
   parseChoices,
+  SERIES_CHOICES,
   saveChoices,
+  tracksFor,
+  withSeries,
   withTrack,
 } from "./race-choices.js";
 import { trackFacts, trackMap } from "./track-info.js";
@@ -104,6 +107,43 @@ describe("start-screen choices", () => {
       trackId: "dustvale-bowl",
       laps: DUSTVALE_BOWL_DATA.laps.default,
     });
+  });
+
+  it("default to SRL Stock; SRL Open offers only the tracks with open-wheel races", () => {
+    expect(fallback.series).toBe("stock");
+    expect(SERIES_CHOICES).toEqual(["stock", "open"]);
+    expect(tracksFor("stock")).toHaveLength(4);
+    expect([...tracksFor("open")].sort()).toEqual(
+      [
+        PROVING_OVAL_DATA.def.id,
+        BRINECLIFF_SPEEDWAY_DATA.def.id,
+        LARKMOOR_SUPERSPEEDWAY_DATA.def.id,
+      ].sort(),
+    );
+  });
+
+  it("switching series keeps a track that hosts it, with that series' laps", () => {
+    const open = withSeries(withTrack(fallback, "larkmoor-superspeedway"), "open");
+    expect(open.trackId).toBe("larkmoor-superspeedway");
+    expect(open.laps).toBe(LARKMOOR_SUPERSPEEDWAY_DATA.openLaps?.default);
+    expect(lapChoices(open.trackId, "open")).toContain(open.laps);
+    // Dustvale hosts no SRL Open races: the series' first track instead.
+    const fromDustvale = withSeries(withTrack(fallback, "dustvale-bowl"), "open");
+    expect(fromDustvale.trackId).toBe(tracksFor("open")[0]);
+    expect(lapChoices(fromDustvale.trackId, "open")).toContain(fromDustvale.laps);
+    // And back: the stock laps of the same track.
+    expect(withSeries(open, "stock").laps).toBe(LARKMOOR_SUPERSPEEDWAY_DATA.laps.default);
+  });
+
+  it("remember the series; a saved track or lap count the series lacks falls back", () => {
+    const store = memoryStore();
+    const chosen = withSeries(withTrack(fallback, "brinecliff-speedway"), "open");
+    saveChoices(store, chosen);
+    expect(loadChoices(store, fallback)).toEqual(chosen);
+    expect(
+      parseChoices(JSON.stringify({ series: "open", trackId: "dustvale-bowl", laps: 3 }), fallback),
+    ).toEqual(withSeries(fallback, "open"));
+    expect(parseChoices(JSON.stringify({ series: "rally" }), fallback)).toEqual(fallback);
   });
 
   it("a store that throws is no problem", () => {

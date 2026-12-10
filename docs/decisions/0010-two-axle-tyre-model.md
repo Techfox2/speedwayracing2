@@ -39,6 +39,10 @@ Option B. `stepCar` integrates a two-axle model in 4 substeps per step: forward 
 - Riding the wall is never faster than a clean lap (H9, #42), and the pack draft makes a line of 3 faster than 2 (#44), both folded in because the hashes changed anyway.
 - Ranked will need a decision on driving assists (open question #46); the tyre constants are game rules and stay in `shared/`, re-checked on the server.
 
+### Addendum (prompt 10): downforce and per-class parameters
+
+The model is shared by every car class; a class is a `CarParams` record (`CAR_CLASSES` in `shared/src/race/config.ts`, id = series id). Prompt 10 added the open-wheel class and one new term, **downforce**: `downforceGrip = downforce × v² × dragFactor` (none on grass), split front/rear by `downforceFront` and added to each axle's grip after the load transfer, so the tyre curve, the friction circle and the yaw response are unchanged. The steady corner speed becomes `v² = grip·R / (1 − D·R)` (`gripTurnSpeed`). The stock car has `downforce: 0`, so its simulation is bit-identical and its golden hashes did not change; the open car has its own goldens (`shared/src/track/open-golden.test.ts`). Like every physics constant, the per-class values are game rules: they stay in `shared/` and the server re-checks them. No new ADR: this extends the decision above rather than replacing it.
+
 ## Open questions
 
 - #45: Brinecliff's inside lane now holds at draft speed (T2 asked for a lift).

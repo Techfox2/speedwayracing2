@@ -231,8 +231,26 @@ button {
   margin-bottom: 8px;
 }
 
-.choices.tracks {
+.choices.tracks,
+.choices.series {
   gap: 12px;
+}
+
+/* Start screen: series cards (badge and name) above the track cards. */
+.choice.series-card {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 14px 4px 6px;
+}
+
+.series-card .series-badge {
+  width: 30px;
+  height: 30px;
+}
+
+.series-card .series-name {
+  white-space: nowrap;
 }
 
 .choice.track-card {
@@ -696,4 +714,18 @@ button {
 /* Last, so it beats the display rules above (same specificity, later wins). */
 [hidden] {
   display: none;
+}
+
+/* Series tag (badge and short name) on the HUD panel and the results screen. */
+.series-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--size-text-small);
+  font-weight: 700;
+}
+
+.series-tag .series-badge {
+  width: 28px;
+  height: 28px;
 }

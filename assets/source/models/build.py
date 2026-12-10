@@ -17,12 +17,14 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import car_open_01  # noqa: E402
 import car_stock_01  # noqa: E402
 import venue_props_01  # noqa: E402
 from lib import export_glb, reset_scene  # noqa: E402
 
 MODELS = {
     "car_stock_01": car_stock_01.build,
+    "car_open_01": car_open_01.build,
     "venue_props_01": venue_props_01.build,
 }
 

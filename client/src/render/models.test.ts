@@ -1,10 +1,22 @@
-import { STOCK_CAR, TRACK_LIST } from "@game/shared";
+import {
+  OPEN_CAR,
+  OPEN_FRONT_OVERHANG,
+  OPEN_FRONT_TRACK_HALF,
+  OPEN_HEIGHT,
+  OPEN_REAR_TRACK_HALF,
+  OPEN_TYRE_DIAMETER,
+  OPEN_WHEELBASE,
+  STOCK_CAR,
+  TRACK_LIST,
+} from "@game/shared";
 import { Box3, type Group, type Mesh, type Object3D, Vector3 } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { describe, expect, it } from "vitest";
 // Inlined as data URLs so the test needs no file system access (no Node types in client/).
+import openCarData from "../../../assets/export/models/car_open_01.glb?inline";
 import carData from "../../../assets/export/models/car_stock_01.glb?inline";
 import venueData from "../../../assets/export/models/venue_props_01.glb?inline";
+import { CAR_SHAPES } from "./car-motion.js";
 import { footbridgeName, gantryName } from "./venue-layout.js";
 
 async function load(dataUrl: string): Promise<Group> {
@@ -83,6 +95,75 @@ describe("car_stock_01.glb", async () => {
         expect(names.has(m), `${lod} ${m}`).toBe(true);
       }
       for (const w of ["fl", "fr", "rl", "rr"]) node(car, `${lod}_wheel_${w}`);
+    }
+  });
+});
+
+describe("car_open_01.glb (SRL Open)", async () => {
+  const car = await load(openCarData);
+
+  it("detailed level matches the shared open car's length, width and height", () => {
+    const size = new Box3().setFromObject(node(car, "car_lod0")).getSize(new Vector3());
+    expect(Math.abs(size.x - 2 * OPEN_CAR.halfLength)).toBeLessThan(TOLERANCE);
+    expect(Math.abs(size.z - 2 * OPEN_CAR.halfWidth)).toBeLessThan(TOLERANCE);
+    expect(Math.abs(size.y - OPEN_HEIGHT)).toBeLessThan(TOLERANCE);
+  });
+
+  it("far level keeps the same box (wheels and wings carry the silhouette)", () => {
+    const size = new Box3().setFromObject(node(car, "car_lod1")).getSize(new Vector3());
+    expect(Math.abs(size.x - 2 * OPEN_CAR.halfLength)).toBeLessThan(TOLERANCE);
+    expect(size.z).toBeLessThanOrEqual(2 * OPEN_CAR.halfWidth + TOLERANCE);
+    expect(size.z).toBeGreaterThan(2 * OPEN_CAR.halfWidth - 0.1);
+  });
+
+  it("sits on the ground, centred on the car's origin", () => {
+    const box = new Box3().setFromObject(node(car, "car_lod0"));
+    expect(Math.abs(box.min.y)).toBeLessThan(0.01);
+    expect(Math.abs(box.max.x + box.min.x)).toBeLessThan(TOLERANCE);
+    expect(Math.abs(box.max.z + box.min.z)).toBeLessThan(TOLERANCE);
+  });
+
+  it("puts the wheels where the shared constants say (and the renderer's shape agrees)", () => {
+    const radius = OPEN_TYRE_DIAMETER / 2;
+    const front = OPEN_CAR.halfLength - OPEN_FRONT_OVERHANG;
+    const expected = {
+      fl: [front, OPEN_FRONT_TRACK_HALF],
+      fr: [front, -OPEN_FRONT_TRACK_HALF],
+      rl: [front - OPEN_WHEELBASE, OPEN_REAR_TRACK_HALF],
+      rr: [front - OPEN_WHEELBASE, -OPEN_REAR_TRACK_HALF],
+    } as const;
+    for (const [w, [x, y]] of Object.entries(expected)) {
+      const p = node(car, `lod0_wheel_${w}`).position;
+      // glTF: Z sideways with +Y (Blender left) becoming -Z.
+      expect(p.x, w).toBeCloseTo(x, 3);
+      expect(p.z, w).toBeCloseTo(-y, 3);
+      expect(p.y, w).toBeCloseTo(radius, 3);
+    }
+    const shape = CAR_SHAPES.open;
+    expect(shape?.tyreRadius).toBeCloseTo(radius, 6);
+    expect(shape?.wheelbase).toBeCloseTo(OPEN_WHEELBASE, 6);
+    expect(shape?.rearAxle).toBeCloseTo(front - OPEN_WHEELBASE, 6);
+    expect(shape?.halfTrack).toBeCloseTo(OPEN_REAR_TRACK_HALF, 6);
+  });
+
+  it("stays within the triangle budget (detailed < 10k, far level much cheaper)", () => {
+    const near = triangles(node(car, "car_lod0"));
+    const far = triangles(node(car, "car_lod1"));
+    expect(near).toBeLessThan(10_000);
+    expect(far).toBeLessThan(near / 3);
+  });
+
+  it("has the livery materials, decal slots and four wheel pivots per level", () => {
+    for (const lod of ["lod0", "lod1"]) {
+      const names = materialNames(node(car, `car_${lod}`));
+      for (const m of ["paint", "stripe", "decal_number_l", "decal_number_nose", "taillight"]) {
+        expect(names.has(m), `${lod} ${m}`).toBe(true);
+      }
+      for (const w of ["fl", "fr", "rl", "rr"]) node(car, `${lod}_wheel_${w}`);
+    }
+    const near = materialNames(node(car, "car_lod0"));
+    for (const m of ["decal_sponsor_l", "decal_sponsor_wing_l", "decal_badge_l", "glass"]) {
+      expect(near.has(m), m).toBe(true);
     }
   });
 });

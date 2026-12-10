@@ -9,7 +9,7 @@
 | Rookie | Forgiving, slower | Low | High | Start |
 | Stock | All-rounder, the "main" class | Medium | Medium | Early levels |
 | Super | Fast, heavier draft effect | High | Medium | Mid levels |
-| Open-wheel (later) | Very fast, twitchy, light | Very high | High aero, low mechanical | Later content update |
+| Open-wheel (SRL Open, built in prompt 10) | Very fast, light, sharp | Very high | High aero, grip grows with speed | In the game |
 
 Ranked queues are **per class** (or one fixed class per season) so cars in a race are comparable.
 
@@ -20,7 +20,7 @@ The races belong to a made-up league, the **Simulated Racing League (SRL)**, wit
 | Series | Car class | Status |
 |---|---|---|
 | **SRL Stock** (SRL Stock Series) | The stock car (`stock` in `shared/`): heavy, wide, drafting and contact matter | In the game |
-| **SRL Open** (SRL Open-Wheel Series) | Open-wheel car: about 5 m long, open cockpit, grip-focused ([proportions](../../assets/source/models/reference/open-wheel-proportions.md)) | Planned, not built |
+| **SRL Open** (SRL Open-Wheel Series) | The open-wheel car (`open` in `shared/`): 5 m long, open cockpit, grip-focused, downforce ([proportions](../../assets/source/models/reference/open-wheel-proportions.md)) | In the game since prompt 10 (Proving Oval, Brinecliff, Larkmoor) |
 
 The rookie and super classes above are still ideas; the series and track roster are in the [SRL backlog idea](../../ideas/backlog/2026-12-08-srl-series-and-track-roster.md).
 
@@ -167,6 +167,38 @@ Cars are capsules (half-width 1 m, half-length 2.3 m). Overlapping pairs are pus
 
 **Traffic and the turns.** In the draft a car reaches ~80 m/s, more than the inside lane holds (B4). The draft driver caps its turn speed at 78 m/s, which every lane holds. Before prompt 06 the turns were grip-limited even alone, a fixed lift overcooked a drafting car, and only a 72 m/s cap gained from the draft. A pull-out about 150 m before the turn gets alongside but not past: commit earlier or wait for the next straight.
 
+## The open-wheel class: SRL Open (prompt 10)
+
+`OPEN_CAR` in `shared/src/car/open.ts` uses the same two-axle tyre model as the stock car ([ADR 0010](../decisions/0010-two-axle-tyre-model.md)) plus **downforce**: extra grip that grows with the square of speed, `downforce × v²` (m/s² per (m/s)²), split between the axles by `downforceFront` and added on top of the normal load (so it does not change the load transfer). The draft's lower air pressure reduces it too (`× dragFactor`), and it is lost on grass. The stock car has `downforce: 0`, so its results are bit for bit what they were (its goldens did not change). The corner-speed formula with downforce is `v² = grip·R / (1 − D·R)` (`gripTurnSpeed`), used by the AI and the test driver.
+
+The car class id is the series id, so a race's `carClass` of `"open"` means SRL Open. A track hosts SRL Open when its data has `openLaps` (see [tracks.md](tracks.md)); `resolveRaceConfig` refuses other combinations.
+
+### Open-wheel constants
+
+| Group | Value (stock car in brackets) |
+|---|---|
+| Size | 5.0 × 2.0 m, 0.97 m to the roll hoop (4.6 × 2.0 m); wheelbase 3.0 m, overhangs 0.75 / 1.25 m, wheel centres 0.82 / 0.78 m off the centreline, 0.70 m tyres 0.34 / 0.40 m wide |
+| Pace | Top speed 86 m/s ≈ 310 km/h (75); acceleration 16 m/s² (12); brakes 50 m/s² (25); engine braking 10 m/s² (8) |
+| Grip and steering | Base grip 28 m/s² (26) + downforce 0.0012 × v², 45 % on the front axle; steering rate 1.8, falloff 52 m/s, max steer 30°; CG 54 % back from the front, load transfer 0.006, yaw inertia 2.2 |
+| Draft | Strength 0.18 (0.35), length 20 m (28), half width 2 m, pack bonus 0.03 |
+| Contact | Bump loss 0.35, rub drag 10, contact spin 1.5 (all costlier than the stock car's) |
+| Grass | Top speed on grass 40 m/s |
+
+### Open-wheel targets (O1–O8)
+
+Checked by `shared/src/testing/open-wheel.test.ts`, the open-wheel AI tests (`tracks-ai-open-*.test.ts`), `client/src/input/spin-catch.test.ts` and `pnpm bench:handling open` / `pnpm bench:ai open`.
+
+| # | Target | Result |
+|---|---|---|
+| O1 | Clearly faster lap (about 10–20 %) on its tracks | ✅ 12.7–12.8 % faster: Proving 19.82 s vs 22.72 s, Brinecliff 27.55 s vs 31.57 s, Larkmoor 46.19 s vs 52.97 s |
+| O2 | Grip advantage grows with speed | ✅ grip vs stock 26.0 m/s²: 28.1 at 10 m/s (×1.08), 29.1 at 30 (×1.12), 31.0 at 50 (×1.19), 33.9 at 70 (×1.30), 36.9 at 86 (×1.42) |
+| O3 | Holds the banking flat out in every lane on Brinecliff and Larkmoor | ✅ every lane flat at 86 m/s on all three tracks, the Proving Oval included (no lift needed); slip at most 0.41° |
+| O4 | Clearly shorter braking from top to half speed | ✅ 40.8 m vs 54.0 m |
+| O5 | Clearly smaller draft gain at the same gap | ✅ drag saved at 2 / 8 / 15 m: 17.1 / 9.4 / 0.7 % vs 34.1 / 24.8 / 7.5 % |
+| O6 | Contact costs more; a rear-quarter hit spins it at a lower closing speed | ✅ a 10 m/s push costs both cars 5.42 m/s vs 2.21; spins from 15 m/s closing vs 20 |
+| O7 | S1–S5, S7, S8 still hold | ✅ with one note: S2's catch needs `catchAfter(0.25, lift, 0.4)`, and the car is twitchier at other throttles; S5 allows a speed gain up to 1e-3; S7 by keyboard on all three tracks |
+| O8 | A1–A6 hold in open-wheel races on each track | ✅ with A2 restated per class: at least 5 overtakes per race for SRL Open (10 for stock), open question #48 |
+
 ## 3D model (prompt 04)
 
 The stock car model (`assets/export/models/car_stock_01.glb`, built by `assets/source/models/car_stock_01.py`, see [ADR 0008](../decisions/0008-script-generated-gltf-models.md)) is an original, generic stock-car shape: no real car's body lines, badges or brand. It is exactly **4.6 × 2.0 m** like `STOCK_CAR` in `shared/` (the mirrors reach the full width, the splitter and spoiler the full length); a unit test checks this.
@@ -182,6 +214,17 @@ Prompt 07 reworked it to the design language's shape rules (chamfered body edges
 - **Liveries** are painted at runtime from 12 palette schemes (main colour, second colour for the swoosh, rocker band and spoiler, number colour), with decals from one atlas drawn in code: race numbers on the doors and roof, hood and side sponsors, contingency stickers, series badges, windscreen banner, nose and tail stickers, tyre lettering. The player's car is the only yellow one and wears **00**, so it is the easiest to spot. All sponsors are made up. Details: [design-language.md](../art-and-audio/design-language.md#liveries).
 - **Motion is visual only** and derived from the drawn poses (`client/src/render/car-motion.ts`): all wheels spin with speed, the front wheels steer by the angle that matches how fast the direction of travel turns (since prompt 09, so a spinning car does not wave its wheels with the spin), the body rolls to the outside of a turn and pitches under acceleration and braking, and the brake lights glow when the car slows by more than 12 m/s². Nothing feeds back into the physics.
 - **Level of detail:** cars further than 45 m (High) or 16 m (Low) use the far level; the player's car always uses the detailed one.
+
+### The open-wheel model (prompt 10)
+
+`assets/export/models/car_open_01.glb`, built by `assets/source/models/car_open_01.py`, is an original open-wheel design: a lofted tub with an open cockpit and a visible helmet, sidepods, an engine cover with an airbox behind a low roll hoop (no other cockpit protection, the owner's choice), a floor and diffuser, a front wing with a flap and endplates, a two-element rear wing on a pylon, mirrors, suspension arms and a rain light. Its size is read from the shared constants (a unit test checks the length, width, height and every wheel position).
+
+| | Detailed level (near) | Far level |
+|---|---|---|
+| Triangles | 5,496 | 1,038 |
+| Wheels | Front and rear tyres of their own widths, deep rims with a centre-lock nut, sidewall lettering | Simple tyre and disc |
+
+Liveries come from 12 SRL Open schemes (the player still in yellow, wearing 00): the main colour on the body, the second colour on the wings, nose tip and helmet. Decal slots: the number on the nose, the engine cover sides and the rear wing (it reads from the chase camera), sponsors on the sidepods, the rear-wing endplates and the front wing, the SRL Open badge on the nose sides, tyre lettering.
 
 ## Upgrades – Draft
 

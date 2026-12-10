@@ -1,7 +1,8 @@
 /**
- * What the player picks on the start screen, and saving it between visits (prompt 08).
- * Saving is optional: anything missing, unreadable or no longer valid (a track removed, a
- * lap count that track does not offer) falls back to the defaults, value by value.
+ * What the player picks on the start screen, and saving it between visits (prompt 08; the
+ * series since prompt 10). Saving is optional: anything missing, unreadable or no longer
+ * valid (a track removed, a track that does not host the series, a lap count that track does
+ * not offer) falls back to the defaults, value by value.
  */
 import {
   AI_DIFFICULTIES,
@@ -10,15 +11,21 @@ import {
   DEFAULT_OPPONENT_COUNT,
   DEFAULT_RACE_CONFIG,
   defaultLapCount,
+  hostsCarClass,
   isLapCount,
   type LapCount,
   OPPONENT_COUNT_CHOICES,
   type OpponentCount,
+  SERIES,
+  type SeriesId,
   TRACK_DATA,
+  TRACK_LIST,
 } from "@game/shared";
 import { QUALITY_CHOICES, type Quality } from "../render/quality.js";
 
 export interface RaceChoices {
+  /** The series (its car class has the same id): picks the car and the tracks on offer. */
+  readonly series: SeriesId;
   readonly trackId: string;
   readonly laps: LapCount;
   readonly opponents: OpponentCount;
@@ -36,9 +43,18 @@ export interface ChoiceStore {
 /** Storage key. Neutral on purpose: never the game's working title. */
 export const CHOICES_KEY = "race-choices.v1";
 
+/** Every series, in the order the start screen shows them. */
+export const SERIES_CHOICES = Object.keys(SERIES) as SeriesId[];
+
+/** The tracks that host `series`, in the game's track order. */
+export function tracksFor(series: SeriesId): readonly string[] {
+  return TRACK_LIST.map((d) => d.def.id).filter((id) => hostsCarClass(id, series));
+}
+
 export function defaultChoices(quality: Quality): RaceChoices {
   const trackId = DEFAULT_RACE_CONFIG.trackId;
   return {
+    series: "stock",
     trackId,
     laps: defaultLapCount(trackId),
     opponents: DEFAULT_OPPONENT_COUNT,
@@ -50,7 +66,19 @@ export function defaultChoices(quality: Quality): RaceChoices {
 /** The same choices on another track: its lap choices replace the old track's. */
 export function withTrack(choices: RaceChoices, trackId: string): RaceChoices {
   if (choices.trackId === trackId) return choices;
-  return { ...choices, trackId, laps: defaultLapCount(trackId) };
+  return { ...choices, trackId, laps: defaultLapCount(trackId, choices.series) };
+}
+
+/**
+ * The same choices in another series: the track stays if it hosts that series (with that
+ * series' lap choices), else the series' first track.
+ */
+export function withSeries(choices: RaceChoices, series: SeriesId): RaceChoices {
+  if (choices.series === series) return choices;
+  const trackId = hostsCarClass(choices.trackId, series)
+    ? choices.trackId
+    : (tracksFor(series)[0] ?? DEFAULT_RACE_CONFIG.trackId);
+  return { ...choices, series, trackId, laps: defaultLapCount(trackId, series) };
 }
 
 function oneOf<T>(values: readonly T[], value: unknown, fallback: T): T {
@@ -68,17 +96,22 @@ export function parseChoices(text: string | null, fallback: RaceChoices): RaceCh
   }
   if (typeof raw !== "object" || raw === null) return fallback;
   const r = raw as Record<string, unknown>;
+  const series = oneOf(SERIES_CHOICES, r.series, fallback.series);
+  const seriesFallback = withSeries(fallback, series);
   const trackId =
-    typeof r.trackId === "string" && TRACK_DATA[r.trackId] !== undefined
+    typeof r.trackId === "string" &&
+    TRACK_DATA[r.trackId] !== undefined &&
+    hostsCarClass(r.trackId, series)
       ? r.trackId
-      : fallback.trackId;
+      : seriesFallback.trackId;
   const laps =
-    typeof r.laps === "number" && isLapCount(r.laps, trackId)
+    typeof r.laps === "number" && isLapCount(r.laps, trackId, series)
       ? r.laps
-      : trackId === fallback.trackId
-        ? fallback.laps
-        : defaultLapCount(trackId);
+      : trackId === seriesFallback.trackId
+        ? seriesFallback.laps
+        : defaultLapCount(trackId, series);
   return {
+    series,
     trackId,
     laps,
     opponents: oneOf(OPPONENT_COUNT_CHOICES, r.opponents, fallback.opponents),

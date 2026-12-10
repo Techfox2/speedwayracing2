@@ -42,6 +42,7 @@ import {
   ENV,
   FONTS,
   LIGHT,
+  OPEN_LIVERIES,
   PLAYER_LIVERY,
   SWATCH,
   TOON,
@@ -130,11 +131,10 @@ const host = el("div", "board-offscreen");
 document.body.append(host);
 const atlas = decalAtlasTexture(art);
 const renderer = new GameRenderer(track, host, models, quality, { atlas, signage: { art } });
-renderer.setCars(
-  session.race.cars.map((c) => ({
-    number: c.driver.kind === "human" ? undefined : carNumber(c.id),
-  })),
-);
+const carLooks = session.race.cars.map((c) => ({
+  number: c.driver.kind === "human" ? undefined : carNumber(c.id),
+}));
+renderer.setCars(carLooks);
 const SHOT = { w: 720, h: 405 };
 const ratio = Math.min(2, window.devicePixelRatio || 1);
 renderer.resize({ width: SHOT.w, height: SHOT.h, pixelRatio: ratio });
@@ -185,6 +185,24 @@ for (const view of [
   toonGrid.append(figure);
 }
 toon.append(toonGrid);
+
+// --- SRL Open car ---------------------------------------------------------------------------
+
+const openSection = section(
+  `${SERIES.open.name}: the open-wheel car`,
+  "car_open_01: tub, sidepods and engine cover lofted from rounded sections; wings, endplates " +
+    "and the roll hoop as bevelled plates; the helmet is the one round shape. Main colour on " +
+    "the body, second colour on the wings, nose tip and helmet (prompt 10).",
+);
+renderer.setCars(carLooks, "open");
+const openGrid = el("div", "variant-grid two");
+for (const view of ["Car, front 3/4", "Car, rear 3/4"]) {
+  const figure = el("figure", "board-figure");
+  figure.append(shot(view), el("figcaption", "board-small", `Open car, ${view.slice(5)}`));
+  openGrid.append(figure);
+}
+openSection.append(openGrid);
+renderer.setCars(carLooks);
 
 // --- Palette and roles ----------------------------------------------------------------------
 
@@ -333,8 +351,21 @@ const minPair = (() => {
   }
   return `${label}: ${best.toFixed(0)}`;
 })();
+const openList = el("div", "liveries");
+[PLAYER_LIVERY, ...OPEN_LIVERIES].forEach((scheme, i) => {
+  const row = el("div", "livery");
+  row.append(
+    chip(scheme.main, "main"),
+    chip(scheme.second, "second"),
+    chip(scheme.number, "number"),
+    el("b", "", i === 0 ? "Player (00)" : `${scheme.name} (${i})`),
+  );
+  openList.append(row);
+});
 liveries.append(
   liveryList,
+  el("p", "board-small", `${SERIES.open.name}: 12 schemes (second colour on the wings).`),
+  openList,
   el(
     "p",
     "board-small",
@@ -425,7 +456,14 @@ function frame(title: string, background: HTMLCanvasElement): HTMLElement {
     new StartScreen(
       startInner,
       GAME_NAME,
-      { trackId: track.def.id, laps: 3, opponents, difficulty: "medium", quality: "high" },
+      {
+        series: "stock",
+        trackId: track.def.id,
+        laps: 3,
+        opponents,
+        difficulty: "medium",
+        quality: "high",
+      },
       () => {},
     ).show();
   }

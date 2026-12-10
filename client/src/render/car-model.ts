@@ -15,7 +15,7 @@ import {
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { css } from "../theme/colour.js";
 import {
-  AI_LIVERIES,
+  aiLiveriesFor,
   CAR_PARTS,
   LIGHT,
   type LiveryScheme,
@@ -24,17 +24,24 @@ import {
   TINT_WHITE,
 } from "../theme/tokens.js";
 import { bake, paintRanges } from "./bake.js";
-import { type CarMotion, createCarMotion, updateCarMotion } from "./car-motion.js";
+import {
+  type CarMotion,
+  type CarShape,
+  carShape,
+  createCarMotion,
+  updateCarMotion,
+} from "./car-motion.js";
 import { CELLS, type Cell, cellUv, numberCell, SPONSORS } from "./decals.js";
 import { requireNode } from "./models.js";
 import type { QualityPreset } from "./quality.js";
 import { tag, toonMaterial, unlitMaterial, withHull } from "./toon.js";
 
 /**
- * The stock car built from car_stock_01.glb: one model, many liveries (main and second
- * colour, number, sponsors), two levels of detail, steering and spinning wheels, visual body
- * roll and pitch, and brake lights. Material names are the contract with the generator
- * (assets/source/models/car_stock_01.py).
+ * A car class's car built from its model (car_stock_01.glb, or car_open_01.glb for SRL Open):
+ * one model, many liveries (main and second colour, number, sponsors), two levels of detail,
+ * steering and spinning wheels, visual body roll and pitch, and brake lights. Material names
+ * are the contract with the generators (assets/source/models/car_stock_01.py and
+ * car_open_01.py).
  *
  * Draw calls per detailed car: body (paint, glass and every decal, outlined), tail lights,
  * four wheels. The far level: body with wheels, tail lights.
@@ -54,8 +61,8 @@ const FRONT_WHEELS = new Set(["fl", "fr"]);
 /** Brake-light glow (emissive intensity) when off and when braking. */
 const TAIL_GLOW = 0.25;
 const BRAKE_GLOW = 2.2;
-/** The blob shadow (Low preset) in metres. */
-const BLOB = { length: 4.9, width: 2.3, lift: 0.04 };
+/** The blob shadow's height above the ground (Low preset), m; its size is per class. */
+const BLOB_LIFT = 0.04;
 
 /** Livery parts painted per car. */
 const LIVERY_PARTS = new Set(["paint", "stripe"]);
@@ -67,15 +74,22 @@ interface LodTemplate {
   /** Vertex count of the solid part (the hull copy follows it). */
   readonly solidCount: number;
   readonly tail: BufferGeometry | undefined;
-  readonly wheels: readonly { name: string; pivot: Object3D }[];
-  readonly wheel: BufferGeometry | undefined;
+  /** Each detailed wheel's pivot and geometry (front and rear can differ in width). */
+  readonly wheels: readonly { name: string; pivot: Object3D; geometry: BufferGeometry }[];
 }
 
-/** Livery for car `index` of a race: the player's scheme, or the AI schemes in grid order. */
-export function liveryFor(index: number, player: boolean, number?: string): CarLivery {
-  const scheme = player
-    ? PLAYER_LIVERY
-    : (AI_LIVERIES[index % AI_LIVERIES.length] ?? PLAYER_LIVERY);
+/**
+ * Livery for car `index` of a race: the player's scheme, or the AI schemes of the car class
+ * (id = series id) in grid order.
+ */
+export function liveryFor(
+  index: number,
+  player: boolean,
+  number?: string,
+  carClass = "stock",
+): CarLivery {
+  const schemes = aiLiveriesFor(carClass);
+  const scheme = player ? PLAYER_LIVERY : (schemes[index % schemes.length] ?? PLAYER_LIVERY);
   const hood = player ? 8 : (index * 3 + 2) % SPONSORS.length;
   return {
     scheme,
@@ -87,19 +101,20 @@ export function liveryFor(index: number, player: boolean, number?: string): CarL
 }
 
 /** Atlas cell and tint for each decal slot of a livery. */
-function decalFor(slot: string, livery: CarLivery): { cell: Cell; tint: number } {
+function decalFor(slot: string, livery: CarLivery, carClass: string): { cell: Cell; tint: number } {
   const white = TINT_WHITE;
   if (slot.startsWith("decal_number_"))
     return { cell: numberCell(livery.number), tint: livery.scheme.number };
   if (slot === "decal_swoosh_l") return { cell: CELLS.swoosh("l"), tint: livery.scheme.second };
   if (slot === "decal_swoosh_r") return { cell: CELLS.swoosh("r"), tint: livery.scheme.second };
-  if (slot === "decal_sponsor_hood")
+  if (slot === "decal_sponsor_hood" || slot === "decal_sponsor_front")
     return { cell: CELLS.sponsor(livery.hoodSponsor), tint: white };
   if (slot.startsWith("decal_sponsor_"))
     return { cell: CELLS.sponsor(livery.sideSponsor), tint: white };
   if (slot.startsWith("decal_cont_"))
     return { cell: CELLS.contingency(livery.contingency), tint: white };
-  if (slot.startsWith("decal_badge_")) return { cell: CELLS.badgeStock, tint: white };
+  if (slot.startsWith("decal_badge_"))
+    return { cell: carClass === "open" ? CELLS.badgeOpen : CELLS.badgeStock, tint: white };
   if (slot === "decal_banner") return { cell: CELLS.banner(0), tint: white };
   if (slot === "decal_nose") return { cell: CELLS.nose, tint: white };
   if (slot === "decal_tail") return { cell: CELLS.tail, tint: white };
@@ -173,12 +188,17 @@ export class CarKit {
   private readonly shadowMaterial;
   private readonly shadowGeometry: PlaneGeometry | undefined;
   private readonly owned: { dispose(): void }[] = [];
+  /** Drawn size of this class (wheels, blob shadow). */
+  readonly shape: CarShape;
 
   constructor(
     model: Group,
     private readonly preset: QualityPreset,
     atlas: Texture,
+    /** Car class (id = series id): picks the decal badge and the drawn size. */
+    readonly carClass = "stock",
   ) {
+    this.shape = carShape(carClass);
     this.bodyMaterial = toonMaterial({
       vertexColors: true,
       map: atlas,
@@ -198,7 +218,10 @@ export class CarKit {
         polygonOffset: true,
         polygonOffsetFactor: -2,
       });
-      this.shadowGeometry = new PlaneGeometry(BLOB.length, BLOB.width).rotateX(-Math.PI / 2);
+      this.shadowGeometry = new PlaneGeometry(
+        this.shape.blob.length,
+        this.shape.blob.width,
+      ).rotateX(-Math.PI / 2);
       this.owned.push(texture, this.shadowMaterial, this.shadowGeometry);
     }
   }
@@ -243,12 +266,23 @@ export class CarKit {
 
     const tail = bake(root, { include: (n) => n === "taillight" })?.geometry;
     if (tail) this.owned.push(tail);
-    const wheels = WHEELS.map((w) => ({ name: w, pivot: requireNode(model, `${lod}_wheel_${w}`) }));
-    let wheel: BufferGeometry | undefined;
-    const first = wheels[0];
-    if (detailed && first) wheel = this.wheelGeometry(first.pivot);
-    if (wheel) this.owned.push(wheel);
-    return { body, ranges, solidCount, tail, wheels: detailed ? wheels : [], wheel };
+    // One wheel geometry per axle (the left wheel's; the right one is the same mesh turned).
+    const wheels: { name: string; pivot: Object3D; geometry: BufferGeometry }[] = [];
+    if (detailed) {
+      const perAxle = new Map<string, BufferGeometry | undefined>();
+      for (const w of WHEELS) {
+        const pivot = requireNode(model, `${lod}_wheel_${w}`);
+        const axle = w.charAt(0);
+        if (!perAxle.has(axle)) {
+          const geometry = this.wheelGeometry(pivot);
+          if (geometry) this.owned.push(geometry);
+          perAxle.set(axle, geometry);
+        }
+        const geometry = perAxle.get(axle);
+        if (geometry) wheels.push({ name: w, pivot, geometry });
+      }
+    }
+    return { body, ranges, solidCount, tail, wheels };
   }
 
   /** Tyre and rim with the sidewall lettering mapped into the atlas. */
@@ -298,7 +332,7 @@ export class CarKit {
     const source = t.body.userData.decalUvs as Float32Array;
     for (const [name, list] of t.ranges) {
       if (!name.startsWith("decal_")) continue;
-      const { cell, tint } = decalFor(name, livery);
+      const { cell, tint } = decalFor(name, livery, this.carClass);
       for (const range of list) {
         mapRange(uv, source, range, cell);
         paintRanges(colours, [range], new Color(tint));
@@ -321,11 +355,11 @@ export class CarKit {
     };
     add(body, this.bodyMaterial, "object");
     add(t.tail, tailMaterial, "decal");
-    const wheels = t.wheels.map(({ name, pivot }) => {
+    const wheels = t.wheels.map(({ name, pivot, geometry }) => {
       const steer = new Group();
       steer.position.copy(pivot.position);
       const spin = new Group();
-      const mesh = new Mesh(t.wheel, this.bodyMaterial);
+      const mesh = new Mesh(geometry, this.bodyMaterial);
       mesh.quaternion.copy(pivot.quaternion);
       mesh.castShadow = shadows;
       tag(mesh, "object");
@@ -360,7 +394,7 @@ export class CarKit {
   blobShadow(): Mesh | undefined {
     if (!this.shadowGeometry || !this.shadowMaterial) return undefined;
     const mesh = new Mesh(this.shadowGeometry, this.shadowMaterial);
-    mesh.position.y = BLOB.lift;
+    mesh.position.y = BLOB_LIFT;
     mesh.renderOrder = 1;
     tag(mesh, "fx");
     return mesh;
@@ -411,12 +445,13 @@ export class CarVisual {
   readonly body = new Group();
   /** Visual roll and pitch on top of the banking. */
   private readonly suspension = new Group();
-  private readonly motion: CarMotion = createCarMotion();
+  private readonly motion: CarMotion;
   private readonly wheels: { name: string; steer: Group; spin: Group }[] = [];
   private readonly tail: MeshToonMaterial;
   private readonly geometries: BufferGeometry[] = [];
 
   constructor(kit: CarKit, livery: CarLivery, alwaysNear: boolean) {
+    this.motion = createCarMotion(kit.shape.tyreRadius);
     this.root.name = "car";
     this.body.rotation.order = "YXZ";
     this.root.add(this.body);

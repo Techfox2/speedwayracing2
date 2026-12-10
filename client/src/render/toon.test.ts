@@ -2,6 +2,7 @@ import { DEFAULT_RACE_CONFIG, resolveRaceConfig } from "@game/shared";
 import { BoxGeometry, type Group, Mesh, MeshStandardMaterial, Texture } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { describe, expect, it } from "vitest";
+import openCarData from "../../../assets/export/models/car_open_01.glb?inline";
 import carData from "../../../assets/export/models/car_stock_01.glb?inline";
 import venueData from "../../../assets/export/models/venue_props_01.glb?inline";
 import { LIGHT, TOON } from "../theme/tokens.js";
@@ -30,7 +31,11 @@ async function load(dataUrl: string): Promise<Group> {
 }
 
 describe("outline categories", async () => {
-  const models = { car: await load(carData), venue: await load(venueData) };
+  const models = {
+    car: await load(carData),
+    openCar: await load(openCarData),
+    venue: await load(venueData),
+  };
   const { track } = resolveRaceConfig(DEFAULT_RACE_CONFIG);
   const look = { atlas: new Texture(), signage: { art: {} } };
 

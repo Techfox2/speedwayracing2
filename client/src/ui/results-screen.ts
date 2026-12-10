@@ -1,8 +1,8 @@
-import type { RaceResult } from "@game/shared";
+import type { RaceResult, SeriesId } from "@game/shared";
 import type { ClassificationRow } from "../game/standings.js";
 import { formatLapTime } from "../hud/format.js";
 import type { InputAction } from "../input/input-source.js";
-import { el, setVisible } from "./dom.js";
+import { el, seriesTag, setVisible } from "./dom.js";
 
 function ordinal(n: number): string {
   const tens = n % 100;
@@ -18,6 +18,7 @@ function ordinal(n: number): string {
 export class ResultsScreen {
   private readonly root: HTMLElement;
   private readonly heading: HTMLElement;
+  private series: HTMLElement | undefined;
   private readonly table: HTMLTableSectionElement;
   private readonly list: HTMLOListElement;
   private readonly buttons: HTMLButtonElement[];
@@ -62,8 +63,15 @@ export class ResultsScreen {
     setVisible(this.root, false);
   }
 
-  show(rows: readonly ClassificationRow[], player: RaceResult): void {
+  show(rows: readonly ClassificationRow[], player: RaceResult, series?: SeriesId): void {
     this.shown = "";
+    if (series && this.series?.dataset.series !== series) {
+      const tag = seriesTag(series);
+      tag.dataset.field = "series";
+      if (this.series) this.series.replaceWith(tag);
+      else this.heading.before(tag);
+      this.series = tag;
+    }
     this.update(rows, player);
     this.focus(0);
     setVisible(this.root, true);

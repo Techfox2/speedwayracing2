@@ -31,6 +31,7 @@ flowchart LR
   - [x] Art: detailed car with liveries, LODs and animated wheels; track surface, apron, padded wall and catch fence, pit lane; grandstands with crowd, light towers, paddock, gantry, billboards, trees, sky and hills; Low/High graphics presets ([prompt 04](../prompts/04-detailed-3d-models.md), [ADR 0008](../docs/decisions/0008-script-generated-gltf-models.md); all original, no third-party files)
   - [ ] Audio (prompt 07 or later)
 - [x] SRL Stock tracks: Dustvale Bowl (short oval), Brinecliff Speedway (tri-oval), Larkmoor Superspeedway, each with its own venue theme and lap choices, and a track select on the start screen ([prompt 08](../prompts/08-srl-stock-tracks.md); targets T1–T5, see [tracks.md](../docs/game-design/tracks.md); T1's lap time is short of target, open question #43)
+- [x] SRL Open: the open-wheel car class (downforce, lighter, sharper, harder braking, smaller draft, costly contact), its original model and 12 liveries, SRL Open races on the Proving Oval, Brinecliff and Larkmoor, and a series choice on the start screen ([prompt 10](../prompts/10-srl-open-car.md); targets O1–O8, see [cars.md](../docs/game-design/cars.md#the-open-wheel-class-srl-open-prompt-10); A2 restated per class, open question #48)
 
 **Exit:** a 3–5 minute race against AI that playtesters want to replay.
 

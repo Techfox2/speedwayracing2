@@ -342,6 +342,52 @@ export const AI_LIVERIES: readonly LiveryScheme[] = [
   { name: "Ink", main: SWATCH.ink, second: SWATCH.pink, number: SWATCH.yellow },
 ];
 
+/**
+ * SRL Open cars in grid order (prompt 10): eleven schemes plus the player's yellow (the
+ * player keeps PLAYER_LIVERY in every series). The open car shows its second colour on the
+ * wings, nose tip and helmet, so each scheme pairs a body colour with a contrasting wing
+ * colour, and none repeats a stock scheme's pair. Built only from the palette (and the same
+ * derived shades as the stock liveries).
+ */
+export const OPEN_LIVERIES: readonly LiveryScheme[] = [
+  { name: "Cyan/ink", main: SWATCH.cyan, second: SWATCH.ink, number: SWATCH.ink },
+  { name: "Ink/yellow", main: SWATCH.ink, second: SWATCH.yellow, number: SWATCH.yellow },
+  { name: "Pink/cyan", main: SWATCH.pink, second: SWATCH.cyan, number: SWATCH.cyan },
+  { name: "Teal/ink", main: SWATCH.teal, second: SWATCH.ink, number: SWATCH.yellow },
+  { name: "Periwinkle/pink", main: SWATCH.periwinkle, second: SWATCH.pink, number: SWATCH.ink },
+  {
+    name: "Deep red/grey",
+    main: SWATCH.deepRed,
+    second: SWATCH.warmGrey,
+    number: tint(SWATCH.warmGrey, 0.6),
+  },
+  { name: "Purple/yellow", main: SWATCH.purple, second: SWATCH.yellow, number: SWATCH.yellow },
+  { name: "Grey/teal", main: SWATCH.warmGrey, second: SWATCH.teal, number: SWATCH.ink },
+  {
+    name: "Navy/cyan",
+    main: shade(SWATCH.periwinkle, 0.6),
+    second: SWATCH.cyan,
+    number: SWATCH.cyan,
+  },
+  {
+    name: "Coral/purple",
+    main: blend(SWATCH.pink, SWATCH.yellow, 0.45),
+    second: SWATCH.purple,
+    number: SWATCH.ink,
+  },
+  {
+    name: "Deep teal/pink",
+    main: shade(SWATCH.teal, 0.5),
+    second: SWATCH.pink,
+    number: tint(SWATCH.warmGrey, 0.6),
+  },
+];
+
+/** The AI liveries of a car class (id = series id). */
+export function aiLiveriesFor(carClass: string): readonly LiveryScheme[] {
+  return carClass === "open" ? OPEN_LIVERIES : AI_LIVERIES;
+}
+
 /** Fixed car colours that are not livery: tyres, trim, glass, chrome. */
 export const CAR_PARTS = {
   trim: shade(SWATCH.ink, 0.3),

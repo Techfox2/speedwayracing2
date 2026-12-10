@@ -6,6 +6,7 @@ import {
   GAME_NAME,
   raceSeconds,
   resolveRaceConfig,
+  type SeriesId,
   Surface,
 } from "@game/shared";
 import { advanceClock } from "./game/fixed-step.js";
@@ -69,7 +70,12 @@ let choices: RaceChoices = loadChoices(
 /** The track and car of the chosen race (the track changes on the start screen). */
 /** The track and car of a set of choices (the lap count must be one the track offers). */
 function resolveChoices(c: RaceChoices) {
-  return resolveRaceConfig({ ...DEFAULT_RACE_CONFIG, trackId: c.trackId, laps: c.laps });
+  return resolveRaceConfig({
+    ...DEFAULT_RACE_CONFIG,
+    carClass: c.series,
+    trackId: c.trackId,
+    laps: c.laps,
+  });
 }
 
 let { track, params } = resolveChoices(choices);
@@ -97,6 +103,8 @@ function newSession(): RaceSession {
   const seed = Math.floor(Math.random() * 2 ** 32);
   const config = {
     ...DEFAULT_RACE_CONFIG,
+    // The series' car class has the series' id (SRL Stock: "stock", SRL Open: "open").
+    carClass: choices.series,
     trackId: choices.trackId,
     laps: choices.laps,
     opponents: choices.opponents,
@@ -104,7 +112,7 @@ function newSession(): RaceSession {
     seed,
   };
   const next = new RaceSession(config, track, params);
-  renderer.setCars(carLooks(next));
+  renderer.setCars(carLooks(next), next.config.carClass);
   return next;
 }
 
@@ -121,19 +129,20 @@ function carLooks(race: RaceSession) {
  */
 function applyChoices(chosen: RaceChoices): void {
   const trackChanged = chosen.trackId !== track.def.id;
+  const seriesChanged = chosen.series !== choices.series;
   choices = chosen;
   saveChoices(platform.storage, chosen);
-  if (trackChanged) {
+  if (trackChanged || seriesChanged) {
     ({ track, params } = resolveChoices(chosen));
   }
   if (trackChanged || renderer.quality !== chosen.quality) rebuildRenderer(chosen.quality);
-  if (trackChanged) session = newSession();
+  if (trackChanged || seriesChanged) session = newSession();
 }
 
 function rebuildRenderer(quality: Quality): void {
   renderer.dispose();
   renderer = new GameRenderer(track, platform.root, models, quality, look);
-  renderer.setCars(carLooks(session));
+  renderer.setCars(carLooks(session), session.config.carClass);
   renderer.resize(platform.viewport());
   towerTimer = 0;
 }
@@ -166,6 +175,7 @@ if (import.meta.env.MODE === "e2e") {
         seed: session.config.seed,
         trackId: session.config.trackId,
         laps: session.config.laps,
+        carClass: session.config.carClass,
         stepMicroseconds,
       }),
       setTimeScale: (scale) => {
@@ -188,8 +198,16 @@ function setScreen(next: Screen): void {
   resultsScreen.hide();
   raceHud.hide();
   if (next === "start") startScreen.show();
-  if (next === "race") raceHud.show();
-  if (next === "results") resultsScreen.show(session.classification(), session.result());
+  if (next === "race") {
+    raceHud.setSeries(session.config.carClass as SeriesId);
+    raceHud.show();
+  }
+  if (next === "results")
+    resultsScreen.show(
+      session.classification(),
+      session.result(),
+      session.config.carClass as SeriesId,
+    );
 }
 
 function setPaused(value: boolean, reason?: string): void {
@@ -298,7 +316,10 @@ function frame(): void {
   towerTimer -= frameSeconds;
   if (towerTimer <= 0) {
     towerTimer = TOWER_UPDATE_SECONDS;
-    renderer.setTimingTower(towerRows(session.race, track, PLAYER_NUMBER));
+    renderer.setTimingTower({
+      ...towerRows(session.race, track, PLAYER_NUMBER),
+      series: session.config.carClass as SeriesId,
+    });
   }
   renderer.render(poses, session.playerIndex, Math.min(frameSeconds, CAMERA_MAX_FRAME_SECONDS));
   if (screen === "race") {

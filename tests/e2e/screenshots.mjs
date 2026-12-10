@@ -3,6 +3,7 @@
 // Needs an e2e build of the client first (it uses the test hooks in client/src/e2e/):
 //   pnpm --filter @game/client build:e2e
 //   node tests/e2e/screenshots.mjs [--track <id>] [--quality low|high] [--out <folder>]
+//                                  [--series stock|open]
 //                                  [--root <repo>] [--no-results]
 // Pictures go to tests/e2e/output/shots/<track>/<quality>/ by default (git-ignored). The
 // cameras are placed from the track's own size, so every track gets the same set of views.
@@ -27,6 +28,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const { values: args } = parseArgs({
   options: {
     track: { type: "string", default: "proving-oval" },
+    series: { type: "string", default: "stock" },
     quality: { type: "string" },
     out: { type: "string" },
     root: { type: "string", default: join(here, "..", "..") },
@@ -35,7 +37,14 @@ const { values: args } = parseArgs({
 });
 const root = resolve(args.root);
 const outDir = resolve(
-  args.out ?? join(here, "output", "shots", args.track, args.quality ?? "default"),
+  args.out ??
+    join(
+      here,
+      "output",
+      "shots",
+      args.series === "stock" ? args.track : `${args.series}-${args.track}`,
+      args.quality ?? "default",
+    ),
 );
 mkdirSync(outDir, { recursive: true });
 const PORT = 4173;
@@ -113,6 +122,7 @@ try {
   await page.goto(URL);
   await page.waitForFunction(() => window.__gameE2E !== undefined);
   await page.locator('[data-screen="start"]').waitFor({ state: "visible", timeout: 60_000 });
+  await page.click(`[data-option="series"] [data-value="${args.series}"]`);
   await page.click(`[data-option="track"] [data-value="${args.track}"]`);
   await page.click(`[data-option="opponents"] [data-value="${OPPONENTS}"]`);
   // The shortest race the track offers.

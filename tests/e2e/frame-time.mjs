@@ -4,6 +4,7 @@
 // Needs an e2e build of the client first (it uses the test hooks in client/src/e2e/):
 //   pnpm --filter @game/client build:e2e
 //   node tests/e2e/frame-time.mjs [--track <id>|all] [--seconds 8] [--root <repo>]
+//                                 [--series stock|open]
 // With --track all (the default) it times every track, the Proving Oval first.
 // Uses the Playwright library already installed on the machine (ADR 0006).
 import { spawn } from "node:child_process";
@@ -25,6 +26,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const { values: args } = parseArgs({
   options: {
     track: { type: "string", default: "all" },
+    series: { type: "string", default: "stock" },
     seconds: { type: "string", default: "8" },
     root: { type: "string", default: join(here, "..", "..") },
   },
@@ -36,7 +38,10 @@ const OPPONENTS = 11;
 const WARM_UP_MS = 4000;
 const TRACKS =
   args.track === "all"
-    ? ["proving-oval", "dustvale-bowl", "brinecliff-speedway", "larkmoor-superspeedway"]
+    ? ["proving-oval", "dustvale-bowl", "brinecliff-speedway", "larkmoor-superspeedway"].filter(
+        // SRL Open has no races on the Dustvale Bowl.
+        (t) => args.series !== "open" || t !== "dustvale-bowl",
+      )
     : [args.track];
 
 async function waitForServer(url, timeoutMs = 30_000) {
@@ -73,6 +78,7 @@ try {
     await page.goto(URL);
     await page.waitForFunction(() => window.__gameE2E !== undefined);
     await page.locator('[data-screen="start"]').waitFor({ state: "visible", timeout: 60_000 });
+    await page.click(`[data-option="series"] [data-value="${args.series}"]`);
     await page.click(`[data-option="track"] [data-value="${trackId}"]`);
     await page.click(`[data-option="opponents"] [data-value="${OPPONENTS}"]`);
     await page.click(`[data-option="quality"] [data-value="${quality}"]`);

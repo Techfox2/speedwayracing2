@@ -12,7 +12,20 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { PROVING_OVAL, STOCK_CAR, TRACK_LIST } from "../../shared/dist/index.js";
+import {
+  OPEN_CAR,
+  OPEN_FRONT_OVERHANG,
+  OPEN_FRONT_TRACK_HALF,
+  OPEN_FRONT_TYRE_WIDTH,
+  OPEN_HEIGHT,
+  OPEN_REAR_OVERHANG,
+  OPEN_REAR_TRACK_HALF,
+  OPEN_REAR_TYRE_WIDTH,
+  OPEN_TYRE_DIAMETER,
+  PROVING_OVAL,
+  STOCK_CAR,
+  TRACK_LIST,
+} from "../../shared/dist/index.js";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const sourceDir = join(root, "assets", "source", "models");
@@ -22,6 +35,18 @@ const check = process.argv.includes("--check");
 /** The shared game constants the models must match. */
 const params = {
   car: { halfLength: STOCK_CAR.halfLength, halfWidth: STOCK_CAR.halfWidth },
+  openCar: {
+    halfLength: OPEN_CAR.halfLength,
+    halfWidth: OPEN_CAR.halfWidth,
+    height: OPEN_HEIGHT,
+    frontOverhang: OPEN_FRONT_OVERHANG,
+    rearOverhang: OPEN_REAR_OVERHANG,
+    frontTrackHalf: OPEN_FRONT_TRACK_HALF,
+    rearTrackHalf: OPEN_REAR_TRACK_HALF,
+    tyreDiameter: OPEN_TYRE_DIAMETER,
+    frontTyreWidth: OPEN_FRONT_TYRE_WIDTH,
+    rearTyreWidth: OPEN_REAR_TYRE_WIDTH,
+  },
   track: {
     halfWidth: PROVING_OVAL.width / 2,
     wallHeight: PROVING_OVAL.wallHeight,

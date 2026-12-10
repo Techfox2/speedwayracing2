@@ -14,6 +14,44 @@ export const TYRE_RADIUS = 0.335;
 export const WHEELBASE = 2.72;
 /** Half the distance between the left and right wheel centres, m. */
 export const WHEEL_HALF_TRACK = 0.8;
+
+/** The drawn size of a car class: wheels, axles and the Low preset's blob shadow, m. */
+export interface CarShape {
+  readonly tyreRadius: number;
+  readonly wheelbase: number;
+  /** Half the distance between the left and right wheel centres (rear axle). */
+  readonly halfTrack: number;
+  /** Rear axle from the car's centre (negative: behind). */
+  readonly rearAxle: number;
+  readonly blob: { readonly length: number; readonly width: number };
+}
+
+/**
+ * Per car class (id = series id). Must match the models: car_stock_01.py, and car_open_01.py
+ * whose size comes from shared/src/car/open.ts (0.70 m tyres, 3.0 m wheelbase, rear axle
+ * 1.25 m from the tail, rear wheel centres 0.78 m off the centreline).
+ */
+export const CAR_SHAPES: Readonly<Record<string, CarShape>> = {
+  stock: {
+    tyreRadius: TYRE_RADIUS,
+    wheelbase: WHEELBASE,
+    halfTrack: WHEEL_HALF_TRACK,
+    rearAxle: -1.35,
+    blob: { length: 4.9, width: 2.3 },
+  },
+  open: {
+    tyreRadius: 0.35,
+    wheelbase: 3,
+    halfTrack: 0.78,
+    rearAxle: -1.25,
+    blob: { length: 5.2, width: 2.2 },
+  },
+};
+
+/** The shape of car class `carClass` (the stock car's for an unknown id). */
+export function carShape(carClass: string): CarShape {
+  return CAR_SHAPES[carClass] ?? (CAR_SHAPES.stock as CarShape);
+}
 /** Largest drawn steering angle of the front wheels, rad. */
 const MAX_STEER = 0.35;
 /** Below this speed the steer angle cannot be told from the yaw rate, m/s. */
@@ -49,10 +87,13 @@ export interface CarMotion {
   lastSpeed: number | undefined;
   /** Direction of travel (the heading when stopped) at the last frame, rad. */
   lastHeading: number | undefined;
+  /** The car's tyre radius, m (wheel spin). */
+  readonly tyreRadius: number;
 }
 
-export function createCarMotion(): CarMotion {
+export function createCarMotion(tyreRadius = TYRE_RADIUS): CarMotion {
   return {
+    tyreRadius,
     wheelAngle: 0,
     steer: 0,
     roll: 0,
@@ -83,7 +124,7 @@ export function updateCarMotion(
   const moving =
     pose.vx !== undefined && pose.vy !== undefined && Math.hypot(pose.vx, pose.vy) > 0.5;
   const direction = moving ? Math.atan2(pose.vy ?? 0, pose.vx ?? 0) : pose.heading;
-  m.wheelAngle = (m.wheelAngle + (pose.speed * dt) / TYRE_RADIUS) % (2 * Math.PI);
+  m.wheelAngle = (m.wheelAngle + (pose.speed * dt) / m.tyreRadius) % (2 * Math.PI);
   if (m.wheelAngle < 0) m.wheelAngle += 2 * Math.PI;
   if (dt <= 0) return;
   if (m.lastSpeed === undefined || m.lastHeading === undefined || dt > MAX_FRAME) {

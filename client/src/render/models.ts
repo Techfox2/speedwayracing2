@@ -1,5 +1,6 @@
 import type { Group } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import openCarUrl from "../../../assets/export/models/car_open_01.glb?url";
 import carUrl from "../../../assets/export/models/car_stock_01.glb?url";
 import venueUrl from "../../../assets/export/models/venue_props_01.glb?url";
 
@@ -10,11 +11,18 @@ import venueUrl from "../../../assets/export/models/venue_props_01.glb?url";
 export interface GameModels {
   /** car_stock_01.glb: nodes car_lod0 and car_lod1. */
   readonly car: Group;
+  /** car_open_01.glb (SRL Open): nodes car_lod0 and car_lod1, as the stock car. */
+  readonly openCar: Group;
   /** venue_props_01.glb: one root node per prop. */
   readonly venue: Group;
 }
 
-export const MODEL_FILES = { car: carUrl, venue: venueUrl } as const;
+export const MODEL_FILES = { car: carUrl, openCar: openCarUrl, venue: venueUrl } as const;
+
+/** The model of car class `carClass` (id = series id). */
+export function carModelFor(models: GameModels, carClass: string): Group {
+  return carClass === "open" ? models.openCar : models.car;
+}
 
 /** A model file could not be downloaded or read. */
 export class ModelLoadError extends Error {

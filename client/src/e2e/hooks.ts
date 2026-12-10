@@ -52,6 +52,8 @@ export interface E2EView {
   /** Track and lap count of the race being run. */
   readonly trackId: string;
   readonly laps: number;
+  /** Car class of the race (id = series id: "stock" or "open"). */
+  readonly carClass: string;
   /** Average time of one race step in the browser, µs. */
   readonly stepMicroseconds: number;
 }

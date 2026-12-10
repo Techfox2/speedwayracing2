@@ -4,9 +4,12 @@
 import {
   buildTrack,
   type CarInput,
+  type CarParams,
   type CarState,
   DUSTVALE_BOWL,
   FIXED_DT,
+  hostsCarClass,
+  OPEN_CAR,
   PROVING_OVAL,
   PROVING_OVAL_LAYOUT,
   STOCK_CAR,
@@ -115,12 +118,16 @@ describe("S4: below the point of no return, keyboard and gamepad both catch the 
  * the driver wants through the real key ramp, and the throttle and brake keys are pulsed
  * (on/off, as a keyboard player feathers them) to match its pedals on average.
  */
-function keyboardDriver(track: Track, setup: DriverSetup): (car: CarState) => CarInput {
+function keyboardDriver(
+  track: Track,
+  setup: DriverSetup,
+  params: CarParams = STOCK_CAR,
+): (car: CarState) => CarInput {
   let steer = 0;
   let throttleDebt = 0;
   let brakeDebt = 0;
   return (car) => {
-    const want = driverInput(car, track, setup, STOCK_CAR);
+    const want = driverInput(car, track, setup, params);
     const right = want.steer > steer + 0.02 && want.steer > -0.02;
     const left = want.steer < steer - 0.02 && want.steer < 0.02;
     throttleDebt += want.throttle;
@@ -141,6 +148,44 @@ function s7Setup(track: Track): DriverSetup {
     ? laneSetup("centre", { kind: "grip", use: 0.95, decel: 8 }, track)
     : laneSetup("centre", { kind: "flat" }, track);
 }
+
+/** Two laps through the key ramp; returns what happened. */
+function keyboardLaps(track: Track, setup: DriverSetup, params: CarParams) {
+  const drive = keyboardDriver(track, setup, params);
+  const start = slidingCar(track, 0, setup.straightLateral, 30, 0);
+  let car: CarState = { ...start, yawRate: 0 };
+  let maxSlip = 0;
+  let spun = false;
+  let wall = false;
+  let travelled = 0;
+  const steps = Math.round((2 * track.length) / 40 / FIXED_DT) + 60 * 60;
+  for (let i = 0; i < steps && travelled < 2 * track.length; i++) {
+    car = stepCar(car, drive(car), params, track);
+    travelled += Math.hypot(car.vx, car.vy) * FIXED_DT;
+    if (i > 120) maxSlip = Math.max(maxSlip, Math.abs(slipAngle(car)));
+    spun ||= isSpinning(car);
+    wall ||= car.wallContact;
+  }
+  return { travelled, spun, wall, maxSlip };
+}
+
+describe("S7 (SRL Open, prompt 10): keyboard alone drives the open car cleanly", () => {
+  const openTracks = TRACK_LIST.filter((t) => hostsCarClass(t.def.id, OPEN_CAR.id));
+  it.each(openTracks.map((t) => [t.def.name, t.def] as const))(
+    "%s: two clean flat-out laps through the key ramp, no spin, no wall",
+    (_name, def) => {
+      const track = buildTrack(def);
+      // O3: the open car holds every lane flat out on its tracks.
+      const setup = laneSetup("centre", { kind: "flat" }, track);
+      const run = keyboardLaps(track, setup, OPEN_CAR);
+      expect(run.travelled).toBeGreaterThanOrEqual(2 * track.length);
+      expect(run.spun).toBe(false);
+      expect(run.wall).toBe(false);
+      expect(run.maxSlip).toBeLessThan(3 * DEG);
+    },
+    60_000,
+  );
+});
 
 describe("S7: keyboard alone can drive cleanly", () => {
   it.each(TRACK_LIST.map((t) => [t.def.name, t.def] as const))(

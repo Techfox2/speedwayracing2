@@ -21,9 +21,9 @@ import type { Viewport } from "../platform/platform.js";
 import { ENVIRONMENTS, type EnvironmentColours, LIGHT } from "../theme/tokens.js";
 import { disposeTree } from "./bake.js";
 import { CarKit, type CarVisual, liveryFor } from "./car-model.js";
-import { WHEEL_HALF_TRACK, WHEELBASE } from "./car-motion.js";
+import { type CarShape, carShape } from "./car-motion.js";
 import { ChaseCamera } from "./chase-camera.js";
-import type { GameModels } from "./models.js";
+import { carModelFor, type GameModels } from "./models.js";
 import { QUALITY_PRESETS, type Quality, type QualityPreset } from "./quality.js";
 import type { SignageStyle, TimingTower, TowerInfo } from "./signage.js";
 import { buildHills, buildSkyDome } from "./sky.js";
@@ -121,7 +121,11 @@ export class GameRenderer {
   private readonly scene = new Scene();
   private readonly camera = new PerspectiveCamera(FIELD_OF_VIEW, 1, NEAR, FAR);
   private readonly chase = new ChaseCamera(this.camera);
+  /** The stock car kit (also the venue's parked cars); other classes get their own. */
   private readonly kit: CarKit;
+  private readonly classKits = new Map<string, CarKit>();
+  /** Drawn size of the cars of the current race. */
+  private shape: CarShape = carShape("stock");
   private readonly sun: DirectionalLight;
   private readonly sky: Mesh;
   private readonly tower: TimingTower;
@@ -138,9 +142,9 @@ export class GameRenderer {
   constructor(
     private readonly track: Track,
     container: HTMLElement,
-    models: GameModels,
+    private readonly models: GameModels,
     readonly quality: Quality,
-    look: LookAssets,
+    private readonly look: LookAssets,
   ) {
     const preset = QUALITY_PRESETS[quality];
     this.preset = preset;
@@ -208,20 +212,36 @@ export class GameRenderer {
     return this.scene;
   }
 
+  /** The car kit of car class `carClass` (id = series id), built on first use. */
+  private kitFor(carClass: string): CarKit {
+    if (carClass === this.kit.carClass) return this.kit;
+    let kit = this.classKits.get(carClass);
+    if (!kit) {
+      kit = new CarKit(carModelFor(this.models, carClass), this.preset, this.look.atlas, carClass);
+      this.classKits.set(carClass, kit);
+    }
+    return kit;
+  }
+
   /**
-   * Sets up the cars of a new race: the player's car in the player livery, AI cars in the
-   * AI liveries (in grid order) with their numbers.
+   * Sets up the cars of a new race in car class `carClass`: the player's car in the player
+   * livery, AI cars in the class's AI liveries (in grid order) with their numbers.
    */
-  setCars(looks: readonly CarLook[]): void {
+  setCars(looks: readonly CarLook[], carClass = "stock"): void {
     for (const car of this.cars) {
       this.scene.remove(car.root);
       car.dispose();
     }
+    const kit = this.kitFor(carClass);
+    this.shape = kit.shape;
+    this.tyres.setWheels(kit.shape.rearAxle, kit.shape.halfTrack);
     let ai = 0;
     this.cars = looks.map((look) => {
       const player = look.number === undefined;
-      const livery = player ? liveryFor(0, true) : liveryFor(ai++, false, String(look.number));
-      const car = this.kit.create(livery, player);
+      const livery = player
+        ? liveryFor(0, true, undefined, carClass)
+        : liveryFor(ai++, false, String(look.number), carClass);
+      const car = kit.create(livery, player);
       this.scene.add(car.root);
       return car;
     });
@@ -302,8 +322,8 @@ export class GameRenderer {
       pose.x,
       pose.y,
       pose.heading,
-      WHEEL_HALF_TRACK,
-      WHEELBASE / 2,
+      this.shape.halfTrack,
+      this.shape.wheelbase / 2,
     );
     toWorld(pose.x, pose.y, ground.height, this.carPosition);
     car.root.position.copy(this.carPosition);
@@ -346,6 +366,7 @@ export class GameRenderer {
   dispose(): void {
     for (const car of this.cars) car.dispose();
     this.kit.dispose();
+    for (const kit of this.classKits.values()) kit.dispose();
     disposeTree(this.scene);
     for (const t of this.textures) t.dispose();
     this.renderer.dispose();

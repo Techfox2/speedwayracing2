@@ -1,4 +1,4 @@
-import { LEAGUE, SERIES } from "@game/shared";
+import { LEAGUE, SERIES, type SeriesId } from "@game/shared";
 import { CanvasTexture, ClampToEdgeWrapping, SRGBColorSpace } from "three";
 import { css } from "../theme/colour.js";
 import { SWATCH, shade, tint } from "../theme/tokens.js";
@@ -90,6 +90,8 @@ export interface TowerInfo {
   readonly heading: string;
   /** Car numbers ("00" = the player) from the leader down; the first 10 are shown. */
   readonly order: readonly string[];
+  /** The race's series: its badge sits beside the league wordmark (SRL Stock if unset). */
+  readonly series?: SeriesId;
 }
 
 /** Rows the tower has room for. */
@@ -122,7 +124,8 @@ export function drawTimingTower(
   ctx.fillRect(0, 0, w, h);
   ctx.fillStyle = css(SWATCH.periwinkle);
   ctx.fillRect(0, 0, w, 52);
-  drawImageIn(ctx, style.art.wordmark, { x: 6, y: 4, w: w - 12, h: 44 });
+  drawImageIn(ctx, style.art[info.series ?? "stock"], { x: 4, y: 4, w: 44, h: 44 });
+  drawImageIn(ctx, style.art.wordmark, { x: 50, y: 4, w: w - 54, h: 44 });
   ctx.fillStyle = css(SWATCH.yellow);
   ctx.fillRect(0, 52, w, 30);
   ctx.fillStyle = INK;
@@ -164,7 +167,7 @@ export function timingTower(style: SignageStyle): TimingTower {
   return {
     texture,
     update(info) {
-      const key = `${info.heading}|${info.order.slice(0, TOWER_ROWS).join(",")}`;
+      const key = `${info.series ?? ""}|${info.heading}|${info.order.slice(0, TOWER_ROWS).join(",")}`;
       if (key === last || ctxRef === null) return false;
       last = key;
       drawTimingTower(ctxRef, style, 128, 512, info);

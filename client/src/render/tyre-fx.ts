@@ -34,7 +34,8 @@ const SMOKE_END_SIZE = 1.5;
 /** A new skid segment every this many metres of wheel travel. */
 const SKID_STEP = 0.5;
 const SKID_WIDTH = 0.28;
-/** Rear wheels in the car body's frame (x forward, z right), m. */
+/** Rear wheels in the car body's frame (x forward, z right), m: the stock car's by default;
+ * setWheels changes them for another car class. */
 const REAR_AXLE = -1.35;
 const WHEEL_HALF_TRACK = 0.8;
 const SKID_LIFT = 0.04;
@@ -75,6 +76,8 @@ export class TyreEffects {
   private readonly side = new Vector3();
   private readonly normal = new Vector3();
   private readonly basis = new Matrix4();
+  private rearAxle = REAR_AXLE;
+  private halfTrack = WHEEL_HALF_TRACK;
 
   constructor(
     scene: Scene,
@@ -109,6 +112,12 @@ export class TyreEffects {
     scene.add(tag(this.smoke, "fx"), tag(this.skids, "decal"));
   }
 
+  /** Where the rear wheels are on the cars of this race (body frame, m). */
+  setWheels(rearAxle: number, halfTrack: number): void {
+    this.rearAxle = rearAxle;
+    this.halfTrack = halfTrack;
+  }
+
   /** The meshes, for tests and stats. */
   get meshes(): readonly Object3D[] {
     return [this.smoke, this.skids];
@@ -132,7 +141,7 @@ export class TyreEffects {
     body.updateWorldMatrix(true, false);
     this.up.set(0, 1, 0).transformDirection(body.matrixWorld);
     for (let w = 0; w < 2; w++) {
-      this.wheel.set(REAR_AXLE, SKID_LIFT, w === 0 ? -WHEEL_HALF_TRACK : WHEEL_HALF_TRACK);
+      this.wheel.set(this.rearAxle, SKID_LIFT, w === 0 ? -this.halfTrack : this.halfTrack);
       body.localToWorld(this.wheel);
       const last = trail.last[w] as Vector3;
       if (!trail.marking) last.copy(this.wheel);
@@ -145,8 +154,8 @@ export class TyreEffects {
     trail.smokeDebt += SMOKE_RATE * this.smokeRateShare * strength * frameSeconds;
     while (trail.smokeDebt >= 1) {
       trail.smokeDebt -= 1;
-      const w = this.nextPuff % 2 === 0 ? -WHEEL_HALF_TRACK : WHEEL_HALF_TRACK;
-      this.wheel.set(REAR_AXLE, 0.3, w);
+      const w = this.nextPuff % 2 === 0 ? -this.halfTrack : this.halfTrack;
+      this.wheel.set(this.rearAxle, 0.3, w);
       body.localToWorld(this.wheel);
       const puff = this.puffs[this.nextPuff] as Puff;
       puff.position.copy(this.wheel);

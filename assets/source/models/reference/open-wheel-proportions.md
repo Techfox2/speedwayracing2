@@ -45,6 +45,21 @@ Measurements for the planned **open-wheel car** of the SRL open-wheel series (se
 - **No cockpit protection**: an open cockpit, with only a low roll hoop behind the driver's head.
 - **Character: grip-focused, in the spirit of top-level single-seater racing.** High grip that grows with speed (downforce), sharp and precise steering, hard braking, a smaller draft effect than the stock car, and costly contact. These go into the open-wheel physics class when it's built.
 
+## Final dimensions (prompt 10)
+
+Recorded in `shared/src/car/open.ts` (`OPEN_*`) and used by both the physics (`OPEN_CAR`) and the model script (`car_open_01.py` reads them through `pnpm models:build`); a client test checks the built model against them.
+
+| Measurement | Final value |
+|---|---|
+| Overall length | 5.00 m (nose tip to rear wing) |
+| Overall width | 2.00 m (outside of the front tyres) |
+| Height | 0.97 m (top of the roll hoop) |
+| Wheelbase | 3.00 m |
+| Front / rear overhang | 0.75 m / 1.25 m |
+| Wheel centres off the centreline (front / rear) | 0.82 m / 0.78 m (track 1.64 m / 1.56 m; narrower at the rear, as on the reference) |
+| Tyre diameter | 0.70 m front and rear |
+| Tyre width (front / rear) | 0.34 m / 0.40 m |
+
 ## Open questions
 
 - None for the proportions. Physics numbers for the open-wheel class (how much downforce, top speed, braking) get targets in the prompt that builds it.

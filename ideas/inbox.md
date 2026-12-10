@@ -46,3 +46,6 @@ One line per idea: `YYYY-MM-DD – idea – #tags`. Unsorted; anyone can append 
 - 2026-12-09 – Optional keyboard stability assist that damps a sliding car's rotation (see open question #46) – #cars #controls
 - 2026-12-09 – Tyre squeal that rises with the rear slip angle, and a scrub sound on the grass (pairs with the smoke and skid marks) – #audio
 - 2026-12-09 – Skid marks that fade over a few laps instead of only being reused when the pool is full – #ui
+- 2026-12-10 – SRL Open on the Dustvale Bowl as a "short-track special" (very short races, open-wheel cars on a half-mile bowl) – #tracks #cars
+- 2026-12-10 – Rain light on the open-wheel car that blinks when a car is slow or spinning ahead (a warning for the cars behind) – #cars #ui
+- 2026-12-10 – Wing angle as an open-wheel setup choice (more downforce for grip, less for top speed), once upgrades exist – #cars

@@ -124,6 +124,28 @@ No grass laps worth counting, no AI DNFs, no invalid laps. Step time with 12 car
 - **The bench driver** has no traffic awareness and no reverse, so when it is spun it can stay stuck: 1 DNF in 20 races against Easy on the Proving Oval (and 2 on Dustvale in a run before the last AI change). That is the test driver, not the AI; A1's tests still pass. A real player can reverse.
 - **Before the "lane it moves into" rule** the 20-seed Proving Oval bench had Medium at 0.30 spins per car per race: lap-1 pile-ups that started when a drafting car moved over into a car braking in a turn. The 6-seed tests had passed by luck, which is why A6 is also read from the 20-seed bench.
 
+### SRL Open (prompt 10)
+
+The same AI drives the open-wheel car; nothing in it is per class except what it reads from `CarParams`. Corner and line speeds use `gripTurnSpeed` (the corner speed with downforce), and the grip the AI feels includes the downforce at its current speed. The test driver and the bench driver do the same; the bench driver (a human slot in the benches) now brakes and steers into the slide while it is spinning, so a spun bench car recovers instead of sitting across the track (it is a test tool, not a player model).
+
+O8: A1–A6 hold in open-wheel races on each of its three tracks (`shared/src/testing/tracks-ai-open-*.test.ts`), with **A2 restated per class**: at least **5** overtakes in every SRL Open race (10 for SRL Stock), and at least 20 per race on average. The open car's smaller draft and hard braking make passing rarer in the closest races: on Brinecliff two test seeds had 7 and 9 overtakes. Open question #48.
+
+`pnpm bench:ai open 10` (10 seeds per row, 12 cars, the open lap counts' middle choice):
+
+| Track | Row | Finish spread (s) | Overtakes/race | Contacts/car/lap | Wall laps | DNFs / invalid laps | Spins/car/race |
+|---|---|---|---|---|---|---|---|
+| Brinecliff (6 laps) | Easy | 4.3 | 29.6 | 0.014 | 4.6 % | 0 / 0 | 0.00 |
+| | Medium | 5.5 | 25.2 | 0.003 | 1.4 % | 0 / 0 | 0.00 |
+| | Mixed | 10.8 | 41.5 | 0.028 | 3.3 % | 0 / 0 | 0.00 |
+| Larkmoor (4 laps) | Easy | 4.6 | 42.1 | 0.000 | 0 % | 0 / 0 | 0.00 |
+| | Medium | 4.7 | 40.3 | 0.000 | 0 % | 0 / 0 | 0.00 |
+| | Mixed | 10.3 | 49.0 | 0.000 | 0 % | 0 / 0 | 0.00 |
+| Proving Oval (9 laps) | Easy | 5.0 | 28.0 | 0.004 | 4.6 % | 0 / 0 | 0.00 |
+| | Medium | 5.1 | 25.5 | 0.013 | 1.1 % | 0 / 0 | 0.00 |
+| | Mixed | 13.1 | 30.2 | 0.026 | 5.4 % | 0 / 0 | Easy 0.05, Medium 0.02 |
+
+In mixed races Medium finishes ahead (mean position 4.2 vs 8.8 on Brinecliff, 3.6 vs 9.4 on Larkmoor, 5.4 vs 7.6 on the Proving Oval). Step time with 12 open cars: 81–109 µs on Node 26.15.0 (under 1 % of a 60 Hz frame).
+
 ## Questions this doc must answer
 
 - How does AI fill empty grid slots online in casual mode?

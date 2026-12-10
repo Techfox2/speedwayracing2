@@ -37,7 +37,7 @@ import {
   withHull,
 } from "../render/toon.js";
 import { propColour } from "../render/venue.js";
-import { AI_LIVERIES, ENV, ENVIRONMENTS, LIGHT, propColoursFor } from "../theme/tokens.js";
+import { aiLiveriesFor, ENV, ENVIRONMENTS, LIGHT, propColoursFor } from "../theme/tokens.js";
 import "../style.css";
 
 const PARKLAND_PROPS = propColoursFor(ENVIRONMENTS.parkland);
@@ -46,7 +46,14 @@ const params = new URLSearchParams(window.location.search);
 const app = document.querySelector<HTMLElement>("#app");
 if (!app) throw new Error("#app missing");
 
-const CAR_MODELS = ["car near", "car far", "car liveries"] as const;
+const CAR_MODELS = [
+  "car near",
+  "car far",
+  "car liveries",
+  "open car near",
+  "open car far",
+  "open car liveries",
+] as const;
 const SPIN_SPEED = 0.4;
 
 const panel = document.createElement("div");
@@ -64,6 +71,7 @@ const spin = params.get("spin") !== "0";
 
 let renderer: WebGLRenderer;
 let kit: CarKit;
+let openKit: CarKit;
 const scene = new Scene();
 scene.background = new Color(ENV.haze);
 const intensity = lightIntensities();
@@ -101,7 +109,9 @@ function setup(): void {
   sun.castShadow = preset.shadows;
   sun.shadow.mapSize.set(2048, 2048);
   kit?.dispose();
+  openKit?.dispose();
   kit = new CarKit(models.car, preset, look.atlas);
+  openKit = new CarKit(models.openCar, preset, look.atlas, "open");
   show(current);
 }
 
@@ -113,14 +123,20 @@ function show(name: string): void {
     o.traverse((n) => {
       (n as Mesh).castShadow = true;
     });
-  if (name.startsWith("car")) {
+  if (name.startsWith("car") || name.startsWith("open car")) {
+    const open = name.startsWith("open");
+    const carClass = open ? "open" : "stock";
+    const level = name.replace(/^open /, "");
     const liveries =
-      name === "car liveries"
-        ? [liveryFor(0, true), ...AI_LIVERIES.map((_, i) => liveryFor(i, false))]
-        : [liveryFor(6, false)];
+      level === "car liveries"
+        ? [
+            liveryFor(0, true, undefined, carClass),
+            ...aiLiveriesFor(carClass).map((_, i) => liveryFor(i, false, undefined, carClass)),
+          ]
+        : [liveryFor(6, false, undefined, carClass)];
     liveries.forEach((livery, i) => {
-      const car = kit.create(livery, name !== "car far");
-      if (name === "car far") {
+      const car = (open ? openKit : kit).create(livery, level !== "car far");
+      if (level === "car far") {
         // Force the far level by putting its switch distance at 0.
         car.root.traverse((n) => {
           const lod = n as { isLOD?: boolean; levels?: { distance: number }[] };
