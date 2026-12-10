@@ -224,6 +224,8 @@ Prompt 07 reworked it to the design language's shape rules (chamfered body edges
 | Triangles | 5,496 | 1,038 |
 | Wheels | Front and rear tyres of their own widths, deep rims with a centre-lock nut, sidewall lettering | Simple tyre and disc |
 
+Render cost on Larkmoor with 12 cars (software rendering in the test browser, `tests/e2e/frame-time.mjs --series open`): Low 63 draw calls / 269k triangles (stock 64 / 273k), High 99 / 608k (stock 114 / 654k); the open car is no more expensive than the stock car.
+
 Liveries come from 12 SRL Open schemes (the player still in yellow, wearing 00): the main colour on the body, the second colour on the wings, nose tip and helmet. Decal slots: the number on the nose, the engine cover sides and the rear wing (it reads from the chase camera), sponsors on the sidepods, the rear-wing endplates and the front wing, the SRL Open badge on the nose sides, tyre lettering.
 
 ## Upgrades – Draft
