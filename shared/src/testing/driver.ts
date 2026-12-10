@@ -11,6 +11,8 @@
  * real driver it never brakes or lifts harder than the car takes while turning
  * (`maxTurnDecel`, with a margin): it brakes in a straight line and trails off.
  */
+
+import { lineCornerSpeed, lineLateral } from "../ai/racing-line.js";
 import {
   availableGrip,
   fullLockYawRate,
@@ -19,14 +21,29 @@ import {
   maxTurnDecel,
   steeringLimitSpeed,
   stepCar,
+  tractionThrottle,
 } from "../car/physics.js";
 import { plannedSpeed } from "../car/speed-plan.js";
 import { createCarState } from "../car/state.js";
 import { STOCK_CAR } from "../car/stock.js";
 import type { CarInput, CarParams, CarState } from "../car/types.js";
 import { carWearGrip } from "../car/tyres.js";
-import { abs, atan2, clamp, cos, length2d, max, min, sign, sin, wrapAngle } from "../math/index.js";
+import {
+  abs,
+  atan2,
+  clamp,
+  cos,
+  length2d,
+  max,
+  min,
+  PI,
+  sign,
+  sin,
+  wrapAngle,
+} from "../math/index.js";
+import { beyondTrackLimits } from "../race/track-limits.js";
 import { STEPS_PER_SECOND } from "../sim/timestep.js";
+import { halfWidthAt } from "../track/road.js";
 import {
   bankingAt,
   curvatureAt,
@@ -85,6 +102,17 @@ export interface DriverSetup {
   /** Target lateral offset in the turns. */
   readonly turnLateral: number;
   readonly plan: ThrottlePlan;
+  /**
+   * Road courses (prompt 14): the offsets above are from the track's racing line
+   * (../ai/racing-line.ts) instead of the centreline, and the grip plan reads the line's
+   * curvature.
+   */
+  readonly racingLine?: boolean;
+}
+
+/** Follows a road course's racing line (offset `rel` m from it) with throttle plan `plan`. */
+export function racingLineSetup(plan: ThrottlePlan, rel = 0): DriverSetup {
+  return { straightLateral: rel, turnLateral: rel, plan, racingLine: true };
 }
 
 /** Driver tuning (not car tuning). */
@@ -98,6 +126,11 @@ const LIFT_ANTICIPATION_SECONDS = 1;
 const TURN_CAP_GAIN = 1;
 /** Share of `maxTurnDecel` the driver uses when braking or lifting in a turn. */
 const TURN_DECEL_MARGIN = 0.8;
+/** Share of the rear grip the drive force may use on a road course (as the AI). */
+const TRACTION_MARGIN = 0.8;
+/** The traction limit fades in as the slip grows to this angle (as the AI), rad. */
+const TRACTION_SLIP = (8 * PI) / 180;
+const TRACTION_SLIP_SPEED = 10;
 
 /**
  * Holds `lane` all the way round. Without a track the lane is LANE_OFFSET (the Proving
@@ -115,6 +148,11 @@ const GRIP_PLAN_STEP = 5;
 const GRIP_THROTTLE_GAIN = 1;
 const GRIP_BRAKE_GAIN = 0.5;
 const GRIP_BRAKE_MARGIN = 0.5;
+/**
+ * Road courses: brake per m/s over the target, and no margin. Their braking zones are short
+ * and steep; a softer brake lags the plan by a few m/s and arrives at the corner too fast.
+ */
+const ROAD_BRAKE_GAIN = 4;
 
 /**
  * Speed (m/s) at which the car holds lateral line `lat` at distance s, times `use`: the
@@ -128,7 +166,9 @@ function lineSpeed(
   lat: number,
   use: number,
   wear: number,
+  onLine = false,
 ) {
+  if (onLine) return lineCornerSpeed(track, params, s, lat, use, wear);
   const k = curvatureAt(track, s);
   if (k === 0) return Number.POSITIVE_INFINITY;
   const radius = max(1, 1 / abs(k) + sign(k) * lat);
@@ -146,10 +186,11 @@ function gripPlanInput(
   use: number,
   decel: number,
   wear: number,
+  onLine = false,
 ): { throttle: number; brake: number } {
   const target = plannedSpeed(
     params,
-    (d) => lineSpeed(track, params, s + d, lat, 1, wear),
+    (d) => lineSpeed(track, params, s + d, lat, 1, wear, onLine),
     use,
     decel,
     TURN_DECEL_MARGIN,
@@ -158,7 +199,9 @@ function gripPlanInput(
   );
   return {
     throttle: clamp(1 + (target - speed) * GRIP_THROTTLE_GAIN, 0, 1),
-    brake: clamp((speed - target - GRIP_BRAKE_MARGIN) * GRIP_BRAKE_GAIN, 0, 1),
+    brake: onLine
+      ? clamp((speed - target) * ROAD_BRAKE_GAIN, 0, 1)
+      : clamp((speed - target - GRIP_BRAKE_MARGIN) * GRIP_BRAKE_GAIN, 0, 1),
   };
 }
 
@@ -175,9 +218,11 @@ export function driverInput(
   const aheadS = here.s + lookahead;
   const turning = curvatureAt(track, aheadS) !== 0;
   const lateral = turning ? setup.turnLateral : setup.straightLateral;
+  const onLine = setup.racingLine === true;
+  const aimAt = onLine ? lineLateral(track, aheadS, lateral) : lateral;
   const ahead = poseAt(track, aheadS);
-  const tx = ahead.x + sin(ahead.heading) * lateral;
-  const ty = ahead.y - cos(ahead.heading) * lateral;
+  const tx = ahead.x + sin(ahead.heading) * aimAt;
+  const ty = ahead.y - cos(ahead.heading) * aimAt;
   const bearing = wrapAngle(atan2(ty - state.y, tx - state.x) - state.heading);
   const distance = max(1, length2d(tx - state.x, ty - state.y));
   // Turn rate of the circle through the target point; positive (left) = negative steer.
@@ -188,15 +233,35 @@ export function driverInput(
   // Share of the grip the car is using right now (its sideways acceleration), on the grip
   // its tyres have left.
   const wear = carWearGrip(params, state.tyreWear);
-  const grip =
-    availableGrip(params, bankingAt(track, here.s), state.yawRate > 0 ? 1 : 0, 0, speed) * wear;
+  const bank = bankingAt(track, here.s);
+  const grip = onLine
+    ? availableGrip(
+        params,
+        abs(bank),
+        state.yawRate * bank > 0 ? 1 : 0,
+        0,
+        speed,
+        1,
+        state.yawRate * bank < 0 ? 1 : 0,
+      ) * wear
+    : availableGrip(params, bank, state.yawRate > 0 ? 1 : 0, 0, speed) * wear;
   const lateralShare = abs(state.yawRate * speed) / grip;
   const maxDecel = maxTurnDecel(params, lateralShare) * TURN_DECEL_MARGIN;
   let throttle = 1;
   if (setup.plan.kind === "grip") {
     const { use, decel } = setup.plan;
-    const pedals = gripPlanInput(track, params, here.s, lateral, speed, use, decel, wear);
-    return { steer, ...limitDecel(params, speed, pedals, maxDecel) };
+    const pedals = gripPlanInput(track, params, here.s, lateral, speed, use, decel, wear, onLine);
+    const limited = limitDecel(params, speed, pedals, maxDecel);
+    if (!onLine) return { steer, ...limited };
+    // Road courses: slow corners, so like the AI it never asks the rear tyres for more drive
+    // than they put down while turning (power oversteer).
+    // Traction control by feel, as the AI: more throttle while the car runs straight.
+    const slipFeel = abs(atan2(state.lateralSpeed, max(speed, TRACTION_SLIP_SPEED)));
+    const traction = max(
+      tractionThrottle(params, speed, grip, lateralShare, TRACTION_MARGIN),
+      min(1, 1 - slipFeel / TRACTION_SLIP),
+    );
+    return { steer, throttle: min(limited.throttle, traction), brake: limited.brake };
   }
   if (setup.plan.kind === "lift") {
     const anticipation = speed * (setup.plan.anticipationSeconds ?? LIFT_ANTICIPATION_SECONDS);
@@ -219,6 +284,8 @@ export interface LapStats {
   readonly wallStepsPerLap: number;
   /** Steps with the car's centre on the grass, per timed lap. */
   readonly grassStepsPerLap: number;
+  /** Road courses: steps beyond the track limits (whole car past the kerb), per timed lap. */
+  readonly limitStepsPerLap: number;
   /** Lowest speed during the timed laps, m/s. */
   readonly minSpeed: number;
   /** Furthest the car ran outside its target lane during the timed laps, m. */
@@ -243,12 +310,17 @@ export function driveLaps(
   dragFactor = 1,
 ): LapStats {
   const wallLimit = track.halfWidth - params.halfWidth;
-  let state = createCarState(track, 0, clamp(setup.straightLateral, -wallLimit, wallLimit));
+  const onLine = setup.racingLine === true;
+  const startLateral = onLine
+    ? lineLateral(track, 0, setup.straightLateral)
+    : clamp(setup.straightLateral, -wallLimit, wallLimit);
+  let state = createCarState(track, 0, startLateral);
   let prevS = projectToTrack(track, state.x, state.y).s;
   let crossings = 0;
   let timedStart = 0;
   let wallSteps = 0;
   let grassSteps = 0;
+  let limitSteps = 0;
   let minSpeed = Number.POSITIVE_INFINITY;
   let maxWide = 0;
   let maxSlip = 0;
@@ -265,6 +337,7 @@ export function driveLaps(
           timedLaps,
           wallStepsPerLap: wallSteps / timedLaps,
           grassStepsPerLap: grassSteps / timedLaps,
+          limitStepsPerLap: limitSteps / timedLaps,
           minSpeed,
           maxWide,
           maxSlip,
@@ -274,10 +347,14 @@ export function driveLaps(
     prevS = p.s;
     if (crossings >= 1) {
       if (state.wallContact) wallSteps++;
-      if (abs(p.lateral) > track.halfWidth) grassSteps++;
+      if (abs(p.lateral) > halfWidthAt(track, p.s)) grassSteps++;
+      if (beyondTrackLimits(track, p, params.halfWidth)) limitSteps++;
       minSpeed = min(minSpeed, state.speed);
       const target = curvatureAt(track, p.s) !== 0 ? setup.turnLateral : setup.straightLateral;
-      maxWide = max(maxWide, p.lateral - target);
+      // Off a road course's line, either side counts (its turns go both ways).
+      maxWide = onLine
+        ? max(maxWide, abs(p.lateral - lineLateral(track, p.s, target)))
+        : max(maxWide, p.lateral - target);
       maxSlip = max(maxSlip, abs(atan2(state.lateralSpeed, abs(state.speed))));
     }
   }
@@ -286,6 +363,7 @@ export function driveLaps(
     timedLaps: 0,
     wallStepsPerLap: wallSteps,
     grassStepsPerLap: grassSteps,
+    limitStepsPerLap: limitSteps,
     minSpeed,
     maxWide,
     maxSlip,

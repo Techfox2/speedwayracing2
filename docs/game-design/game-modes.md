@@ -42,6 +42,9 @@ Pick car, track, laps, AI difficulty → race. Default mode for the first sessio
 - The race HUD and the results screen show the series badge, and the timing tower shows it beside the league wordmark.
 - **Timing tower:** the tower in the venue shows the live running order (car numbers, the player as 00 in yellow) under "GRID", "LAP n/N" or "FINISH", updated twice a second.
 
+**Added in prompt 14 (part 2): track limits on road courses.**
+- On road courses and street circuits, a **corner cut** (the whole car past the kerb on the inside of a turn for at least 5 m of lap distance) is a warning when the car comes back. Every **third warning adds 3 s** to its race time. The finishing order counts the penalty, the results show the total time with the penalty ("1:42.300 (+3 s)") and the player's warnings and penalty above their laps. Rules and constants: [tracks.md](tracks.md#road-courses-prompt-14), `shared/src/race/track-limits.ts`. Ovals have no track-limit rules (open question #54); ranked rules are open question #53. The HUD warning comes with the road courses (part 4).
+
 ## Time trial
 Solo laps against the clock and optional ghost replays. Per-track leaderboards; weekly featured track (see ideas inbox). Lap times are validated on the server (see [anti-cheat.md](../systems/anti-cheat.md)).
 

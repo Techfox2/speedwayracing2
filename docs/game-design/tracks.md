@@ -10,7 +10,9 @@
 | Tri-oval | Medium–long | Medium–high | Drafting, a kink on the front stretch |
 | Superspeedway | Long | High | Big packs, constant drafting |
 | Short track | Short | Low–high | Close contact, braking matters |
-| Road-course infield (later) | Mixed | Low | Turns, braking zones |
+| Road course (prompt 14) | 3.5–4.5 km | Flat to gentle, either way | Braking zones, left and right turns, kerbs, run-off |
+| Street circuit (prompt 14) | 2.5–3.2 km | Flat | Walls close by, square corners, a hairpin |
+| Roval (template) | Mixed | Oval banking + flat infield | Oval speed, then braking into an infield section |
 | Figure-eight (fun mode, later) | Short | Flat | Crossing traffic, chaos |
 
 ## Conditions
@@ -122,6 +124,40 @@ Every track is a **spec** (`TrackSpec`, `shared/src/track/spec.ts`), one file pe
 5. **Adjust and repeat** until the shape is clean, the lap times and race lengths fit the [targets](#srl-stock-tracks-prompt-08--implemented) for its type, the AI finishes cleanly and the pictures look right. Then add the track's targets as tests, as for the existing tracks.
 
 The four existing ovals were converted to specs without changing a single number: `shared/src/track/specs.test.ts` compares them with a frozen copy of the old helpers (`shared/src/track/fixtures/`), and the golden hashes are unchanged.
+
+## Road courses (prompt 14)
+
+**Implemented (prompt 14, part 2):** the track system takes road courses and street circuits as well as ovals. A spec with a `road` block (`RoadSpec`: kerb width, default run-off, and how far width changes and barrier moves are eased) builds a `TrackDef` with `road` data (`RoadDef` in `shared/src/track/types.ts`, read through `shared/src/track/road.ts`). Ovals have no `road` data and take exactly the old code paths, so their golden hashes are unchanged.
+
+**Turns both ways.** Turns go `left` or `right`; chicanes are two short opposite turns joined by one spiral. Banking is in degrees with the **outside always higher** for positive values, so a right turn banks the other way to a left turn; 0 is flat and a small negative value is off-camber (the outside lower). The physics treats banking either way: grip gains on the side that leans into the turn and loses where the slope leans away (`availableGrip`'s against-camber term).
+
+**Per piece** (`RoadPieceFields`):
+- `width`: the racing-surface width along the piece; it eases (smootherstep, `widthBlend`, default 40 m) from the neighbouring width, never a step.
+- `elevation`: the centreline height at the end of the piece; heights ease from knot to knot along the lap.
+- `kerbs`: `none`, `inside`, `outside` or `both` (default `both` on turns, `none` on straights).
+- `runoff`: per side (`left`/`right`) or per turn side (`inside`/`outside`, which wins): `grass`, `gravel` or `paved`, and its width, which is where the barrier stands.
+
+**Across the road** (`roadSurfaceAt`): racing surface → kerb (`kerbWidth`, e.g. 1.5 m) → run-off → barrier. The whole cross-section is one plane at the road's banking and elevation (`surfaceHeight`), so the physics, the mesh and the car's pose agree. Barrier distances ease over `barrierBlend` (default 40 m) where they change.
+
+| Surface | Grip | Drag | Feel |
+|---|---|---|---|
+| Track | full | none | — |
+| Kerb | loses 30% of the grass grip loss (`KERB_GRIP_SHARE`) | 15% of grass drag (`KERB_DRAG_SHARE`) | a camera rumble in the client; drawn red and white |
+| Grass | as the oval grass | as the oval grass | — |
+| Gravel | loses 1.2× the grass grip loss (`GRAVEL_GRIP_SHARE`) | 4× grass drag (`GRAVEL_DRAG_SHARE`) | slows hard: a car that runs into the gravel loses most of its speed |
+| Paved run-off | full | none | street circuits: no penalty but the wall is close |
+
+**Barriers** on both sides use the oval wall's rules (impact loss, brush loss, scrape, turning parallel), so a barrier never needs new physics. Road courses put them far (20–35 m behind the kerb in the template), street circuits close (3 m, more at the hairpin).
+
+**Elevation** is gentle: gravity acts along the slope (`g × slope` on the drive force, in the shared physics), and there are no jumps or crests: the car never leaves the ground. `pnpm track check` fails a grade over 8% (`ROAD_MAX_GRADE`) or a crest or dip tighter than 1500 m (`ROAD_MIN_VERTICAL_RADIUS`).
+
+**Track limits** (rules in `shared/src/race/track-limits.ts`): a car is beyond the limits when the whole car is past the kerb. Gaining at least 5 m of lap distance (`TRACK_LIMIT_MIN_CUT`) beyond the limits on the inside of a turn is a **corner cut**: a warning when the car comes back. Every third warning (`TRACK_LIMIT_WARNINGS_PER_PENALTY`) adds **3 s** (`TRACK_LIMIT_PENALTY_SECONDS`) to the car's race time; the finishing order counts the penalty, and the results show the warnings and the penalty. Running wide on the outside is not a cut (it costs time by itself). Ovals have no track-limit rules yet (`TODO(open-question #54)`); ranked rules are open question #53.
+
+**AI racing line** (`shared/src/ai/racing-line.ts`): worked out once per track from its data alone: a blend of the minimum-curvature line and the shortest path, kept 1.6 m inside each edge (`LINE_EDGE_MARGIN`). The blend leaves straight braking zones, which this car needs: it can brake only a little while turning (`maxTurnDecel`). Corner speeds and braking points come from each class's grip (`lineCornerSpeed`). No track has its own AI code. Between two turns the same way the line can stay on the inside rather than swing out (see `ideas/inbox.md`).
+
+**Track check on road courses** adds a **Road** section (width range, elevation range and steepest grade, kerb and run-off lengths per surface, barrier distances, whether the AI line stays inside the track) and these shape checks: a barrier nearer to another part of the track than to its own, width changing by more than 0.2 m per metre, grades and crests as above.
+
+**Visuals.** `client/src/render/road-mesh.ts` sweeps the road from the same data: asphalt as wide as the data says, white edge lines, red and white kerbs (`ENV.kerbRed`, `ENV.kerbWhite`, 2 m blocks), run-off coloured by surface, padded barriers with an ink cap both sides, a grass bank behind them and flat ground under the whole circuit. Venues for road courses come in part 4.
 
 ## Questions this doc must answer
 

@@ -9,8 +9,9 @@
  * Crossing the line with no progress since the last crossing (for example reversing over
  * it and driving back) does nothing at all.
  */
-import { abs, clamp, wrapPositive } from "../math/index.js";
+import { abs, clamp, max, wrapPositive } from "../math/index.js";
 import { STEPS_PER_SECOND } from "../sim/timestep.js";
+import { barrierAt, halfWidthAt } from "../track/road.js";
 import type { Track } from "../track/types.js";
 
 /** Gates reach this far beyond the edges of the racing surface, m. */
@@ -91,7 +92,13 @@ export function gateCrossing(
 ): -1 | 0 | 1 {
   const d = stepDistance(track, prev, next);
   if (d === undefined) return 0;
-  const reach = track.halfWidth + CHECKPOINT_GATE_MARGIN;
+  // A road course's gates reach across the run-off to the barriers (a car running wide
+  // through the gravel still passes them).
+  const reach = track.def.road
+    ? halfWidthAt(track, gateS) +
+      max(barrierAt(track, gateS, "left"), barrierAt(track, gateS, "right")) +
+      CHECKPOINT_GATE_MARGIN
+    : track.halfWidth + CHECKPOINT_GATE_MARGIN;
   if (abs(prev.lateral) > reach || abs(next.lateral) > reach) return 0;
   const before = wrapSigned(prev.s - gateS, track.length);
   const after = before + d;

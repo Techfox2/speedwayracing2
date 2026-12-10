@@ -34,6 +34,13 @@ import {
   type TrackPoint,
   updateLapProgress,
 } from "./laps.js";
+import {
+  NO_TRACK_LIMITS,
+  TRACK_LIMIT_PENALTY_SECONDS,
+  type TrackLimitState,
+  trackLimitPenaltySeconds,
+  updateTrackLimits,
+} from "./track-limits.js";
 
 export const COUNTDOWN_SECONDS = 3;
 export const COUNTDOWN_STEPS = COUNTDOWN_SECONDS * STEPS_PER_SECOND;
@@ -84,6 +91,8 @@ export interface RaceCar {
   readonly draft: number;
   /** Number of contacts with other cars so far (a touch that lasts counts once). */
   readonly contacts: number;
+  /** Track-limit warnings and penalties (road courses only, ./track-limits.ts). */
+  readonly limits: TrackLimitState;
 }
 
 export interface RaceState {
@@ -143,6 +152,7 @@ export function createRace(
               point.lateral,
               track,
               AI_SKILLS[spec],
+              point.s,
             ),
           };
     return {
@@ -156,6 +166,7 @@ export function createRace(
       finishStep: undefined,
       draft: 0,
       contacts: 0,
+      limits: NO_TRACK_LIMITS,
     };
   });
   return { config, phase: "countdown", step: 0, cars, flagStep: undefined, contacts: [] };
@@ -251,8 +262,13 @@ export function stepRace(
   const cars = race.cars.map((rc, i): RaceCar => {
     const car = contact.cars[i] as CarState;
     const point = trackPoint(track, car);
+    const limits =
+      racing && !rc.finished
+        ? updateTrackLimits(rc.limits, track, rc.point, point, params.halfWidth, step)
+        : rc.limits;
     const common = {
       ...rc,
+      limits,
       driver: drivers[i] as Driver,
       car,
       point,
@@ -305,6 +321,8 @@ export interface PositionEntry {
   readonly lapsCompleted: number;
   /** Distance into the current lap, m (see lapDistance). */
   readonly lapDistance: number;
+  /** Time penalty in steps (track limits), added to the finishing step when ranking. */
+  readonly penaltySteps?: number;
 }
 
 /**
@@ -322,8 +340,8 @@ export function racePositions(entries: readonly PositionEntry[]): number[] {
     const db = eb.dnf === true;
     if (da !== db) return da ? 1 : -1;
     if (ea.lapsCompleted !== eb.lapsCompleted) return eb.lapsCompleted - ea.lapsCompleted;
-    const fa = ea.finishStep;
-    const fb = eb.finishStep;
+    const fa = ea.finishStep === undefined ? undefined : ea.finishStep + (ea.penaltySteps ?? 0);
+    const fb = eb.finishStep === undefined ? undefined : eb.finishStep + (eb.penaltySteps ?? 0);
     if (fa !== undefined && fb !== undefined && fa !== fb) return fa - fb;
     if (fa !== undefined && fb === undefined) return -1;
     if (fa === undefined && fb !== undefined) return 1;
@@ -343,6 +361,9 @@ export function positionEntries(race: RaceState, track: Track): PositionEntry[] 
     dnf: c.dnf,
     lapsCompleted: c.progress.lapsCompleted,
     lapDistance: lapDistance(track, c.progress, c.point),
+    ...(c.limits.penalties > 0
+      ? { penaltySteps: c.limits.penalties * TRACK_LIMIT_PENALTY_SECONDS * STEPS_PER_SECOND }
+      : {}),
   }));
 }
 
@@ -360,8 +381,15 @@ export interface RaceResult {
   readonly lapsCompleted: number;
   /** Laps behind the winner (0 = on the lead lap). */
   readonly lapsDown: number;
-  /** Time from "go" to the finish, s (undefined if the car has not finished). */
+  /**
+   * Time from "go" to the finish plus any time penalty, s (undefined if the car has not
+   * finished).
+   */
   readonly totalSeconds: number | undefined;
+  /** Time penalty included in `totalSeconds` (track limits), s. */
+  readonly penaltySeconds: number;
+  /** Track-limit warnings in the race. */
+  readonly trackLimitWarnings: number;
   /** Every lap attempt in order; invalid laps did not count towards the race distance. */
   readonly laps: readonly LapResult[];
   /** Fastest valid lap, s, and its index in `laps`. */
@@ -393,7 +421,10 @@ export function raceResults(race: RaceState, track: Track): RaceResult[] {
       totalSeconds:
         c.finishStep === undefined
           ? undefined
-          : (c.finishStep - COUNTDOWN_STEPS) / STEPS_PER_SECOND,
+          : (c.finishStep - COUNTDOWN_STEPS) / STEPS_PER_SECOND +
+            trackLimitPenaltySeconds(c.limits),
+      penaltySeconds: trackLimitPenaltySeconds(c.limits),
+      trackLimitWarnings: c.limits.warnings,
       laps,
       bestLapSeconds: bestLapIndex === undefined ? undefined : laps[bestLapIndex]?.seconds,
       bestLapIndex,

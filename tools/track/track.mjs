@@ -2,6 +2,9 @@
 // Run from the repo root:
 //   pnpm track check <id> [<id> ...]   check one or more tracks of the roster
 //   pnpm track check --all             check every track
+//   pnpm track check --template road-course[,street-circuit...]
+//                                      check templates (no rendered views: they are not in
+//                                      the game's track list)
 // Options:
 //   --no-render        skip the renderer (pictures and draw calls/triangles)
 //   --no-ai            skip the AI races
@@ -18,7 +21,13 @@ import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { buildTrackSpec, poseAt, surfaceHeight, TRACK_SPECS } from "../../shared/dist/index.js";
+import {
+  buildTrackSpec,
+  poseAt,
+  surfaceHeight,
+  TRACK_SPECS,
+  TRACK_TEMPLATES,
+} from "../../shared/dist/index.js";
 import {
   aiSummary,
   checkShape,
@@ -26,6 +35,7 @@ import {
   cornerList,
   generalTargets,
   predictLap,
+  roadSummary,
   trackMapSvg,
 } from "../../shared/dist/testing/track-check.js";
 
@@ -35,6 +45,7 @@ const { values: args, positionals } = parseArgs({
   allowPositionals: true,
   options: {
     all: { type: "boolean", default: false },
+    template: { type: "string" },
     "no-render": { type: "boolean", default: false },
     "no-ai": { type: "boolean", default: false },
     quality: { type: "string", default: "low" },
@@ -55,7 +66,18 @@ if (command !== "check") {
   console.error("Usage: pnpm track check <id> [<id> ...] | --all  [--no-render] [--no-ai]");
   process.exit(2);
 }
-const specs = args.all ? TRACK_SPECS : TRACK_SPECS.filter((s) => ids.includes(s.id));
+const templates = (args.template ?? "").split(",").filter((t) => t !== "");
+const badTemplates = templates.filter((t) => !(t in TRACK_TEMPLATES));
+if (badTemplates.length > 0) {
+  console.error(`Unknown template(s): ${badTemplates.join(", ")}`);
+  console.error(`Templates: ${Object.keys(TRACK_TEMPLATES).join(", ")}`);
+  process.exit(2);
+}
+const templateSpecs = templates.map((t) => TRACK_TEMPLATES[t]());
+const specs = [
+  ...(args.all ? TRACK_SPECS : TRACK_SPECS.filter((s) => ids.includes(s.id))),
+  ...templateSpecs,
+];
 const unknown = ids.filter((id) => !TRACK_SPECS.some((s) => s.id === id));
 if (unknown.length > 0 || specs.length === 0) {
   console.error(`Unknown track(s): ${unknown.join(", ") || "(none given)"}`);
@@ -107,6 +129,25 @@ for (const spec of specs) {
     if (issue.level === "error") failed = true;
   }
 
+  // Road: widths, elevation, kerbs, run-off and barriers, and the AI line.
+  const road = roadSummary(track);
+  if (road) {
+    const m = (v) => `${v.toFixed(0)} m`;
+    say("Road");
+    say(`  width ${road.width[0].toFixed(1)}–${road.width[1].toFixed(1)} m`);
+    say(
+      `  elevation ${road.elevation[0].toFixed(1)}–${road.elevation[1].toFixed(1)} m, steepest ${(road.maxGrade * 100).toFixed(1)}%`,
+    );
+    say(
+      `  kerbs ${m(road.kerb)}; run-off grass ${m(road.runoff.grass)}, gravel ${m(road.runoff.gravel)}, paved ${m(road.runoff.paved)} (both sides)`,
+    );
+    say(`  barriers ${road.barrier[0].toFixed(1)}–${road.barrier[1].toFixed(1)} m from the edge`);
+    if (road.lineOverrun > 0.05) {
+      say(`  ERROR: the AI racing line runs ${road.lineOverrun.toFixed(2)} m beyond its edge`);
+      failed = true;
+    } else say("  AI racing line inside the track");
+  }
+
   // Corners.
   const corners = cornerList(built, classes);
   say("Corners (predicted speed on the centreline)");
@@ -137,7 +178,7 @@ for (const spec of specs) {
   if (!args["no-ai"]) {
     say("AI (one race, 8 cars, Easy and Medium, shortest lap choice)");
     for (const params of classes) {
-      const s = aiSummary(data, params);
+      const s = aiSummary(data, params, 1, track);
       ai.push(s);
       say(
         `  ${s.carClass}: ${s.finished}/${s.cars} finished, ${s.invalidLaps} invalid laps, ${s.overtakes} overtakes, ${s.contactsPerCarLap.toFixed(3)} contacts/car/lap, ${s.spins} spins, winner ${s.winnerSeconds?.toFixed(1) ?? "-"} s`,
@@ -158,6 +199,7 @@ for (const spec of specs) {
     id: spec.id,
     length: track.length,
     shape,
+    road,
     corners,
     laps,
     ai,
@@ -170,8 +212,10 @@ for (const spec of specs) {
 }
 
 // Renderer: pictures and draw calls / triangles from the real game renderer.
-if (!args["no-render"] && reports.length > 0) {
-  await renderViews(reports);
+// Only tracks in the game's list can be rendered (templates are not).
+const renderable = reports.filter((r) => TRACK_SPECS.some((s) => s.id === r.spec.id));
+if (!args["no-render"] && renderable.length > 0) {
+  await renderViews(renderable);
 }
 for (const r of reports) {
   writeFileSync(join(r.dir, "report.json"), `${JSON.stringify(r.report, null, 2)}\n`);

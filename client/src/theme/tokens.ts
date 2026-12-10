@@ -88,6 +88,11 @@ export const ENV = {
   apron: shade(SWATCH.warmGrey, 0.28),
   parking: shade(SWATCH.warmGrey, 0.6),
   gravel: blend(SWATCH.warmGrey, 0xb8a27a, 0.45),
+  /** Road-course kerbs: deep red lifted towards pink so it reads at speed, and paint white. */
+  kerbRed: tint(blend(SWATCH.deepRed, SWATCH.pink, 0.35), 0.1),
+  kerbWhite: tint(SWATCH.warmGrey, 0.7),
+  /** Road-course paved run-off: a lighter, flatter grey than the asphalt. */
+  runoffPaved: shade(SWATCH.warmGrey, 0.5),
   /** Grass: a warm green nudged towards teal; infield lighter, dry patches yellower. */
   grass: blend(0x6fae55, SWATCH.teal, 0.2),
   grassLight: tint(blend(0x6fae55, SWATCH.teal, 0.15), 0.12),

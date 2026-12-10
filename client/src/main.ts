@@ -245,10 +245,20 @@ platform.onBlur(() => input.releaseAll());
 let playerContacts = 0;
 let playerOnWall = false;
 
+/**
+ * Kerbs rumble (prompt 14): a light camera shake while the player's car is on one, up to
+ * this share of the contact shake at `KERB_RUMBLE_SPEED` m/s and above.
+ */
+const KERB_RUMBLE = 0.25;
+const KERB_RUMBLE_SPEED = 40;
+
 function shakeOnContact(): void {
   const contacts = session.player.contacts;
   const onWall = session.current.wallContact;
   if (contacts > playerContacts || (onWall && !playerOnWall)) renderer.bump();
+  if (session.current.surface === Surface.Kerb) {
+    renderer.bump(KERB_RUMBLE * Math.min(1, Math.abs(session.current.speed) / KERB_RUMBLE_SPEED));
+  }
   playerContacts = contacts;
   playerOnWall = onWall;
 }
@@ -333,7 +343,7 @@ function frame(): void {
     slip: axleSlipAngles(session.current, session.params, lastSteer),
     stepsPerSecond: stepsPerSecond.rate,
     framesPerSecond: fps.rate,
-    offTrack: session.current.surface === Surface.Grass,
+    offTrack: session.current.surface !== Surface.Track && session.current.surface !== Surface.Kerb,
     wallContact: session.current.wallContact,
     tyres: session.current.tyreWear,
     tyreGrip: axleWearGrip(session.params, session.current.tyreWear),

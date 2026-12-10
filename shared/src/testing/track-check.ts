@@ -7,17 +7,26 @@
  * (tools/track/track.mjs) prints it, writes the SVG map and adds the renderer's numbers and
  * pictures. Not part of the public API of @game/shared; never import it from game code.
  */
+
+import { lineOverrun } from "../ai/racing-line.js";
 import { availableGrip, gripTurnSpeed, steeringLimitSpeed } from "../car/physics.js";
 import type { CarParams } from "../car/types.js";
 import { abs, ceil, cos, floor, max, min, PI, sin, wrapPositive } from "../math/index.js";
 import { CAR_CLASSES } from "../race/config.js";
 import { GRID_DISTANCE_AFTER_LINE, GRID_ROW_SPACING } from "../race/race.js";
 import type { BuiltGeometry } from "../track/builder.js";
+import {
+  barrierAt,
+  elevationAt,
+  elevationSlopeAt,
+  halfWidthAt,
+  roadSideAt,
+} from "../track/road.js";
 import type { TurnPiece } from "../track/spec.js";
 import { bankingAt, curvatureAt, poseAt, projectToTrack, surfaceHeight } from "../track/track.js";
-import type { Track, TrackData } from "../track/types.js";
+import type { RunoffSurface, Track, TrackData } from "../track/types.js";
 import { mixedField, runRace } from "./ai-bench.js";
-import { driveLaps, laneSetup } from "./driver.js";
+import { driveLaps, laneSetup, racingLineSetup } from "./driver.js";
 import { HOLD_MAX_WIDE, LANES } from "./handling-bench.js";
 import { isSpinning } from "./spin-bench.js";
 import { BEST_LAP_DECEL, BEST_LAP_USES } from "./track-bench.js";
@@ -34,6 +43,16 @@ export const MAX_BANKING_STEP = (0.5 * PI) / 180;
 export const MAX_HEIGHT_STEP = 0.1;
 /** The corridor beyond each edge that must belong to this part of the track alone, m. */
 export const CORRIDOR_CLEARANCE = 3;
+/** Road courses: the half width may change by at most this much per metre (each side). */
+export const ROAD_MAX_WIDTH_GRADE = 0.1;
+/** Road courses: steepest climb or descent allowed (rise per metre). */
+export const ROAD_MAX_GRADE = 0.08;
+/**
+ * Road courses: smallest radius of a crest or dip in the elevation profile, m. Gravity acts
+ * along the slope only (no airborne cars), so a crest must be gentle enough that a car at
+ * top speed would stay well on the ground: v²/R under half of g at 85 m/s.
+ */
+export const ROAD_MIN_VERTICAL_RADIUS = 1500;
 /** Every grid slot of the biggest grid (12 cars) must start this far past the last gate, m. */
 const GRID_CARS = 12;
 
@@ -106,26 +125,39 @@ export function checkShape(track: Track, built?: BuiltGeometry): ShapeReport {
   for (const c of crossings.slice(0, 3)) {
     issues.push({ level: "error", message: "the centreline crosses itself", s: c * step });
   }
-  const reach = track.halfWidth + CORRIDOR_CLEARANCE;
+  const road = track.def.road !== undefined;
+  // On a road course the corridor runs out to each barrier.
+  const reachAt = (s: number, side: number) =>
+    road
+      ? halfWidthAt(track, s) + barrierAt(track, s, side < 0 ? "left" : "right")
+      : track.halfWidth + CORRIDOR_CLEARANCE;
   let overlap: number | undefined;
+  let overlapReach = 0;
   for (let i = 0; i < n && overlap === undefined; i += 4) {
     const p = pts[i];
     if (!p) continue;
     for (const side of [-1, 1]) {
+      const reach = reachAt(i * step, side);
       const x = p.x + side * reach * sin(p.heading);
       const y = p.y - side * reach * cos(p.heading);
       const q = projectToTrack(track, x, y);
       const ds = abs(wrapPositive(q.s - i * step + L / 2, L) - L / 2);
-      if (ds > reach + 1) overlap = i * step;
+      if (ds > reach + 1 && overlap === undefined) {
+        overlap = i * step;
+        overlapReach = reach;
+      }
     }
   }
   if (overlap !== undefined && crossings.length === 0) {
     issues.push({
       level: "error",
-      message: `another part of the track comes within ${reach.toFixed(0)} m of the edge`,
+      message: road
+        ? `the barrier ${overlapReach.toFixed(0)} m out is nearer to another part of the track`
+        : `another part of the track comes within ${overlapReach.toFixed(0)} m of the edge`,
       s: overlap,
     });
   }
+  if (road) issues.push(...roadShapeIssues(track, step, n));
   // Checkpoints: the whole 12-car grid must start past the last gate, so lap 1 counts.
   const cps = track.checkpoints;
   const last = cps[cps.length - 1] ?? 0;
@@ -153,6 +185,99 @@ export function checkShape(track: Track, built?: BuiltGeometry): ShapeReport {
     checkpoints: cps.length,
     issues,
   };
+}
+
+export interface RoadSummary {
+  readonly width: readonly [number, number];
+  readonly elevation: readonly [number, number];
+  /** Steepest grade, rise per metre. */
+  readonly maxGrade: number;
+  /** Metres of kerb and of each run-off surface, both sides added. */
+  readonly kerb: number;
+  readonly runoff: Readonly<Record<RunoffSurface, number>>;
+  /** Closest barrier to the edge and the farthest, m. */
+  readonly barrier: readonly [number, number];
+  /** How far the AI racing line goes beyond its allowed edge, m (0 = inside). */
+  readonly lineOverrun: number;
+}
+
+/** What a road course is made of, for the report (undefined on an oval). */
+export function roadSummary(track: Track): RoadSummary | undefined {
+  if (!track.def.road) return undefined;
+  const step = 1;
+  let w = [Number.POSITIVE_INFINITY, 0];
+  let e = [Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY];
+  let b = [Number.POSITIVE_INFINITY, 0];
+  let grade = 0;
+  let kerb = 0;
+  const runoff: Record<RunoffSurface, number> = { grass: 0, gravel: 0, paved: 0 };
+  for (let s = 0; s < track.length; s += step) {
+    const width = 2 * halfWidthAt(track, s);
+    const h = elevationAt(track, s);
+    w = [min(w[0] ?? width, width), max(w[1] ?? width, width)];
+    e = [min(e[0] ?? h, h), max(e[1] ?? h, h)];
+    grade = max(grade, abs(elevationSlopeAt(track, s)));
+    for (const side of ["left", "right"] as const) {
+      const d = barrierAt(track, s, side);
+      b = [min(b[0] ?? d, d), max(b[1] ?? d, d)];
+      const at = roadSideAt(track, s, side);
+      if (at) {
+        if (at.kerb > 0) kerb += step;
+        runoff[at.runoff] += step;
+      }
+    }
+  }
+  return {
+    width: [w[0] ?? 0, w[1] ?? 0],
+    elevation: [e[0] ?? 0, e[1] ?? 0],
+    maxGrade: grade,
+    kerb,
+    runoff,
+    barrier: [b[0] ?? 0, b[1] ?? 0],
+    lineOverrun: lineOverrun(track),
+  };
+}
+
+/** Road-course profile checks: width changes, grades and crests (see the constants). */
+function roadShapeIssues(track: Track, step: number, n: number): ShapeIssue[] {
+  const issues: ShapeIssue[] = [];
+  let worstW = { d: 0, s: 0 };
+  let worstG = { d: 0, s: 0 };
+  let worstV = { d: 0, s: 0 };
+  let w0 = halfWidthAt(track, 0);
+  let g0 = elevationSlopeAt(track, 0);
+  for (let i = 1; i <= n; i++) {
+    const s = i * step;
+    const w = halfWidthAt(track, s);
+    const g = elevationSlopeAt(track, s);
+    if (abs(w - w0) / step > worstW.d) worstW = { d: abs(w - w0) / step, s };
+    if (abs(g) > worstG.d) worstG = { d: abs(g), s };
+    if (abs(g - g0) / step > worstV.d) worstV = { d: abs(g - g0) / step, s };
+    w0 = w;
+    g0 = g;
+  }
+  if (worstW.d > ROAD_MAX_WIDTH_GRADE) {
+    issues.push({
+      level: "warning",
+      message: `the width changes by ${(worstW.d * 2).toFixed(2)} m per metre (narrows too sharply)`,
+      s: worstW.s,
+    });
+  }
+  if (worstG.d > ROAD_MAX_GRADE) {
+    issues.push({
+      level: "error",
+      message: `the road climbs or falls ${(worstG.d * 100).toFixed(1)}% (at most ${ROAD_MAX_GRADE * 100}%)`,
+      s: worstG.s,
+    });
+  }
+  if (worstV.d > 1 / ROAD_MIN_VERTICAL_RADIUS) {
+    issues.push({
+      level: "error",
+      message: `a crest or dip of radius ${(1 / worstV.d).toFixed(0)} m (at least ${ROAD_MIN_VERTICAL_RADIUS} m)`,
+      s: worstV.s,
+    });
+  }
+  return issues;
 }
 
 /** Indices where the polyline through `pts` (closed) crosses itself. */
@@ -285,10 +410,21 @@ export function cornerList(built: BuiltGeometry, classes: readonly CarParams[]):
   return out;
 }
 
+/**
+ * Road courses: share of the class's full braking the bench driver brakes with into a
+ * corner (the ovals' bench brakes at `BEST_LAP_DECEL`, enough for their lifts).
+ */
+export const BENCH_ROAD_BRAKE_SHARE = 0.9;
+
+function roadBrakeDecel(params: CarParams): number {
+  return params.braking * BENCH_ROAD_BRAKE_SHARE;
+}
+
 export interface LapPrediction {
   readonly carClass: string;
   /** The fastest clean lap of the bench's best-lap search, s (undefined if none held). */
   readonly lapTime: number | undefined;
+  /** "inside", "centre", "outside" (ovals) or "racing line" (road courses). */
   readonly lane: string | undefined;
   readonly use: number | undefined;
   /** Average speed of that lap, m/s. */
@@ -303,14 +439,23 @@ export interface LapPrediction {
  */
 export function predictLap(track: Track, params: CarParams): LapPrediction {
   let best: LapPrediction | undefined;
-  for (const lane of LANES) {
+  // A road course is driven on its racing line (the lanes are an oval's).
+  const lanes = track.def.road ? (["racing line"] as const) : LANES;
+  for (const lane of lanes) {
     for (const use of BEST_LAP_USES) {
-      const setup = laneSetup(lane, { kind: "grip", use, decel: BEST_LAP_DECEL }, track);
+      const plan = {
+        kind: "grip",
+        use,
+        decel: track.def.road ? roadBrakeDecel(params) : BEST_LAP_DECEL,
+      } as const;
+      const setup = lane === "racing line" ? racingLineSetup(plan) : laneSetup(lane, plan, track);
       const stats = driveLaps(track, params, setup, 1);
+      // A road course's clean lap stays within the track limits and off the barriers; an
+      // oval's holds its lane.
       const holds =
         stats.lapTime !== undefined &&
-        stats.maxWide <= HOLD_MAX_WIDE &&
-        stats.wallStepsPerLap === 0;
+        stats.wallStepsPerLap === 0 &&
+        (track.def.road ? stats.limitStepsPerLap === 0 : stats.maxWide <= HOLD_MAX_WIDE);
       if (!holds || stats.lapTime === undefined) continue;
       if (best?.lapTime !== undefined && stats.lapTime >= best.lapTime) continue;
       best = {
@@ -348,7 +493,7 @@ export interface AiSummary {
 }
 
 /** One AI race per class: 8 cars, Easy and Medium alternating, the shortest lap choice. */
-export function aiSummary(data: TrackData, params: CarParams, seed = 1): AiSummary {
+export function aiSummary(data: TrackData, params: CarParams, seed = 1, track?: Track): AiSummary {
   const laps = (params.id === "open" ? data.openLaps : data.laps)?.choices[0] ?? 1;
   const stats = runRace({
     seed,
@@ -356,6 +501,7 @@ export function aiSummary(data: TrackData, params: CarParams, seed = 1): AiSumma
     trackId: data.def.id,
     carClass: params.id,
     drivers: mixedField(8, seed),
+    ...(track ? { track } : {}),
   });
   return {
     carClass: params.id,

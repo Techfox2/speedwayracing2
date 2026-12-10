@@ -12,10 +12,56 @@
  * Conventions: lengths in metres, angles and banking in degrees. Pieces run in driving order
  * from the start/finish line. A left turn turns counter-clockwise seen from above.
  */
-import type { TrackAiTuning, TrackType, VenueTheme } from "./types.js";
+import type { RunoffSurface, TrackAiTuning, TrackType, VenueTheme } from "./types.js";
+
+/** Run-off on one side: its surface and the distance from the track edge to the barrier. */
+export interface RunoffSpec {
+  readonly surface: RunoffSurface;
+  /** Distance from the edge of the racing surface to the barrier face, m. */
+  readonly width: number;
+}
+
+/**
+ * Road-course settings of a piece (prompt 14 part 2). All optional: a piece without them
+ * uses the spec's `road` defaults.
+ */
+export interface RoadPieceFields {
+  /** Racing-surface width along this piece, m (eases from the neighbours' widths). */
+  readonly width?: number;
+  /** Height of the centreline at the end of this piece, m (eases from the last one set). */
+  readonly elevation?: number;
+  /** Kerbs on this piece (default: "both" on turns and kinks, "none" on straights). */
+  readonly kerbs?: "none" | "inside" | "outside" | "both";
+  /**
+   * Run-off overrides: by side, or (turns only) by the inside and outside of the turn.
+   * A side and a turn side both given: the turn side wins.
+   */
+  readonly runoff?: {
+    readonly left?: Partial<RunoffSpec>;
+    readonly right?: Partial<RunoffSpec>;
+    readonly inside?: Partial<RunoffSpec>;
+    readonly outside?: Partial<RunoffSpec>;
+  };
+}
+
+/**
+ * A spec's road-course defaults. A spec with `road` gets kerbs, run-off and barriers on both
+ * sides (and may use the pieces' width and elevation); a spec without it is an oval (one
+ * outer wall at the edge).
+ */
+export interface RoadSpec {
+  /** Kerb width, m. */
+  readonly kerbWidth: number;
+  /** Default run-off on both sides. */
+  readonly runoff: RunoffSpec;
+  /** Width changes ease over this length, centred on the piece boundary, m (default 40). */
+  readonly widthBlend?: number;
+  /** Barrier distance changes ease over this length, m (default 40). */
+  readonly barrierBlend?: number;
+}
 
 /** A straight. */
-export interface StraightPiece {
+export interface StraightPiece extends RoadPieceFields {
   readonly kind: "straight";
   readonly length: number;
   /**
@@ -34,7 +80,7 @@ export interface StraightPiece {
 }
 
 /** A turn: an optional spiral in, a constant-radius arc and an optional spiral out. */
-export interface TurnPiece {
+export interface TurnPiece extends RoadPieceFields {
   /** "kink": a gentle bend, listed as a kink rather than a corner (otherwise the same). */
   readonly kind: "turn" | "kink";
   readonly direction: "left" | "right";
@@ -141,5 +187,7 @@ export interface TrackSpec {
   readonly ai?: TrackAiTuning;
   /** Tyre wear factor of the surface (1 = the Proving Oval's). */
   readonly tyreWear?: number;
+  /** Road-course features (kerbs, run-off, barriers both sides, width, elevation). */
+  readonly road?: RoadSpec;
   readonly venue: VenueTheme;
 }

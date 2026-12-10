@@ -126,7 +126,14 @@ export function expandPieces(pieces: readonly PieceSpec[]): Expansion {
       segments.push({ def: { kind: "spiral", length: inLength }, piece: i });
     }
     segments.push({
-      def: { kind: "arc", radius: r, angle: dir * arcAngle, banking: degToRad(p.bankingDeg) },
+      // Banking raises the outside of the turn: the right edge on a left turn (positive roll),
+      // the left edge on a right turn (negative roll).
+      def: {
+        kind: "arc",
+        radius: r,
+        angle: dir * arcAngle,
+        banking: dir * degToRad(p.bankingDeg),
+      },
       piece: i,
     });
     if (outLength > 0) {

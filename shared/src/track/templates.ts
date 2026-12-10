@@ -143,17 +143,31 @@ export const TRACK_TEMPLATES: Readonly<Record<TemplateKind, () => TrackSpec>> = 
   /** An oval with a flat infield section: two banked turns and a loop off the back straight. */
   roval: () => ({
     ...base("roval", "New Roval"),
+    // The banked oval keeps its wall close; the infield has kerbs and grass run-off.
+    road: { kerbWidth: 1.2, runoff: { surface: "grass", width: 2 } },
     pieces: [
       { kind: "straight", length: 220, bankingDeg: 4, close: "along" },
       left(150, 180, 18, 120, "Turn 1"),
       { kind: "straight", length: 100, bankingDeg: 4 },
-      left(40, 90, 0, 20, "Infield 1"),
+      {
+        ...left(40, 90, 0, 20, "Infield 1"),
+        runoff: { left: { width: 12 }, right: { width: 12 } },
+      },
       { kind: "straight", length: 80 },
-      right(40, 90, 0, 20, "Infield 2"),
+      {
+        ...right(40, 90, 0, 20, "Infield 2"),
+        runoff: { left: { width: 12 }, right: { width: 12 } },
+      },
       { kind: "straight", length: 120 },
-      right(40, 90, 0, 20, "Infield 3"),
+      {
+        ...right(40, 90, 0, 20, "Infield 3"),
+        runoff: { left: { width: 12 }, right: { width: 12 } },
+      },
       { kind: "straight", length: 80, close: "across" },
-      left(40, 90, 0, 20, "Infield 4"),
+      {
+        ...left(40, 90, 0, 20, "Infield 4"),
+        runoff: { left: { width: 12 }, right: { width: 12 } },
+      },
       { kind: "straight", length: 100, bankingDeg: 4 },
       closingLeft(150, 18, 120, "Turn 2"),
       { kind: "straight", length: 220, bankingDeg: 4 },
@@ -164,21 +178,33 @@ export const TRACK_TEMPLATES: Readonly<Record<TemplateKind, () => TrackSpec>> = 
   "road-course": () => ({
     ...base("road-course", "New Road Course"),
     width: 14,
+    road: { kerbWidth: 1.5, runoff: { surface: "grass", width: 20 } },
     pieces: [
-      { kind: "straight", length: 700, close: "along" },
-      left(80, 90, 0, 30, "Turn 1"),
-      { kind: "straight", length: 150 },
-      right(100, 40, 0, 30, "Esses"),
-      left(100, 40, 0, 30),
+      { kind: "straight", length: 700, close: "along", elevation: 0 },
+      {
+        ...left(80, 90, 0, 30, "Turn 1"),
+        runoff: { outside: { surface: "gravel", width: 35 } },
+        elevation: 2,
+      },
+      { kind: "straight", length: 150, width: 12 },
+      { ...right(100, 40, 3, 30, "Esses"), width: 12 },
+      { ...left(100, 40, 3, 30), width: 12, elevation: 8 },
       { kind: "straight", length: 150, close: "across" },
-      left(30, 90, 0, 15, "Tight left"),
-      { kind: "straight", length: 300 },
-      right(40, 40, 0, 10, "Chicane"),
-      left(40, 40, 0, 10),
+      {
+        ...left(30, 90, 0, 15, "Tight left"),
+        runoff: { outside: { surface: "gravel", width: 30 } },
+        elevation: 8,
+      },
+      { kind: "straight", length: 300, elevation: 4 },
+      { ...right(40, 40, 0, 10, "Chicane"), runoff: { left: { surface: "gravel" } } },
+      { ...left(40, 40, 0, 10), runoff: { right: { surface: "gravel" } } },
       { kind: "straight", length: 250 },
-      left(150, 90, 0, 60, "Sweeper"),
+      { ...left(150, 90, 4, 60, "Sweeper"), elevation: 2 },
       { kind: "straight", length: 400 },
-      closingLeft(70, 0, 30, "Last turn"),
+      {
+        ...closingLeft(70, 0, 30, "Last turn"),
+        runoff: { outside: { surface: "gravel", width: 30 } },
+      },
       { kind: "straight", length: 150 },
     ],
     checkpoints: { auto: { finalGateBeforeLine: 100 } },
@@ -188,6 +214,7 @@ export const TRACK_TEMPLATES: Readonly<Record<TemplateKind, () => TrackSpec>> = 
   "street-circuit": () => ({
     ...base("street-circuit", "New Street Circuit"),
     width: 12,
+    road: { kerbWidth: 1, runoff: { surface: "paved", width: 3 } },
     pieces: [
       { kind: "straight", length: 600, close: "along" },
       left(22, 90, 0, 10, "Turn 1"),
@@ -196,7 +223,7 @@ export const TRACK_TEMPLATES: Readonly<Record<TemplateKind, () => TrackSpec>> = 
       { kind: "straight", length: 150 },
       right(22, 90, 0, 10, "Turn 3"),
       { kind: "straight", length: 120 },
-      left(18, 180, 0, 8, "Hairpin"),
+      { ...left(18, 180, 0, 8, "Hairpin"), runoff: { outside: { width: 10 } } },
       { kind: "straight", length: 120 },
       right(22, 90, 0, 10, "Turn 5"),
       { kind: "straight", length: 250 },

@@ -231,6 +231,16 @@ Cars are capsules (half-width 1 m, half-length 2.3 m). Overlapping pairs are pus
 
 **Traffic and the turns.** In the draft a car reaches ~80 m/s, more than the inside lane holds (B4). The draft driver caps its turn speed at 78 m/s, which every lane holds. Before prompt 06 the turns were grip-limited even alone, a fixed lift overcooked a drafting car, and only a 72 m/s cap gained from the draft. A pull-out about 150 m before the turn gets alongside but not past: commit earlier or wait for the next straight.
 
+## Road surfaces, camber and elevation (prompt 14)
+
+Only on tracks with road data (road courses and street circuits); ovals take exactly the old paths and their golden hashes did not change. All in `shared/src/car/physics.ts` and `shared/src/track/road.ts`; the AI and the tools use the same functions.
+- **Surfaces under the car** (`groundUnder`): the grip loss and drag of each surface strip under the car's width, as shares of the car's own grass values (`offTrackGripFactor`, `offTrackDrag`, `offTrackSpeedDrag`), so every class keeps its own grass feel: kerb 0.3 grip / 0.15 drag, grass 1 / 1, gravel 1.2 / 4, paved 0 / 0 (`KERB_*`, `GRASS_*`, `GRAVEL_*` constants). A car with one side on the gravel gets a yaw pull to that side, like grass. `CarState.surface` reports `Kerb`, `Gravel` or `Runoff` (paved) as well as `Track` and `Grass`.
+- **Camber both ways**: `availableGrip` takes an against-camber share; where the slope leans away from the turn (a right turn banked for a left, or off-camber) the grip falls by the difference between flat grip and `G·cos θ − g·sin θ`. Banking into the turn works as before.
+- **Elevation**: gravity along the slope, `g × slope / √(1 + slope²)` taken off the drive force (uphill slows, downhill speeds up). No vertical load change and no airborne cars; the track check keeps crests gentle.
+- **Barriers** on both sides use the wall rules unchanged, mirrored for the left side.
+- **Kerb rumble** is visual only: the client shakes the camera lightly on a kerb, more with speed (`KERB_RUMBLE` in `client/src/main.ts`).
+- `shared/src/track/road.test.ts`: kerb slower than track, grass slower than kerb, gravel slowest by far; a coasting car slows more uphill and less downhill than on the flat course; the mirror image of a course drives the mirror image of the same inputs.
+
 ## The open-wheel class: SRL Open (prompt 10)
 
 `OPEN_CAR` in `shared/src/car/open.ts` uses the same two-axle tyre model as the stock car ([ADR 0010](../decisions/0010-two-axle-tyre-model.md)) plus **downforce**: extra grip that grows with the square of speed, `downforce × v²` (m/s² per (m/s)²), split between the axles by `downforceFront` and added on top of the normal load (so it does not change the load transfer). The draft's lower air pressure reduces it too (`× dragFactor`), and it is lost on grass. The stock car has `downforce: 0`, so its results are bit for bit what they were (its goldens did not change). The corner-speed formula with downforce is `v² = grip·R / (1 − D·R)` (`gripTurnSpeed`), used by the AI and the test driver.

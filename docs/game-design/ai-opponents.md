@@ -185,6 +185,17 @@ No DNFs, no invalid laps. Medium wins every mixed race on every track (the open 
 
 **Dustvale shortfall.** SRL Stock on Dustvale is short of 60% of the pre-09 numbers: Easy 26.0 against 44, Medium 22.5 against 24. Up 20% and 29% on prompt 11, A2 holds (at least 10 in every test race, 20 on average) and mixed races have 53.5. Why not more, cleanly: the bowl's 107 m straights leave about 1.4 s to get alongside, and Easy drivers at nearly the same pace rarely close fast enough. What got more passes broke something else: outside moves in the turns, a 12 m turn-pass gap or 0.8 s minimum straights put Medium cars in the wall (22% of laps) and caused contact; the Easy pace spread must stay small (an Easy driver may never be quicker than its difficulty allows, or Easy would start to beat Medium, A4), and the passes it creates swing with the seed (1–1.5% failed A2's per-race minimum on one test seed where 1.75% passed). Pre-09's 74 Easy overtakes came with contact rates 20 times higher (0.062). Open question #47.
 
+### Road courses (prompt 14)
+
+The same driver (`aiStep`) drives road courses and street circuits; nothing branches on a track id. What changes on a track with road data:
+- **A racing line from the track data** (`shared/src/ai/racing-line.ts`, worked out once per track and cached): a blend of the minimum-curvature line and the shortest path, 1.6 m inside each edge, so it uses the width of the road (out, apex, out) but leaves straight braking zones. The AI's lanes, plans and passing moves are offsets from this line instead of from the centreline (`relativeViews`), so "inside of the next turn", "following gap" and "wide" mean the same as on an oval.
+- **Braking points from the class's grip.** Corner speeds come from the line's curvature, the banking either way and the class's grip and downforce (`lineCornerSpeed`), with the steering limit checked at 75% of the radius in tight turns (`LINE_STEER_MARGIN`). The speed plan brakes at 75% of the car's brakes on the straight (`ROAD_PLAN_BRAKE_SHARE`), plans in 4 m steps (`ROAD_PLAN_STEP`; turns tighten within a few metres) and counts on only 55% of the braking the tyres allow once the line turns (`ROAD_TURN_DECEL_MARGIN`), so the braking is done before the turn-in. The pedals: off the throttle by the time the brakes come on (`ROAD_THROTTLE_GAIN`), and a firm brake controller (`ROAD_BRAKE_GAIN`, `ROAD_BRAKE_MARGIN`).
+- **A grip margin.** On a road course a driver uses at most 93% of its grip (`ROAD_GRIP_USE_CAP`): road turns change radius and the car is rarely exactly on its line, so a Medium driver at the full oval share ran out of grip at full lock mid-turn and spun on the throttle. Easy (87%) is below the cap and unchanged.
+- **Passing** uses the oval rules (pull out on a run, commit, inside of the next turn), so passes happen on the straights and into the braking zones.
+- **Surfaces**: the AI's grip estimate reads the surface under it (kerb, grass, gravel) and the camber; "wide" mistakes go towards the outside of the turn.
+
+Single cars on the three road templates (2 laps, both classes, both levels) finish with no spins and no wall laps; 8-car mixed fields finish with 0–1 spins and 0.25–0.9 contacts per car per lap (`node` bench with `runRace`, seed 1). The road courses' own targets (R1–R6) come with the courses in part 4.
+
 ## Questions this doc must answer
 
 - How does AI fill empty grid slots online in casual mode?

@@ -72,7 +72,10 @@ export interface ClassificationRow {
   readonly carId: number;
   readonly label: string;
   readonly isPlayer: boolean;
-  /** Total time for lead-lap finishers, "+N laps" for lapped cars, "DNF", or "Running". */
+  /**
+   * Total time for lead-lap finishers (a track-limit penalty included and shown, e.g.
+   * "1:42.300 (+3 s)"), "+N laps" for lapped cars, "DNF", or "Running".
+   */
   readonly time: string;
   readonly bestLap: number | undefined;
   readonly finished: boolean;
@@ -91,6 +94,7 @@ export function classification(
     else if (!r.finished) time = "Running";
     else if (r.lapsDown > 0) time = lapsText(r.lapsDown);
     else time = formatTime(r.totalSeconds);
+    if (r.penaltySeconds > 0 && !r.dnf) time += ` (+${r.penaltySeconds} s)`;
     return {
       position: r.position,
       carId: r.carId,

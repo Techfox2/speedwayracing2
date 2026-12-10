@@ -14,6 +14,12 @@ export const NEUTRAL_INPUT: CarInput = { steer: 0, throttle: 0, brake: 0 };
 export const Surface = {
   Track: 0,
   Grass: 1,
+  /** A kerb beside a road course's racing surface (prompt 14). */
+  Kerb: 2,
+  /** Gravel run-off (prompt 14): slows a car hard. */
+  Gravel: 3,
+  /** Paved run-off (prompt 14): drives like the track, but is outside the track limits. */
+  Runoff: 4,
 } as const;
 export type Surface = (typeof Surface)[keyof typeof Surface];
 

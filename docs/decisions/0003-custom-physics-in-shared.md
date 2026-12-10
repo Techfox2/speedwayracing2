@@ -84,6 +84,15 @@ Playtest 01: "I'm sliding out even though there is banking." At top speed the tu
 
 The owner, after playtest 01: "Right now it is impossible to spin out. The physics for the car's handling still need work." The "grip turns the path" and "understeer, not oversteer" rules of prompt 06 are replaced by a two-axle tyre model in [ADR 0010](0010-two-axle-tyre-model.md): yaw rate is state, each axle has a slip angle and a peaked grip curve, load moves to the front when braking or lifting, rear drive uses up rear grip, and an off-centre contact gives a yaw kick. Still pure, deterministic and all maths through `shared/src/math/`; 4 substeps per 60 Hz step. Also: the wall's brush loss 0.1 → 0.2 (#42), a pack draft (#44), and a friction-circle cool-down after the flag. Golden hashes: solo → `5b2551e1`, multi-car → `b716ff43`, and new hashes for the three SRL tracks (see the test files). Old recorded inputs no longer match; there are no stored replays yet.
 
+## Changes in prompt 14 (road courses: kerbs, run-off, camber, elevation)
+
+Prompt 14 allows only three physics additions: elevation, kerbs and gravel. All three apply only on tracks with `road` data, so the oval golden hashes are **unchanged** (solo, multi-car and the three SRL tracks), and the four oval specs build bit for bit the same `TrackDef`.
+- **Surfaces:** `groundUnder` replaces the single grass fraction on road tracks with the grip and drag shares of each strip under the car (kerb, grass, gravel, paved), all relative to the car's own grass values. New `Surface` values `Kerb`, `Gravel`, `Runoff`.
+- **Camber either way:** banking is a roll angle, positive with the right side higher; the builder gives right turns negative roll so the outside is higher. `availableGrip`'s new against-camber argument lowers grip where the slope leans away from the turn.
+- **Elevation:** `surfaceHeight` on a road is `elevationAt(s) + lateral × tan(banking)`, one plane over the whole cross-section; gravity acts along the slope on the drive force.
+- **Barriers both sides:** the wall rules, mirrored for the left (`keepInsideBarriers` in the contact pass).
+- Still pure and deterministic, all maths through `shared/src/math/`.
+
 ## Open questions
 
 - Which of the floating-point strategies above? (Decide before replays and ranked rely on it; the M1 prototype can start with plain maths plus a test harness.)

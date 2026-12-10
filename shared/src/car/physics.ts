@@ -44,6 +44,13 @@ import {
   wrapAngle,
 } from "../math/index.js";
 import { FIXED_DT } from "../sim/timestep.js";
+import {
+  barrierLateral,
+  elevationSlopeAt,
+  type RoadSurface,
+  roadContact,
+  roadSurfaceAt,
+} from "../track/road.js";
 import { projectToTrack, surfaceBankAt } from "../track/track.js";
 import type { Track } from "../track/types.js";
 import { type CarInput, type CarParams, type CarState, Surface } from "./types.js";
@@ -214,6 +221,44 @@ export function grassFraction(lateral: number, track: Track, params: CarParams):
   );
 }
 
+/** Surface under a car (`CarState.surface`) for each road surface. */
+const ROAD_SURFACE: Readonly<Record<RoadSurface, Surface>> = {
+  track: Surface.Track,
+  kerb: Surface.Kerb,
+  grass: Surface.Grass,
+  gravel: Surface.Gravel,
+  paved: Surface.Runoff,
+};
+
+/**
+ * What the ground does to a car at (s, lateral), facing `towardsLow` (cos of its heading
+ * against the track's): `grip` and `drag` are shares of its grass grip loss and drag (the
+ * ovals: the share of the car on the grass, for both), `yaw` the share of that drag pulling
+ * one side back (+ = the car's right side). On a road course they come from the kerbs and
+ * run-off under the car (../track/road.ts).
+ */
+export function groundUnder(
+  track: Track,
+  s: number,
+  lateral: number,
+  towardsLow: number,
+  params: CarParams,
+): { readonly grip: number; readonly drag: number; readonly yaw: number } {
+  if (!track.def.road) {
+    const onGrass = grassFraction(lateral, track, params);
+    const grassSide = sign(lateral) * sign(towardsLow); // +1 = the car's right side
+    return { grip: onGrass, drag: onGrass, yaw: grassSide * min(onGrass, 1 - onGrass) };
+  }
+  const c = roadContact(track, s, lateral, params.halfWidth);
+  return { grip: c.grip, drag: c.drag, yaw: (sign(towardsLow) * (c.dragRight - c.dragLeft)) / 2 };
+}
+
+/** Surface under a point (for `CarState.surface`). */
+export function surfaceUnder(track: Track, s: number, lateral: number): Surface {
+  if (!track.def.road) return abs(lateral) <= track.halfWidth ? Surface.Track : Surface.Grass;
+  return ROAD_SURFACE[roadSurfaceAt(track, s, lateral)];
+}
+
 /**
  * Sideways grip (m/s², horizontal) of a car turning towards the low side of ground banked
  * at `banking` radians: the banked-turn formula. With tyre grip G = μ·g (`lateralGrip`),
@@ -234,9 +279,23 @@ export function bankedGrip(params: CarParams, banking: number): number {
 }
 
 /**
+ * Sideways grip (m/s², horizontal) of a car turning towards the HIGH side of ground banked at
+ * `banking` radians (negative camber, prompt 14): the slope pulls the car out of the turn,
+ * so the tyres hold G·cos θ − g·sin θ. Road courses only; the ovals give no penalty for
+ * turning against their banking (their rules are unchanged).
+ */
+export function cambered(params: CarParams, banking: number): number {
+  const a = abs(banking);
+  return params.lateralGrip * cos(a) - GRAVITY * sin(a);
+}
+
+/**
  * Grip available to a car (m/s²): `bankedGrip` scaled by how much the car turns into the
  * corner (`intoCorner`, 0..1: 0 = no banking help, as on flat ground), then by the grass.
- * The physics, the AI's turn-speed model and the tools all use this one function.
+ * `againstCamber` (0..1, road courses only, prompt 14) is how much the car turns towards the
+ * high side instead (a negative-cambered corner): the slope then pulls it outwards
+ * (`cambered`). The physics, the AI's turn-speed model and the tools all use this one
+ * function.
  */
 export function availableGrip(
   params: CarParams,
@@ -245,9 +304,11 @@ export function availableGrip(
   onGrass: number,
   speed = 0,
   dragFactor = 1,
+  againstCamber = 0,
 ): number {
   const banked = intoCorner > 0 ? bankedGrip(params, banking) : params.lateralGrip;
-  const tyres = params.lateralGrip + (banked - params.lateralGrip) * intoCorner;
+  let tyres = params.lateralGrip + (banked - params.lateralGrip) * intoCorner;
+  if (againstCamber > 0) tyres -= (params.lateralGrip - cambered(params, banking)) * againstCamber;
   return (
     tyres * lerp(1, params.offTrackGripFactor, onGrass) +
     downforceGrip(params, speed, onGrass, dragFactor)
@@ -418,7 +479,13 @@ export function stepCar(
   const brake = sanitise(rawInput.brake, 0, 1);
 
   const here = projectToTrack(track, state.x, state.y);
-  const onGrass = grassFraction(here.lateral, track, params);
+  const road = track.def.road !== undefined;
+  const towardsLow = cos(state.heading - here.heading); // car's left vs the track's left
+  // The ground under the car: grass on an oval; kerbs, grass, gravel or paved run-off on a
+  // road course (prompt 14). `onGrass` is its grip share, `groundDrag` its drag share.
+  const ground = groundUnder(track, here.s, here.lateral, towardsLow, params);
+  const onGrass = ground.grip;
+  const groundDrag = ground.drag;
   // Sideways slope of the ground under the car: the banking on the racing surface, fading
   // to 0 across the curved apron, so the grip bonus has no step at the inner edge.
   const banking = surfaceBankAt(track, here.s, here.lateral);
@@ -440,7 +507,13 @@ export function stepCar(
     // Sliding backwards out of a spin, faster than reversing: the brake brakes.
     decel += brake * params.braking;
   } else drive -= brake * params.reverseAcceleration;
-  decel += onGrass * (params.offTrackDrag + params.offTrackSpeedDrag * abs(speed));
+  decel += groundDrag * (params.offTrackDrag + params.offTrackSpeedDrag * abs(speed));
+  if (road) {
+    // Gravity along the slope (prompt 14): uphill slows the car, downhill speeds it up, by
+    // the share of the slope along the car's heading.
+    const slope = elevationSlopeAt(track, here.s);
+    drive -= (GRAVITY * slope * towardsLow) / sqrt(1 + slope * slope);
+  }
   // Braking force on the tyres (for wear; engine braking acts on the rear only).
   const brakeDecel = movingForward ? brake * params.braking : 0;
   const engineDecel = movingForward
@@ -482,18 +555,23 @@ export function stepCar(
   const steerAngle = fullLockAngle(params, speed);
   // Positive steer is right, which is clockwise (negative angle).
   const steerInput = -steer * steerAngle;
-  const towardsLow = cos(state.heading - here.heading); // car's left vs the track's left
-  const gripFor = (forceLeft: number) =>
-    availableGrip(params, banking, max(0, sign(forceLeft) * towardsLow), onGrass);
+  // Banking helps a car turning towards its low side. On an oval the low side is always the
+  // left (banking ≥ 0); a road course's right turns are banked the other way (negative
+  // roll), and turning towards the high side there costs grip (negative camber).
+  const lowSide = road ? sign(banking) : 1;
+  const bankAngle = road ? abs(banking) : banking;
+  const gripFor = road
+    ? (forceLeft: number) => {
+        const into = sign(forceLeft) * towardsLow * lowSide;
+        return availableGrip(params, bankAngle, max(0, into), onGrass, 0, 1, max(0, -into));
+      }
+    : (forceLeft: number) =>
+        availableGrip(params, banking, max(0, sign(forceLeft) * towardsLow), onGrass);
   // Downforce (prompt 10): grip that does not move with the load transfer; 0 for the stock car.
   const aero = downforceGrip(params, speed, onGrass, dragFactor);
   // Two wheels on the grass drag one side of the car back: a yaw disturbance.
-  const grassSide = sign(here.lateral) * sign(towardsLow); // +1 = the car's right side
   const grassYaw =
-    -grassSide *
-    min(onGrass, 1 - onGrass) *
-    (params.offTrackDrag + params.offTrackSpeedDrag * abs(speed)) *
-    params.halfWidth;
+    -ground.yaw * (params.offTrackDrag + params.offTrackSpeedDrag * abs(speed)) * params.halfWidth;
 
   let u = state.speed;
   let v = -state.lateralSpeed; // sideways speed, positive = to the car's left
@@ -598,17 +676,25 @@ export function stepCar(
   let x = state.x + vx * dt;
   let y = state.y + vy * dt;
 
-  // 4. Outer wall -------------------------------------------------------------------------
+  // 4. Outer wall (a road course: the barriers on both sides) -----------------------------
   let wallContact = false;
   let wallYawDamp = 1;
   const moved = projectToTrack(track, x, y);
-  const wallLimit = track.halfWidth - params.halfWidth;
-  if (moved.lateral > wallLimit) {
+  // Oval: one wall at the outer edge. Road course: a barrier each side (../track/road.ts).
+  const wallLimit = road
+    ? barrierLateral(track, moved.s, "right") - params.halfWidth
+    : track.halfWidth - params.halfWidth;
+  const leftLimit = road
+    ? barrierLateral(track, moved.s, "left") + params.halfWidth
+    : Number.NEGATIVE_INFINITY;
+  // +1: through the right-hand wall, -1: through the left-hand barrier, 0: clear.
+  const wallSide = moved.lateral > wallLimit ? 1 : moved.lateral < leftLimit ? -1 : 0;
+  if (wallSide !== 0) {
     wallContact = true;
-    // Outward normal = right of the track direction.
-    const nx = sin(moved.heading);
-    const ny = -cos(moved.heading);
-    const penetration = moved.lateral - wallLimit;
+    // Outward normal = right of the track direction (left for the left-hand barrier).
+    const nx = wallSide * sin(moved.heading);
+    const ny = -wallSide * cos(moved.heading);
+    const penetration = wallSide > 0 ? moved.lateral - wallLimit : leftLimit - moved.lateral;
     x -= nx * penetration;
     y -= ny * penetration;
     const intoWall = max(0, vx * nx + vy * ny);
@@ -638,7 +724,7 @@ export function stepCar(
   }
 
   const final = wallContact ? projectToTrack(track, x, y) : moved;
-  const surface = abs(final.lateral) <= track.halfWidth ? Surface.Track : Surface.Grass;
+  const surface = surfaceUnder(track, final.s, final.lateral);
 
   return {
     x,

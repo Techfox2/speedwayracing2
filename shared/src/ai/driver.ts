@@ -11,6 +11,13 @@
  * reaction delay) it decides on lanes, drafts and passes, and may start a small mistake.
  * Lanes come from the track width, so it works on any track the track system describes.
  *
+ * On a road course (`TrackDef.road`, prompt 14) it drives relative to the track's racing
+ * line (./racing-line.ts): every lateral offset it reasons with (its lanes, its plan, the
+ * cars around it) is measured from that line instead of the centreline, its corner speeds
+ * come from the line's curvature, and it brakes as hard as its class allows
+ * (`ROAD_PLAN_BRAKE_SHARE`). The passing rules are the same; a pass started on a straight
+ * goes on into the braking zone on the inside. On the ovals nothing changes.
+ *
  * Since prompt 09 the car can oversteer and spin. The AI brakes in a straight line and
  * never brakes or lifts harder in a turn than the rear tyres take (`plannedSpeed`,
  * `maxTurnDecel`); if it spins anyway (a mistake or contact) it brakes hard until the car
@@ -20,6 +27,7 @@ import {
   availableGrip,
   grassFraction,
   gripTurnSpeed,
+  groundUnder,
   limitDecel,
   maxTurnDecel,
   steeringLimitSpeed,
@@ -45,8 +53,10 @@ import {
 } from "../math/index.js";
 import type { TrackPoint } from "../race/laps.js";
 import { FIXED_DT, STEPS_PER_SECOND } from "../sim/timestep.js";
+import { halfWidthAt } from "../track/road.js";
 import { bankingAt, curvatureAt, poseAt } from "../track/track.js";
 import type { Track } from "../track/types.js";
+import { lineCornerSpeed, lineLateral, lineOffsetAt } from "./racing-line.js";
 import { Random } from "./random.js";
 import type { AiSkill } from "./skill.js";
 
@@ -68,13 +78,39 @@ const STEER_GAIN = 5;
  * data says otherwise (`TrackDef.ai.planDecel`: a short oval's turns need a real brake).
  */
 const PLAN_DECEL = 4;
+/**
+ * Road courses: share of the class's full braking (`CarParams.braking`) the AI plans with
+ * on the straight into a corner, unless the track's data says otherwise.
+ */
+export const ROAD_PLAN_BRAKE_SHARE = 0.75;
 /** How far ahead (m) and how finely the speed planner looks for turns. */
 const PLAN_DISTANCE = 260;
 const PLAN_STEP = 10;
+/** Finer plan steps on a road course, whose turns tighten within a few metres. */
+const ROAD_PLAN_STEP = 4;
 /** Speed controller gains: throttle per m/s under target, brake per m/s over the margin. */
 const THROTTLE_GAIN = 0.5;
 const BRAKE_MARGIN = 1.5;
 const BRAKE_GAIN = 0.15;
+/**
+ * Road courses: their braking zones are short and steep, and the oval's soft brake lags its
+ * plan by several m/s, arriving at the corner too fast (prompt 14). A firm brake keeps to it.
+ */
+const ROAD_BRAKE_MARGIN = 0.3;
+const ROAD_BRAKE_GAIN = 1;
+/** Throttle gain on a road course: off the throttle by the time the brakes come on. */
+const ROAD_THROTTLE_GAIN = 2;
+/**
+ * Share of `maxTurnDecel` the road-course plan counts on where the line already turns:
+ * less than the share the pedals may use, so the braking is done before the turn tightens.
+ */
+const ROAD_TURN_DECEL_MARGIN = 0.55;
+/**
+ * Most of its grip a driver uses on a road course. Road turns change radius and the car is
+ * rarely exactly on its line, so a driver at the full oval share runs out of grip at full lock
+ * mid-turn and spins on the throttle; this keeps a margin (Easy stays below it).
+ */
+export const ROAD_GRIP_USE_CAP = 0.93;
 /** Cars further ahead than this are ignored, m. */
 const SIGHT = 60;
 /** A car within this sideways distance of my line is "in my path", m. */
@@ -235,22 +271,31 @@ export function laneOffsets(track: Track): readonly number[] {
   return [-f, 0, f];
 }
 
+/** Lateral offset (m) measured from the racing line on a road course, else unchanged. */
+function fromLine(track: Track, s: number, lateral: number): number {
+  return track.def.road ? lateral - lineOffsetAt(track, s) : lateral;
+}
+
 export function createAiMemory(
   seed: number,
   startLateral: number,
   track: Track,
   skill: AiSkill,
+  startS = 0,
 ): AiMemory {
   const rng = new Random(seed);
   const lanes = laneOffsets(track);
   const anyLane = lanes[rng.int(lanes.length)] ?? 0;
-  const preferredLane = rng.chance(skill.insideLaneChance) ? (lanes[0] ?? 0) : anyLane;
+  const inside = rng.chance(skill.insideLaneChance);
+  // On a road course every driver prefers the racing line (lane 0 relative to it).
+  const preferredLane = track.def.road ? 0 : inside ? (lanes[0] ?? 0) : anyLane;
   const pace = -rng.range(0, 1) * skill.paceSpread;
+  const start = fromLine(track, startS, startLateral);
   return {
     rng: rng.state,
     preferredLane,
-    plan: startLateral,
-    target: startLateral,
+    plan: start,
+    target: start,
     wander: 0,
     wanderGoal: 0,
     mode: "follow",
@@ -298,12 +343,22 @@ function cornerSpeed(
   use: number,
   wear: number,
 ) {
+  if (track.def.road) return lineCornerSpeed(track, params, s, lat, use, wear);
   const k = curvatureAt(track, s);
   if (k === 0) return Number.POSITIVE_INFINITY;
   const radius = max(1, 1 / abs(k) + sign(k) * lat);
   // Banking helps only when turning towards the low side (left turns, as in the physics).
   const grip = availableGrip(params, bankingAt(track, s), k > 0 ? 1 : 0, 0) * wear;
   return min(gripTurnSpeed(params, grip, radius), steeringLimitSpeed(params, radius)) * use;
+}
+
+/** The cars as the AI reasons about them: on a road course, laterals from the racing line. */
+function relativeViews(cars: readonly AiCarView[], track: Track): readonly AiCarView[] {
+  if (!track.def.road) return cars;
+  return cars.map((c) => ({
+    car: c.car,
+    point: { s: c.point.s, lateral: fromLine(track, c.point.s, c.point.lateral) },
+  }));
 }
 
 interface Ahead {
@@ -319,19 +374,29 @@ interface Ahead {
  */
 export function aiStep(
   self: number,
-  cars: readonly AiCarView[],
+  allCars: readonly AiCarView[],
   memory: AiMemory,
   skill: AiSkill,
   track: Track,
   params: CarParams,
   step: number,
 ): { readonly input: CarInput; readonly memory: AiMemory } {
+  const road = track.def.road !== undefined;
+  const absolutePoint = (allCars[self] as AiCarView).point;
+  // From here on, laterals are from the racing line on a road course (`relativeViews`).
+  const cars = relativeViews(allCars, track);
   const me = cars[self] as AiCarView;
   const { car, point } = me;
   const rng = new Random(memory.rng);
   const length = 2 * params.halfLength;
   const speed = car.speed;
   const edge = track.halfWidth - EDGE_MARGIN;
+  // The edges of where it may drive: ±edge on an oval; on a road course the track's own
+  // width here, from the racing line.
+  const lineHere = road ? lineOffsetAt(track, point.s) : 0;
+  const halfHere = road ? halfWidthAt(track, point.s) - EDGE_MARGIN : edge;
+  const minEdge = road ? -halfHere - lineHere : -edge;
+  const maxEdge = road ? halfHere - lineHere : edge;
   const lanes = laneOffsets(track);
   const straight = straightLeft(track, point.s);
 
@@ -339,8 +404,8 @@ export function aiStep(
   let ahead: Ahead | undefined;
   /** At racing speed, the nearest stopped car in its lane, further than `ahead` looks. */
   let stopped: Ahead | undefined;
-  let minLat = -edge;
-  let maxLat = edge;
+  let minLat = minEdge;
+  let maxLat = maxEdge;
   const rel = cars.map((c) => wrapSigned(c.point.s - point.s, track.length));
   for (let j = 0; j < cars.length; j++) {
     if (j === self) continue;
@@ -524,9 +589,18 @@ export function aiStep(
   // is if that is further out: in the outside lane at the limit the car already runs wide
   // of its line, and a full offset on top put it into the wall (prompt 12, a race-deciding
   // slow-down).
-  const wideRoom = max(0, edge - WIDE_WALL_ROOM - max(memory.target, point.lateral));
-  const wide = mistake === "wide" && inTurn ? min(WIDE_OFFSET, wideRoom) : 0;
-  let target = moveTowards(memory.target, clamp(plan, -edge, edge), LANE_CHANGE_RATE * FIXED_DT);
+  // On a road course "wide" is towards the outside of the turn, whichever way it turns.
+  const wideDir = road ? sign(curvatureAt(track, point.s)) : 1;
+  const wideRoom =
+    wideDir >= 0
+      ? max(0, maxEdge - WIDE_WALL_ROOM - max(memory.target, point.lateral))
+      : max(0, min(memory.target, point.lateral) - minEdge - WIDE_WALL_ROOM);
+  const wide = mistake === "wide" && inTurn ? wideDir * min(WIDE_OFFSET, wideRoom) : 0;
+  let target = moveTowards(
+    memory.target,
+    clamp(plan, minEdge, maxEdge),
+    LANE_CHANGE_RATE * FIXED_DT,
+  );
   const line =
     minLat <= maxLat ? clamp(target + wander + wide, minLat, maxLat) : (minLat + maxLat) / 2;
   if (minLat <= maxLat) target = clamp(target, minLat, maxLat);
@@ -534,8 +608,10 @@ export function aiStep(
   // --- Speed ----------------------------------------------------------------------------------
   // Each driver's own pace (`AiMemory.pace`, 0 or slower): a little less grip use and commitment.
   const use =
-    min(1, skill.gripUse * (1 + memory.pace)) + (mistake === "lateLift" ? LATE_LIFT_GRIP_BONUS : 0);
-  const planDecel = track.def.ai?.planDecel ?? PLAN_DECEL;
+    min(road ? ROAD_GRIP_USE_CAP : 1, skill.gripUse * (1 + memory.pace)) +
+    (mistake === "lateLift" ? LATE_LIFT_GRIP_BONUS : 0);
+  const planDecel =
+    track.def.ai?.planDecel ?? (road ? params.braking * ROAD_PLAN_BRAKE_SHARE : PLAN_DECEL);
   // The pace is never positive, but keep the guard: a driver's commitment must never rise
   // above its difficulty's (an Easy driver turning flat out would beat Medium where the turns
   // are flat, A4).
@@ -551,9 +627,9 @@ export function aiStep(
     },
     use,
     planDecel,
-    TURN_DECEL_MARGIN,
+    road ? ROAD_TURN_DECEL_MARGIN : TURN_DECEL_MARGIN,
     PLAN_DISTANCE,
-    PLAN_STEP,
+    road ? ROAD_PLAN_STEP : PLAN_STEP,
   );
   const aheadLat = ahead?.view.point.lateral ?? 0;
   // In its path: near the line it drives or where it is; once up to speed, also a car in
@@ -592,14 +668,21 @@ export function aiStep(
     });
 
   // Never more throttle than the rear tyres put down (power oversteer at low speed).
-  const surfaceGrip =
-    availableGrip(
-      params,
-      bankingAt(track, point.s),
-      car.yawRate > 0 ? 1 : 0,
-      grassFraction(point.lateral, track, params),
-      speed,
-    ) * wear;
+  const surfaceGrip = road
+    ? roadSurfaceGrip(
+        track,
+        params,
+        car,
+        absolutePoint,
+        cos(car.heading - poseAt(track, point.s).heading),
+      ) * wear
+    : availableGrip(
+        params,
+        bankingAt(track, point.s),
+        car.yawRate > 0 ? 1 : 0,
+        grassFraction(point.lateral, track, params),
+        speed,
+      ) * wear;
   const lateralShare = abs(car.yawRate * speed) / surfaceGrip;
   const slipFeel = abs(atan2(car.lateralSpeed, max(abs(speed), TRACTION_SLIP_SPEED)));
   const maxThrottle = max(
@@ -622,15 +705,18 @@ export function aiStep(
     // Facing (nearly) backwards near an edge, either way round works: turn the nose away
     // from that edge (prompt 12: a car spun against the outside wall turned into it and slid
     // backwards along it).
-    const nearEdge = abs(point.lateral) > edge / 2;
-    const turnLeft = abs(facing) > REVERSED_ANGLE && nearEdge ? point.lateral < 0 : facing > 0;
+    const edgeLat = road ? absolutePoint.lateral : point.lateral;
+    const nearEdge = abs(edgeLat) > (road ? halfHere : edge) / 2;
+    const turnLeft = abs(facing) > REVERSED_ANGLE && nearEdge ? edgeLat < 0 : facing > 0;
     input = { steer: turnLeft ? -1 : 1, throttle: min(throttle, maxThrottle), brake: 0 };
   } else {
     // Within the limit: never brake or lift harder in a turn than the rear tyres take.
     const maxDecel = maxTurnDecel(params, lateralShare) * TURN_DECEL_MARGIN;
-    const pedals = limitDecel(params, speed, speedControl(speed, desired), maxDecel);
+    const pedals = limitDecel(params, speed, speedControl(speed, desired, road), maxDecel);
     input = {
-      steer: pursuitSteer(car, point, line, track),
+      steer: road
+        ? pursuitSteer(car, point, (s) => lineLateral(track, s, line), track)
+        : pursuitSteer(car, point, () => line, track),
       throttle: min(pedals.throttle, maxThrottle),
       brake: pedals.brake,
     };
@@ -664,8 +750,39 @@ function nearestLane(lanes: readonly number[], lateral: number): number {
   return best;
 }
 
-function pursuitSteer(car: CarState, point: TrackPoint, lateral: number, track: Track): number {
+/**
+ * Grip under the car on a road course, for the traction limit: the ground under it (kerbs,
+ * run-off) and the banking, which helps or costs depending on which way it is turning.
+ */
+function roadSurfaceGrip(
+  track: Track,
+  params: CarParams,
+  car: CarState,
+  point: TrackPoint,
+  towardsLow: number,
+): number {
+  const ground = groundUnder(track, point.s, point.lateral, towardsLow, params);
+  const bank = bankingAt(track, point.s);
+  const turn = car.yawRate * bank;
+  return availableGrip(
+    params,
+    abs(bank),
+    turn > 0 ? 1 : 0,
+    ground.grip,
+    car.speed,
+    1,
+    turn < 0 ? 1 : 0,
+  );
+}
+
+function pursuitSteer(
+  car: CarState,
+  point: TrackPoint,
+  lateralAt: (s: number) => number,
+  track: Track,
+): number {
   const lookahead = max(MIN_LOOKAHEAD, abs(car.speed) * LOOKAHEAD_SECONDS);
+  const lateral = lateralAt(point.s + lookahead);
   const ahead = poseAt(track, point.s + lookahead);
   const tx = ahead.x + sin(ahead.heading) * lateral;
   const ty = ahead.y - cos(ahead.heading) * lateral;
@@ -676,10 +793,17 @@ function pursuitSteer(car: CarState, point: TrackPoint, lateral: number, track: 
 /** Below this speed the AI never brakes (braking when stopped would reverse), m/s. */
 const NO_BRAKE_SPEED = 1;
 
-function speedControl(speed: number, desired: number): { throttle: number; brake: number } {
+function speedControl(
+  speed: number,
+  desired: number,
+  road = false,
+): { throttle: number; brake: number } {
   const want = max(0, desired);
+  const brake = road
+    ? (speed - want - ROAD_BRAKE_MARGIN) * ROAD_BRAKE_GAIN
+    : (speed - want - BRAKE_MARGIN) * BRAKE_GAIN;
   return {
-    throttle: clamp(1 + (want - speed) * THROTTLE_GAIN, 0, 1),
-    brake: speed < NO_BRAKE_SPEED ? 0 : clamp((speed - want - BRAKE_MARGIN) * BRAKE_GAIN, 0, 1),
+    throttle: clamp(1 + (want - speed) * (road ? ROAD_THROTTLE_GAIN : THROTTLE_GAIN), 0, 1),
+    brake: speed < NO_BRAKE_SPEED ? 0 : clamp(brake, 0, 1),
   };
 }

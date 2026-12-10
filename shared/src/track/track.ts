@@ -19,6 +19,7 @@ import {
   wrapAngle,
   wrapPositive,
 } from "../math/index.js";
+import { elevationAt, roadProblems } from "./road.js";
 import type {
   BuiltSegment,
   Pose,
@@ -266,6 +267,10 @@ export function buildTrack(def: TrackDef): Track {
   if (def.tyreWear !== undefined && !(def.tyreWear >= 0 && def.tyreWear < Infinity)) {
     throw new Error(`Track ${def.id}: tyreWear must be a finite number ≥ 0`);
   }
+  if (def.road) {
+    const problems = roadProblems(def.road, s);
+    if (problems.length > 0) throw new Error(`Track ${def.id}: ${problems.join("; ")}`);
+  }
   return { def, length: s, halfWidth: def.width / 2, segments, checkpoints: def.checkpoints };
 }
 
@@ -494,11 +499,18 @@ export function isOnTrack(track: Track, x: number, y: number): boolean {
  * slope. Along the track, k follows the eased `bankingAt`. The result is continuous in
  * height and slope everywhere a car can drive (no step at the inner edge, no kink at the
  * ends of a banking transition).
+ *
+ * A road course (`TrackDef.road`, prompt 14 part 2) has no apron: the cross-section is one
+ * plane through the centreline at the banking angle (either way: a right turn's banking has
+ * a negative roll), over the racing surface, the kerbs and the run-off, lifted by the
+ * centreline's elevation (./road.ts), h = elevation(s) + lateral·tan(banking). Elevation and
+ * banking both ease along the track, so the height and both slopes stay continuous.
  */
 
 /** Height of the ground at distance `s` and lateral offset `lateral`, in metres. */
 export function surfaceHeight(track: Track, s: number, lateral: number): number {
   const k = tan(bankingAt(track, s));
+  if (track.def.road) return elevationAt(track, s) + lateral * k;
   const apron = track.def.apronWidth;
   const u = min(lateral + track.halfWidth, track.def.width);
   if (u >= 0) return (k * apron) / 2 + u * k;
@@ -513,6 +525,7 @@ export function surfaceHeight(track: Track, s: number, lateral: number): number 
  * surface and fades smoothly to 0 across the apron.
  */
 export function surfaceBankAt(track: Track, s: number, lateral: number): number {
+  if (track.def.road) return bankingAt(track, s);
   const u = lateral + track.halfWidth;
   if (u > track.def.width) return 0;
   const banking = bankingAt(track, s);

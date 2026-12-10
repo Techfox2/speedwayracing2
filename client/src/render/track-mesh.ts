@@ -14,6 +14,7 @@ import {
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { ENV, type EnvironmentColours, SWATCH } from "../theme/tokens.js";
 import type { QualityPreset } from "./quality.js";
+import { buildRoadMeshes } from "./road-mesh.js";
 import { checkerTexture, fenceTexture, paddingTexture } from "./textures.js";
 import { type MeshCategory, type ToonOptions, tag, toonMaterial } from "./toon.js";
 import { range, type Station, stations, surfaceProfile, sweep } from "./track-geometry.js";
@@ -110,6 +111,7 @@ export function buildTrackMeshes(
   preset: QualityPreset,
   env: EnvironmentColours,
 ): TrackMeshes {
+  if (track.def.road) return buildRoadMeshes(track, preset, env);
   const group = new Group();
   group.name = "track";
   const hw = track.halfWidth;

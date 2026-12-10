@@ -99,7 +99,19 @@ export class ResultsScreen {
         return tr;
       }),
     );
+    const limits =
+      player.trackLimitWarnings > 0
+        ? [
+            el(
+              "li",
+              "lap limits",
+              `Track limits: ${player.trackLimitWarnings} warning${player.trackLimitWarnings === 1 ? "" : "s"}${player.penaltySeconds > 0 ? `, +${player.penaltySeconds} s penalty` : ""}`,
+            ),
+          ]
+        : [];
+    for (const item of limits) item.dataset.field = "track-limits";
     this.list.replaceChildren(
+      ...limits,
       ...player.laps.map((lap, i) => {
         const item = el("li", "lap");
         item.append(el("span", "lap-name", `Lap ${i + 1}`));

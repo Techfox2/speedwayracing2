@@ -11,6 +11,7 @@
  */
 import { abs, clamp, cos, max, sin, sqrt } from "../math/index.js";
 import { FIXED_DT } from "../sim/timestep.js";
+import { barrierLateral } from "../track/road.js";
 import { projectToTrack } from "../track/track.js";
 import type { Track } from "../track/types.js";
 import type { CarParams, CarState } from "./types.js";
@@ -109,12 +110,40 @@ function separation(a: Body, b: Body, params: CarParams) {
 
 function keepInsideWall(body: Body, params: CarParams, track: Track): void {
   const p = projectToTrack(track, body.x, body.y);
+  if (track.def.road) {
+    keepInsideBarriers(body, params, track, p);
+    return;
+  }
   const limit = track.halfWidth - params.halfWidth;
   if (p.lateral <= limit) return;
   const nx = sin(p.heading);
   const ny = -cos(p.heading);
   body.x -= nx * (p.lateral - limit);
   body.y -= ny * (p.lateral - limit);
+  const out = body.vx * nx + body.vy * ny;
+  if (out > 0) {
+    body.vx -= out * nx;
+    body.vy -= out * ny;
+  }
+  body.wall = true;
+}
+
+/** A road course's barriers on both sides (prompt 14): the same push as the oval's wall. */
+function keepInsideBarriers(
+  body: Body,
+  params: CarParams,
+  track: Track,
+  p: { readonly s: number; readonly lateral: number; readonly heading: number },
+): void {
+  const right = barrierLateral(track, p.s, "right") - params.halfWidth;
+  const left = barrierLateral(track, p.s, "left") + params.halfWidth;
+  const side = p.lateral > right ? 1 : p.lateral < left ? -1 : 0;
+  if (side === 0) return;
+  const nx = side * sin(p.heading);
+  const ny = -side * cos(p.heading);
+  const depth = side > 0 ? p.lateral - right : left - p.lateral;
+  body.x -= nx * depth;
+  body.y -= ny * depth;
   const out = body.vx * nx + body.vy * ny;
   if (out > 0) {
     body.vx -= out * nx;

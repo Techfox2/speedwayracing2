@@ -3,10 +3,13 @@
  * over many seeds. The AI tests (targets A1–A5, docs/game-design/ai-opponents.md) check
  * its numbers and `pnpm bench:ai` prints them. Not part of the public API of @game/shared.
  */
+import { ROAD_PLAN_BRAKE_SHARE } from "../ai/driver.js";
 import type { AiDifficulty } from "../ai/skill.js";
+import { STOCK_CAR } from "../car/stock.js";
 import type { CarInput, CarParams, CarState } from "../car/types.js";
 import { abs, atan2, clamp, max, min, sign } from "../math/index.js";
 import {
+  CAR_CLASSES,
   type LapCount,
   lapChoices,
   type RaceConfig,
@@ -25,8 +28,9 @@ import {
 } from "../race/race.js";
 import { STEPS_PER_SECOND } from "../sim/timestep.js";
 import { PROVING_OVAL } from "../track/proving-oval.js";
+import { halfWidthAt } from "../track/road.js";
 import type { Track } from "../track/types.js";
-import { type DriverSetup, driverInput, laneSetup } from "./driver.js";
+import { type DriverSetup, driverInput, laneSetup, racingLineSetup } from "./driver.js";
 import { isSpinning } from "./spin-bench.js";
 
 /**
@@ -84,6 +88,11 @@ export interface RaceSetup {
   readonly trackId?: string;
   /** Car class id (default: the stock car). */
   readonly carClass?: string;
+  /**
+   * A built track to race on instead of a roster track (`pnpm track check` on a template or
+   * a spec being edited). Its id need not be in the roster.
+   */
+  readonly track?: Track;
 }
 
 /**
@@ -95,6 +104,11 @@ export function benchDriverFor(track: Track, params?: CarParams): DriverSetup {
   // BENCH_DRIVER's turn-speed cap is tuned for the stock car; other classes take the grip plan.
   const stock = params === undefined || params.id === "stock";
   if (track.def.id === PROVING_OVAL.id && stock) return BENCH_DRIVER;
+  // A road course: its racing line, braking as hard as the AI plans to (prompt 14).
+  if (track.def.road) {
+    const braking = (params ?? STOCK_CAR).braking * ROAD_PLAN_BRAKE_SHARE;
+    return racingLineSetup({ ...BENCH_GRIP_PLAN, decel: braking });
+  }
   return laneSetup("centre", BENCH_GRIP_PLAN, track);
 }
 
@@ -123,10 +137,12 @@ export function runRace(setup: RaceSetup): RaceStats {
     seed: setup.seed,
   };
   // The bench may race any number of laps, not only the track's menu choices.
-  const { track, params } = resolveRaceConfig({
-    ...config,
-    laps: lapChoices(config.trackId, config.carClass)[0] ?? config.laps,
-  });
+  const { track, params } = setup.track
+    ? { track: setup.track, params: CAR_CLASSES[config.carClass] ?? STOCK_CAR }
+    : resolveRaceConfig({
+        ...config,
+        laps: lapChoices(config.trackId, config.carClass)[0] ?? config.laps,
+      });
   const bench = benchDriverFor(track, params);
   let race: RaceState = createRace(config, track, setup.drivers);
   const n = race.cars.length;
@@ -157,7 +173,7 @@ export function runRace(setup: RaceSetup): RaceStats {
       const spinning = isSpinning(c.car);
       if (spinning && !wasSpinning[i]) spins[i] = (spins[i] ?? 0) + 1;
       wasSpinning[i] = spinning;
-      if (abs(c.point.lateral) > track.halfWidth) lapGrass[i] = true;
+      if (abs(c.point.lateral) > halfWidthAt(track, c.point.s)) lapGrass[i] = true;
       if (c.car.wallContact) lapWall[i] = true;
       if (c.progress.laps.length > (prevLaps[i] ?? 0)) {
         if (lapGrass[i]) grassLaps++;

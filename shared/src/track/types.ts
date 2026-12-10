@@ -76,6 +76,50 @@ export interface TrackDef {
    * changes the simulation), so the server re-checks races with the same number.
    */
   readonly tyreWear?: number;
+  /**
+   * Road-course features (prompt 14 part 2): width changes, elevation, kerbs, run-off and
+   * barriers on both sides. Leaving it out keeps the oval rules exactly (one outer wall at
+   * the edge, grass inside, flat infield), so the ovals' data and hashes do not change.
+   */
+  readonly road?: RoadDef;
+}
+
+/** Surface beyond the kerb, up to the barrier. */
+export type RunoffSurface = "grass" | "gravel" | "paved";
+
+/** A value at a distance along the track; values ease (smootherstep) from knot to knot. */
+export interface RoadKnot {
+  readonly s: number;
+  readonly value: number;
+}
+
+/** One side of the track in a span: kerb, run-off and barrier. */
+export interface RoadSide {
+  /** Kerb width beyond the edge of the racing surface, m (0 = none). */
+  readonly kerb: number;
+  /** Surface from the kerb's outer edge to the barrier. */
+  readonly runoff: RunoffSurface;
+  /** Distance from the edge of the racing surface to the barrier face, m. */
+  readonly barrier: number;
+}
+
+/** Road settings from `s0` up to the next span's `s0` (the last runs on round the line). */
+export interface RoadSpan {
+  readonly s0: number;
+  readonly left: RoadSide;
+  readonly right: RoadSide;
+}
+
+/** Road-course data of a track (see ./road.ts for how it is read). */
+export interface RoadDef {
+  /** Racing-surface width knots, m; empty = `TrackDef.width` everywhere. */
+  readonly widths: readonly RoadKnot[];
+  /** Centreline height knots, m; empty = flat at 0. */
+  readonly elevation: readonly RoadKnot[];
+  /** Kerbs, run-off and barriers, in order of `s0`; the first starts at 0. */
+  readonly spans: readonly RoadSpan[];
+  /** Length over which a barrier eases between two spans' distances, m. */
+  readonly barrierBlend: number;
 }
 
 /** Track-specific numbers the AI driver reads (see ../ai/driver.ts). */

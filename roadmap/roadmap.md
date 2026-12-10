@@ -36,7 +36,7 @@ flowchart LR
 - [x] Snap keyboard steering (tap to steer) and a tyre wear factor per track, after the owner played the prompt 12 build ([prompt 13](../prompts/13-snap-steering-track-wear.md); targets K1–K4 and W3, see [cars.md](../docs/game-design/cars.md#keyboard-steering-targets-prompts-05-and-13); W3 is still short on Larkmoor, Dustvale and for the open car on Brinecliff, open question #50)
 - [ ] Track builder, road courses, pit lanes and pit stops ([prompt 14](../prompts/14-track-builder-road-courses-pit-stops.md), five parts)
   - [x] Part 1: track specs, builder with automatic closing, templates for every roster type, `pnpm track check` ([ADR 0011](../docs/decisions/0011-track-specs-builder-track-check.md), [How to add a track](../docs/game-design/tracks.md#how-to-add-a-track-prompt-14))
-  - [ ] Part 2: road-course track system (right turns, kerbs, run-off, barriers, elevation, track limits, AI racing lines)
+  - [x] Part 2: road-course track system (right turns, kerbs, run-off, barriers, elevation, track limits, AI racing lines; [tracks.md](../docs/game-design/tracks.md#road-courses-prompt-14))
   - [ ] Part 3: visual track editor (dev only)
   - [ ] Part 4: a road course and a street circuit
   - [ ] Part 5: pit lanes and pit stops

@@ -426,6 +426,8 @@ const result: RaceResult = {
   lapsCompleted: 3,
   lapsDown: 0,
   totalSeconds: 125.7,
+  penaltySeconds: 0,
+  trackLimitWarnings: 0,
   laps: [
     { seconds: 42.31, valid: true },
     { seconds: 40.84, valid: true },

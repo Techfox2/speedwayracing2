@@ -10,13 +10,24 @@
  * everything after it without turning it, so this is solved exactly in one step. The report
  * says how far apart the ends were before closing and how far after.
  */
-import { abs, cos, length2d, PI, sin } from "../math/index.js";
+import { abs, cos, length2d, min, PI, sin, wrapPositive } from "../math/index.js";
 import { layoutCheckpoints } from "./layout.js";
 import { ovalTemplatePieces } from "./oval-template.js";
 import { expandPieces, withLengths } from "./pieces.js";
-import type { CheckpointSpec, PieceSpec, TrackSpec } from "./spec.js";
+import { roadProblems } from "./road.js";
+import type { CheckpointSpec, PieceSpec, RoadSpec, RunoffSpec, TrackSpec } from "./spec.js";
 import { buildTrack, traceSegments } from "./track.js";
-import type { Pose, Track, TrackData, TrackDef, TrackSegmentDef } from "./types.js";
+import type {
+  Pose,
+  RoadDef,
+  RoadKnot,
+  RoadSide,
+  RoadSpan,
+  Track,
+  TrackData,
+  TrackDef,
+  TrackSegmentDef,
+} from "./types.js";
 
 /** Ends closer than this are left alone (the oval template closes them exactly), m. */
 export const CLOSE_KEEP = 1e-7;
@@ -26,6 +37,8 @@ export const CLOSE_TOLERANCE = 0.01;
 const MIN_CLOSING_ANGLE = 0.05;
 
 const ORIGIN: Pose = { x: 0, y: 0, heading: 0 };
+/** Default length over which width and barrier changes ease, m. */
+export const DEFAULT_ROAD_BLEND = 40;
 
 /** The part of a spec that decides the geometry (what `buildTrackDef` needs). */
 export type TrackGeometrySpec = Pick<
@@ -42,6 +55,7 @@ export type TrackGeometrySpec = Pick<
   | "checkpoints"
   | "ai"
   | "tyreWear"
+  | "road"
 >;
 
 /** Where a piece lies along the lap, m from the line. */
@@ -223,6 +237,91 @@ function layoutOf(pieces: readonly PieceSpec[]): PieceLayout[] {
   });
 }
 
+/** Same settings on both sides of two spans: the second adds nothing. */
+function sameSide(a: RoadSide, b: RoadSide): boolean {
+  return a.kerb === b.kerb && a.runoff === b.runoff && a.barrier === b.barrier;
+}
+
+/**
+ * The road data of a spec with `road` (see ./road.ts): width knots where pieces set their
+ * own width (eased over `widthBlend` across each piece boundary), elevation knots at the end
+ * of every piece that sets one, and one span of kerbs, run-off and barriers per piece
+ * (merged where neighbours are the same).
+ */
+function roadDef(
+  id: string,
+  road: RoadSpec,
+  width: number,
+  layout: readonly PieceLayout[],
+  length: number,
+): RoadDef {
+  const widthBlend = road.widthBlend ?? DEFAULT_ROAD_BLEND;
+  const widths: RoadKnot[] = [];
+  if (layout.some((l) => l.piece.width !== undefined && l.piece.width !== width)) {
+    for (const l of layout) {
+      const w = l.piece.width ?? width;
+      const t = min(widthBlend / 2, (l.s1 - l.s0) / 4);
+      widths.push({ s: wrapPositive(l.s0 + t, length), value: w });
+      widths.push({ s: wrapPositive(l.s1 - t, length), value: w });
+    }
+  }
+  const elevation: RoadKnot[] = [];
+  for (const l of layout) {
+    if (l.piece.elevation !== undefined) {
+      elevation.push({ s: wrapPositive(l.s1, length), value: l.piece.elevation });
+    }
+  }
+  const spans: RoadSpan[] = [];
+  for (const l of layout) {
+    const p = l.piece;
+    const turn = p.kind !== "straight";
+    const left = turn && p.direction === "left";
+    const kerbs = p.kerbs ?? (turn ? "both" : "none");
+    const inside = kerbs === "both" || kerbs === "inside";
+    const outside = kerbs === "both" || kerbs === "outside";
+    const side = (which: "left" | "right"): RoadSide => {
+      const isInside = turn && (which === "left") === left;
+      const over: Partial<RunoffSpec> = {
+        ...road.runoff,
+        ...p.runoff?.[which],
+        ...(turn ? p.runoff?.[isInside ? "inside" : "outside"] : {}),
+      };
+      const kerb = turn ? ((isInside ? inside : outside) ? road.kerbWidth : 0) : 0;
+      return {
+        kerb: kerbs === "none" ? 0 : turn ? kerb : road.kerbWidth,
+        runoff: over.surface ?? road.runoff.surface,
+        barrier: over.width ?? road.runoff.width,
+      };
+    };
+    const span: RoadSpan = {
+      s0: wrapPositive(l.s0, length),
+      left: side("left"),
+      right: side("right"),
+    };
+    const prev = spans[spans.length - 1];
+    if (prev && sameSide(prev.left, span.left) && sameSide(prev.right, span.right)) continue;
+    spans.push(span);
+  }
+  spans.sort((a, b) => a.s0 - b.s0);
+  widths.sort((a, b) => a.s - b.s);
+  elevation.sort((a, b) => a.s - b.s);
+  // The spans must cover the line: the one in force at 0 starts there.
+  const first = spans[0];
+  if (first && first.s0 > 0) {
+    const last = spans[spans.length - 1] as RoadSpan;
+    spans.unshift({ ...last, s0: 0 });
+  }
+  const def: RoadDef = {
+    widths,
+    elevation,
+    spans,
+    barrierBlend: road.barrierBlend ?? DEFAULT_ROAD_BLEND,
+  };
+  const problems = roadProblems(def, length);
+  if (problems.length > 0) throw new TrackSpecError(id, problems);
+  return def;
+}
+
 /**
  * Builds a spec's geometry: the `TrackDef` (checked by `buildTrack`), the pieces as built,
  * where they lie and the closing report. Throws `TrackSpecError` (or `buildTrack`'s error)
@@ -232,6 +331,8 @@ export function buildTrackDef(spec: TrackGeometrySpec): BuiltGeometry {
   const resolved = resolvePieces(spec);
   const { pieces, closing } = close(spec.id, resolved.pieces, resolved.start);
   const segments = expandPieces(pieces).segments.map((e) => e.def);
+  const layout = layoutOf(pieces);
+  const length = segments.reduce((sum, d) => sum + segLength(d), 0);
   const def: TrackDef = {
     id: spec.id,
     name: spec.name,
@@ -244,8 +345,9 @@ export function buildTrackDef(spec: TrackGeometrySpec): BuiltGeometry {
     checkpoints: checkpointsFor(spec.checkpoints, segments),
     ...(spec.ai ? { ai: spec.ai } : {}),
     ...(spec.tyreWear !== undefined ? { tyreWear: spec.tyreWear } : {}),
+    ...(spec.road ? { road: roadDef(spec.id, spec.road, spec.width, layout, length) } : {}),
   };
-  return { def, pieces, layout: layoutOf(pieces), closing };
+  return { def, pieces, layout, closing };
 }
 
 /** Builds a whole spec: geometry, the race data (series, laps, venue) and the built track. */

@@ -2,6 +2,14 @@
 
 export type { AiCarView, AiMemory, AiMistake, AiMode } from "./ai/driver.js";
 export { aiStep, createAiMemory, laneOffsets } from "./ai/driver.js";
+export {
+  LINE_EDGE_MARGIN,
+  lineCornerSpeed,
+  lineCurvatureAt,
+  lineLateral,
+  lineOffsetAt,
+  racingLine,
+} from "./ai/racing-line.js";
 export { deriveSeed, nextRandom, Random } from "./ai/random.js";
 export type { AiDifficulty, AiSkill } from "./ai/skill.js";
 export { AI_DIFFICULTIES, AI_SKILLS } from "./ai/skill.js";
@@ -107,6 +115,16 @@ export {
   stepRace,
 } from "./race/race.js";
 export { simulateRace } from "./race/simulate-race.js";
+export type { TrackLimitState } from "./race/track-limits.js";
+export {
+  beyondTrackLimits,
+  NO_TRACK_LIMITS,
+  TRACK_LIMIT_MIN_CUT,
+  TRACK_LIMIT_PENALTY_SECONDS,
+  TRACK_LIMIT_WARNINGS_PER_PENALTY,
+  trackLimitPenaltySeconds,
+  updateTrackLimits,
+} from "./race/track-limits.js";
 export { hashCarState, hashCarStates } from "./sim/hash.js";
 export { simulate } from "./sim/simulate.js";
 export { FIXED_DT, STEPS_PER_SECOND } from "./sim/timestep.js";
@@ -145,11 +163,32 @@ export {
 export { ovalTemplatePieces } from "./track/oval-template.js";
 export { expandPieces } from "./track/pieces.js";
 export { PROVING_OVAL, PROVING_OVAL_DATA, PROVING_OVAL_LAYOUT } from "./track/proving-oval.js";
+export type { RoadSurface, Side } from "./track/road.js";
+export {
+  barrierAt,
+  barrierLateral,
+  elevationAt,
+  elevationSlopeAt,
+  GRAVEL_DRAG_SHARE,
+  GRAVEL_GRIP_SHARE,
+  halfWidthAt,
+  KERB_DRAG_SHARE,
+  KERB_GRIP_SHARE,
+  kerbAt,
+  roadContact,
+  roadProblems,
+  roadSideAt,
+  roadSurfaceAt,
+  widthAt,
+} from "./track/road.js";
 export type {
   CheckpointSpec,
   LapChoices,
   OvalTemplateSpec,
   PieceSpec,
+  RoadPieceFields,
+  RoadSpec,
+  RunoffSpec,
   StraightPiece,
   TrackSpec,
   TurnPiece,
@@ -182,6 +221,11 @@ export {
 export type {
   BuiltSegment,
   Pose,
+  RoadDef,
+  RoadKnot,
+  RoadSide,
+  RoadSpan,
+  RunoffSurface,
   SceneryKind,
   Track,
   TrackAiTuning,
