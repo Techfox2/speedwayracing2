@@ -23,6 +23,12 @@ export const DUSTVALE_BOWL_LAYOUT_SPEC = {
   finalGateBeforeLine: 60,
   /** The turns need a real brake: plan for it, or the AI lifts half a straight early. */
   ai: { planDecel: 12 },
+  /**
+   * Tyre wear as on the Proving Oval (prompt 13). TODO(open-question #50): no factor gives
+   * W3's 1–3% here: full lock, not grip, limits the speed, so wear costs no lap time until
+   * the worn rears let go (a 15° slide on the last laps at 1.1×).
+   */
+  tyreWear: 1,
 } as const;
 
 const built = ovalTrack(DUSTVALE_BOWL_LAYOUT_SPEC);

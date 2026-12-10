@@ -21,6 +21,11 @@ export const BRINECLIFF_SPEEDWAY_LAYOUT_SPEC = {
   finalGateBeforeLine: 150,
   /** The kink is taken flat out: the AI may draft and pass through it. */
   ai: { straightCurvature: 1 / 450 },
+  /**
+   * Abrasive sea-air tarmac: tyres wear 1.8× as fast as on the Proving Oval (prompt 13), so
+   * the stock car's longest race costs about 1.2% lap time to wear (W3).
+   */
+  tyreWear: 1.8,
 } as const;
 
 const built = ovalTrack(BRINECLIFF_SPEEDWAY_LAYOUT_SPEC);

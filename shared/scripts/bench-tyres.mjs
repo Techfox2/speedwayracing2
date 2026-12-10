@@ -3,11 +3,12 @@
 // For every track and car class it hosts, a lone test driver runs the longest lap choice at
 // the default wear rate (1×) and at 3×, driving smoothly and roughly (sawing in the turns),
 // and the bench prints the lap time and the four tyres' wear after every lap, then a
-// summary. Optional arguments: a car class (`stock` or `open`) and/or a track id, e.g.
+// summary. The race's wear rate is multiplied by the track's own factor (prompt 13). The
+// lap cost (W3) compares the last lap with the same lap on tyres that never wear. Optional arguments: a car class (`stock` or `open`) and/or a track id, e.g.
 // `pnpm bench:tyres open` or `pnpm bench:tyres stock dustvale-bowl`; `--laps` prints every
 // lap (by default only the summary and a few laps).
 import { buildTrack, CAR_CLASSES, carWearGrip, TRACK_LIST } from "../dist/index.js";
-import { tyreRun, wearLapCost } from "../dist/testing/tyre-bench.js";
+import { lapTwoCost, tyreRun, wearLapCost } from "../dist/testing/tyre-bench.js";
 
 const args = process.argv.slice(2);
 const allLaps = args.includes("--laps");
@@ -29,6 +30,7 @@ for (const id of classes.length > 0 ? classes : Object.keys(CAR_CLASSES)) {
       for (const style of ["smooth", "rough"]) {
         const started = performance.now();
         const run = tyreRun(track, params, count, rate, style);
+        const fresh = tyreRun(track, params, count, 0, style);
         const last = run.laps[run.laps.length - 1];
         const rows = run.laps
           .filter((_l, i) => allLaps || i < 2 || i === run.laps.length - 1 || (i + 1) % 5 === 0)
@@ -42,18 +44,20 @@ for (const id of classes.length > 0 ? classes : Object.keys(CAR_CLASSES)) {
             grip: pct(carWearGrip(params, l.wear)),
           }));
         console.log(
-          `\n== ${data.def.name}, ${id} car, ${count} laps, wear ${rate}×, ${style} (${((performance.now() - started) / 1000).toFixed(1)} s)`,
+          `\n== ${data.def.name}, ${id} car, ${count} laps, wear ${rate}× (track factor ${data.def.tyreWear ?? 1}), ${style} (${((performance.now() - started) / 1000).toFixed(1)} s)`,
         );
         console.table(rows);
         summary.push({
           track: data.def.name,
           car: id,
           laps: count,
-          wear: `${rate}×`,
+          wear: `${rate}× × ${data.def.tyreWear ?? 1}`,
           style,
           "lap 2 (s)": run.laps[1]?.seconds.toFixed(3),
           "last lap (s)": last?.seconds.toFixed(3),
-          "lap cost (W3)": pct(wearLapCost(run)),
+          "fresh last (s)": fresh.laps[run.laps.length - 1]?.seconds.toFixed(3),
+          "lap cost (W3)": pct(wearLapCost(run, fresh)),
+          "vs lap 2": pct(lapTwoCost(run)),
           "FL / FR / RL / RR": last
             ? [last.wear.fl, last.wear.fr, last.wear.rl, last.wear.rr].map(pct).join(" / ")
             : "",
@@ -65,5 +69,7 @@ for (const id of classes.length > 0 ? classes : Object.keys(CAR_CLASSES)) {
     }
   }
 }
-console.log("\n== Summary (lap cost = last lap against lap 2, the first flying lap)");
+console.log(
+  "\n== Summary (lap cost = last lap against the same lap on tyres that never wear; vs lap 2 = the prompt 12 measure)",
+);
 console.table(summary);

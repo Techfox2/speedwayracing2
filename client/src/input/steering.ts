@@ -9,52 +9,48 @@ export interface DigitalControls {
 }
 
 /**
- * Keyboard-only steering smoothing. Keys are all-or-nothing, so the steer value ramps
- * towards full lock instead of snapping, but quickly and at the same rate at every speed:
- * steering is direct (targets K1 and K4, docs/game-design/cars.md). How much the car can
- * turn at a given speed is limited in the shared physics instead (`fullLockYawRate`, the
- * same for every input device), so holding a key through a turn follows the corner (K2)
- * and a short tap at top speed is a small lane change, not a swerve (K3).
+ * Keyboard (and D-pad) steering since prompt 13: **snap steering**. A held steering key sets
+ * the steering to `snapAngle` of full lock in the very step it is pressed, and letting go
+ * returns it to straight in the very step it is released: no ramp either way, so holding a
+ * key longer never steers harder. The player sets how much the car turns by how often and
+ * how long they tap (targets K1–K4, docs/game-design/cars.md). Both keys held: straight.
+ *
+ * How far full lock turns the car at each speed is the shared physics' `fullLockYawRate`
+ * (the same for every device and the AI), so the same key turns the car less at top speed
+ * than at low speed. The two-axle tyre model takes a moment to build the turn up after a
+ * snap; nothing here smooths it on top.
  */
-export interface SteeringSmoothing {
-  /** How fast steering moves towards full lock, per second (4 = full lock in 0.25 s). */
-  readonly steerRate: number;
-  /** How fast steering returns to centre when released or reversed, per second. */
-  readonly returnRate: number;
+export interface KeyboardSteering {
+  /** Steering a held key gives, as a share of full lock (0..1]. */
+  readonly snapAngle: number;
 }
 
 /**
- * Tuned with client/src/input/handling-tap.test.ts (K1–K4): full lock in 0.25 s, and the
- * turn rate the proving oval's racing line needs (about 0.8 of full lock) in 0.2 s;
- * released, the steering is back at centre within 0.15 s. Since prompt 09 the same ramp also
- * catches slides (S4, S7 in client/src/input/spin-catch.test.ts).
- * TODO(open-question #46): a keyboard stability assist (yaw damping while sliding) is not built.
+ * Full lock, checked by client/src/input/handling-tap.test.ts (K1–K3) and spin-catch.test.ts
+ * (K4: S4, S7). Dustvale Bowl's turns are taken close to the speed where full lock just holds
+ * the line (`steeringLimitSpeed`): at 0.95 the K2 tap driver already runs wide there, and at
+ * 0.8 it cannot hold the Proving Oval's inside lane at top speed. At racing speed full lock
+ * asks for 1.15–1.4× what the line needs on the Proving Oval, Brinecliff and Dustvale (2.3–2.5×
+ * on Larkmoor), so a held key tightens the line and tapping holds it (K2); a 0.1 s tap at top
+ * speed moves the car about 0.8 m sideways by the time it stops turning (K3).
+ * TODO(open-question #34): the car keeps the heading a tap gives it (3.4° for a 0.1 s tap at
+ * top speed) until the player taps back.
  */
-export const KEYBOARD_STEERING: SteeringSmoothing = {
-  steerRate: 4,
-  returnRate: 7,
+export const KEYBOARD_STEERING: KeyboardSteering = {
+  snapAngle: 1,
 };
 
-function approach(value: number, target: number, maxDelta: number): number {
-  if (Math.abs(target - value) <= maxDelta) return target;
-  return value + Math.sign(target - value) * maxDelta;
-}
-
 /**
- * Turns held keys into a CarInput. `previousSteer` is the steer value of the last step;
- * call once per physics step with the fixed step length so smoothing is frame-rate free.
+ * Turns held keys into a CarInput for the next physics step: the steering is the snap angle
+ * towards the held key, or straight. Pure; it keeps no state between steps.
  */
 export function digitalToCarInput(
   controls: DigitalControls,
-  previousSteer: number,
-  dt: number,
-  smoothing: SteeringSmoothing = KEYBOARD_STEERING,
+  steering: KeyboardSteering = KEYBOARD_STEERING,
 ): CarInput {
-  const target = (controls.right ? 1 : 0) - (controls.left ? 1 : 0);
-  const towardsCentre = target === 0 || Math.sign(target) !== Math.sign(previousSteer);
-  const rate = towardsCentre && previousSteer !== 0 ? smoothing.returnRate : smoothing.steerRate;
+  const direction = (controls.right ? 1 : 0) - (controls.left ? 1 : 0);
   return {
-    steer: approach(previousSteer, target, rate * dt),
+    steer: direction * steering.snapAngle,
     throttle: controls.throttle ? 1 : 0,
     brake: controls.brake ? 1 : 0,
   };

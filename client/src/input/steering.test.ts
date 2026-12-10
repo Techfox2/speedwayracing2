@@ -1,49 +1,40 @@
-import { FIXED_DT } from "@game/shared";
 import { describe, expect, it } from "vitest";
 import { type DigitalControls, digitalToCarInput, KEYBOARD_STEERING } from "./steering.js";
 
 const none: DigitalControls = { left: false, right: false, throttle: false, brake: false };
+const steerOf = (controls: Partial<DigitalControls>) =>
+  digitalToCarInput({ ...none, ...controls }).steer;
 
-function hold(controls: DigitalControls, steps: number, start = 0): number {
-  let steer = start;
-  for (let i = 0; i < steps; i++) {
-    steer = digitalToCarInput(controls, steer, FIXED_DT).steer;
-  }
-  return steer;
-}
-
-describe("digitalToCarInput", () => {
+describe("digitalToCarInput: snap steering (prompt 13)", () => {
   it("maps throttle and brake keys to full values", () => {
-    const input = digitalToCarInput({ ...none, throttle: true, brake: true }, 0, FIXED_DT);
+    const input = digitalToCarInput({ ...none, throttle: true, brake: true });
     expect(input.throttle).toBe(1);
     expect(input.brake).toBe(1);
   });
 
-  it("ramps steering instead of snapping to full lock", () => {
-    const first = digitalToCarInput({ ...none, right: true }, 0, FIXED_DT).steer;
-    expect(first).toBeCloseTo(KEYBOARD_STEERING.steerRate * FIXED_DT);
-    expect(first).toBeLessThan(1);
-    expect(hold({ ...none, right: true }, 60)).toBe(1);
-    expect(hold({ ...none, left: true }, 60)).toBe(-1);
+  it("a held key gives the snap angle at once, letting go gives straight at once", () => {
+    expect(steerOf({ right: true })).toBe(KEYBOARD_STEERING.snapAngle);
+    expect(steerOf({ left: true })).toBe(-KEYBOARD_STEERING.snapAngle);
+    expect(steerOf({})).toBe(0);
   });
 
-  it("returns to centre when released, faster than it steers in", () => {
-    const steps = Math.ceil(1 / (KEYBOARD_STEERING.returnRate * FIXED_DT));
-    expect(hold(none, steps, 1)).toBe(0);
+  it("holding longer never steers more: every step of a hold gives the same steering", () => {
+    const held = Array.from({ length: 120 }, () => steerOf({ right: true }));
+    expect(new Set(held)).toEqual(new Set([KEYBOARD_STEERING.snapAngle]));
   });
 
-  it("reaches full lock within 0.25 s (K1)", () => {
-    expect(hold({ ...none, right: true }, 15)).toBeCloseTo(1, 9);
+  it("both keys held: straight; switching keys goes straight to the other side", () => {
+    expect(steerOf({ left: true, right: true })).toBe(0);
+    expect(steerOf({ left: true })).toBe(-KEYBOARD_STEERING.snapAngle);
+    expect(steerOf({ right: true })).toBe(KEYBOARD_STEERING.snapAngle);
   });
 
-  it("returns to centre within 0.2 s (K4), and reverses through centre at that rate", () => {
-    expect(hold(none, 12, 1)).toBe(0);
-    expect(hold({ ...none, left: true }, 1, 1)).toBeCloseTo(
-      1 - KEYBOARD_STEERING.returnRate * FIXED_DT,
-    );
+  it("the snap angle is a share of full lock", () => {
+    expect(KEYBOARD_STEERING.snapAngle).toBeGreaterThan(0);
+    expect(KEYBOARD_STEERING.snapAngle).toBeLessThanOrEqual(1);
   });
 
-  it("cancels out when both directions are held", () => {
-    expect(hold({ ...none, left: true, right: true }, 30)).toBe(0);
+  it("takes a custom snap angle", () => {
+    expect(digitalToCarInput({ ...none, left: true }, { snapAngle: 0.5 }).steer).toBe(-0.5);
   });
 });

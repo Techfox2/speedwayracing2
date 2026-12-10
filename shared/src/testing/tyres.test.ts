@@ -1,7 +1,7 @@
 // Tyre wear, targets W1–W6 (prompt 12, docs/game-design/cars.md): tyres wear as they work
 // and slowly lose grip, the foundation for pit stops later.
 import { describe, expect, it } from "vitest";
-import { stepCar } from "../car/physics.js";
+import { stepCar, trackTyreWear } from "../car/physics.js";
 import { createCarState } from "../car/state.js";
 import { STOCK_CAR } from "../car/stock.js";
 import type { CarState, TyreWear } from "../car/types.js";
@@ -26,15 +26,25 @@ const proving = buildTrack(PROVING_OVAL);
 const DEG = Math.PI / 180;
 /** W1: rough driving wears at least this much more (mean of the four tyres). */
 const W1_MIN_RATIO = 1.1;
-/** W3: lap-time cost of wear by the end of the longest race at 1×, on the Proving Oval. */
+/**
+ * W3: lap-time cost of wear by the end of the longest race at 1× (the track's own wear
+ * factor included), against the same lap on tyres that never wear (prompt 13).
+ */
 const W3_MIN = 0.01;
 const W3_MAX = 0.03;
 /**
- * W3: on any track, never more than this at 1× (and the tyres stay short of the cliff).
- * TODO(open-question #50): only the Proving Oval reaches the 1–3% band at 1×; the other
- * tracks cost under 1% (Larkmoor's gentle turns hardly work the tyres).
+ * W3: the track and class pairs whose cost lands in the 1–3% band (prompt 13's per-track
+ * wear factors). TODO(open-question #50): no factor puts the others in it. On Larkmoor (both
+ * classes) and Brinecliff (open car) the car is flat out with grip to spare, so wear costs
+ * almost no lap time until the tyres are past the cliff; on Dustvale full lock, not grip,
+ * limits the speed, so wear costs nothing until the worn rears let go. On every track the
+ * cost stays at most 3%, short of the cliff, with no wall and no slide.
  */
-const W3_ANY_MAX = 0.03;
+const W3_IN_BAND: ReadonlySet<string> = new Set([
+  "proving-oval/stock",
+  "proving-oval/open",
+  "brinecliff-speedway/stock",
+]);
 /** W4: past the cliff each lap costs at least this many times more than before it. */
 const W4_CLIFF_RATIO = 3;
 
@@ -85,9 +95,23 @@ describe("W2: the right side wears faster on every oval", () => {
 });
 
 describe("W3: wear costs time gradually", () => {
+  it("the Proving Oval is the reference surface (factor 1) and the others are set", () => {
+    expect(trackTyreWear(proving)).toBe(1);
+    for (const data of TRACK_LIST) expect(data.def.tyreWear).toBeGreaterThan(0);
+    expect(() => buildTrack({ ...PROVING_OVAL, tyreWear: -1 })).toThrow(/tyreWear/);
+  });
+
+  it("a track's wear factor multiplies the race's wear rate", () => {
+    // Twice the factor at 1× wears exactly like the same track at 2×.
+    const rough = { ...proving, def: { ...PROVING_OVAL, tyreWear: 2 } };
+    const a = tyreRun(rough, STOCK_CAR, 2, 1, "smooth");
+    const b = tyreRun(proving, STOCK_CAR, 2, 2, "smooth");
+    expect(a.final.tyreWear).toEqual(b.final.tyreWear);
+  });
+
   it("Proving Oval, longest race at 1×: a normal driver loses 1–3%, a little more every lap", () => {
     const run = tyreRun(proving, STOCK_CAR, 10, 1, "smooth");
-    const cost = wearLapCost(run);
+    const cost = wearLapCost(run, tyreRun(proving, STOCK_CAR, 10, 0, "smooth"));
     expect(cost).toBeGreaterThanOrEqual(W3_MIN);
     expect(cost).toBeLessThanOrEqual(W3_MAX);
     // Gradual: no flying lap is more than 0.5% slower than the one before.
@@ -102,9 +126,19 @@ describe("W3: wear costs time gradually", () => {
     for (const params of Object.values(CAR_CLASSES)) {
       const laps = params.id === "open" ? data.openLaps : data.laps;
       if (laps === undefined) continue;
-      it(`${data.def.name}, ${params.id} car: at 1× never over 3%, no axle past the cliff, no wall`, () => {
-        const run = tyreRun(buildTrack(data.def), params, longest(laps.choices), 1, "smooth");
-        expect(wearLapCost(run)).toBeLessThanOrEqual(W3_ANY_MAX);
+      const inBand = W3_IN_BAND.has(`${data.def.id}/${params.id}`);
+      it(`${data.def.name}, ${params.id} car: at 1× ${inBand ? "1–3%" : "at most 3%"}, gradual, no axle past the cliff, no wall`, () => {
+        const track = buildTrack(data.def);
+        const count = longest(laps.choices);
+        const run = tyreRun(track, params, count, 1, "smooth");
+        const cost = wearLapCost(run, tyreRun(track, params, count, 0, "smooth"));
+        expect(cost).toBeLessThanOrEqual(W3_MAX);
+        if (inBand) expect(cost).toBeGreaterThanOrEqual(W3_MIN);
+        for (let i = 2; i < run.laps.length; i++) {
+          const a = run.laps[i - 1]?.seconds ?? 0;
+          const b = run.laps[i]?.seconds ?? 0;
+          expect(b / a - 1).toBeLessThan(0.005);
+        }
         expect(axleMean(run.final.tyreWear)).toBeLessThan(params.tyreWearCliff);
         expect(run.wallSteps).toBe(0);
         expect(run.maxSlip).toBeLessThan(SPIN_ANGLE / 10);

@@ -263,6 +263,9 @@ export function buildTrack(def: TrackDef): Track {
   }
   validateCheckpoints(def, s);
   validateBanking(def, segments);
+  if (def.tyreWear !== undefined && !(def.tyreWear >= 0 && def.tyreWear < Infinity)) {
+    throw new Error(`Track ${def.id}: tyreWear must be a finite number ≥ 0`);
+  }
   return { def, length: s, halfWidth: def.width / 2, segments, checkpoints: def.checkpoints };
 }
 

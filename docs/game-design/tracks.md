@@ -41,6 +41,7 @@ Three original ovals for the SRL Stock series, built from one shared helper (`ov
 | Straights | 4° | 5° | 4° |
 | Best lap (bench) | ≈ 14.5 s | ≈ 31.6 s | ≈ 53.0 s |
 | Laps (default first) | **6** / 12 / 20 | **3** / 6 / 10 | **2** / 3 / 6 |
+| Tyre wear factor (prompt 13) | 1 | **1.8** | 1 |
 | Venue | Desert bowl, stands all round | Coastal, beach and sea behind the back stretch | Plains, one huge two-tier main stand |
 
 Each track is a `TrackData` record (`shared/src/track/types.ts`): the `TrackDef`, its type, its series, its lap choices and default, and a **venue theme** (environment, scenery mix, grandstand sizes, six made-up sponsors, an optional shore distance). Nothing in the code branches on a track id: the renderer, the AI tuning (`TrackDef.ai`), the benches, the start screen and the golden tests all read the data. `TRACK_LIST` holds the four tracks, `TRACK_DATA` looks one up by id.
@@ -51,7 +52,9 @@ Each track is a `TrackData` record (`shared/src/track/types.ts`): the `TrackDef`
 - **Larkmoor (T3):** flat out in every lane at 75, 80 and 85 m/s, alone, in a draft and in a pack. A line of 2 drafting cars gains ≈ 1.4 s a lap (53.63 → 52.25 s), a line of 3 ≈ 1.9 s (51.73 s): since prompt 09 a pack draft makes longer lines faster (#44 answered).
 - **B2, S1 and H9 (T4)** and **A1–A4 (T5)** hold on every track (`tracks-handling.test.ts`, `tracks-ai-*.test.ts`).
 
-Golden hashes per track (solo and 12-car race) are in `shared/src/track/track-golden.test.ts`. The Proving Oval hashes in `shared/src/sim/simulate.test.ts` did not change.
+**Tyre wear per track (prompt 13, open question #50).** Each `TrackDef` has a tyre wear factor, `tyreWear` (default 1), a property of its surface like rougher or smoother tarmac. `stepCar` multiplies the race's `tyreWear` setting by it (`trackTyreWear(track)`), so the AI, the benches, replays and the server all wear tyres the same way; `buildTrack` rejects a negative factor. The Proving Oval is the reference surface (**1**). Brinecliff's sea-air tarmac is **1.8**: the stock car's longest race (10 laps) then costs 1.2% lap time to wear, within W3's 1–3% (0.4% at 1). Dustvale and Larkmoor stay at **1**, because no factor brings them into the band: Larkmoor is flat out with grip to spare, so wear costs no lap time even past the tyres' cliff, and Dustvale's speed is set by the steering lock, not the grip, so wear costs nothing until the worn rears let go (a slide at 1.1×). The open car on Brinecliff loses 0.4% at 1.8. Details and numbers: W3 in [cars.md](cars.md#tyre-wear-prompt-12-w1w6); still open in #50.
+
+Golden hashes per track (solo and 12-car race) are in `shared/src/track/track-golden.test.ts` (and the open car's in `open-golden.test.ts`). The Proving Oval hashes in `shared/src/sim/simulate.test.ts` did not change. Brinecliff's (both classes) changed in prompt 13 with its wear factor.
 
 **Venues from data.** The venue is laid out from the track and its theme (`client/src/render/venue-layout.ts`, pure and unit-tested): pit road length from turn 1, grandstand sections along the front stretch, turn entries and back stretch, light towers, billboards, an infield paddock fitted where there is room, the car park behind the main stand, scenery and bushes scattered by the theme's mix, hills outside the venue and, at a coastal venue, a beach and the sea. `PROVING_OVAL_LAYOUT` is no longer used by the renderer.
 

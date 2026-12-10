@@ -50,5 +50,7 @@ One line per idea: `YYYY-MM-DD – idea – #tags`. Unsorted; anyone can append 
 - 2026-12-10 – Rain light on the open-wheel car that blinks when a car is slow or spinning ahead (a warning for the cars behind) – #cars #ui
 - 2026-12-10 – Wing angle as an open-wheel setup choice (more downforce for grip, less for top speed), once upgrades exist – #cars
 - 2026-12-10 – Tyre temperature as a short-term layer on top of wear (cold tyres on the first lap, overheating after slides), shown in the tyre panel – #cars
-- 2026-12-10 – Per-track tyre wear rate in the track data, so a 1× race costs about the same share of lap time on every oval (see open question #50) – #cars #tracks
+- 2026-12-10 – Per-track tyre wear rate in the track data, so a 1× race costs about the same share of lap time on every oval (see open question #50) – #cars #tracks *(built in prompt 13 as `TrackDef.tyreWear`; it meets 1–3% only on some tracks, see #50)*
 - 2026-12-10 – Spotter call or HUD flash when a tyre passes the cliff ("right front is going") – #ui #audio
+- 2026-12-10 – Optional "smooth keyboard steering" for players who prefer the old ramp (prompt 05's 4/s in, 7/s back) to prompt 13's snap steering, as a control setting – #controls
+- 2026-12-10 – "Last key wins" for the steering keys as a keyboard option: pressing the other key while one is held steers that way instead of going straight (prompt 13 keeps both held = straight) – #controls

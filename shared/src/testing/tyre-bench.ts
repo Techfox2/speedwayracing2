@@ -51,7 +51,8 @@ export function normalSetup(track: Track, lane: Lane = "centre"): DriverSetup {
 
 /**
  * Drives `laps` laps from a standing start on the line (lap 1 includes the start), the
- * race's tyre wear multiplier `wearRate`, and returns every lap.
+ * race's tyre wear multiplier `wearRate` (the track's own factor, `TrackDef.tyreWear`,
+ * multiplies it in `stepCar`), and returns every lap.
  */
 export function tyreRun(
   track: Track,
@@ -91,10 +92,23 @@ export function tyreRun(
 }
 
 /**
- * Lap-time cost of wear (W3): the last lap against the second (the first flying lap;
- * lap 1 includes the standing start), as a share of the second.
+ * Lap-time cost of wear (W3, since prompt 13): the last lap of `run` against the last lap of
+ * `fresh`, the same driver on the same track and lap count with tyres that never wear (wear
+ * rate 0), as a share of the fresh lap. Comparing the same lap keeps changes in the driver's
+ * pace over a race (its plan settling, say) out of the number.
  */
-export function wearLapCost(run: TyreRun): number {
+export function wearLapCost(run: TyreRun, fresh: TyreRun): number {
+  const worn = run.laps[run.laps.length - 1];
+  const reference = fresh.laps[run.laps.length - 1];
+  if (worn === undefined || reference === undefined) return Number.NaN;
+  return worn.seconds / reference.seconds - 1;
+}
+
+/**
+ * The old W3 measure (prompt 12), for the bench: the last lap against the second (the first
+ * flying lap; lap 1 includes the standing start), as a share of the second.
+ */
+export function lapTwoCost(run: TyreRun): number {
   const first = run.laps[1] ?? run.laps[0];
   const last = run.laps[run.laps.length - 1];
   if (first === undefined || last === undefined) return Number.NaN;
