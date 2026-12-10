@@ -26,5 +26,5 @@ Each prompt should say: goal, what to read first (always [`CLAUDE.md`](../CLAUDE
 | 09 | [Handling with oversteer and spins](09-handling-oversteer-spins.md) | Done (2026-12-09) |
 | 10 | [SRL Open: the open-wheel car](10-srl-open-car.md) | Done (2026-12-10) |
 | 11 | [Make the standings list fit its slanted outline](11-hud-standings-slant.md) | Done (HUD fix) |
-| 12 | [Cornering speed loss, more overtakes, and UI leftovers](12-cornering-scrub-overtakes.md) | Ready to run |
-| 13 | *(to write: road courses, championship mode, audio, how-to-play)* | Not written |
+| 12 | [Cornering speed loss, tyre wear, more overtakes, and UI leftovers](12-cornering-scrub-overtakes.md) | Ready to run |
+| 13 | *(to write: road courses, championship mode, pit stops, audio, how-to-play)* | Not written |
