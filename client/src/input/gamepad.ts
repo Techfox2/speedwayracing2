@@ -115,13 +115,11 @@ export function createGamepadInput(
   let actions = new Set<InputAction>();
   /** Buttons held at the last poll, per pad index, for press (edge) detection. */
   const heldButtons = new Map<number, Set<number>>();
-  let dpadSteer = 0;
 
   function poll(): GamepadLike | undefined {
     const pads = provider();
     if (activeIndex !== undefined && !isUsable(pads[activeIndex])) {
       activeIndex = undefined;
-      dpadSteer = 0;
       actions.add("forcePause");
     }
     for (const pad of pads) {
@@ -136,7 +134,6 @@ export function createGamepadInput(
       heldButtons.set(pad.index, now);
       if (pad.index !== activeIndex && hasInput(pad, settings)) {
         activeIndex = pad.index;
-        dpadSteer = 0;
       }
     }
     for (const index of heldButtons.keys()) {
@@ -146,22 +143,18 @@ export function createGamepadInput(
   }
 
   return {
-    sample(dt): CarInput {
+    sample(): CarInput {
       const pad = poll();
       if (pad === undefined) return { steer: 0, throttle: 0, brake: 0 };
       const stick = stickToSteer(pad.axes[STANDARD_AXIS.leftStickX] ?? 0, settings);
-      // The D-pad is digital, so it gets the same ramp as keyboard keys; the stick does not.
-      const dpad = digitalToCarInput(
-        {
-          left: isPressed(pad, STANDARD_BUTTON.dpadLeft, settings),
-          right: isPressed(pad, STANDARD_BUTTON.dpadRight, settings),
-          throttle: false,
-          brake: false,
-        },
-        dpadSteer,
-        dt,
-      );
-      dpadSteer = dpad.steer;
+      // The D-pad is digital, so it snaps like the keyboard keys (./steering.ts); the stick
+      // is analogue and unchanged.
+      const dpad = digitalToCarInput({
+        left: isPressed(pad, STANDARD_BUTTON.dpadLeft, settings),
+        right: isPressed(pad, STANDARD_BUTTON.dpadRight, settings),
+        throttle: false,
+        brake: false,
+      });
       return {
         steer: Math.abs(dpad.steer) > Math.abs(stick) ? dpad.steer : stick,
         throttle: triggerValue(button(pad, STANDARD_BUTTON.rightTrigger).value, settings),
@@ -175,7 +168,7 @@ export function createGamepadInput(
       return out;
     },
     releaseAll() {
-      dpadSteer = 0;
+      // Nothing to forget: the pad is polled afresh every step and the D-pad snaps.
     },
     dispose() {
       activeIndex = undefined;

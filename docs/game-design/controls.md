@@ -5,7 +5,7 @@
 ## Principles
 
 - Playable with **four inputs**: steer left, steer right, accelerate, brake. Everything else is optional.
-- Same feel on every input device; analogue devices get finer control, digital inputs get smoothing.
+- Same feel on every input device; analogue devices get finer control. Digital steering (keys, D-pad) snaps to a fixed angle since prompt 13 (the owner asked for it); smoothing for digital steering is only an assist idea (below).
 - **Every action is rebindable** on keyboard and gamepad.
 
 ## Default bindings – Draft
@@ -24,7 +24,7 @@
 
 | Action | Keyboard | Gamepad (standard mapping) |
 |---|---|---|
-| Steer | A/D or ←/→ (ramped) | Left stick (no smoothing) or D-pad (ramped like keys) |
+| Steer | A/D or ←/→ (snap: tap to steer) | Left stick (no smoothing) or D-pad (snaps like keys) |
 | Accelerate | W or ↑ | Right trigger (analogue) |
 | Brake / reverse | S or ↓ | Left trigger (analogue) |
 | Pause / resume | Esc or P | Start |
@@ -42,8 +42,8 @@
 - **Debug overlay (F3):** speed, sideways slide speed, the front and rear slip angles ("Slip F / R", prompt 09: the rear larger than the front means the rear is stepping out), physics steps per second, frames per second, surface (track/grass/wall), the next checkpoint gate, the race seed and the average time of one race step. Since prompt 12 also the wear of each tyre ("Wear FL FR RL RR", 0% = new) and the grip the wear leaves each axle ("Tyre grip F / R"). Hidden by default.
 - **Standings list (L / Y):** shown by default during a race; the choice lasts until the page is reloaded.
 - **Tyre panel (T / X, prompt 12):** the four tyres and the worst tyre's life, shown by default during a race; hiding it works like the standings (until the page is reloaded). See [cars.md](cars.md#tyre-wear-prompt-12-w1w6) and [design-language.md](../art-and-audio/design-language.md).
-- **Keyboard steering ramp (prompt 05):** 4/s towards full lock at every speed (full lock in 0.25 s), 7/s back to centre (0.14 s). How much the car turns at full lock falls with speed in the shared physics, the same for every device. See [cars.md](cars.md) (K1–K4).
-- **Catching slides (prompt 09):** since the rear can step out, counter-steering matters. Neither the key ramp nor the stick curve changed: the ramp reaches full counter-lock in 0.25 s, enough to catch a 20° slide within 2 s on keyboard and on a gamepad, and a keyboard-only driver laps every track clean (targets S4 and S7 in [cars.md](cars.md), `client/src/input/spin-catch.test.ts`). **No keyboard stability assist for now** (the owner's decision after playtest 02: "Catching spins feels good on keyboard"; #46's assist part is closed). Whether assists are allowed in ranked at all stays open (#46).
+- **Keyboard steering: tap to steer (prompt 13, replaces prompt 05's ramp).** A held steering key sets the steering to a fixed angle, the snap angle (`KEYBOARD_STEERING.snapAngle` in `client/src/input/steering.ts`: full lock), in the very step it goes down; letting go puts it straight in the very step it comes up. Holding longer never steers harder: **how much the car turns is how often and how long you tap.** Both keys held: straight; letting go of one and pressing the other goes straight to the other side. How much full lock turns the car falls with speed in the shared physics, the same for every device, so the same tap turns the car less the faster it goes. In practice: a held key on the straight swerves; a short tap (0.1 s) at top speed is a small correction (about 0.8 m sideways by the time the car stops turning, but the car keeps the new heading, so tap back to straighten); through a turn, quick taps (the test driver taps five times a second, the key down 25–75% of the time) hold a lane, and holding the key tightens the line toward the inside. See [cars.md](cars.md) (K1–K4). An optional smoother keyboard steering for players who liked the old ramp is an idea in the [inbox](../../ideas/inbox.md), not a setting.
+- **Catching slides (prompt 09; keys since prompt 13):** since the rear can step out, counter-steering matters. With snap steering full counter-lock is there the step the key goes down: counter-steer taps catch a 25° slide within 2 s for both classes (the stick curve, unchanged, a 20° one), and a keyboard-only driver laps every track clean (targets S4, S7 and K4 in [cars.md](cars.md), `client/src/input/spin-catch.test.ts`). **No keyboard stability assist for now** (the owner's decision after playtest 02: "Catching spins feels good on keyboard"; #46's assist part is closed). Whether assists are allowed in ranked at all stays open (#46).
 
 ## Assists – Draft
 

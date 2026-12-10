@@ -82,10 +82,12 @@ describe("gamepad input", () => {
     expect(sample(source, 75).steer).toBe(0); // and straight back
   });
 
-  it("ramps the digital D-pad like keyboard keys", () => {
+  it("snaps the digital D-pad like keyboard keys (prompt 13)", () => {
     const pad = new FakePad(0).press(STANDARD_BUTTON.dpadRight);
     const { source } = setup(pad);
-    expect(sample(source).steer).toBeCloseTo(KEYBOARD_STEERING.steerRate * FIXED_DT);
+    expect(sample(source).steer).toBe(KEYBOARD_STEERING.snapAngle);
+    pad.release(STANDARD_BUTTON.dpadRight);
+    expect(sample(source).steer).toBe(0);
   });
 
   it("turns button presses into one-shot actions", () => {

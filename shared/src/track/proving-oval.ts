@@ -87,6 +87,8 @@ export const PROVING_OVAL: TrackDef = {
     straight(HALF_STRAIGHT),
   ],
   checkpoints: CHECKPOINTS,
+  /** The reference surface: the other tracks' tyre wear factors are relative to it. */
+  tyreWear: 1,
 };
 
 /** Where things are on the Proving Oval, m along the centreline (for tests and benches). */

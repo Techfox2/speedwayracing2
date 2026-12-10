@@ -43,6 +43,8 @@ export interface OvalSpec {
   /** The last gate this far before the line, m (so the last turn cannot be skipped). */
   readonly finalGateBeforeLine: number;
   readonly ai?: TrackAiTuning;
+  /** Tyre wear factor of the surface (`TrackDef.tyreWear`; default 1). */
+  readonly tyreWear?: number;
 }
 
 /** Turns of at least this angle get a checkpoint at their apex; smaller bends (kinks) don't. */
@@ -219,6 +221,7 @@ export function ovalTrack(spec: OvalSpec): { readonly def: TrackDef; readonly la
     segments,
     checkpoints: ovalCheckpoints(segments, spec.finalGateBeforeLine),
     ...(spec.ai ? { ai: spec.ai } : {}),
+    ...(spec.tyreWear !== undefined ? { tyreWear: spec.tyreWear } : {}),
   };
   return {
     def,

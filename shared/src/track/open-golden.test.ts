@@ -19,10 +19,12 @@ import { PROVING_OVAL_DATA } from "./proving-oval.js";
 import { buildTrack } from "./track.js";
 
 // Changed in prompt 12 (cornering drag, tyre wear, AI passing): see
-// ../sim/simulate.test.ts and ../race/multi-car.test.ts.
+// ../sim/simulate.test.ts and ../race/multi-car.test.ts. Brinecliff's changed again in
+// prompt 13: its surface wears tyres 1.8× as fast (`tyreWear` in its track data, open
+// question #50). The Proving Oval keeps the factor 1 and Larkmoor too, so theirs did not.
 const GOLDEN: Record<string, { readonly solo: string; readonly race: string }> = {
   [PROVING_OVAL_DATA.def.id]: { solo: "0b89710d", race: "20b54555" },
-  [BRINECLIFF_SPEEDWAY_DATA.def.id]: { solo: "4e8a47ac", race: "2df173b0" },
+  [BRINECLIFF_SPEEDWAY_DATA.def.id]: { solo: "581a993c", race: "3202999e" },
   [LARKMOOR_SUPERSPEEDWAY_DATA.def.id]: { solo: "2da2faa9", race: "b9e1c08a" },
 };
 

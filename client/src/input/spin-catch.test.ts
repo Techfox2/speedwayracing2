@@ -1,7 +1,10 @@
 // Handling targets S4 and S7 (docs/game-design/cars.md) through the real input paths:
-// the keyboard ramp (`digitalToCarInput`) and the gamepad stick curve (`stickToSteer`).
+// the keyboard's snap steering (`digitalToCarInput`, tapped by ./keyboard-test-driver.ts;
+// K4 since prompt 13) and the gamepad stick curve (`stickToSteer`).
 // The raw-input versions of S2–S6 live in shared/src/testing/handling.test.ts.
 import {
+  BRINECLIFF_SPEEDWAY,
+  BRINECLIFF_SPEEDWAY_LAYOUT,
   buildTrack,
   type CarInput,
   type CarParams,
@@ -30,6 +33,7 @@ import {
 } from "@game/shared/testing";
 import { describe, expect, it } from "vitest";
 import { stickToSteer } from "./gamepad.js";
+import { CATCH_TAP_PERIOD_STEPS, keyboardOnly, rhythmTapper } from "./keyboard-test-driver.js";
 import { digitalToCarInput } from "./steering.js";
 
 const DEG = Math.PI / 180;
@@ -37,23 +41,13 @@ const proving = buildTrack(PROVING_OVAL);
 const dustvale = buildTrack(DUSTVALE_BOWL);
 
 /**
- * A keyboard player catching a slide: presses the key on the side the counter-steer is
- * wanted while the steering is short of it, lets go when it has gone past (the ramp takes
- * the steering back towards centre), never more than the keys allow.
+ * A keyboard player catching a slide with snap steering: counter-steer taps at a quick
+ * steady rhythm (one every 0.1 s), each held for the share of the tap the counter-steer asks
+ * for, off the throttle.
  */
 function keyboardCatcher(): (car: CarState) => CarInput {
-  let steer = 0;
-  return (car) => {
-    const want = counterSteer(car);
-    const right = want > steer + 0.05 && want > -0.05;
-    const left = want < steer - 0.05 && want < 0.05;
-    steer = digitalToCarInput(
-      { left, right, throttle: false, brake: false },
-      steer,
-      FIXED_DT,
-    ).steer;
-    return { steer, throttle: 0, brake: 0 };
-  };
+  const tap = rhythmTapper(CATCH_TAP_PERIOD_STEPS);
+  return (car) => digitalToCarInput({ ...tap(counterSteer(car)), throttle: false, brake: false });
 }
 
 /** Stick travel, full deflection per second: a thumb takes about 0.1 s across the range. */
@@ -77,10 +71,15 @@ function gamepadCatcher(): (car: CarState) => CarInput {
 }
 
 /** Seconds until the slip first falls under 2° (Infinity if the car spins first). */
-function secondsToCatch(track: Track, start: CarState, drive: (car: CarState) => CarInput): number {
+function secondsToCatch(
+  track: Track,
+  start: CarState,
+  drive: (car: CarState) => CarInput,
+  params: CarParams = STOCK_CAR,
+): number {
   let car = start;
   for (let i = 0; i < 5 / FIXED_DT; i++) {
-    car = stepCar(car, drive(car), STOCK_CAR, track);
+    car = stepCar(car, drive(car), params, track);
     if (isSpinning(car)) return Number.POSITIVE_INFINITY;
     if (Math.abs(slipAngle(car)) < 2 * DEG) return (i + 1) * FIXED_DT;
   }
@@ -88,24 +87,34 @@ function secondsToCatch(track: Track, start: CarState, drive: (car: CarState) =>
 }
 
 describe("S4: below the point of no return, keyboard and gamepad both catch the slide", () => {
-  const cases: { name: string; t: Track; s: number }[] = [
-    { name: "Proving Oval", t: proving, s: PROVING_OVAL_LAYOUT.turn1Apex },
-    { name: "Dustvale Bowl", t: dustvale, s: 220 },
+  const brinecliff = buildTrack(BRINECLIFF_SPEEDWAY);
+  const cases: { name: string; t: Track; s: number; params: CarParams }[] = [
+    { name: "Proving Oval", t: proving, s: PROVING_OVAL_LAYOUT.turn1Apex, params: STOCK_CAR },
+    { name: "Dustvale Bowl", t: dustvale, s: 220, params: STOCK_CAR },
+    { name: "Proving Oval", t: proving, s: PROVING_OVAL_LAYOUT.turn1Apex, params: OPEN_CAR },
+    {
+      name: "Brinecliff",
+      t: brinecliff,
+      s: BRINECLIFF_SPEEDWAY_LAYOUT.turn1Apex,
+      params: OPEN_CAR,
+    },
   ];
-  for (const { name, t, s } of cases) {
+  for (const { name, t, s, params } of cases) {
     for (const speed of [50, 70]) {
-      it(`${name} at ${speed} m/s: a 20° slide is caught on both, a 35° one is not`, () => {
-        for (const [device, make] of [
-          ["keyboard", keyboardCatcher],
-          ["gamepad", gamepadCatcher],
+      it(`${name}, ${params.id} car at ${speed} m/s: counter-steer taps catch a 25° slide, the stick a 20° one; 35° spins on both`, () => {
+        // K4 (prompt 13): snap steering catches slides up to about 25° on the keys (28–32°
+        // measured, the same as raw input). Caught: the slide is gone (under 2°) within 2 s,
+        // without a spin first. The catcher follows no line, so afterwards it may run on
+        // into the wall.
+        for (const [device, make, angle] of [
+          ["keyboard", keyboardCatcher, 25],
+          ["gamepad", gamepadCatcher, 20],
         ] as const) {
-          // Caught: the slide is gone (under 2°) within 2 s, without a spin first. The
-          // catcher follows no line, so afterwards it may run on into the wall.
           expect(
-            secondsToCatch(t, slidingCar(t, s, -3, speed, 20 * DEG), make()),
+            secondsToCatch(t, slidingCar(t, s, -3, speed, angle * DEG), make(), params),
             device,
           ).toBeLessThan(2);
-          const lost = runScenario(t, slidingCar(t, s, -3, speed, 35 * DEG), make(), 5);
+          const lost = runScenario(t, slidingCar(t, s, -3, speed, 35 * DEG), make(), 5, params);
           expect(lost.spun, device).toBe(true);
         }
       });
@@ -114,32 +123,17 @@ describe("S4: below the point of no return, keyboard and gamepad both catch the 
 });
 
 /**
- * Keyboard-only driving of the test driver's line: the steering keys chase the steering
- * the driver wants through the real key ramp, and the throttle and brake keys are pulsed
- * (on/off, as a keyboard player feathers them) to match its pedals on average.
+ * Keyboard-only driving of the test driver's line: the steering keys tap at the K2 rhythm
+ * (0.2 s) towards the steering the driver wants, through the real snap steering, and the
+ * throttle and brake keys are pulsed (on/off, as a keyboard player feathers them) to match
+ * its pedals on average.
  */
 function keyboardDriver(
   track: Track,
   setup: DriverSetup,
   params: CarParams = STOCK_CAR,
 ): (car: CarState) => CarInput {
-  let steer = 0;
-  let throttleDebt = 0;
-  let brakeDebt = 0;
-  return (car) => {
-    const want = driverInput(car, track, setup, params);
-    const right = want.steer > steer + 0.02 && want.steer > -0.02;
-    const left = want.steer < steer - 0.02 && want.steer < 0.02;
-    throttleDebt += want.throttle;
-    brakeDebt += want.brake;
-    const throttle = throttleDebt >= 0.5;
-    const brake = brakeDebt >= 0.5;
-    if (throttle) throttleDebt -= 1;
-    if (brake) brakeDebt -= 1;
-    const input = digitalToCarInput({ left, right, throttle, brake }, steer, FIXED_DT);
-    steer = input.steer;
-    return input;
-  };
+  return keyboardOnly((car) => driverInput(car, track, setup, params));
 }
 
 /** S7 lines: Dustvale's turns need a lift or the brakes (T1); the others are flat out. */
@@ -149,7 +143,7 @@ function s7Setup(track: Track): DriverSetup {
     : laneSetup("centre", { kind: "flat" }, track);
 }
 
-/** Two laps through the key ramp; returns what happened. */
+/** Two laps on the keys; returns what happened. */
 function keyboardLaps(track: Track, setup: DriverSetup, params: CarParams) {
   const drive = keyboardDriver(track, setup, params);
   const start = slidingCar(track, 0, setup.straightLateral, 30, 0);
@@ -172,7 +166,7 @@ function keyboardLaps(track: Track, setup: DriverSetup, params: CarParams) {
 describe("S7 (SRL Open, prompt 10): keyboard alone drives the open car cleanly", () => {
   const openTracks = TRACK_LIST.filter((t) => hostsCarClass(t.def.id, OPEN_CAR.id));
   it.each(openTracks.map((t) => [t.def.name, t.def] as const))(
-    "%s: two clean flat-out laps through the key ramp, no spin, no wall",
+    "%s: two clean flat-out laps on the keys, no spin, no wall",
     (_name, def) => {
       const track = buildTrack(def);
       // O3: the open car holds every lane flat out on its tracks.
@@ -189,7 +183,7 @@ describe("S7 (SRL Open, prompt 10): keyboard alone drives the open car cleanly",
 
 describe("S7: keyboard alone can drive cleanly", () => {
   it.each(TRACK_LIST.map((t) => [t.def.name, t.def] as const))(
-    "%s: two clean laps through the key ramp, no spin, no wall",
+    "%s: two clean laps on the keys, no spin, no wall",
     (_name, def) => {
       const track = buildTrack(def);
       const setup = s7Setup(track);

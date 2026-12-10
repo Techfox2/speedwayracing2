@@ -21,6 +21,12 @@ export const LARKMOOR_SUPERSPEEDWAY_LAYOUT_SPEC = {
   finalGateBeforeLine: 250,
   /** The kink is taken flat out: the AI may draft and pass through it. */
   ai: { straightCurvature: 1 / 1000 },
+  /**
+   * Tyre wear as on the Proving Oval (prompt 13). TODO(open-question #50): no factor gives
+   * W3's 1–3% here: the car is flat out with grip to spare, so even tyres worn past the
+   * cliff (10× stock, 20× open) cost no lap time.
+   */
+  tyreWear: 1,
 } as const;
 
 const built = ovalTrack(LARKMOOR_SUPERSPEEDWAY_LAYOUT_SPEC);

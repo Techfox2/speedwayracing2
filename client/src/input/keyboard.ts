@@ -1,4 +1,3 @@
-import { NEUTRAL_INPUT } from "@game/shared";
 import type { InputAction, InputSource } from "./input-source.js";
 import { type DigitalControls, digitalToCarInput } from "./steering.js";
 
@@ -35,7 +34,6 @@ const HELD_KEYS: ReadonlySet<string> = new Set(Object.values(KEY_BINDINGS).flat(
 export function createKeyboardInput(target: EventTarget): InputSource {
   const held = new Set<string>();
   let actions = new Set<InputAction>();
-  let steer = NEUTRAL_INPUT.steer;
 
   const isHeld = (codes: readonly string[]) => codes.some((c) => held.has(c));
 
@@ -54,16 +52,16 @@ export function createKeyboardInput(target: EventTarget): InputSource {
   target.addEventListener("keyup", onKeyUp);
 
   return {
-    sample(dt) {
+    sample() {
+      // Snap steering (./steering.ts): the held keys alone set the steering, so there is no
+      // steering state to carry between steps.
       const controls: DigitalControls = {
         left: isHeld(KEY_BINDINGS.left),
         right: isHeld(KEY_BINDINGS.right),
         throttle: isHeld(KEY_BINDINGS.throttle),
         brake: isHeld(KEY_BINDINGS.brake),
       };
-      const input = digitalToCarInput(controls, steer, dt);
-      steer = input.steer;
-      return input;
+      return digitalToCarInput(controls);
     },
     consumeActions() {
       const out = actions;
@@ -72,7 +70,6 @@ export function createKeyboardInput(target: EventTarget): InputSource {
     },
     releaseAll() {
       held.clear();
-      steer = 0;
     },
     dispose() {
       target.removeEventListener("keydown", onKeyDown);

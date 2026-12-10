@@ -390,10 +390,18 @@ export function limitDecel(
 }
 
 /**
+ * Tyre wear factor of a track's surface (`TrackDef.tyreWear`, prompt 13): 1 when the track
+ * does not set one.
+ */
+export function trackTyreWear(track: Track): number {
+  return track.def.tyreWear ?? 1;
+}
+
+/**
  * One physics step. `dragFactor` scales air drag (1 = alone; less than 1 in a draft, see
  * ./draft.ts). A car on its own always passes 1, so drafting cannot change solo driving.
  * `wearRate` scales how fast the tyres wear (the race's `tyreWear` setting; 1 = default,
- * 0 = no wear).
+ * 0 = no wear); the track's own wear factor (`TrackDef.tyreWear`, prompt 13) multiplies it.
  */
 export function stepCar(
   state: CarState,
@@ -573,7 +581,7 @@ export function stepCar(
     params.tyreWearLongitudinal * force * min(1, force / max(cap, MIN_GRIP));
   const longF = longWork(brakeDecel * frontLoad, capF);
   const longR = longWork(brakeDecel * rearLoad + engineDecel + driveForce, capR);
-  const perWork = params.tyreWearRate * max(0, wearRate) * travel * dt;
+  const perWork = params.tyreWearRate * max(0, wearRate) * trackTyreWear(track) * travel * dt;
   const tyreWear =
     perWork > 0
       ? addWear(

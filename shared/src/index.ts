@@ -26,6 +26,7 @@ export {
   maxTurnDecel,
   steeringLimitSpeed,
   stepCar,
+  trackTyreWear,
   tyreGrip,
 } from "./car/physics.js";
 export { plannedSpeed } from "./car/speed-plan.js";

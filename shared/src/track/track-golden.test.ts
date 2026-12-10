@@ -33,10 +33,12 @@ import { buildTrack } from "./track.js";
 
 // Changed in prompt 09 (tyre model, contact spin, pack draft, wall, AI) and in prompt 12
 // (cornering drag, tyre wear, AI passing): see ../sim/simulate.test.ts and
-// ../race/multi-car.test.ts.
+// ../race/multi-car.test.ts. Brinecliff's changed again in prompt 13: its surface wears
+// tyres 1.8× as fast (`tyreWear` in its track data, open question #50); the others' tracks
+// keep the factor 1, so their hashes did not change.
 const GOLDEN: Record<string, { readonly solo: string; readonly race: string }> = {
   [DUSTVALE_BOWL_DATA.def.id]: { solo: "07e71523", race: "abe24fa4" },
-  [BRINECLIFF_SPEEDWAY_DATA.def.id]: { solo: "46b069f4", race: "963559e9" },
+  [BRINECLIFF_SPEEDWAY_DATA.def.id]: { solo: "aa51ee88", race: "4a264ca6" },
   [LARKMOOR_SUPERSPEEDWAY_DATA.def.id]: { solo: "27d00d3f", race: "021b927a" },
 };
 

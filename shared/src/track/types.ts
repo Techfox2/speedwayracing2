@@ -69,6 +69,13 @@ export interface TrackDef {
    * per-track AI code). Leaving a value out keeps the default.
    */
   readonly ai?: TrackAiTuning;
+  /**
+   * How hard this track's surface is on tyres (prompt 13, open question #50): multiplies the
+   * race's `tyreWear` setting in `stepCar`, like rougher (more) or smoother (less) tarmac.
+   * 1 = the Proving Oval's surface; leaving it out means 1. Part of the game rules (it
+   * changes the simulation), so the server re-checks races with the same number.
+   */
+  readonly tyreWear?: number;
 }
 
 /** Track-specific numbers the AI driver reads (see ../ai/driver.ts). */
