@@ -211,7 +211,7 @@ describe.each(CASES)("$data.def.name", ({ data, layout, miles, turnBanking, kink
 
   it("keeps per-track data sensible: SRL Stock, three lap choices, up to six sponsors", () => {
     expect(data.series).toBe("stock");
-    expect(data.laps.choices).toContain(data.laps.default);
+    expect(data.laps?.choices).toContain(data.laps?.default);
     expect(data.venue.sponsors.length).toBeGreaterThan(0);
     expect(data.venue.sponsors.length).toBeLessThanOrEqual(6);
     expect(Object.values(data.venue.scenery).some((w) => w > 0)).toBe(true);

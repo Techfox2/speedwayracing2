@@ -14,9 +14,9 @@
 // report.json and the rendered views (grid, a corner, wide venue) to <out>/<id>/. Exits with
 // code 1 if any track has a shape error or is over the Low budget.
 // The renderer part needs an e2e build of the client (`pnpm --filter @game/client
-// build:e2e`, made here if missing) and the Playwright library already on the machine.
+// build:e2e`, made here if missing or older than the sources) and the Playwright library already on the machine.
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -283,8 +283,9 @@ async function renderViews(list) {
     console.error("Playwright is not installed; skipping the renderer (see tests/README.md).");
     return;
   }
-  if (!existsSync(join(root, "client", "dist-e2e", "index.html"))) {
-    console.log("Building the e2e client for the renderer...");
+  const built = join(root, "client", "dist-e2e", "index.html");
+  if (!existsSync(built) || newestChange(root) > statSync(built).mtimeMs) {
+    console.log("Building the e2e client for the renderer (missing or older than the sources)...");
     const b = spawnSync("pnpm", ["--filter", "@game/client", "build:e2e"], {
       cwd: root,
       stdio: "inherit",
@@ -379,4 +380,24 @@ async function renderViews(list) {
       process.kill(-server.pid, "SIGTERM");
     } catch {}
   }
+}
+
+/** Newest change to anything the e2e client is built from (sources and exported models), ms. */
+function newestChange(root) {
+  let newest = 0;
+  const walk = (dir) => {
+    if (!existsSync(dir)) return;
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const path = join(dir, entry.name);
+      if (entry.isDirectory()) walk(path);
+      else newest = Math.max(newest, statSync(path).mtimeMs);
+    }
+  };
+  for (const dir of ["client/src", "client/public", "shared/src", "assets/export"])
+    walk(join(root, dir));
+  for (const file of ["client/index.html", "client/vite.config.ts"]) {
+    const path = join(root, file);
+    if (existsSync(path)) newest = Math.max(newest, statSync(path).mtimeMs);
+  }
+  return newest;
 }

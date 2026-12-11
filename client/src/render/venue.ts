@@ -64,7 +64,21 @@ import { toWorld } from "./world.js";
  * draws in one call. Placement is fixed (seeded), so the venue looks the same each time.
  */
 
-const TEXTURED = new Set(["sign_gantry", "pylon_face", "billboard_face"]);
+const TEXTURED = new Set(["sign_gantry", "pylon_face", "billboard_face", "shop_face"]);
+/** Props coloured per instance. */
+const TINTED = new Set([
+  "team_truck",
+  "flag_pole",
+  "tree_conifer",
+  "tree_broadleaf",
+  "tree_palm",
+  "cactus",
+  "rock",
+  "bush",
+  "city_block_low",
+  "city_block_mid",
+  "city_block_tall",
+]);
 
 /** Spectator shirts, flags and team trucks use the palette; skin tones are natural. */
 const SHIRTS = CROWD_COLOURS;
@@ -72,10 +86,17 @@ const SKIN = ENV.skin;
 const FLAG_COLOURS = CROWD_COLOURS.slice(0, 6);
 const TRUCK_COLOURS = CROWD_COLOURS;
 /** Props that cast sun shadows on High (the rest are too far from the track to matter). */
-const CASTERS = new Set(["gantry", "pit_stall", "grandstand", "billboard", "footbridge"]);
+const CASTERS = new Set([
+  "gantry",
+  "gantry_road",
+  "pit_stall",
+  "grandstand",
+  "billboard",
+  "footbridge",
+]);
 
 /** The prop that stands for each kind of scenery in the theme's mix. */
-const SCENERY_PROPS: Readonly<Record<SceneryKind, string>> = {
+export const SCENERY_PROPS: Readonly<Record<SceneryKind, string>> = {
   conifer: "tree_conifer",
   broadleaf: "tree_broadleaf",
   palm: "tree_palm",
@@ -97,7 +118,7 @@ export function propColour(
   return hex === undefined ? material.color.clone() : new Color(hex);
 }
 
-interface Template {
+export interface Template {
   readonly geometry: BufferGeometry | undefined;
   /** Parts with generated textures, kept separate with their UVs. */
   readonly textured: ReadonlyMap<string, BufferGeometry>;
@@ -105,7 +126,7 @@ interface Template {
 }
 
 /** Where a prop goes: sim position, height, and turn about the vertical axis. */
-function matrixAt(x: number, y: number, height: number, yaw: number, scale = 1): Matrix4 {
+export function matrixAt(x: number, y: number, height: number, yaw: number, scale = 1): Matrix4 {
   return new Matrix4().compose(
     toWorld(x, y, height),
     new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), yaw),
@@ -135,6 +156,108 @@ function inside(track: Track, s: number, lateral: number, height = 0): Matrix4 {
   return matrixAt(p.x, p.y, height, p.heading + Math.PI);
 }
 
+/** Props in the scene from one model file: each placed prop name becomes one instanced mesh. */
+export class PropBatch {
+  private readonly material = toonMaterial({ vertexColors: true, outline: true });
+  private readonly colours: Readonly<Record<string, number>>;
+  private readonly templates = new Map<string, Template>();
+  readonly placements = new Map<string, { matrix: Matrix4; colour?: number | undefined }[]>();
+
+  constructor(
+    private readonly model: Group,
+    env: EnvironmentColours,
+  ) {
+    this.colours = propColoursFor(env);
+  }
+
+  template(name: string): Template {
+    const cached = this.templates.get(name);
+    if (cached) return cached;
+    const root = requireNode(this.model, name);
+    const baked = bake(root, {
+      include: (m) => !TEXTURED.has(m),
+      colour: (name, material) => propColour(name, material, this.colours),
+    })?.geometry;
+    const geometry = baked ? withHull(baked) : undefined;
+    baked?.dispose();
+    const textured = new Map<string, BufferGeometry>();
+    for (const m of TEXTURED) {
+      const part = bake(root, { include: (n) => n === m, keepUvs: true });
+      if (part) textured.set(m, part.geometry);
+    }
+    const t = { geometry, textured, root };
+    this.templates.set(name, t);
+    return t;
+  }
+
+  readonly place = (name: string, matrix: Matrix4, colour?: number): void => {
+    const list = this.placements.get(name) ?? [];
+    list.push({ matrix, colour });
+    this.placements.set(name, list);
+  };
+
+  /** A textured part of every placement of a prop, ready to merge. */
+  placedPart(name: string, part: string): { geometry: BufferGeometry; matrix: Matrix4 }[] {
+    return (this.placements.get(name) ?? []).flatMap((p) => {
+      const g = this.template(name).textured.get(part);
+      return g ? [{ geometry: g, matrix: p.matrix }] : [];
+    });
+  }
+
+  /** One instanced mesh per prop, coloured per instance where it varies. */
+  build(group: Group, preset: QualityPreset): void {
+    for (const [name, list] of this.placements) {
+      const t = this.template(name);
+      if (!t.geometry) continue;
+      const mesh = new InstancedMesh(t.geometry, this.material, list.length);
+      list.forEach((p, i) => {
+        mesh.setMatrixAt(i, p.matrix);
+        if (TINTED.has(name)) mesh.setColorAt(i, new Color(p.colour ?? TINT_WHITE));
+      });
+      mesh.name = name;
+      mesh.computeBoundingSphere();
+      mesh.castShadow = preset.shadows && CASTERS.has(name.replace(/_(w|l)\d.*$/, ""));
+      mesh.receiveShadow = preset.shadows && name === "pit_stall";
+      group.add(tag(mesh, "object"));
+    }
+  }
+
+  /** Frees the textured parts kept for merging (the instanced geometries stay in use). */
+  dispose(): void {
+    for (const t of this.templates.values()) {
+      for (const g of t.textured.values()) g.dispose();
+    }
+  }
+}
+
+/** A textured mesh drawn over its prop (signs, faces), in the decal pass. */
+export function addDecalMesh(group: Group, geometry: BufferGeometry | undefined, map: Texture) {
+  if (!geometry) return;
+  const mesh = new Mesh(
+    geometry,
+    toonMaterial({ map, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }),
+  );
+  group.add(tag(mesh, "decal"));
+}
+
+/** A copy of a face placed at `matrix`, its UVs moved into cell `index` of an atlas. */
+export function atlasCell(
+  geometry: BufferGeometry,
+  matrix: Matrix4,
+  index: number,
+  columns: number,
+  rows: number,
+): BufferGeometry {
+  const g = geometry.clone().applyMatrix4(matrix);
+  const uv = g.getAttribute("uv");
+  const col = index % columns;
+  const row = Math.floor(index / columns) % rows;
+  for (let i = 0; i < uv.count; i++) {
+    uv.setXY(i, (col + uv.getX(i)) / columns, (row + uv.getY(i)) / rows);
+  }
+  return g;
+}
+
 export interface Venue {
   readonly group: Group;
   readonly textures: readonly Texture[];
@@ -154,35 +277,10 @@ export function buildVenue(
   const group = new Group();
   group.name = "venue";
   const textures: Texture[] = [];
-  const material = toonMaterial({ vertexColors: true, outline: true });
   const rnd = seededRandom(20261208);
-  const colours = propColoursFor(env);
-  const templates = new Map<string, Template>();
-  const template = (name: string): Template => {
-    const cached = templates.get(name);
-    if (cached) return cached;
-    const root = requireNode(model, name);
-    const baked = bake(root, {
-      include: (m) => !TEXTURED.has(m),
-      colour: (name, material) => propColour(name, material, colours),
-    })?.geometry;
-    const geometry = baked ? withHull(baked) : undefined;
-    baked?.dispose();
-    const textured = new Map<string, BufferGeometry>();
-    for (const m of TEXTURED) {
-      const part = bake(root, { include: (n) => n === m, keepUvs: true });
-      if (part) textured.set(m, part.geometry);
-    }
-    const t = { geometry, textured, root };
-    templates.set(name, t);
-    return t;
-  };
-  const placements = new Map<string, { matrix: Matrix4; colour?: number | undefined }[]>();
-  const place = (name: string, matrix: Matrix4, colour?: number) => {
-    const list = placements.get(name) ?? [];
-    list.push({ matrix, colour });
-    placements.set(name, list);
-  };
+  const props = new PropBatch(model, env);
+  const { place, placements } = props;
+  const template = (name: string) => props.template(name);
 
   const layout = venueLayout(track, data);
   const P = layout.pit;
@@ -279,32 +377,7 @@ export function buildVenue(
     place("bush", matrixAt(b.x, b.y, 0, rnd() * Math.PI * 2, 0.7 + rnd() * 0.8), TINT_WHITE);
   }
 
-  // Build: one instanced mesh per prop, coloured per instance where it varies.
-  const tinted = new Set([
-    "team_truck",
-    "flag_pole",
-    "tree_conifer",
-    "tree_broadleaf",
-    "tree_palm",
-    "cactus",
-    "rock",
-    "bush",
-  ]);
-  for (const [name, list] of placements) {
-    const t = template(name);
-    if (t.geometry) {
-      const mesh = new InstancedMesh(t.geometry, material, list.length);
-      list.forEach((p, i) => {
-        mesh.setMatrixAt(i, p.matrix);
-        if (tinted.has(name)) mesh.setColorAt(i, new Color(p.colour ?? TINT_WHITE));
-      });
-      mesh.name = name;
-      mesh.computeBoundingSphere();
-      mesh.castShadow = preset.shadows && CASTERS.has(name.replace(/_w\d+$/, ""));
-      mesh.receiveShadow = preset.shadows && name === "pit_stall";
-      group.add(tag(mesh, "object"));
-    }
-  }
+  props.build(group, preset);
 
   // Textured parts: gantry sign, timing tower and billboards (one atlas), decal style.
   const gantrySign = gantrySignTexture(track.def.name, style);
@@ -312,38 +385,18 @@ export function buildVenue(
   const pylon = tower.texture;
   const atlas = billboardAtlasTexture(style, layout.theme.sponsors);
   textures.push(gantrySign, pylon, atlas);
-  const texturedMesh = (geometry: BufferGeometry | undefined, map: Texture) => {
-    if (!geometry) return;
-    const mesh = new Mesh(
-      geometry,
-      toonMaterial({ map, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }),
-    );
-    group.add(tag(mesh, "decal"));
-  };
-  const placedPart = (name: string, part: string) =>
-    (placements.get(name) ?? []).flatMap((p) => {
-      const g = template(name).textured.get(part);
-      return g ? [{ geometry: g, matrix: p.matrix }] : [];
-    });
+  const texturedMesh = (geometry: BufferGeometry | undefined, map: Texture) =>
+    addDecalMesh(group, geometry, map);
+  const placedPart = (name: string, part: string) => props.placedPart(name, part);
   texturedMesh(mergePlaced(placedPart(gantry, "sign_gantry")), gantrySign);
   texturedMesh(mergePlaced(placedPart("timing_pylon", "pylon_face")), pylon);
   const boardFace = template("billboard").textured.get("billboard_face");
   const bridgeFace = template(footbridge).textured.get("billboard_face");
   const atlasParts: BufferGeometry[] = [];
-  const cell = (geometry: BufferGeometry, matrix: Matrix4, brand: number) => {
-    const g = geometry.clone().applyMatrix4(matrix);
-    const uv = g.getAttribute("uv");
-    const col = brand % BILLBOARD_ATLAS_COLUMNS;
-    const row = Math.floor(brand / BILLBOARD_ATLAS_COLUMNS) % BILLBOARD_ATLAS_ROWS;
-    for (let i = 0; i < uv.count; i++) {
-      uv.setXY(
-        i,
-        (col + uv.getX(i)) / BILLBOARD_ATLAS_COLUMNS,
-        (row + uv.getY(i)) / BILLBOARD_ATLAS_ROWS,
-      );
-    }
-    atlasParts.push(g);
-  };
+  const cell = (geometry: BufferGeometry, matrix: Matrix4, brand: number) =>
+    atlasParts.push(
+      atlasCell(geometry, matrix, brand, BILLBOARD_ATLAS_COLUMNS, BILLBOARD_ATLAS_ROWS),
+    );
   if (boardFace) for (const b of boards) cell(boardFace, b.matrix, b.brand % BILLBOARD_COUNT);
   const bridge = placements.get(footbridge)?.[0];
   if (bridgeFace && bridge) cell(bridgeFace, bridge.matrix, 6);
@@ -360,9 +413,7 @@ export function buildVenue(
   );
   addGround(group, track, layout, env, kit, preset, rnd);
 
-  for (const t of templates.values()) {
-    for (const g of t.textured.values()) g.dispose();
-  }
+  props.dispose();
   return { group, textures, tower };
 }
 
@@ -373,7 +424,7 @@ export function buildVenue(
 const CROWD_BUDGET_SEATS = 29 * 592;
 
 /** Spectators on the seats of every grandstand, density by quality preset. */
-function addCrowd(
+export function addCrowd(
   group: Group,
   standFor: (tall: boolean) => Object3D,
   person: Object3D,
@@ -514,6 +565,23 @@ function addGround(
     strip(shore + 18, radius, env.water);
   }
 
+  addCarPark(group, park, heading, (u, v) => framePoint(layout, u, v), 0, kit, preset, rnd);
+}
+
+/**
+ * Parking bay lines and parked cars in rows facing each other, in a car park given in a frame
+ * (`point` turns frame u, v into sim x, y), on ground at `height`.
+ */
+export function addCarPark(
+  group: Group,
+  park: Rect,
+  heading: number,
+  point: (u: number, v: number) => { x: number; y: number },
+  height: number,
+  kit: CarKit,
+  preset: QualityPreset,
+  rnd: () => number,
+): void {
   // Parking bay lines and parked cars in rows facing each other.
   const lines: BufferGeometry[] = [];
   const cars: Matrix4[] = [];
@@ -521,15 +589,15 @@ function addGround(
   rows.forEach((rowV, r) => {
     for (let u = park.u0 + 4; u < park.u1 - 4; u += 3) {
       const g = new PlaneGeometry(0.12, 5).rotateX(-Math.PI / 2).rotateY(heading);
-      const line = framePoint(layout, u, rowV);
-      const c = toWorld(line.x, line.y, 0.012);
+      const line = point(u, rowV);
+      const c = toWorld(line.x, line.y, height + 0.012);
       lines.push(g.translate(c.x, c.y, c.z));
-      const car = framePoint(layout, u + 1.5, rowV);
+      const car = point(u + 1.5, rowV);
       cars.push(
         matrixAt(
           car.x,
           car.y,
-          0,
+          height,
           heading + ((r % 2 === 0 ? 1 : -1) * Math.PI) / 2 + (rnd() - 0.5) * 0.06,
         ),
       );
@@ -557,7 +625,7 @@ function addGround(
 }
 
 /** A ring-segmented disc with flat patches of grass (one colour per triangle, from noise). */
-function groundGeometry(
+export function groundGeometry(
   radius: number,
   rnd: () => number,
   env: EnvironmentColours,

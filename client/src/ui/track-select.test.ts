@@ -5,8 +5,10 @@ import {
   DEFAULT_RACE_CONFIG,
   DUSTVALE_BOWL_DATA,
   DUSTVALE_BOWL_LAYOUT,
+  FERNHALLOW_PARK_DATA,
   LARKMOOR_SUPERSPEEDWAY_DATA,
   lapChoices,
+  PORT_VELLAMY_DATA,
   PROVING_OVAL_DATA,
   PROVING_OVAL_LAYOUT,
   STOCK_CAR,
@@ -44,8 +46,24 @@ describe("track facts on the start screen", () => {
     expect(big.banking).toBe("31° turns · 9° kink");
   });
 
+  it("show a road course's corners and climb, and a street circuit's type", () => {
+    const road = trackFacts(FERNHALLOW_PARK_DATA, buildTrack(FERNHALLOW_PARK_DATA.def));
+    expect(road.type).toBe("Road course");
+    expect(road.length).toMatch(/^2\.\d\d mi · 4\.\d\d km$/);
+    expect(road.banking).toBe("11 corners · 9 m climb");
+    const street = trackFacts(PORT_VELLAMY_DATA, buildTrack(PORT_VELLAMY_DATA.def));
+    expect(street.type).toBe("Street circuit");
+    expect(street.banking).toBe("9 corners · flat");
+  });
+
   it("the map fits its box and closes, with the start line across the track", () => {
-    for (const data of [DUSTVALE_BOWL_DATA, LARKMOOR_SUPERSPEEDWAY_DATA, PROVING_OVAL_DATA]) {
+    for (const data of [
+      DUSTVALE_BOWL_DATA,
+      LARKMOOR_SUPERSPEEDWAY_DATA,
+      PROVING_OVAL_DATA,
+      FERNHALLOW_PARK_DATA,
+      PORT_VELLAMY_DATA,
+    ]) {
       const map = trackMap(buildTrack(data.def), 120, 64, 6);
       expect(map.d.startsWith("M")).toBe(true);
       expect(map.d.endsWith("Z")).toBe(true);
@@ -56,8 +74,11 @@ describe("track facts on the start screen", () => {
       expect(Math.max(...xs)).toBeLessThanOrEqual(114.1);
       expect(Math.min(...ys)).toBeGreaterThanOrEqual(5.9);
       expect(Math.max(...ys)).toBeLessThanOrEqual(58.1);
-      // The ovals are wider than tall: they fill the width.
-      expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan(100);
+      // Each fills the width (the ovals: wider than tall) or the height (the road courses).
+      const fillsWidth = Math.max(...xs) - Math.min(...xs) > 100;
+      const fillsHeight = Math.max(...ys) - Math.min(...ys) > 50;
+      expect(fillsWidth || fillsHeight).toBe(true);
+      if (!data.def.road) expect(fillsWidth).toBe(true);
       const { x1, y1, x2, y2 } = map.start;
       expect(Math.hypot(x2 - x1, y2 - y1)).toBeGreaterThan(5);
     }
@@ -69,12 +90,12 @@ describe("start-screen choices", () => {
 
   it("default to the default race's track and its default lap count", () => {
     expect(fallback.trackId).toBe(DEFAULT_RACE_CONFIG.trackId);
-    expect(fallback.laps).toBe(PROVING_OVAL_DATA.laps.default);
+    expect(fallback.laps).toBe(PROVING_OVAL_DATA.laps?.default);
   });
 
   it("switching track takes that track's default laps", () => {
     const next = withTrack({ ...fallback, laps: 10 }, DUSTVALE_BOWL_DATA.def.id);
-    expect(next.laps).toBe(DUSTVALE_BOWL_DATA.laps.default);
+    expect(next.laps).toBe(DUSTVALE_BOWL_DATA.laps?.default);
     expect(lapChoices(next.trackId)).toContain(next.laps);
     expect(next.opponents).toBe(fallback.opponents);
   });
@@ -105,21 +126,35 @@ describe("start-screen choices", () => {
     expect(parseChoices(JSON.stringify({ trackId: "dustvale-bowl", laps: 3 }), fallback)).toEqual({
       ...fallback,
       trackId: "dustvale-bowl",
-      laps: DUSTVALE_BOWL_DATA.laps.default,
+      laps: DUSTVALE_BOWL_DATA.laps?.default,
     });
   });
 
   it("default to SRL Stock; SRL Open offers only the tracks with open-wheel races", () => {
     expect(fallback.series).toBe("stock");
     expect(SERIES_CHOICES).toEqual(["stock", "open"]);
-    expect(tracksFor("stock")).toHaveLength(4);
+    // The three ovals, the road course and the practice oval; the street circuit is open only.
+    expect(tracksFor("stock")).toHaveLength(5);
+    expect(tracksFor("stock")).toContain(FERNHALLOW_PARK_DATA.def.id);
+    expect(tracksFor("stock")).not.toContain(PORT_VELLAMY_DATA.def.id);
     expect([...tracksFor("open")].sort()).toEqual(
       [
         PROVING_OVAL_DATA.def.id,
         BRINECLIFF_SPEEDWAY_DATA.def.id,
         LARKMOOR_SUPERSPEEDWAY_DATA.def.id,
+        FERNHALLOW_PARK_DATA.def.id,
+        PORT_VELLAMY_DATA.def.id,
       ].sort(),
     );
+  });
+
+  it("the street circuit is SRL Open only: switching to SRL Stock leaves it", () => {
+    const street = withTrack(withSeries(fallback, "open"), PORT_VELLAMY_DATA.def.id);
+    expect(street.trackId).toBe(PORT_VELLAMY_DATA.def.id);
+    expect(street.laps).toBe(PORT_VELLAMY_DATA.openLaps?.default);
+    const stock = withSeries(street, "stock");
+    expect(stock.trackId).not.toBe(PORT_VELLAMY_DATA.def.id);
+    expect(lapChoices(stock.trackId, "stock")).toContain(stock.laps);
   });
 
   it("switching series keeps a track that hosts it, with that series' laps", () => {
@@ -132,7 +167,7 @@ describe("start-screen choices", () => {
     expect(fromDustvale.trackId).toBe(tracksFor("open")[0]);
     expect(lapChoices(fromDustvale.trackId, "open")).toContain(fromDustvale.laps);
     // And back: the stock laps of the same track.
-    expect(withSeries(open, "stock").laps).toBe(LARKMOOR_SUPERSPEEDWAY_DATA.laps.default);
+    expect(withSeries(open, "stock").laps).toBe(LARKMOOR_SUPERSPEEDWAY_DATA.laps?.default);
   });
 
   it("remember the series; a saved track or lap count the series lacks falls back", () => {
@@ -180,5 +215,17 @@ describe("e2e autopilot", () => {
     const short = at(DUSTVALE_BOWL_DATA, DUSTVALE_BOWL_LAYOUT.turn1ArcStart - 60);
     expect(short.throttle).toBe(0);
     expect(short.brake).toBeGreaterThan(0);
+  });
+
+  it("follows the racing line on a road course and brakes for the hairpin", () => {
+    const track = buildTrack(FERNHALLOW_PARK_DATA.def);
+    // On the main straight, 10 m before the hairpin's entry spiral, at 200 km/h.
+    const car = { ...createCarState(track, 640, 0), speed: 200 / 3.6 };
+    const input = autopilotInput(car, track, STOCK_CAR);
+    expect(input.throttle).toBe(0);
+    expect(input.brake).toBeGreaterThan(0);
+    // Early on the straight: flat out.
+    const early = autopilotInput({ ...createCarState(track, 100, 0), speed: 30 }, track, STOCK_CAR);
+    expect(early.throttle).toBe(1);
   });
 });

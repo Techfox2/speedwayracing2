@@ -68,11 +68,11 @@ The owner's nine colours. Every other colour is derived from them by one rule: a
 
 ### Environment
 
-Natural colours tuned to sit with the palette (`ENV` in the tokens). The sky is **four flat bands** from the top down, with hard edges and a small flat sun disc: `skyTop #5EBAB7`, `skyMid #95E5E4`, `skyLow #CCE9EA`, `haze #D8E8E9`. Ground: asphalt `#565559` (warm dark grey, clearly lighter than ink so car outlines read on it), racing groove `#49484E`, painted lines `#F1EEEC`, apron `#A09999`, concrete `#BBB2B0`, grass `#6BB267` (infield `#7EBA76`), hills `#6AA476` fading to `#9FCBD9` far away, leaves `#458C52` / `#6EA346`. Road courses (prompt 14): kerbs in red `kerbRed #984154` (deep red blended 35% towards pink, 10% tint, so it reads at speed against the asphalt) with white blocks `kerbWhite #F1EEEC` every 2 m; gravel run-off `gravel #C5B5A1`; paved run-off `runoffPaved #7B7779` (lighter and flatter than the asphalt, so the edge of the racing surface reads); grass run-off in the environment's ground colour; barriers use the oval wall's padded face and ink cap. Venue props take their colours from `PROP_COLOURS` by material name: seats in teal with every fifth row in yellow, metal in light warm grey, roofs in pale warm grey with a darker underside, building accents in periwinkle, pit awnings in pink.
+Natural colours tuned to sit with the palette (`ENV` in the tokens). The sky is **four flat bands** from the top down, with hard edges and a small flat sun disc: `skyTop #5EBAB7`, `skyMid #95E5E4`, `skyLow #CCE9EA`, `haze #D8E8E9`. Ground: asphalt `#565559` (warm dark grey, clearly lighter than ink so car outlines read on it), racing groove `#49484E`, painted lines `#F1EEEC`, apron `#A09999`, concrete `#BBB2B0`, grass `#6BB267` (infield `#7EBA76`), hills `#6AA476` fading to `#9FCBD9` far away, leaves `#458C52` / `#6EA346`. Road courses (prompt 14): kerbs in red `kerbRed #984154` (deep red blended 35% towards pink, 10% tint, so it reads at speed against the asphalt) with white blocks `kerbWhite #F1EEEC` every 2 m; gravel run-off `gravel #C5B5A1`; paved run-off `runoffPaved #7B7779` (lighter and flatter than the asphalt, so the edge of the racing surface reads); grass run-off in the environment's ground colour; barriers use the oval wall's padded face and ink cap. Venue props take their colours from `PROP_COLOURS` by material name: seats in teal with every fifth row in yellow, metal in light warm grey, roofs in pale warm grey with a darker underside, building accents in periwinkle, pit awnings in pink; marshal posts (prompt 14) in yellow blended 35% towards pink (`marshal`), so they read as trackside staff, not seating; city block walls near white (`city_wall`, tinted per block) with windows in ink blended 30% towards periwinkle (`window`).
 
 ### Venue themes (prompt 08)
 
-Each track names one of four **environments** in its data (`venue.environment`); `ENVIRONMENTS` in the tokens holds the colours, each built from a natural colour blended towards the palette by the same rule as above. All four are daytime: same sun, same four-band sky layout, same categories and outlines. Only the colours change.
+Each track names one of five **environments** in its data (`venue.environment`); `ENVIRONMENTS` in the tokens holds the colours, each built from a natural colour blended towards the palette by the same rule as above. All five are daytime: same sun, same four-band sky layout, same categories and outlines. Only the colours change.
 
 | Environment | Track | Ground and infield | Sky and haze | Scenery mix |
 |---|---|---|---|---|
@@ -80,8 +80,12 @@ Each track names one of four **environments** in its data (`venue.environment`);
 | `desert` | Dustvale Bowl | sand, a dry olive infield, rust-red dry patches and hills | warm, pale yellow haze | cactus, rocks, dry bushes |
 | `coastal` | Brinecliff Speedway | lush teal-green grass, a beach and flat sea bands (lighter at the shore) behind the back stretch; no hills over the sea | bright cyan | palms, some broadleaf trees and bushes |
 | `plains` | Larkmoor Superspeedway | yellow-green grass with straw patches | soft | conifers, broadleaf trees, bushes |
+| `parkland` | Fernhallow Park (prompt 14) | as the Proving Oval, with gravel traps `gravel` | as above | clumps of conifers and broadleaf trees, bushes, a few rocks |
+| `city` (prompt 14) | Port Vellamy | warm grey paving (`ground` the warm grey 20% darker), darker kerbside | cyan, a touch cooler and greyer near the horizon | city blocks instead of trees: low, mid and tall boxes (flat roofs, window bands, a shop front at street level), each tinted with one of eight light palette tints (`CITY_TINTS`) so the street reads as a row of separate buildings |
 
 `propColoursFor(env)` gives foliage, trunks, rocks and cactus their environment colours; seats, metal, roofs and accents stay the same everywhere, so every venue reads as the same league. Each venue also lists **six of the made-up sponsors** for its billboards (`venue.sponsors`) and its **grandstand sizes** (front, each turn and back, in 24 m sections; `tall` uses the two-tier stand). Big venues thin the crowd so the seat count stays under the Low budget.
+
+**Street signage (prompt 14).** Each city block's shop front carries one of 16 made-up shop names (`SHOP_NAMES` in `client/src/render/signage.ts`: MOLLO BAKERY, PIER & PAGE BOOKS, FENWICK CYCLES, SALT ROW CAFE, TALLOW LAMPS, QUAYSIDE FLOWERS, BRASSLING HATS, OKRA & ONION, NIMBLE NOODLE, HARBOUR TAILOR, VELLAMY GELATO, TICKWELL REPAIRS, LUMEN OPTICS, TIDEMARK RECORDS, PEBBLE PHARMACY, KITEFOLD TOYS) in display type on a palette plate, drawn into one 16-cell atlas texture. Billboards and the start gantry at an SRL Open venue carry the SRL Open mark. Along every barrier closer than 5 m to the road stands a 3.2 m catch fence (posts always, the mesh only at High).
 
 ### Light, sizes and motion
 
@@ -285,7 +289,7 @@ At 1280 × 720 and up, everything is kept to the corners so the centre of the sc
 | Top left | Standings: position, car, gap; the player's row in yellow (L or gamepad Y hides it) |
 | Top right | Position "P3 / 12" (display, 40 px, yellow), then lap, current time, last and best lap |
 | Bottom right | Draft meter (cyan bar) and speed (display figures and a small "km/h" unit); above them the tyre panel (prompt 12, T or gamepad X hides it) |
-| Centre | Countdown digits (132 px, yellow with an ink outline, pop-in), "GO!"; the "⚠ WRONG WAY" warning on a deep-red block |
+| Centre | Countdown digits (132 px, yellow with an ink outline, pop-in), "GO!"; the "⚠ WRONG WAY" warning on a deep-red block; on road courses (prompt 14) the track-limits banner, 18% from the top: "⚠ TRACK LIMITS · WARNING 1/3" or "⚠ TRACK LIMITS · +3 S PENALTY" in display type on a yellow block (`--ui-accent`, dark text `--ui-text-on-light`), shown for 3 s and hidden while "WRONG WAY" shows; yellow because it is a caution, not an error, and the "⚠" and the words carry it without colour |
 
 The HUD blocks are slanted ink panels like the menus; numbers use tabular figures so they don't jitter.
 
@@ -359,7 +363,7 @@ When a car slides sideways faster than 2.5 m/s (full strength at 8 m/s), its rea
 
 - **Game name and logo:** the game still has a working title ([open question #1](../../roadmap/open-questions.md)); no game logo is designed until the name is final. The SRL wordmark is the league's mark, not the game's.
 - **SRL name check:** confirm that "SRL" / "Simulated Racing League" doesn't clash with a real league or brand ([open question #38](../../roadmap/open-questions.md)). Series names "SRL Stock" and "SRL Open" are placeholders.
-- **More environments:** the themes list (city, mountain, industrial, winter) in [tracks.md](../game-design/tracks.md) has four built; new ones follow the same table.
+- **More environments:** the themes list (city, mountain, industrial, winter) in [tracks.md](../game-design/tracks.md) has five built (city since prompt 14); new ones follow the same table.
 - **Night variant:** night races need their own sky bands, a moon instead of the sun, warm floodlight pools and a night shadow level. Not designed yet; it must keep the same categories, outlines and palette.
 - **Open-wheel car:** planned ([cars.md](../game-design/cars.md), [proportions](../../assets/source/models/reference/open-wheel-proportions.md)), not built; it follows these rules when it is.
 - **Real-GPU frame time:** measure on a mid-range laptop ([open question #32](../../roadmap/open-questions.md)).

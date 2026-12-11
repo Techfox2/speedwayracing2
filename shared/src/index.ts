@@ -148,6 +148,11 @@ export {
 } from "./track/builder.js";
 export { DUSTVALE_BOWL, DUSTVALE_BOWL_DATA, DUSTVALE_BOWL_LAYOUT } from "./track/dustvale-bowl.js";
 export {
+  FERNHALLOW_PARK,
+  FERNHALLOW_PARK_DATA,
+  FERNHALLOW_PARK_LAYOUT,
+} from "./track/fernhallow-park.js";
+export {
   LARKMOOR_SUPERSPEEDWAY,
   LARKMOOR_SUPERSPEEDWAY_DATA,
   LARKMOOR_SUPERSPEEDWAY_LAYOUT,
@@ -162,6 +167,7 @@ export {
 } from "./track/oval.js";
 export { ovalTemplatePieces } from "./track/oval-template.js";
 export { expandPieces } from "./track/pieces.js";
+export { PORT_VELLAMY, PORT_VELLAMY_DATA, PORT_VELLAMY_LAYOUT } from "./track/port-vellamy.js";
 export { PROVING_OVAL, PROVING_OVAL_DATA, PROVING_OVAL_LAYOUT } from "./track/proving-oval.js";
 export type { RoadSurface, Side } from "./track/road.js";
 export {
@@ -179,6 +185,8 @@ export {
   roadProblems,
   roadSideAt,
   roadSurfaceAt,
+  START_GANTRY_CLEARANCE,
+  startGantrySpan,
   widthAt,
 } from "./track/road.js";
 export type {
@@ -196,7 +204,9 @@ export type {
 export {
   BRINECLIFF_SPEEDWAY_SPEC,
   DUSTVALE_BOWL_SPEC,
+  FERNHALLOW_PARK_SPEC,
   LARKMOOR_SUPERSPEEDWAY_SPEC,
+  PORT_VELLAMY_SPEC,
   PROVING_OVAL_SPEC,
   TRACK_SPECS,
 } from "./track/specs/index.js";

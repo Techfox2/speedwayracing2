@@ -17,3 +17,18 @@ export function formatLapTime(seconds: number | undefined): string {
   const ms = totalMs % 1000;
   return `${minutes}:${String(secs).padStart(2, "0")}.${String(ms).padStart(3, "0")}`;
 }
+
+/**
+ * The HUD's track-limits banner after the `warnings`-th warning of a race (prompt 14): a
+ * warning counts towards the next penalty, every `perPenalty`th one is the penalty itself.
+ */
+export function trackLimitMessage(
+  warnings: number,
+  perPenalty: number,
+  penaltySeconds: number,
+): string {
+  const n = warnings % perPenalty;
+  return n === 0
+    ? `⚠ TRACK LIMITS · +${penaltySeconds} S PENALTY`
+    : `⚠ TRACK LIMITS · WARNING ${n}/${perPenalty}`;
+}

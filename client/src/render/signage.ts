@@ -203,6 +203,7 @@ function drawBoard(
   cell: Cell,
   style: SignageStyle,
   sponsors: readonly string[],
+  series: SeriesId,
 ) {
   const font = displayFont;
   const { x, y, w, h } = cell;
@@ -218,7 +219,7 @@ function drawBoard(
   ctx.fillStyle = css(league ? SWATCH.teal : SWATCH.yellow);
   slantedPlate(ctx, x + 8, y + 8, w - 16, h - 16, 28);
   ctx.fill();
-  drawImageIn(ctx, league ? style.art.wordmark : style.art.stock, {
+  drawImageIn(ctx, league ? style.art.wordmark : style.art[series], {
     x: x + 30,
     y: y + 14,
     w: 150,
@@ -227,7 +228,7 @@ function drawBoard(
   ctx.fillStyle = INK;
   ctx.textAlign = "left";
   ctx.textBaseline = "middle";
-  const text = league ? LEAGUE.name.toUpperCase() : SERIES.stock.name.toUpperCase();
+  const text = league ? LEAGUE.name.toUpperCase() : SERIES[series].name.toUpperCase();
   fitText(ctx, text, x + 196, y + h / 2, w - 230, h * 0.3, font);
 }
 
@@ -235,6 +236,7 @@ export function drawBillboardAtlas(
   ctx: Ctx,
   style: SignageStyle,
   sponsors: readonly string[] = DEFAULT_BOARD_SPONSORS,
+  series: SeriesId = "stock",
 ) {
   const cw = 512;
   const ch = 152;
@@ -245,17 +247,78 @@ export function drawBillboardAtlas(
       w: cw,
       h: ch,
     };
-    drawBoard(ctx, i, cell, style, sponsors);
+    drawBoard(ctx, i, cell, style, sponsors, series);
   }
 }
 
 /**
  * All billboards in one atlas (2 × 4 cells of 512 × 152), so they draw in one call: the
- * venue's six sponsors (from its theme), the league board and the series board.
+ * venue's six sponsors (from its theme), the league board and the board of the venue's
+ * series (SRL Stock unless it is an SRL Open venue).
  */
 export function billboardAtlasTexture(
   style: SignageStyle,
   sponsors: readonly string[] = DEFAULT_BOARD_SPONSORS,
+  series: SeriesId = "stock",
 ): CanvasTexture {
-  return modelTexture(1024, 152 * 4, (ctx) => drawBillboardAtlas(ctx, style, sponsors));
+  return modelTexture(1024, 152 * 4, (ctx) => drawBillboardAtlas(ctx, style, sponsors, series));
+}
+
+/**
+ * Shop names on a street circuit's city blocks: all made up (checked to be generic words,
+ * not real chains). One cell each in the shop-sign atlas.
+ */
+export const SHOP_NAMES = [
+  "MOLLO BAKERY",
+  "PIER & PAGE BOOKS",
+  "FENWICK CYCLES",
+  "SALT ROW CAFE",
+  "TALLOW LAMPS",
+  "QUAYSIDE FLOWERS",
+  "BRASSLING HATS",
+  "OKRA & ONION",
+  "NIMBLE NOODLE",
+  "HARBOUR TAILOR",
+  "VELLAMY GELATO",
+  "TICKWELL REPAIRS",
+  "LUMEN OPTICS",
+  "TIDEMARK RECORDS",
+  "PEBBLE PHARMACY",
+  "KITEFOLD TOYS",
+] as const;
+/** Shop-sign atlas: one column of long cells (the sign band is 19 × 0.7 m). */
+export const SHOP_ATLAS_COLUMNS = 1;
+export const SHOP_ATLAS_ROWS = SHOP_NAMES.length;
+const SHOP_PLATES = [
+  SWATCH.teal,
+  SWATCH.yellow,
+  SWATCH.pink,
+  SWATCH.periwinkle,
+  SWATCH.cyan,
+  SWATCH.warmGrey,
+  SWATCH.deepRed,
+  SWATCH.purple,
+] as const;
+
+/** Every shop sign: a palette plate with the shop's name in the display font. */
+export function drawShopAtlas(ctx: Ctx): void {
+  const w = 1024;
+  const h = 40;
+  SHOP_NAMES.forEach((name, i) => {
+    const y = i * h;
+    const plate = SHOP_PLATES[i % SHOP_PLATES.length] ?? SWATCH.teal;
+    ctx.fillStyle = INK;
+    ctx.fillRect(0, y, w, h);
+    ctx.fillStyle = css(plate);
+    ctx.fillRect(3, y + 3, w - 6, h - 6);
+    const dark = plate === SWATCH.deepRed || plate === SWATCH.purple;
+    ctx.fillStyle = dark ? LIGHT : INK;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    fitText(ctx, name, w / 2, y + h / 2 + 1, w * 0.6, h * 0.62, displayFont);
+  });
+}
+
+export function shopAtlasTexture(): CanvasTexture {
+  return modelTexture(1024, 40 * SHOP_ATLAS_ROWS, drawShopAtlas);
 }

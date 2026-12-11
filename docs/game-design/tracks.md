@@ -46,7 +46,7 @@ Three original ovals for the SRL Stock series, built from one shared oval templa
 | Tyre wear factor (prompt 13) | 1 | **1.8** | 1 |
 | Venue | Desert bowl, stands all round | Coastal, beach and sea behind the back stretch | Plains, one huge two-tier main stand |
 
-Each track is a `TrackData` record (`shared/src/track/types.ts`): the `TrackDef`, its type, its series, its lap choices and default, and a **venue theme** (environment, scenery mix, grandstand sizes, six made-up sponsors, an optional shore distance). Nothing in the code branches on a track id: the renderer, the AI tuning (`TrackDef.ai`), the benches, the start screen and the golden tests all read the data. `TRACK_LIST` holds the four tracks, `TRACK_DATA` looks one up by id.
+Each track is a `TrackData` record (`shared/src/track/types.ts`): the `TrackDef`, its type, its series, its lap choices and default, and a **venue theme** (environment, scenery mix, grandstand sizes, six made-up sponsors, an optional shore distance). Nothing in the code branches on a track id: the renderer, the AI tuning (`TrackDef.ai`), the benches, the start screen and the golden tests all read the data. `TRACK_LIST` holds every track (six since prompt 14), `TRACK_DATA` looks one up by id.
 
 **How each should drive (targets T1–T3, checked by `shared/src/testing/tracks-handling.test.ts` and `pnpm bench:handling`):**
 - **Dustvale (T1):** top speed into the turn hits the wall in every lane. At 62 m radius the steering lock, not the grip, sets the turn speed, so the best lap lifts and brakes to about 60% of top speed at the apex (159 km/h). The best clean lap is **14.72 s** (inside lane, slip 0.94°; 14.52 s before prompt 12's cornering drag), not the 18–24 s first asked for: half a mile at this car's speed can't take longer without a slower car. Accepted in prompt 09 (open question #43 answered): real half-mile ovals have laps of about that length, so the target was wrong, not the car. Since prompt 09 leaning on the outside wall is always slower than a clean lap (H9: flat into the wall 15.32 s, riding it 16.6 s; #42 answered).
@@ -68,6 +68,8 @@ Golden hashes per track (solo and 12-car race) are in `shared/src/track/track-go
 | Dustvale Bowl | **6** / 12 / 20 | – (no SRL Open races) |
 | Brinecliff Speedway | **3** / 6 / 10 | **3** / 6 / 11 |
 | Larkmoor Superspeedway | **2** / 3 / 6 | **2** / 4 / 6 |
+| Fernhallow Park (road course, prompt 14) | **1** / 3 / 4 | **1** / 3 / 5 |
+| Port Vellamy (street circuit, prompt 14) | – (SRL Open only) | **1** / 3 / 5 |
 
 A track hosts SRL Open when its `TrackData` has `openLaps` (`hostsCarClass(trackId, "open")`); `lapChoices(trackId, carClass)` and `defaultLapCount(trackId, carClass)` read the class's list. The open lap counts aim at the same race lengths (about 1.5, 3 and 5 minutes) with the open car's faster laps: Proving ≈ 19.8 s, Brinecliff ≈ 27.6 s, Larkmoor ≈ 46.2 s. Dustvale Bowl has no SRL Open races: the half-mile bowl suits the stock car, as in the [SRL roster idea](../../ideas/backlog/2026-12-08-srl-series-and-track-roster.md). TODO(open-question #6): race length is still a placeholder.
 
@@ -162,7 +164,7 @@ The four existing ovals were converted to specs without changing a single number
 | Track | full | none | — |
 | Kerb | loses 30% of the grass grip loss (`KERB_GRIP_SHARE`) | 15% of grass drag (`KERB_DRAG_SHARE`) | a camera rumble in the client; drawn red and white |
 | Grass | as the oval grass | as the oval grass | — |
-| Gravel | loses 1.2× the grass grip loss (`GRAVEL_GRIP_SHARE`) | 4× grass drag (`GRAVEL_DRAG_SHARE`) | slows hard: a car that runs into the gravel loses most of its speed |
+| Gravel | loses 1.2× the grass grip loss (`GRAVEL_GRIP_SHARE`) | 2.25× grass drag (`GRAVEL_DRAG_SHARE`; 4× in part 2, eased in part 4 so a car that stops in a trap can drive out) | slows hard: about 1.6× what grass costs at 100 km/h (R3) |
 | Paved run-off | full | none | street circuits: no penalty but the wall is close |
 
 **Barriers** on both sides use the oval wall's rules (impact loss, brush loss, scrape, turning parallel), so a barrier never needs new physics. Road courses put them far (20–35 m behind the kerb in the template), street circuits close (3 m, more at the hairpin).
@@ -175,11 +177,56 @@ The four existing ovals were converted to specs without changing a single number
 
 **Track check on road courses** adds a **Road** section (width range, elevation range and steepest grade, kerb and run-off lengths per surface, barrier distances, whether the AI line stays inside the track) and these shape checks: a barrier nearer to another part of the track than to its own, width changing by more than 0.2 m per metre, grades and crests as above.
 
-**Visuals.** `client/src/render/road-mesh.ts` sweeps the road from the same data: asphalt as wide as the data says, white edge lines, red and white kerbs (`ENV.kerbRed`, `ENV.kerbWhite`, 2 m blocks), run-off coloured by surface, padded barriers with an ink cap both sides, a grass bank behind them and flat ground under the whole circuit. Venues for road courses come in part 4.
+**Visuals.** `client/src/render/road-mesh.ts` sweeps the road from the same data: asphalt as wide as the data says, white edge lines, red and white kerbs (`ENV.kerbRed`, `ENV.kerbWhite`, 2 m blocks), run-off coloured by surface, padded barriers with an ink cap both sides, a grass bank behind them and the venue's flat ground under the whole circuit (part 4).
+
+## The road courses (prompt 14, part 4) – Implemented
+
+Two original courses built with the builder (`shared/src/track/specs/fernhallow-park.ts`, `port-vellamy.ts`). Both names are made up; a web search (December 2026) found no circuit, venue or racing event called "Fernhallow" or "Port Vellamy", and the layouts are drawn from the template pieces, not traced from any real circuit.
+
+| | Fernhallow Park | Port Vellamy |
+|---|---|---|
+| Type, series | Road course; SRL Stock and SRL Open | Street circuit; SRL Open only |
+| Lap, width | 4057 m, 14 m, raced clockwise | 3131 m, 12 m |
+| Corners | 11: Hairpin (r 25 m, 135°) at the end of the 705 m pit straight, Turn 2, the Sweepers (three linked bends, 170–180 m, banked 3°), Turn 6, a chicane (two 32 m bends), Turn 9 (90°), a fast right, the last turn | 9: eight 90° city corners (r 22–26 m) and a 180° hairpin (r 13 m); a 544 m boulevard straight |
+| Elevation | 0–9 m, steepest grade 2% | flat |
+| Run-off | grass, gravel on the outside of every turn (both sides at the chicane), 1328 m of gravel; barriers 4–45 m from the edge; 2524 m of kerbs | paved, barriers 3–12 m from the edge; 858 m of kerbs |
+| Bench lap | stock **67.82 s**, open **61.10 s** | open **64.18 s** |
+| Laps (default first) | stock **1** / 3 / 4 (≈ 1.1 / 3.4 / 4.5 min), open **1** / 3 / 5 (≈ 1.0 / 3.1 / 5.1 min) | open **1** / 3 / 5 (≈ 1.1 / 3.2 / 5.3 min) |
+| Tyre wear factor | **0.6** | **0.7** |
+| Venue | parkland | city |
+| Performance, Low (worst view) | 82 draw calls, 480k triangles | 81 draw calls, 581k triangles |
+
+**Lap choices** aim at about 1.5, 3 and 5 minutes like the ovals'; a 1.5-minute race does not fit a 61–68 s lap, so the shortest is 1 lap (≈ 1 min) rather than 2 (≈ 2.2 min), the nearer of the two. TODO(open-question #6): race length is still a placeholder.
+
+**Tyre wear (W3).** The longest race costs 1–3% lap time to wear at 1× with the factors above, for all three course and class pairs (`shared/src/testing/tyres.test.ts`). On a road course the test driver already slides a little out of a hairpin on unworn tyres (power on at low speed), so the "no slide" check there asks that wear adds no more than SPIN_ANGLE/10 to the unworn slide. #50 stays open for the ovals.
+
+**Targets R1–R6** (`shared/src/track/road-courses.test.ts`; R5 in the AI tests):
+
+| # | Result |
+|---|---|
+| R1 | Braking at 90% of the stock car's brakes laps Fernhallow in **68.93 s**; braking at 30% takes **72.38 s** (3.5 s slower); planning on 130% never completes a clean lap (off the track at the hairpin, into the barrier). The open car stops from 250 to 70 km/h in **35.6 m**, 58% of the stock car's **61.5 m** (O4). |
+| R2 | Predicted on the centreline (stock / open): slow — Hairpin 92 / 97 km/h, both chicane bends 104 / 110; medium — Turn 9 136 / 146, last turn 164 / 179, Turns 2 and 6 178 / 196; fast — Turn 4 241 / 278, the Sweepers and the fast right 248 / 289, Turn 5 255 / 300. The open car's gain is largest in the fast corners (about +16%, against +9% in the medium and +6% in the slow ones). |
+| R3 | Using the kerbs is **1.4%** faster than a course without kerbs for the stock car (67.82 against 68.80 s), **2.2%** for the open car (61.10 against 62.45 s). A straight line across the inside of Turn 9 gets exactly one track-limits warning. Coasting one half second from 100 km/h, gravel (the hairpin's trap) costs **33.4 km/h**, grass **20.4 km/h**. |
+| R4 | On Port Vellamy, running along the outside kerb of Turn 3 costs nothing measurable against the line (−0.3 km/h over a second); a 10° hit on the boulevard's barrier at 100 km/h costs **39 km/h** in a second. A 10° hit at 250 km/h with opposite lock after it spins the open car (slip 88°). |
+| R5 | A1, A3 and A6 hold on both courses for each class, except A1 for open-wheel races at Fernhallow (the bench driver); A2 does not hold on either, A4 holds for the stock car only: open question #55, numbers in [ai-opponents.md](ai-opponents.md#road-courses-prompt-14). |
+| R6 | The open car laps Fernhallow **9.9%** faster than the stock car (61.10 against 67.82 s); the test asks for at least 6%. |
+
+**Gravel.** Part 2's gravel (4× grass drag) stopped a car that ran in so dead that it could not drive out at low speed; at **2.25×** (`GRAVEL_DRAG_SHARE`) gravel still costs clearly more than grass (R3) and a stopped car drives out (`road.test.ts`).
+
+**Venues for any layout** (`client/src/render/road-venue-layout.ts`, pure and unit-tested, and `road-venue.ts`), laid out from the track and its theme:
+- **Pit straight**: the longest straight through the line. Pit garages (10 stalls, `ROAD_VENUE.pitStalls`) on the inside of the lap, in one row at the farthest barrier along it, with the paddock (garages, team trucks) behind them; the main grandstands opposite, centred on the line, with a press box and flags; the timing pylon; a start/finish gantry over both barriers (`gantry_road_lL_rR`, one model per span from `startGantrySpan`) carrying the track name. TODO(open-question #31): none of these have collision yet (part 5 makes the pit lane real).
+- **Key corners**: grandstands at the two slowest corners (`cornerStandCorners`), a marshal post at the outside of every corner entry (`marshal_post`, orange `PROP_COLOURS.marshal`), billboards along the longest back straight and two by the main stands (the series' made-up brands).
+- **Scenery**: parkland clumps of trees and bushes, scaled with the venue's area; hills outside.
+- **Street circuit** (`environment: "city"`): city blocks (`city_block_low/mid/tall`, eight light tints from `CITY_TINTS`) along the streets, each with a shop front showing one of 16 made-up shop names (`SHOP_NAMES` in `signage.ts`, an atlas texture), a grid of blocks filling the rest of the view, and catch fences (3.2 m) along every barrier closer than 5 m to the road.
+- Every prop is placed clear of the track and apart from the others (exact rectangle overlap, `road-venue-layout.test.ts`); the ovals' venues are unchanged.
+
+**Start screen**: the track cards show both road courses, filtered by series (Port Vellamy only under SRL Open), with the map drawn from the track data and the type ("Road course", "Street circuit") and facts ("11 corners · 9 m climb", "9 corners · flat"). Five cards now share one row and shrink to fit it; in a window under 700 px tall the maps and padding get smaller, so the start screen still fits 800 × 600 without scrolling (hud-slant e2e checks this).
+
+**Track limits in the HUD**: a corner cut shows a yellow banner, "⚠ TRACK LIMITS · WARNING 1/3", for 3 s (`TRACK_LIMIT_BANNER_SECONDS`), or "⚠ TRACK LIMITS · +3 S PENALTY" when the third warning adds the penalty; the HUD's timing panel then shows a "Penalty" row with the seconds added.
 
 ## Questions this doc must answer
 
-- How many tracks at web release? (**Draft:** 3 layouts × 2 times of day. Built so far: the three SRL Stock ovals plus the Proving Oval, daytime only.)
+- How many tracks at web release? (**Draft:** 3 layouts × 2 times of day. Built so far: the three SRL Stock ovals, the Proving Oval and, since prompt 14, the Fernhallow Park road course and the Port Vellamy street circuit, daytime only.)
 - Default lap counts per track type? (**Set for now:** about 1.5 minutes by default, with about 3 and 5 minutes on offer; still open question #6.)
 - Does weather appear in ranked?
 

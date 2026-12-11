@@ -4,19 +4,24 @@ import { STOCK_CAR } from "../car/stock.js";
 import type { CarParams } from "../car/types.js";
 import { BRINECLIFF_SPEEDWAY_DATA } from "../track/brinecliff-speedway.js";
 import { DUSTVALE_BOWL_DATA } from "../track/dustvale-bowl.js";
+import { FERNHALLOW_PARK_DATA } from "../track/fernhallow-park.js";
 import { LARKMOOR_SUPERSPEEDWAY_DATA } from "../track/larkmoor-superspeedway.js";
+import { PORT_VELLAMY_DATA } from "../track/port-vellamy.js";
 import { PROVING_OVAL, PROVING_OVAL_DATA } from "../track/proving-oval.js";
 import { buildTrack } from "../track/track.js";
 import type { Track, TrackData, TrackDef } from "../track/types.js";
 
 /**
- * Every track a race can be held on, in menu order: the SRL Stock tracks, then the practice
- * track. Each track's data holds its geometry, lap choices and venue theme.
+ * Every track a race can be held on, in menu order: the SRL Stock ovals, the road course,
+ * the street circuit (SRL Open only), then the practice track. Each track's data holds its
+ * geometry, lap choices and venue theme.
  */
 export const TRACK_LIST: readonly TrackData[] = [
   DUSTVALE_BOWL_DATA,
   BRINECLIFF_SPEEDWAY_DATA,
   LARKMOOR_SUPERSPEEDWAY_DATA,
+  FERNHALLOW_PARK_DATA,
+  PORT_VELLAMY_DATA,
   PROVING_OVAL_DATA,
 ];
 
@@ -62,7 +67,7 @@ export function defaultLapCount(trackId: string, carClass: string = STOCK_CAR.id
 }
 
 /** The Proving Oval's default (3 laps): the default race config's length. */
-export const DEFAULT_LAP_COUNT: LapCount = PROVING_OVAL_DATA.laps.default;
+export const DEFAULT_LAP_COUNT: LapCount = PROVING_OVAL_DATA.laps?.default ?? 3;
 
 /** Numbers of AI opponents the player can choose from (M1 asks for 5–11). */
 export const OPPONENT_COUNT_CHOICES = [5, 7, 11] as const;

@@ -44,6 +44,12 @@ export interface AiSkill {
    * field does not run as a train nobody can pass; Medium drivers all drive alike.
    */
   readonly paceSpread: number;
+  /**
+   * Road courses (prompt 14): the share of the car's full braking (`CarParams.braking`) it
+   * plans with into a corner. Braking is where a road course is won and lost, so Easy brakes
+   * a good deal earlier than Medium (target A4 on road courses).
+   */
+  readonly roadBrakeShare: number;
 }
 
 export const AI_SKILLS: Readonly<Record<AiDifficulty, AiSkill>> = {
@@ -58,6 +64,7 @@ export const AI_SKILLS: Readonly<Record<AiDifficulty, AiSkill>> = {
     passCommit: 1,
     turnPasses: true,
     paceSpread: 0.0175,
+    roadBrakeShare: 0.62,
   },
   medium: {
     lineWander: 0.5,
@@ -70,5 +77,6 @@ export const AI_SKILLS: Readonly<Record<AiDifficulty, AiSkill>> = {
     passCommit: 1,
     turnPasses: true,
     paceSpread: 0,
+    roadBrakeShare: 0.75,
   },
 };

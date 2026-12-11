@@ -6,7 +6,9 @@ side that faces the racing surface ("front"). Sizes in metres; ground level is z
 
 Props: grandstand, grandstand_tall, press_box, crowd_person, light_tower, garage_block,
 pit_stall, media_centre, team_truck, gantry_wNN, timing_pylon, billboard, flag_pole,
-tree_conifer, tree_broadleaf, tree_palm, cactus, rock, bush, fence_post, footbridge_wNN.
+tree_conifer, tree_broadleaf, tree_palm, cactus, rock, bush, fence_post, footbridge_wNN,
+and for road courses (prompt 14) marshal_post and the street circuit's city_block_low,
+city_block_mid and city_block_tall.
 The gantry and footbridge span the racing surface, so there is one of each per track width
 in the game (NN = width in metres, from the shared track list).
 
@@ -15,7 +17,7 @@ grandstand_tall/seats_rNN_bM (one per seat block: position = centre of the seat 
 edge, scale.x = block length).
 
 Materials with UVs 0..1 for textures drawn in code: sign_gantry, pylon_face,
-billboard_face. Every other material is a plain colour that the client may bake into
+billboard_face, shop_face (a city block's shop sign, one cell of the client's atlas). Every other material is a plain colour that the client may bake into
 vertex colours. All names and signs are made up; nothing copies a real venue.
 """
 
@@ -79,6 +81,10 @@ def materials():
     m.add("awning", 0xD6463C, 0.8)
     m.add("toolbox", 0xC7362E, 0.5, 0.2)
     m.add("start_light", 0x671109, 0.4)
+    m.add("city_wall", 0xF2F0EC, 0.9)
+    m.add("window", 0x3A4E63, 0.2, 0.3)
+    m.add("shop_face", 0xFFFFFF, 0.7)
+    m.add("marshal", 0xE58A2E, 0.7)
     return m
 
 
@@ -492,16 +498,24 @@ def team_truck(mats):
     return root
 
 
-def gantry(mats, width):
+def gantry(mats, width, span=None):
     """Start/finish gantry over the line: inner leg in the infield (+Y), outer leg
     behind the wall (-Y). A box truss of chamfered chords carries a chamfered sign
     housing (the sign faces both ways along the track, UVs 0..1) and a row of start
-    lights under it on both faces."""
-    root = empty(f"gantry_w{width:g}")
+    lights under it on both faces. A road course's gantry (`span` = {left, right}, m from
+    the centreline) stands its legs behind the barriers on both sides instead
+    (gantry_road_lL_rR; +Y is the left of travel)."""
+    if span is None:
+        root = empty(f"gantry_w{width:g}")
+        hw = width / 2
+        inner_y = hw + 8.0
+        outer_y = -(hw + 1.6)
+    else:
+        root = empty(f"gantry_road_l{span['left']:g}_r{span['right']:g}")
+        hw = width / 2
+        inner_y = span["left"]
+        outer_y = -span["right"]
     mb = MeshBuilder()
-    hw = width / 2
-    inner_y = hw + 8.0
-    outer_y = -(hw + 1.6)
     deck = 8.0
     depth = 2.0  # truss height
     span = inner_y - outer_y
@@ -561,7 +575,7 @@ def gantry(mats, width):
     for x in (-1.15, 1.15):
         mb.box((x, outer_y + 1.3, 5.55), (0.06, 1.8, 0.06), "metal")
     mb.box((0, outer_y + 2.18, 5.55), (2.4, 0.06, 0.06), "metal")
-    finish(mb, f"gantry_w{width:g}_body", mats, root)
+    finish(mb, f"{root.name}_body", mats, root)
     return root
 
 
@@ -822,6 +836,74 @@ def footbridge(mats, width):
     return root
 
 
+def marshal_post(mats):
+    """Marshal post beside a corner: a 2.6 m cabin on a 1 m plinth behind the barrier,
+    glazed towards the track (+Y), a chamfered roof and a flag-signal board on the side."""
+    root = empty("marshal_post")
+    mb = MeshBuilder()
+    size, plinth, cabin = 2.6, 1.0, 2.3
+    mb.box((0, 0, plinth / 2), (size + 0.4, size + 0.4, plinth), "concrete_dark",
+           skip=("bottom",))
+    mb.bevel_box((0, 0, 0), (cabin, size, size), 0.06, "marshal",
+                 translate(0, 0, plinth + cabin / 2) @ rot_y(-math.pi / 2))
+    mb.box((0, size / 2 + 0.02, plinth + 1.45), (size - 0.5, 0.04, 1.0), "glass",
+           skip=("bottom", "right"))
+    for x in (-size / 2 - 0.02, size / 2 + 0.02):
+        mb.box((x, 0.3, plinth + 1.45), (0.04, 1.2, 0.9), "glass", skip=("bottom",))
+    mb.bevel_box((0, 0, plinth + cabin + 0.15), (size + 0.6, size + 0.6, 0.3), 0.08,
+                 "building_trim")
+    # Signal board on a slim post at the side.
+    mb.box((size / 2 + 0.6, 0.6, (plinth + cabin) / 2), (0.08, 0.08, plinth + cabin),
+           "metal_dark", skip=("bottom",))
+    mb.bevel_box((size / 2 + 0.6, 0.66, plinth + cabin - 0.3), (0.9, 0.06, 0.6), 0.02,
+                 "roof")
+    finish(mb, "marshal_post_body", mats, root)
+    return root
+
+
+CITY_WIDTH = 22.0
+CITY_DEPTH = 16.0
+STOREY = 3.4
+SHOP_HEIGHT = 4.6
+
+
+def city_block(mats, name, storeys):
+    """A street-circuit city block facing the street (+Y): a shop on the ground floor
+    (glass front, recessed door, awning and a sign band for the shop name, a shop_face
+    decal) and `storeys` - 1 floors of flat window rows above, under a chamfered parapet.
+    The walls are near white so the client tints each block a different palette tint."""
+    root = empty(name)
+    mb = MeshBuilder()
+    w, d = CITY_WIDTH, CITY_DEPTH
+    height = SHOP_HEIGHT + (storeys - 1) * STOREY
+    # The main mass stands on end so its four vertical edges get the chamfer.
+    mb.bevel_box((0, 0, 0), (height, d, w), 0.12, "city_wall",
+                 translate(0, -d / 2, height / 2) @ rot_y(-math.pi / 2))
+    mb.bevel_box((0, -d / 2, height + 0.3), (w + 0.3, d + 0.3, 0.6), 0.1, "building_trim")
+    # Shop front: glass between two piers, a door, an awning and the sign band.
+    mb.box((0, 0.03, 1.7), (w - 3.0, 0.06, 3.0), "glass", skip=("bottom", "right"))
+    mb.box((w / 2 - 4.0, 0.06, 1.25), (1.6, 0.06, 2.5), "door", skip=("bottom", "right"))
+    awning = translate(0, 0.9, 3.45) @ rot_x(math.radians(-14))
+    mb.bevel_box((0, 0, 0), (w - 2.4, 1.8, 0.1), 0.03, "awning", awning)
+    sign = (-w / 2 + 1.5, w / 2 - 1.5, 3.75, 4.45)
+    yf = 0.05
+    mb.box((0, 0.02, (sign[2] + sign[3]) / 2), (w - 2.6, 0.04, 0.9), "building_trim",
+           skip=("bottom", "right"))
+    mb.quad_uv([(sign[1], yf, sign[2]), (sign[0], yf, sign[2]), (sign[0], yf, sign[3]),
+                (sign[1], yf, sign[3])], "shop_face")
+    # Upper floors: a row of windows per storey on the front, two on each side.
+    for k in range(1, storeys):
+        z = SHOP_HEIGHT + (k - 1) * STOREY + 1.5
+        for j in range(5):
+            x = -w / 2 + 2.2 + j * (w - 4.4) / 4
+            mb.box((x, 0.02, z), (2.0, 0.04, 1.6), "window", skip=("bottom", "right"))
+        for x in (-w / 2 - 0.02, w / 2 + 0.02):
+            for y in (-4.0, -12.0):
+                mb.box((x, y, z), (0.04, 2.4, 1.6), "window", skip=("bottom",))
+    finish(mb, f"{name}_body", mats, root)
+    return root
+
+
 def build(params):
     mats = materials()
     widths = params["track"]["widths"]
@@ -830,9 +912,12 @@ def build(params):
         light_tower(mats), garage_block(mats), pit_stall(mats), media_centre(mats),
         team_truck(mats), timing_pylon(mats), billboard(mats), flag_pole(mats),
         tree_conifer(mats), tree_broadleaf(mats), tree_palm(mats), cactus(mats), rock(mats),
-        bush(mats), fence_post(mats),
+        bush(mats), fence_post(mats), marshal_post(mats),
+        city_block(mats, "city_block_low", 2), city_block(mats, "city_block_mid", 4),
+        city_block(mats, "city_block_tall", 6),
     ]
     roots += [gantry(mats, w) for w in widths] + [footbridge(mats, w) for w in widths]
+    roots += [gantry(mats, g["width"], g) for g in params["track"].get("roadGantries", [])]
     return {root.name: count_triangles(root) for root in roots}
 
 

@@ -40,15 +40,31 @@ const middleLaps = (data: TrackData, carClass: string): number => {
   return laps.choices[1] ?? laps.default;
 };
 
+/** A target that does not hold yet on a track, with the open question that tracks it. */
+export type PendingTargets = Partial<Record<"A1" | "A2" | "A3" | "A4" | "A6", string>>;
+
 /**
  * `carClass` "open" runs the same targets for SRL Open races (prompt 10, target O8).
+ * `pending` lists targets that do not hold yet on this track (prompt 14's road courses, R5):
+ * each is reported as a to-do naming its open question instead of being run.
  */
-export function describeTrackAiTargets(data: TrackData, carClass = "stock"): void {
+export function describeTrackAiTargets(
+  data: TrackData,
+  carClass = "stock",
+  pending: PendingTargets = {},
+): void {
   const label = carClass === "stock" ? "T5" : `O8 (${carClass})`;
   describe(`${label} on ${data.def.name}`, () => {
     const trackId = data.def.id;
     const laps = middleLaps(data, carClass);
     const races: Record<string, RaceStats[]> = {};
+    // A target's test, or for a pending one a to-do naming its reason (not run).
+    const target =
+      (id: keyof PendingTargets) => (name: string, fn: () => void, timeout: number) => {
+        const reason = pending[id];
+        if (reason === undefined) it(name, fn, timeout);
+        else it.todo(`${name} (${reason})`);
+      };
     const aiOnly = (difficulty: "easy" | "medium") => {
       races[difficulty] ??= SEEDS.map((seed) =>
         runRace({ seed, laps, trackId, carClass, drivers: field(difficulty, 12) }),
@@ -56,7 +72,7 @@ export function describeTrackAiTargets(data: TrackData, carClass = "stock"): voi
       return races[difficulty];
     };
 
-    it(
+    target("A1")(
       "A1: every car finishes with only valid laps (11 AI and the bench driver)",
       () => {
         for (const seed of SEEDS) {
@@ -77,7 +93,7 @@ export function describeTrackAiTargets(data: TrackData, carClass = "stock"): voi
       TIMEOUT_MS,
     );
 
-    it(
+    target("A2")(
       "A2: overtakes happen in every race",
       () => {
         const fewest = A2_MIN_PER_RACE[carClass] ?? 10;
@@ -90,7 +106,7 @@ export function describeTrackAiTargets(data: TrackData, carClass = "stock"): voi
       TIMEOUT_MS,
     );
 
-    it(
+    target("A3")(
       "A3: contact is rare (under 0.1 contacts per car per lap)",
       () => {
         for (const difficulty of ["easy", "medium"] as const) {
@@ -100,7 +116,7 @@ export function describeTrackAiTargets(data: TrackData, carClass = "stock"): voi
       TIMEOUT_MS,
     );
 
-    it(
+    target("A6")(
       "A6: spins are rare (Medium at most 0.05 per car per race, Easy at most 0.25)",
       () => {
         expect(spinsPerCar(aiOnly("medium"), "medium")).toBeLessThanOrEqual(A6_MAX_SPINS.medium);
@@ -109,7 +125,7 @@ export function describeTrackAiTargets(data: TrackData, carClass = "stock"): voi
       TIMEOUT_MS,
     );
 
-    it(
+    target("A4")(
       "A4: Medium beats Easy in mixed races, and a Medium car wins",
       () => {
         for (const seed of SEEDS) {

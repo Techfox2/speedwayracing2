@@ -38,7 +38,7 @@ flowchart LR
   - [x] Part 1: track specs, builder with automatic closing, templates for every roster type, `pnpm track check` ([ADR 0011](../docs/decisions/0011-track-specs-builder-track-check.md), [How to add a track](../docs/game-design/tracks.md#how-to-add-a-track-prompt-14))
   - [x] Part 2: road-course track system (right turns, kerbs, run-off, barriers, elevation, track limits, AI racing lines; [tracks.md](../docs/game-design/tracks.md#road-courses-prompt-14))
   - [x] Part 3: visual track editor (dev only; [tracks.md](../docs/game-design/tracks.md#track-editor-prompt-14))
-  - [ ] Part 4: a road course and a street circuit
+  - [x] Part 4: a road course (Fernhallow Park) and a street circuit (Port Vellamy) with venues for any layout, start-screen cards and the track-limits HUD ([tracks.md](../docs/game-design/tracks.md#the-road-courses-prompt-14-part-4--implemented)); R5's overtakes (A2) and the open car's A4 are still short: open question #55
   - [ ] Part 5: pit lanes and pit stops
 
 **Exit:** a 3–5 minute race against AI that playtesters want to replay.

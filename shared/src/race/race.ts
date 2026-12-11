@@ -55,6 +55,13 @@ export const GRID_COLUMN_OFFSET = 3;
  * TODO(open-question #36): keep, move finished cars out of the way, or no contact after the flag.
  */
 const COOL_DOWN_BRAKE = 0.3;
+/**
+ * The cool-down brake on a road course (prompt 14): lighter, so the finishers roll on
+ * through the first turn instead of stopping in a queue just past the line, which on a
+ * narrow street circuit blocked the cars still racing (DNFs and contact). Still a coast to
+ * a stop: TODO(open-question #36).
+ */
+const ROAD_COOL_DOWN_BRAKE = 0.1;
 const COOL_DOWN_STOP_SPEED = 1;
 /** Share of `maxTurnDecel` the cool-down uses. */
 const COOL_DOWN_DECEL_MARGIN = 0.8;
@@ -177,14 +184,15 @@ export function createRace(
  * tyres take while the car is still turning (`maxTurnDecel`, against the flat-ground grip),
  * so a car slowing down in a turn does not spin (prompt 09).
  */
-function coolDown(car: RaceCar, steer: number, params: CarParams): CarInput {
+function coolDown(car: RaceCar, steer: number, params: CarParams, track: Track): CarInput {
   const { speed, yawRate } = car.car;
+  const brake = track.def.road ? ROAD_COOL_DOWN_BRAKE : COOL_DOWN_BRAKE;
   const rolling = speed > COOL_DOWN_STOP_SPEED;
   const share = abs(yawRate * speed) / availableGrip(params, 0, 0, 0, speed);
   const pedals = limitDecel(
     params,
     speed,
-    { throttle: 0, brake: rolling ? COOL_DOWN_BRAKE : 0 },
+    { throttle: 0, brake: rolling ? brake : 0 },
     maxTurnDecel(params, share) * COOL_DOWN_DECEL_MARGIN,
   );
   return { steer, ...pedals };
@@ -221,7 +229,7 @@ export function stepRace(
       const given = humanInputs[human++] ?? NEUTRAL_INPUT;
       drivers.push(d);
       if (countdown) return NEUTRAL_INPUT; // inputs are ignored until "go"
-      return rc.finished ? coolDown(rc, given.steer, params) : given;
+      return rc.finished ? coolDown(rc, given.steer, params, track) : given;
     }
     if (countdown) {
       drivers.push(d);
@@ -229,7 +237,7 @@ export function stepRace(
     }
     const ai = aiStep(rc.id, views, d.memory, AI_SKILLS[d.difficulty], track, params, step);
     drivers.push({ ...d, memory: ai.memory });
-    return rc.finished ? coolDown(rc, ai.input.steer, params) : ai.input;
+    return rc.finished ? coolDown(rc, ai.input.steer, params, track) : ai.input;
   });
 
   // 2. Drafts, physics, contact.

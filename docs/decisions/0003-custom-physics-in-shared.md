@@ -92,6 +92,7 @@ Prompt 14 allows only three physics additions: elevation, kerbs and gravel. All 
 - **Elevation:** `surfaceHeight` on a road is `elevationAt(s) + lateral × tan(banking)`, one plane over the whole cross-section; gravity acts along the slope on the drive force.
 - **Barriers both sides:** the wall rules, mirrored for the left (`keepInsideBarriers` in the contact pass).
 - Still pure and deterministic, all maths through `shared/src/math/`.
+- **Part 4:** gravel drag eased from 4× to 2.25× the car's grass drag (`GRAVEL_DRAG_SHARE`), so a car that stops in a gravel trap can drive out; still clearly more than grass. Road-course only: the oval hashes did not change. The race's cool-down (not the car physics) brakes finished cars at a third of the oval's brake on road courses (`ROAD_COOL_DOWN_BRAKE`), and the AI changes of part 4 are road-only too, so no oval or Proving Oval golden hash changed.
 
 ## Open questions
 

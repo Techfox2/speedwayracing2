@@ -357,7 +357,7 @@ export function buildTrackSpec(spec: TrackSpec): BuiltTrackSpec {
     def: geometry.def,
     type: spec.type,
     series: spec.series,
-    laps: spec.laps,
+    ...(spec.laps ? { laps: spec.laps } : {}),
     ...(spec.openLaps ? { openLaps: spec.openLaps } : {}),
     venue: spec.venue,
   };

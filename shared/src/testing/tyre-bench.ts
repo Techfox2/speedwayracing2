@@ -8,6 +8,8 @@
  * with the grip its worn tyres still have. "Rough" is the same driver sawing at the wheel
  * in the turns (± `ROUGH_SAW` of lock, swapped every `ROUGH_SAW_PERIOD` steps).
  */
+
+import { lineLateral } from "../ai/racing-line.js";
 import { stepCar } from "../car/physics.js";
 import { createCarState } from "../car/state.js";
 import type { CarParams, CarState, TyreWear } from "../car/types.js";
@@ -16,7 +18,7 @@ import { STEPS_PER_SECOND } from "../sim/timestep.js";
 import { projectToTrack, startLineCrossing } from "../track/track.js";
 import type { Track } from "../track/types.js";
 import { sawing } from "./corner-bench.js";
-import { type DriverSetup, driverInput, type Lane, laneSetup } from "./driver.js";
+import { type DriverSetup, driverInput, type Lane, laneSetup, racingLineSetup } from "./driver.js";
 
 export type DrivingStyle = "smooth" | "rough";
 
@@ -46,7 +48,9 @@ export interface TyreRun {
 
 /** The normal driver's setup on `lane` (default: centre). */
 export function normalSetup(track: Track, lane: Lane = "centre"): DriverSetup {
-  return laneSetup(lane, { kind: "grip", use: NORMAL_USE, decel: NORMAL_DECEL }, track);
+  const plan = { kind: "grip", use: NORMAL_USE, decel: NORMAL_DECEL } as const;
+  // Road courses (prompt 14): the racing line instead of a lane.
+  return track.def.road ? racingLineSetup(plan) : laneSetup(lane, plan, track);
 }
 
 /**
@@ -64,7 +68,11 @@ export function tyreRun(
 ): TyreRun {
   const setup = normalSetup(track, lane);
   const saw = sawing(track, ROUGH_SAW, ROUGH_SAW_PERIOD);
-  let state = createCarState(track, 0, setup.straightLateral);
+  let state = createCarState(
+    track,
+    0,
+    setup.racingLine ? lineLateral(track, 0, setup.straightLateral) : setup.straightLateral,
+  );
   let prevS = projectToTrack(track, state.x, state.y).s;
   let lapStart = 0;
   let maxSlip = 0;

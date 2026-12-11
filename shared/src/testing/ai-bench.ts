@@ -3,7 +3,6 @@
  * over many seeds. The AI tests (targets A1–A5, docs/game-design/ai-opponents.md) check
  * its numbers and `pnpm bench:ai` prints them. Not part of the public API of @game/shared.
  */
-import { ROAD_PLAN_BRAKE_SHARE } from "../ai/driver.js";
 import type { AiDifficulty } from "../ai/skill.js";
 import { STOCK_CAR } from "../car/stock.js";
 import type { CarInput, CarParams, CarState } from "../car/types.js";
@@ -104,13 +103,18 @@ export function benchDriverFor(track: Track, params?: CarParams): DriverSetup {
   // BENCH_DRIVER's turn-speed cap is tuned for the stock car; other classes take the grip plan.
   const stock = params === undefined || params.id === "stock";
   if (track.def.id === PROVING_OVAL.id && stock) return BENCH_DRIVER;
-  // A road course: its racing line, braking as hard as the AI plans to (prompt 14).
+  // A road course: its racing line at the bench's clean-lap braking (prompt 14; the open
+  // car's 50 m/s² taken at the AI's planning share overshoots the hairpins).
   if (track.def.road) {
-    const braking = (params ?? STOCK_CAR).braking * ROAD_PLAN_BRAKE_SHARE;
-    return racingLineSetup({ ...BENCH_GRIP_PLAN, decel: braking });
+    const braking = (params ?? STOCK_CAR).braking * BENCH_ROAD_DRIVER_BRAKE_SHARE;
+    return racingLineSetup({ kind: "grip", use: BENCH_ROAD_DRIVER_USE, decel: braking });
   }
   return laneSetup("centre", BENCH_GRIP_PLAN, track);
 }
+
+/** The bench driver on a road course: grip use and share of the car's braking it plans with. */
+export const BENCH_ROAD_DRIVER_USE = 0.94;
+export const BENCH_ROAD_DRIVER_BRAKE_SHARE = 0.6;
 
 /** The bench driver's plan away from the Proving Oval: 97% of the grip, braking at 15 m/s². */
 export const BENCH_GRIP_PLAN = { kind: "grip", use: 0.97, decel: 15 } as const;

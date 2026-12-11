@@ -5,9 +5,11 @@ import { STEPS_PER_SECOND } from "../sim/timestep.js";
 import { driverInput, laneSetup } from "../testing/driver.js";
 import { projectToTrack } from "../track/track.js";
 import {
+  CAR_CLASSES,
   DEFAULT_LAP_COUNT,
   DEFAULT_RACE_CONFIG,
   defaultLapCount,
+  hostsCarClass,
   isLapCount,
   type LapCount,
   lapChoices,
@@ -64,19 +66,30 @@ describe("race config", () => {
     expect(defaultLapCount("proving-oval")).toBe(3);
   });
 
-  it("gives every track three lap choices, in order, with the default among them", () => {
+  it("gives every track three lap choices per class it hosts, in order, with the default among them", () => {
     for (const t of TRACK_LIST) {
-      const choices = lapChoices(t.def.id);
-      expect(choices).toHaveLength(3);
-      expect([...choices].sort((a, b) => a - b)).toEqual(choices);
-      expect(choices).toContain(defaultLapCount(t.def.id));
-      for (const laps of choices) {
-        expect(isLapCount(laps, t.def.id)).toBe(true);
-        expect(() =>
-          resolveRaceConfig({ ...SOLO_RACE_CONFIG, trackId: t.def.id, laps }),
-        ).not.toThrow();
+      for (const carClass of Object.keys(CAR_CLASSES)) {
+        if (!hostsCarClass(t.def.id, carClass)) continue;
+        const choices = lapChoices(t.def.id, carClass);
+        expect(choices).toHaveLength(3);
+        expect([...choices].sort((a, b) => a - b)).toEqual(choices);
+        expect(choices).toContain(defaultLapCount(t.def.id, carClass));
+        for (const laps of choices) {
+          expect(isLapCount(laps, t.def.id, carClass)).toBe(true);
+          expect(() =>
+            resolveRaceConfig({ ...SOLO_RACE_CONFIG, trackId: t.def.id, carClass, laps }),
+          ).not.toThrow();
+        }
       }
     }
+    // Every track hosts at least one class; the street circuit is SRL Open only.
+    for (const t of TRACK_LIST) {
+      expect(Object.keys(CAR_CLASSES).some((c) => hostsCarClass(t.def.id, c))).toBe(true);
+    }
+    expect(hostsCarClass("port-vellamy", "stock")).toBe(false);
+    expect(() =>
+      resolveRaceConfig({ ...SOLO_RACE_CONFIG, trackId: "port-vellamy", laps: 1 }),
+    ).toThrow(/No stock races/);
   });
 
   it("checks the lap count against the chosen track's choices", () => {

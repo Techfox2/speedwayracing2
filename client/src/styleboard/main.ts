@@ -490,6 +490,9 @@ function frame(title: string, background: HTMLCanvasElement): HTMLElement {
         draft: 0.65,
         tyres: { fl: 0.12, fr: 0.31, rl: 0.15, rr: 0.26 },
         tyreCliff: 0.7,
+        // The track-limits banner and a penalty, so the style board shows them (prompt 14).
+        limitsMessage: "⚠ TRACK LIMITS · WARNING 1/3",
+        penaltySeconds: 3,
       },
       68.6,
       60,

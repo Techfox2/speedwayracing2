@@ -244,10 +244,29 @@ export const ENVIRONMENTS: Readonly<Record<VenueEnvironmentName, EnvironmentColo
     skyLow: tint(blend(SWATCH.cyan, SWATCH.warmGrey, 0.55), 0.45),
     haze: tint(blend(SWATCH.cyan, SWATCH.warmGrey, 0.7), 0.5),
   },
+  /**
+   * A harbour town (prompt 14, the street circuit): the "ground" is pavement, in warm greys
+   * with paler and sandstone patches; parkland trees and palms in the squares, coastal
+   * hills and a bright sea sky.
+   */
+  city: {
+    ...PARKLAND,
+    ground: shade(SWATCH.warmGrey, 0.2),
+    groundLight: tint(SWATCH.warmGrey, 0.15),
+    groundDry: blend(SWATCH.warmGrey, 0xc9a27a, 0.35),
+    infield: shade(SWATCH.warmGrey, 0.16),
+    bank: shade(SWATCH.warmGrey, 0.24),
+    hills: blend(0x6f9a63, SWATCH.teal, 0.3),
+    hillsFar: tint(blend(SWATCH.teal, SWATCH.periwinkle, 0.35), 0.4),
+    skyTop: blend(SWATCH.cyan, shade(SWATCH.teal, 0.15), 0.5),
+    skyMid: tint(SWATCH.cyan, 0.35),
+    skyLow: tint(blend(SWATCH.cyan, SWATCH.warmGrey, 0.35), 0.5),
+    haze: tint(blend(SWATCH.cyan, SWATCH.warmGrey, 0.5), 0.55),
+  },
 };
 
 /** Venue environments (mirrors the shared VenueEnvironment type). */
-export type VenueEnvironmentName = "parkland" | "desert" | "coastal" | "plains";
+export type VenueEnvironmentName = "parkland" | "desert" | "coastal" | "plains" | "city";
 
 /** Prop colours for one environment: the foliage and rock follow the venue. */
 export function propColoursFor(env: EnvironmentColours): Readonly<Record<string, Hex>> {
@@ -467,7 +486,27 @@ export const PROP_COLOURS: Readonly<Record<string, Hex>> = {
   awning: SWATCH.pink,
   toolbox: SWATCH.deepRed,
   start_light: SWATCH.deepRed,
+  /** Road courses (prompt 14): marshal posts, and the street circuit's city blocks (walls
+   * near white, tinted per block), their windows. */
+  marshal: blend(SWATCH.yellow, SWATCH.pink, 0.35),
+  city_wall: TINT_WHITE,
+  window: blend(SWATCH.ink, SWATCH.periwinkle, 0.3),
 };
+
+/**
+ * Tints of the street circuit's city blocks (prompt 14): light palette tints, so each block
+ * reads as its own building while windows, glass and awnings stay recognisable under them.
+ */
+export const CITY_TINTS: readonly Hex[] = [
+  tint(SWATCH.warmGrey, 0.3),
+  tint(SWATCH.teal, 0.6),
+  tint(SWATCH.yellow, 0.55),
+  tint(SWATCH.pink, 0.65),
+  tint(SWATCH.periwinkle, 0.6),
+  tint(SWATCH.cyan, 0.55),
+  blend(SWATCH.warmGrey, SWATCH.deepRed, 0.25),
+  tint(SWATCH.warmGrey, 0.65),
+];
 
 // --- Typography --------------------------------------------------------------------------
 

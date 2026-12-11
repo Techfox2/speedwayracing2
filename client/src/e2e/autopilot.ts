@@ -4,7 +4,8 @@
  * Pure pursuit along a lane (the inside lane unless told otherwise). Where the banking holds
  * top speed (the Proving Oval, the tri-oval, the superspeedway) it stays flat out; where a
  * turn does not (the short oval), it looks ahead and lifts or brakes in time for the speed
- * the turn's grip and the steering allow, with a margin.
+ * the turn's grip and the steering allow, with a margin. On a road course it follows the
+ * racing line with the shared benches' test driver (prompt 14).
  */
 import {
   availableGrip,
@@ -18,6 +19,7 @@ import {
   steeringLimitSpeed,
   type Track,
 } from "@game/shared";
+import { driverInput, racingLineSetup } from "@game/shared/testing";
 import type { InputSource } from "../input/input-source.js";
 
 const MIN_LOOKAHEAD = 12;
@@ -31,6 +33,12 @@ const TURN_SPEED_SHARE = 0.97;
 const PLAN_DECEL = 15;
 const PLAN_DISTANCE = 300;
 const PLAN_STEP = 5;
+/**
+ * Road courses: share of the corner speeds and of the braking the autopilot uses (a little
+ * under the bench's best lap, so it never runs wide).
+ */
+const ROAD_USE = 0.9;
+const ROAD_BRAKE_SHARE = 0.6;
 /** Inside lane: two thirds of the way from the centre to the inner edge. */
 const INSIDE_LANE_SHARE = 2 / 3;
 
@@ -52,8 +60,17 @@ export function autopilotInput(
   car: CarState,
   track: Track,
   params: CarParams,
-  lane = insideLane(track),
+  lane?: number,
 ): CarInput {
+  // Road courses: the test driver of the shared benches, on the racing line, with margin.
+  if (track.def.road && lane === undefined) {
+    const plan = { kind: "grip", use: ROAD_USE, decel: params.braking * ROAD_BRAKE_SHARE } as const;
+    return driverInput(car, track, racingLineSetup(plan), params);
+  }
+  return ovalInput(car, track, params, lane ?? insideLane(track));
+}
+
+function ovalInput(car: CarState, track: Track, params: CarParams, lane: number): CarInput {
   const speed = Math.abs(car.speed);
   const here = projectToTrack(track, car.x, car.y);
   const ahead = poseAt(track, here.s + Math.max(MIN_LOOKAHEAD, speed * LOOKAHEAD_SECONDS));

@@ -8,21 +8,14 @@ import {
   surfaceHeight,
   type Track,
 } from "@game/shared";
-import {
-  BufferGeometry,
-  Float32BufferAttribute,
-  Group,
-  Mesh,
-  type MeshToonMaterial,
-  type Texture,
-} from "three";
+import { type BufferGeometry, Group, Mesh, type MeshToonMaterial, type Texture } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { ENV, type EnvironmentColours, SWATCH } from "../theme/tokens.js";
 import type { QualityPreset } from "./quality.js";
+import { roadGroundHeight } from "./road-venue-layout.js";
 import { checkerTexture, paddingTexture } from "./textures.js";
 import { type MeshCategory, tag, toonMaterial } from "./toon.js";
 import { type ProfilePoint, type Station, stations, sweep } from "./track-geometry.js";
-import { toWorld } from "./world.js";
 
 /**
  * Road-course and street-circuit track meshes (prompt 14): a racing surface whose width
@@ -47,8 +40,6 @@ export const ROADSIDE = {
   /** Ground falls away behind the barrier: horizontal run per metre of drop, and at least this run, m. */
   skirtRunPerDrop: 2.2,
   skirtMinRun: 6,
-  /** The flat ground reaches this far beyond the track on every side, m. */
-  groundMargin: 600,
   startLineDepth: 1.2,
 } as const;
 
@@ -252,7 +243,7 @@ export function buildRoadMeshes(
   }
 
   // Barriers on both sides: padded face, an ink cap and a concrete back.
-  const groundY = groundHeight(track, all);
+  const groundY = roadGroundHeight(track);
   const faces: BufferGeometry[] = [];
   const caps: BufferGeometry[] = [];
   const backs: BufferGeometry[] = [];
@@ -293,49 +284,6 @@ export function buildRoadMeshes(
   add(merged(caps), toonMaterial({ color: SWATCH.ink }));
   add(merged(backs), toonMaterial({ color: ENV.concrete }));
   add(merged(skirts), toonMaterial({ color: env.bank }));
-  add(groundPlane(all, groundY - 0.02), toonMaterial({ color: env.ground }));
+  // The flat outfield itself comes with the venue (road-venue.ts), at the same height.
   return { group, textures };
-}
-
-/** Height of the flat outfield: a little below the lowest point at either barrier. */
-function groundHeight(track: Track, list: readonly Station[]): number {
-  let lowest = 0;
-  for (const st of list) {
-    for (const side of ["left", "right"] as const) {
-      const face = out(track, st.s, side, barrierAt(track, st.s, side));
-      lowest = Math.min(lowest, surfaceHeight(track, st.s, face));
-    }
-  }
-  return lowest - 0.4;
-}
-
-/** A flat square of ground under the whole circuit. */
-function groundPlane(list: readonly Station[], height: number): BufferGeometry {
-  let x0 = Number.POSITIVE_INFINITY;
-  let x1 = Number.NEGATIVE_INFINITY;
-  let y0 = Number.POSITIVE_INFINITY;
-  let y1 = Number.NEGATIVE_INFINITY;
-  for (const st of list) {
-    x0 = Math.min(x0, st.x);
-    x1 = Math.max(x1, st.x);
-    y0 = Math.min(y0, st.y);
-    y1 = Math.max(y1, st.y);
-  }
-  const m = ROADSIDE.groundMargin;
-  const corners = [
-    toWorld(x0 - m, y0 - m, height),
-    toWorld(x1 + m, y0 - m, height),
-    toWorld(x1 + m, y1 + m, height),
-    toWorld(x0 - m, y1 + m, height),
-  ];
-  const positions: number[] = [];
-  // (0, 1, 2) and (0, 2, 3): counter-clockwise seen from above in sim space, so up in world.
-  for (const i of [0, 1, 2, 0, 2, 3]) {
-    const c = corners[i];
-    if (c) positions.push(c.x, c.y, c.z);
-  }
-  const geometry = new BufferGeometry();
-  geometry.setAttribute("position", new Float32BufferAttribute(positions, 3));
-  geometry.computeVertexNormals();
-  return geometry;
 }

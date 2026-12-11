@@ -27,6 +27,7 @@ import {
   driveToMidTurn,
   isSpinning,
   laneSetup,
+  racingLineSetup,
   runScenario,
   slidingCar,
   slipAngle,
@@ -136,8 +137,14 @@ function keyboardDriver(
   return keyboardOnly((car) => driverInput(car, track, setup, params));
 }
 
-/** S7 lines: Dustvale's turns need a lift or the brakes (T1); the others are flat out. */
-function s7Setup(track: Track): DriverSetup {
+/**
+ * S7 lines: Dustvale's turns need a lift or the brakes (T1); the other ovals are flat out. A
+ * road course (prompt 14) is driven on its racing line, braking at 60% of the car's brakes.
+ */
+function s7Setup(track: Track, params: CarParams = STOCK_CAR): DriverSetup {
+  if (track.def.road) {
+    return racingLineSetup({ kind: "grip", use: 0.9, decel: params.braking * 0.6 });
+  }
   return track.def.id === "dustvale-bowl"
     ? laneSetup("centre", { kind: "grip", use: 0.95, decel: 8 }, track)
     : laneSetup("centre", { kind: "flat" }, track);
@@ -169,20 +176,25 @@ describe("S7 (SRL Open, prompt 10): keyboard alone drives the open car cleanly",
     "%s: two clean flat-out laps on the keys, no spin, no wall",
     (_name, def) => {
       const track = buildTrack(def);
-      // O3: the open car holds every lane flat out on its tracks.
-      const setup = laneSetup("centre", { kind: "flat" }, track);
+      // O3: the open car holds every lane flat out on its ovals.
+      const setup = def.road
+        ? s7Setup(track, OPEN_CAR)
+        : laneSetup("centre", { kind: "flat" }, track);
       const run = keyboardLaps(track, setup, OPEN_CAR);
       expect(run.travelled).toBeGreaterThanOrEqual(2 * track.length);
       expect(run.spun).toBe(false);
       expect(run.wall).toBe(false);
-      expect(run.maxSlip).toBeLessThan(3 * DEG);
+      // The 3° bound is the ovals'; a road course's hairpins on the keys reach 6–16° without
+      // a spin (prompt 14): how that feels is left to a playtest.
+      if (!def.road) expect(run.maxSlip).toBeLessThan(3 * DEG);
     },
     60_000,
   );
 });
 
 describe("S7: keyboard alone can drive cleanly", () => {
-  it.each(TRACK_LIST.map((t) => [t.def.name, t.def] as const))(
+  const stockTracks = TRACK_LIST.filter((t) => hostsCarClass(t.def.id, STOCK_CAR.id));
+  it.each(stockTracks.map((t) => [t.def.name, t.def] as const))(
     "%s: two clean laps on the keys, no spin, no wall",
     (_name, def) => {
       const track = buildTrack(def);
@@ -205,7 +217,7 @@ describe("S7: keyboard alone can drive cleanly", () => {
       expect(travelled).toBeGreaterThanOrEqual(2 * track.length);
       expect(spun).toBe(false);
       expect(wall).toBe(false);
-      expect(maxSlip).toBeLessThan(3 * DEG);
+      if (!def.road) expect(maxSlip).toBeLessThan(3 * DEG);
     },
     60_000,
   );

@@ -31,7 +31,8 @@ import { type CarShape, carShape } from "./car-motion.js";
 import { ChaseCamera } from "./chase-camera.js";
 import { carModelFor, type GameModels } from "./models.js";
 import { QUALITY_PRESETS, type Quality, type QualityPreset } from "./quality.js";
-import { type SignageStyle, type TimingTower, type TowerInfo, timingTower } from "./signage.js";
+import { buildRoadVenue } from "./road-venue.js";
+import type { SignageStyle, TimingTower, TowerInfo } from "./signage.js";
 import { buildHills, buildSkyDome } from "./sky.js";
 import { setAnisotropy } from "./textures.js";
 import { lightIntensities, setOutlinePreset, setOutlineViewport } from "./toon.js";
@@ -114,15 +115,15 @@ export function buildWorld(
   const trackMeshes = buildTrackMeshes(track, preset, env);
   group.add(sky, trackMeshes.group);
   if (track.def.road) {
-    // Road-course venues come in prompt 14 part 4: for now the road, its run-off and barriers.
-    const tower = timingTower(look.signage);
+    const venue = buildRoadVenue(track, data, models.venue, kit, preset, look.signage, env);
+    group.add(buildHills(venue.layout.hillsInner, env), venue.group);
     return {
       group,
       sky,
       kit,
       env,
-      tower,
-      textures: [...trackMeshes.textures, tower.texture],
+      tower: venue.tower,
+      textures: [...trackMeshes.textures, ...venue.textures],
     };
   }
   const layout = venueLayout(track, data);

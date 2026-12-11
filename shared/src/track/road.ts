@@ -8,7 +8,7 @@
  * centreline (and a lateral offset), so the physics, the AI, the lap rules, the mesh and
  * the tools all read the same numbers.
  */
-import { abs, clamp, lerp, max, min, wrapPositive } from "../math/index.js";
+import { abs, ceil, clamp, lerp, max, min, wrapPositive } from "../math/index.js";
 import type { RoadDef, RoadKnot, RoadSide, RoadSpan, RunoffSurface, Track } from "./types.js";
 
 /**
@@ -166,6 +166,22 @@ export function barrierLateral(track: Track, s: number, side: Side): number {
   return side === "left" ? -d : d;
 }
 
+/** The start/finish gantry's legs stand this far behind each barrier face, m. */
+export const START_GANTRY_CLEARANCE = 1;
+
+/**
+ * Where the legs of a road course's start/finish gantry stand: metres from the centreline
+ * to the left and right legs at the line, behind each barrier (rounded up to 0.5 m). The
+ * model build makes one gantry per span (`gantry_road_lL_rR`) and the client places it, so
+ * the gantry always clears the barriers. Undefined on an oval (its gantry is per width).
+ */
+export function startGantrySpan(track: Track): { left: number; right: number } | undefined {
+  if (!track.def.road) return undefined;
+  const leg = (side: Side) =>
+    ceil((halfWidthAt(track, 0) + barrierAt(track, 0, side) + START_GANTRY_CLEARANCE) * 2) / 2;
+  return { left: leg("left"), right: leg("right") };
+}
+
 // --- Surfaces --------------------------------------------------------------------------
 
 /**
@@ -174,11 +190,16 @@ export function barrierLateral(track: Track, s: number, side: Side): number {
  * track, 1 = like grass. A kerb grips a little less than the track and drags a little
  * (it is ridged); gravel grips less than grass and drags several times as hard, so a car
  * that runs into it slows hard. Paved run-off drives like the track.
+ *
+ * Gravel's share keeps its standstill drag (`GRAVEL_DRAG_SHARE × offTrackDrag`, 9 m/s²) below
+ * every car's full-throttle acceleration (12 m/s² for SRL Stock), so a car that stops in the
+ * gravel can crawl out (about 35 km/h); prompt 14 part 4 lowered it from 4, which beached a
+ * stopped car for good.
  */
 export const KERB_GRIP_SHARE = 0.3;
 export const KERB_DRAG_SHARE = 0.15;
 export const GRAVEL_GRIP_SHARE = 1.2;
-export const GRAVEL_DRAG_SHARE = 4;
+export const GRAVEL_DRAG_SHARE = 2.25;
 export const GRASS_GRIP_SHARE = 1;
 export const GRASS_DRAG_SHARE = 1;
 

@@ -6,6 +6,7 @@
 import { type CarParams, type CarState, poseAt, type RaceResult, type Track } from "@game/shared";
 import type { ClassificationRow } from "../game/standings.js";
 import type { InputSource } from "../input/input-source.js";
+import { roadCorners } from "../render/road-venue-layout.js";
 import type { CameraView, RenderStats } from "../render/scene.js";
 import { majorTurns } from "../render/venue-layout.js";
 import { createAutopilot } from "./autopilot.js";
@@ -19,14 +20,31 @@ export interface TrackSummary {
   readonly start: { readonly x: number; readonly y: number };
   /** Largest |x| of the centreline, m. */
   readonly extentX: number;
-  /** The turns of 90° or more, by distance along the lap. */
+  /** A road course or street circuit (prompt 14). */
+  readonly road: boolean;
+  /** Centre of the centreline's bounding box (sim axes), and the largest distance from it, m. */
+  readonly centre: { readonly x: number; readonly y: number };
+  readonly radius: number;
+  /** The turns of 90° or more (a road course: every corner), by distance along the lap. */
   readonly turns: readonly { readonly s0: number; readonly s1: number }[];
 }
 
 function summarise(track: Track): TrackSummary {
   let extentX = 0;
+  const box = { x0: Infinity, x1: -Infinity, y0: Infinity, y1: -Infinity };
   for (let s = 0; s < track.length; s += 5) {
-    extentX = Math.max(extentX, Math.abs(poseAt(track, s).x));
+    const p = poseAt(track, s);
+    extentX = Math.max(extentX, Math.abs(p.x));
+    box.x0 = Math.min(box.x0, p.x);
+    box.x1 = Math.max(box.x1, p.x);
+    box.y0 = Math.min(box.y0, p.y);
+    box.y1 = Math.max(box.y1, p.y);
+  }
+  const centre = { x: (box.x0 + box.x1) / 2, y: (box.y0 + box.y1) / 2 };
+  let radius = 0;
+  for (let s = 0; s < track.length; s += 5) {
+    const p = poseAt(track, s);
+    radius = Math.max(radius, Math.hypot(p.x - centre.x, p.y - centre.y));
   }
   return {
     id: track.def.id,
@@ -34,7 +52,13 @@ function summarise(track: Track): TrackSummary {
     halfWidth: track.halfWidth,
     start: { x: track.def.start.x, y: track.def.start.y },
     extentX,
-    turns: majorTurns(track).map(({ s0, s1 }) => ({ s0, s1 })),
+    road: track.def.road !== undefined,
+    centre,
+    radius,
+    turns: (track.def.road ? roadCorners(track) : majorTurns(track)).map(({ s0, s1 }) => ({
+      s0,
+      s1,
+    })),
   };
 }
 

@@ -163,8 +163,11 @@ export interface TrackSpec {
   /** Display name (original, fictional). */
   readonly name: string;
   readonly type: TrackType;
-  /** The series that races here, or "practice" for the practice track. */
-  readonly series: "stock" | "practice";
+  /**
+   * The series the track belongs to ("open": SRL Open only, the street circuit), or
+   * "practice" for the practice track. Which classes race here follows the lap choices.
+   */
+  readonly series: "stock" | "open" | "practice";
   /** Racing surface width, m. */
   readonly width: number;
   /** Paved apron inside the racing surface, m. */
@@ -180,8 +183,8 @@ export interface TrackSpec {
   /** The oval template's numbers instead of pieces. */
   readonly oval?: OvalTemplateSpec;
   readonly checkpoints: CheckpointSpec;
-  /** SRL Stock (or practice) lap choices. */
-  readonly laps: LapChoices;
+  /** SRL Stock (or practice) lap choices; a track hosts SRL Stock races only if it has them. */
+  readonly laps?: LapChoices;
   /** SRL Open lap choices; a track hosts SRL Open races only if it has them. */
   readonly openLaps?: LapChoices;
   readonly ai?: TrackAiTuning;

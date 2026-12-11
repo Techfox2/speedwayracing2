@@ -1,6 +1,7 @@
 // Tyre wear, targets W1–W6 (prompt 12, docs/game-design/cars.md): tyres wear as they work
 // and slowly lose grip, the foundation for pit stops later.
 import { describe, expect, it } from "vitest";
+import { OPEN_CAR } from "../car/open.js";
 import { stepCar, trackTyreWear } from "../car/physics.js";
 import { createCarState } from "../car/state.js";
 import { STOCK_CAR } from "../car/stock.js";
@@ -44,6 +45,9 @@ const W3_IN_BAND: ReadonlySet<string> = new Set([
   "proving-oval/stock",
   "proving-oval/open",
   "brinecliff-speedway/stock",
+  "fernhallow-park/stock",
+  "fernhallow-park/open",
+  "port-vellamy/open",
 ]);
 /** W4: past the cliff each lap costs at least this many times more than before it. */
 const W4_CLIFF_RATIO = 3;
@@ -52,12 +56,17 @@ const longest = (choices: readonly number[]) => choices[choices.length - 1] ?? 1
 const axleMean = (w: TyreWear) => Math.max((w.fl + w.fr) / 2, (w.rl + w.rr) / 2);
 
 describe("W1: driving style matters", () => {
-  for (const data of TRACK_LIST.filter((d) => d.def.id !== "dustvale-bowl")) {
+  // Not where full steering lock, not grip, sets the corner speed (Dustvale's turns, Port
+  // Vellamy's 13–26 m city corners): sawing there only slows the car, so it wears less.
+  const lockLimited = new Set(["dustvale-bowl", "port-vellamy"]);
+  for (const data of TRACK_LIST.filter((d) => !lockLimited.has(d.def.id))) {
     it(`${data.def.name}: sawing wears clearly more than smooth driving`, () => {
       const track = buildTrack(data.def);
-      const laps = longest(data.laps.choices);
-      const smooth = tyreRun(track, STOCK_CAR, laps, 1, "smooth");
-      const rough = tyreRun(track, STOCK_CAR, laps, 1, "rough");
+      // SRL Stock where it races; the SRL Open car on the street circuit.
+      const params = data.laps ? STOCK_CAR : OPEN_CAR;
+      const laps = longest((data.laps ?? data.openLaps)?.choices ?? [1]);
+      const smooth = tyreRun(track, params, laps, 1, "smooth");
+      const rough = tyreRun(track, params, laps, 1, "rough");
       expect(meanWear(rough.final.tyreWear)).toBeGreaterThan(
         meanWear(smooth.final.tyreWear) * W1_MIN_RATIO,
       );
@@ -80,7 +89,8 @@ describe("W1: driving style matters", () => {
 });
 
 describe("W2: the right side wears faster on every oval", () => {
-  for (const data of TRACK_LIST) {
+  // Road courses turn both ways (and run clockwise), so no side always works harder.
+  for (const data of TRACK_LIST.filter((d) => !d.def.road)) {
     for (const params of Object.values(CAR_CLASSES)) {
       const laps = params.id === "open" ? data.openLaps : data.laps;
       if (laps === undefined) continue;
@@ -141,7 +151,12 @@ describe("W3: wear costs time gradually", () => {
         }
         expect(axleMean(run.final.tyreWear)).toBeLessThan(params.tyreWearCliff);
         expect(run.wallSteps).toBe(0);
-        expect(run.maxSlip).toBeLessThan(SPIN_ANGLE / 10);
+        if (track.def.road) {
+          // Road courses: the test driver already slides a little out of a hairpin on
+          // unworn tyres (power on at low speed), so wear may add no more than that limit.
+          const unworn = tyreRun(track, params, count, 0, "smooth");
+          expect(run.maxSlip).toBeLessThan(unworn.maxSlip + SPIN_ANGLE / 10);
+        } else expect(run.maxSlip).toBeLessThan(SPIN_ANGLE / 10);
       });
     }
   }

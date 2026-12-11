@@ -1,7 +1,7 @@
 # Track builder
 
 - **Date:** 2026-12-10
-- **Status:** Backlog — layer 1 built in prompt 14 part 1 (spec, builder, templates, `pnpm track check`; see [ADR 0011](../../docs/decisions/0011-track-specs-builder-track-check.md) and [How to add a track](../../docs/game-design/tracks.md#how-to-add-a-track-prompt-14)); road-course pieces (right turns, banking either way, width, kerbs, run-off, barriers, elevation) and the AI racing line in part 2 ([Road courses](../../docs/game-design/tracks.md#road-courses-prompt-14)); the dev-only visual editor in part 3 ([Track editor](../../docs/game-design/tracks.md#track-editor-prompt-14)); a player editor stays a separate, later idea
+- **Status:** Backlog — layer 1 built in prompt 14 part 1 (spec, builder, templates, `pnpm track check`; see [ADR 0011](../../docs/decisions/0011-track-specs-builder-track-check.md) and [How to add a track](../../docs/game-design/tracks.md#how-to-add-a-track-prompt-14)); road-course pieces (right turns, banking either way, width, kerbs, run-off, barriers, elevation) and the AI racing line in part 2 ([Road courses](../../docs/game-design/tracks.md#road-courses-prompt-14)); the dev-only visual editor in part 3 ([Track editor](../../docs/game-design/tracks.md#track-editor-prompt-14)); the first road course and street circuit built with it, and venues for any layout, in part 4; a player editor stays a separate, later idea
 - **Tags:** #tracks #tech
 
 ## Problem or opportunity

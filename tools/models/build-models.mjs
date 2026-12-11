@@ -13,6 +13,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
+  buildTrack,
   OPEN_CAR,
   OPEN_FRONT_OVERHANG,
   OPEN_FRONT_TRACK_HALF,
@@ -24,6 +25,7 @@ import {
   OPEN_TYRE_DIAMETER,
   PROVING_OVAL,
   STOCK_CAR,
+  startGantrySpan,
   TRACK_LIST,
 } from "../../shared/dist/index.js";
 
@@ -50,8 +52,16 @@ const params = {
   track: {
     halfWidth: PROVING_OVAL.width / 2,
     wallHeight: PROVING_OVAL.wallHeight,
-    // One gantry and footbridge per track width in the game (they span the surface).
-    widths: [...new Set(TRACK_LIST.map((d) => d.def.width))].sort((a, b) => a - b),
+    // One gantry and footbridge per oval track width in the game (they span the surface).
+    widths: [...new Set(TRACK_LIST.filter((d) => !d.def.road).map((d) => d.def.width))].sort(
+      (a, b) => a - b,
+    ),
+    // Road courses (prompt 14): one start/finish gantry per span, its legs behind the
+    // barriers at the line (startGantrySpan).
+    roadGantries: TRACK_LIST.flatMap((d) => {
+      const span = d.def.road ? startGantrySpan(buildTrack(d.def)) : undefined;
+      return span ? [{ ...span, width: d.def.width }] : [];
+    }),
   },
 };
 

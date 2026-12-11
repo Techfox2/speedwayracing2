@@ -77,10 +77,25 @@ const WIDE_MAX_SCALE = 1.6;
 
 /**
  * World-space cameras from the track's size (Three.js coordinates: sim (x, y) is (x, -y)).
- * The front stretch runs along +x from the start line, its outside towards -y.
+ * The front stretch runs along +x from the start line, its outside towards -y (on an oval).
  */
 function trackCameras(t) {
   const { x, y } = t.start;
+  if (t.road) {
+    // Road courses: down the pit straight from above the grid, and the whole circuit from
+    // high above one corner of it.
+    const r = t.radius;
+    return {
+      "5-start-finish-grandstands": {
+        position: [x - 70, 16, -y],
+        target: [x + 60, 4, -y],
+      },
+      "6-wide-venue": {
+        position: [t.centre.x - 0.75 * r, 0.75 * r, -(t.centre.y - 0.95 * r)],
+        target: [t.centre.x, 0, -t.centre.y],
+      },
+    };
+  }
   // Scaled with the track, but capped so the camera stays inside the near hills.
   const k = Math.min(t.extentX / PROVING_EXTENT_X, WIDE_MAX_SCALE);
   return {

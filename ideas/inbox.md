@@ -56,3 +56,5 @@ One line per idea: `YYYY-MM-DD – idea – #tags`. Unsorted; anyone can append 
 - 2026-12-10 – "Last key wins" for the steering keys as a keyboard option: pressing the other key while one is held steers that way instead of going straight (prompt 13 keeps both held = straight) – #controls
 - 2026-12-10 – Lap-time-optimal AI racing line (speed profile in the optimisation, not only curvature): the prompt 14 line can stay on the inside between two turns the same way instead of swinging out – #ai #tracks
 - 2026-12-10 – Kerb rumble through gamepad vibration and a kerb sound, alongside the camera rumble – #controls #audio
+- 2026-12-11 – Finished cars pull off the racing line (or to the pit lane once it exists) after the flag instead of coasting to a stop on it: on road courses they now roll on through turn 1 (#36) – #race #ai
+- 2026-12-11 – A "traffic-aware" bench driver for the AI tests (brakes for and steers round cars ahead) so the human stand-in does not ram the lap-1 pack (#55) – #ai #tools

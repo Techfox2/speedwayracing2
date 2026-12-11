@@ -61,7 +61,7 @@ describe.each([DUSTVALE_BOWL_DATA, BRINECLIFF_SPEEDWAY_DATA, LARKMOOR_SUPERSPEED
       const config: RaceConfig = {
         ...DEFAULT_RACE_CONFIG,
         trackId: data.def.id,
-        laps: data.laps.default,
+        laps: data.laps?.default ?? 1,
         opponents: 11,
         aiDifficulty: "medium",
         seed: 7,

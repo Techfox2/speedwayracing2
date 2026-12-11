@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { lineOverrun } from "../ai/racing-line.js";
+import { OPEN_CAR } from "../car/open.js";
 import { stepCar } from "../car/physics.js";
 import { createCarState } from "../car/state.js";
 import { STOCK_CAR } from "../car/stock.js";
@@ -206,6 +207,21 @@ describe("road surfaces (prompt 14)", () => {
     expect(onKerb.speed).toBeLessThan(onTrack.speed);
     expect(onGrass.speed).toBeLessThan(onKerb.speed);
     expect(onGravel.speed).toBeLessThan(onGrass.speed - 3);
+  });
+
+  it("a car stopped in the gravel can drive out, in both classes", () => {
+    const gravelS = (course.layout[1]?.s0 ?? 0) + 20;
+    const gravelLat = halfWidthAt(track, gravelS) + kerbAt(track, gravelS, "right") + 6;
+    expect(roadSurfaceAt(track, gravelS, gravelLat)).toBe("gravel");
+    for (const params of [STOCK_CAR, OPEN_CAR]) {
+      let car: CarState = createCarState(track, gravelS, gravelLat);
+      for (let i = 0; i < 240; i++) {
+        car = stepCar(car, { ...NEUTRAL_INPUT, throttle: 1 }, params, track);
+      }
+      // Two seconds of full throttle: moving, but slowly (gravel still holds it back).
+      expect(car.speed, params.id).toBeGreaterThan(3);
+      expect(car.speed, params.id).toBeLessThan(15);
+    }
   });
 
   it("barriers stop a car on either side, with the wall rules", () => {

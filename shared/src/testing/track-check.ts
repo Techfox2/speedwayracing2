@@ -358,12 +358,13 @@ export function predictedCornerSpeed(params: CarParams, radius: number, banking:
   return v >= params.topSpeed ? Number.POSITIVE_INFINITY : v;
 }
 
-/** The car classes that race on a track (the stock car always; SRL Open if it has laps). */
+/** The car classes that race on a track: each one it has lap choices for. */
 export function classesFor(data: TrackData): CarParams[] {
   const list: CarParams[] = [];
   const stock = CAR_CLASSES.stock;
   const open = CAR_CLASSES.open;
-  if (stock) list.push(stock);
+  // A track hosts SRL Stock if it has stock lap choices (the street circuit has none).
+  if (stock && data.laps) list.push(stock);
   if (open && data.openLaps) list.push(open);
   return list;
 }
@@ -411,14 +412,13 @@ export function cornerList(built: BuiltGeometry, classes: readonly CarParams[]):
 }
 
 /**
- * Road courses: share of the class's full braking the bench driver brakes with into a
- * corner (the ovals' bench brakes at `BEST_LAP_DECEL`, enough for their lifts).
+ * Road courses: shares of the class's full braking the bench driver tries braking with into
+ * a corner (the ovals' bench brakes at `BEST_LAP_DECEL`, enough for their lifts). The plan
+ * brakes at a steady rate, but turning in caps the braking (`maxTurnDecel`), so a very late
+ * plan into a hairpin at the end of a long straight runs wide: the bench tries later to
+ * earlier braking and keeps the best clean lap, as it does with the grip it uses.
  */
-export const BENCH_ROAD_BRAKE_SHARE = 0.9;
-
-function roadBrakeDecel(params: CarParams): number {
-  return params.braking * BENCH_ROAD_BRAKE_SHARE;
-}
+export const BENCH_ROAD_BRAKE_SHARES = [0.9, 0.8, 0.7, 0.6] as const;
 
 export interface LapPrediction {
   readonly carClass: string;
@@ -441,31 +441,32 @@ export function predictLap(track: Track, params: CarParams): LapPrediction {
   let best: LapPrediction | undefined;
   // A road course is driven on its racing line (the lanes are an oval's).
   const lanes = track.def.road ? (["racing line"] as const) : LANES;
+  const decels = track.def.road
+    ? BENCH_ROAD_BRAKE_SHARES.map((share) => params.braking * share)
+    : [BEST_LAP_DECEL];
   for (const lane of lanes) {
     for (const use of BEST_LAP_USES) {
-      const plan = {
-        kind: "grip",
-        use,
-        decel: track.def.road ? roadBrakeDecel(params) : BEST_LAP_DECEL,
-      } as const;
-      const setup = lane === "racing line" ? racingLineSetup(plan) : laneSetup(lane, plan, track);
-      const stats = driveLaps(track, params, setup, 1);
-      // A road course's clean lap stays within the track limits and off the barriers; an
-      // oval's holds its lane.
-      const holds =
-        stats.lapTime !== undefined &&
-        stats.wallStepsPerLap === 0 &&
-        (track.def.road ? stats.limitStepsPerLap === 0 : stats.maxWide <= HOLD_MAX_WIDE);
-      if (!holds || stats.lapTime === undefined) continue;
-      if (best?.lapTime !== undefined && stats.lapTime >= best.lapTime) continue;
-      best = {
-        carClass: params.id,
-        lapTime: stats.lapTime,
-        lane,
-        use,
-        averageSpeed: track.length / stats.lapTime,
-        maxSlip: stats.maxSlip,
-      };
+      for (const decel of decels) {
+        const plan = { kind: "grip", use, decel } as const;
+        const setup = lane === "racing line" ? racingLineSetup(plan) : laneSetup(lane, plan, track);
+        const stats = driveLaps(track, params, setup, 1);
+        // A road course's clean lap stays within the track limits and off the barriers; an
+        // oval's holds its lane.
+        const holds =
+          stats.lapTime !== undefined &&
+          stats.wallStepsPerLap === 0 &&
+          (track.def.road ? stats.limitStepsPerLap === 0 : stats.maxWide <= HOLD_MAX_WIDE);
+        if (!holds || stats.lapTime === undefined) continue;
+        if (best?.lapTime !== undefined && stats.lapTime >= best.lapTime) continue;
+        best = {
+          carClass: params.id,
+          lapTime: stats.lapTime,
+          lane,
+          use,
+          averageSpeed: track.length / stats.lapTime,
+          maxSlip: stats.maxSlip,
+        };
+      }
     }
   }
   return (

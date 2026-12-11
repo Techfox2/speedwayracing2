@@ -29,11 +29,15 @@ const OPPONENTS = 7;
 const DIFFICULTY = "medium";
 /** Game clock multiplier, so the 3-lap race takes about 30 s instead of 80 s. */
 const TIME_SCALE = 3;
-/** The SRL Stock ovals, in start-screen order, with their lap choices (shared track data). */
+/**
+ * The SRL Stock tracks, in start-screen order, with their lap choices (shared track data):
+ * the three ovals and, since prompt 14, the Fernhallow Park road course.
+ */
 const SRL_TRACKS = [
   { id: "dustvale-bowl", laps: [6, 12, 20] },
   { id: "brinecliff-speedway", laps: [3, 6, 10] },
   { id: "larkmoor-superspeedway", laps: [2, 3, 6] },
+  { id: "fernhallow-park", laps: [1, 3, 4] },
 ];
 
 function fail(message) {
@@ -201,7 +205,7 @@ try {
   if (twelve.cars !== 12) fail(`expected 12 cars, got ${twelve.cars}`);
   console.log(`browser step time, 12 cars: ${twelve.stepMicroseconds.toFixed(0)} µs`);
 
-  // Track select: the track row has focus first; ← moves to the next SRL Stock oval.
+  // Track select: the track row has focus first; ← moves to the next SRL Stock track.
   await page.goto(URL);
   await page.waitForFunction(() => window.__gameE2E !== undefined);
   await page.click('[data-option="track"] [data-value="proving-oval"]');
@@ -216,7 +220,7 @@ try {
   const kept = await page.getAttribute('[data-option="track"] button.selected', "data-value");
   if (kept !== keyed) fail(`after a reload the track is "${kept}", expected "${keyed}"`);
 
-  // A short race on each SRL Stock oval: AI field, the autopilot to the flag, results checked.
+  // A short race on each SRL Stock track: AI field, the autopilot to the flag, results checked.
   for (const t of SRL_TRACKS) {
     await page.goto(URL);
     await page.waitForFunction(() => window.__gameE2E !== undefined);

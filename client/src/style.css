@@ -41,6 +41,7 @@ button {
 .tyre-panel,
 .speedo,
 .wrong-way,
+.limits-warning,
 .debug-hud {
   position: relative;
   isolation: isolate;
@@ -53,6 +54,7 @@ button {
 .tyre-panel::before,
 .speedo::before,
 .wrong-way::before,
+.limits-warning::before,
 .debug-hud::before {
   content: "";
   position: absolute;
@@ -278,9 +280,17 @@ button {
   white-space: nowrap;
 }
 
+/* The track cards share one row (prompt 14: five tracks per series no longer fit at 148 px,
+   and a second row made the start screen scroll at 800 × 600). */
+.choices.tracks {
+  flex-wrap: nowrap;
+}
+
 .choice.track-card {
   display: flex;
-  width: 148px;
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 148px;
   flex-direction: column;
   align-items: center;
   gap: 2px;
@@ -289,7 +299,8 @@ button {
 }
 
 .track-card .track-map {
-  width: 120px;
+  width: 100%;
+  max-width: 120px;
   height: 48px;
   margin-bottom: 2px;
 }
@@ -317,6 +328,19 @@ button {
   font-weight: 700;
   letter-spacing: 0;
   opacity: 0.85;
+}
+
+/* In a short window (800 × 600) the five track cards with two-line names made the start
+   screen scroll (prompt 14, part 4): smaller maps and padding keep it inside the window. */
+@media (max-height: 700px) {
+  .choice.track-card {
+    padding: 6px 6px 6px;
+  }
+
+  .track-card .track-map {
+    height: 34px;
+    margin-bottom: 0;
+  }
 }
 
 .option-row {
@@ -780,12 +804,39 @@ button {
   box-shadow: var(--size-shadow-offset) var(--size-shadow-offset) 0 var(--ui-panel);
 }
 
+/* Track limits (prompt 14): the same block in the attention colour, ink text, where the
+   wrong-way warning would be (they never show together). */
+.limits-warning {
+  position: absolute;
+  top: 18%;
+  left: 50%;
+  padding: 8px 26px;
+  color: var(--ui-text-on-light);
+  font-family: var(--font-display);
+  font-size: var(--size-text-large);
+  font-weight: var(--font-display-weight);
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+.limits-warning::before {
+  border-color: var(--ui-panel);
+  background: var(--ui-accent);
+  box-shadow: var(--size-shadow-offset) var(--size-shadow-offset) 0 var(--ui-panel);
+}
+
 /* In a narrow window the warning sits between the standings and the position panel: a
    smaller block keeps it clear of both (prompt 12; hud-slant e2e checks the gap). */
 @media (max-width: 1100px) {
   .wrong-way {
     padding: 8px 20px;
     font-size: var(--size-text-large);
+  }
+
+  .limits-warning {
+    padding: 6px 16px;
+    font-size: var(--size-text);
   }
 }
 

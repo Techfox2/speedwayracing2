@@ -154,7 +154,7 @@ export type TrackType =
  * Environment of a venue. The client maps each to colours tuned to the palette (design
  * language, "Venue themes"); nothing here is a colour.
  */
-export type VenueEnvironment = "parkland" | "desert" | "coastal" | "plains";
+export type VenueEnvironment = "parkland" | "desert" | "coastal" | "plains" | "city";
 
 /** Scenery kinds placed around a venue (props in venue_props_01.glb). */
 export type SceneryKind = "conifer" | "broadleaf" | "palm" | "cactus" | "rock" | "bush";
@@ -192,13 +192,18 @@ export interface VenueTheme {
 export interface TrackData {
   readonly def: TrackDef;
   readonly type: TrackType;
-  /** The series that races here, or "practice" for the practice track. */
-  readonly series: "stock" | "practice";
   /**
-   * Lap counts the player can choose from (aimed at about 1.5, 3 and 5 minutes of racing),
-   * and the default. TODO(open-question #6): final numbers come from playtests.
+   * The series the track belongs to ("open": SRL Open only, the street circuit), or
+   * "practice" for the practice track. Which classes race here follows the lap choices.
    */
-  readonly laps: { readonly choices: readonly number[]; readonly default: number };
+  readonly series: "stock" | "open" | "practice";
+  /**
+   * SRL Stock lap counts the player can choose from (aimed at about 1.5, 3 and 5 minutes of
+   * racing), and the default. A track hosts SRL Stock races only if it has them (Port
+   * Vellamy, a street circuit, is SRL Open only). TODO(open-question #6): final numbers come
+   * from playtests.
+   */
+  readonly laps?: { readonly choices: readonly number[]; readonly default: number };
   /**
    * SRL Open lap choices (prompt 10), aimed at the same race lengths with the faster car.
    * A track hosts SRL Open races only if it has them (Dustvale Bowl is too tight: none).

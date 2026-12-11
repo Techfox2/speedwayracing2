@@ -187,10 +187,13 @@ function tapLaps(data: TrackData, params: CarParams, lane: Lane): TapRun {
   };
 }
 
-/** Every (track, class, lane) the K2 driver runs, in menu order. */
+/**
+ * Every (oval, class, lane) the K2 driver runs, in menu order. Road courses (prompt 14) have
+ * no lanes and need braking: their keyboard driving is left to a playtest (open question #52).
+ */
 const K2_CASES = CLASSES.flatMap((params) =>
-  TRACK_LIST.filter((data) => hostsCarClass(data.def.id, params.id)).flatMap((data) =>
-    LANES.map((lane) => ({ data, params, lane })),
+  TRACK_LIST.filter((data) => !data.def.road && hostsCarClass(data.def.id, params.id)).flatMap(
+    (data) => LANES.map((lane) => ({ data, params, lane })),
   ),
 );
 

@@ -14,10 +14,17 @@ import {
   raceResults,
   STEPS_PER_SECOND,
   stepRace,
+  TRACK_LIMIT_PENALTY_SECONDS,
+  TRACK_LIMIT_WARNINGS_PER_PENALTY,
   type Track,
   type TyreWear,
+  trackLimitPenaltySeconds,
 } from "@game/shared";
-import { formatLapTime } from "../hud/format.js";
+import { formatLapTime, trackLimitMessage } from "../hud/format.js";
+
+/** The track-limits banner stays on screen this long after a warning, s. */
+export const TRACK_LIMIT_BANNER_SECONDS = 3;
+
 import {
   type ClassificationRow,
   classification,
@@ -47,6 +54,10 @@ export interface RaceHudData {
   readonly tyres: TyreWear;
   /** Wear at which the player's tyres reach their cliff (`CarParams.tyreWearCliff`). */
   readonly tyreCliff: number;
+  /** The track-limits banner while it shows (road courses, prompt 14), else undefined. */
+  readonly limitsMessage: string | undefined;
+  /** Track-limit time penalty so far, s (0 = none). */
+  readonly penaltySeconds: number;
 }
 
 /**
@@ -119,6 +130,16 @@ export class RaceSession {
       draft: car.draft,
       tyres: car.car.tyreWear,
       tyreCliff: this.params.tyreWearCliff,
+      limitsMessage:
+        car.limits.lastWarningStep >= 0 &&
+        this.race.step - car.limits.lastWarningStep < TRACK_LIMIT_BANNER_SECONDS * STEPS_PER_SECOND
+          ? trackLimitMessage(
+              car.limits.warnings,
+              TRACK_LIMIT_WARNINGS_PER_PENALTY,
+              TRACK_LIMIT_PENALTY_SECONDS,
+            )
+          : undefined,
+      penaltySeconds: trackLimitPenaltySeconds(car.limits),
     };
   }
 

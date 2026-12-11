@@ -1,8 +1,17 @@
 /**
  * What the start screen shows about a track, all derived from its data (prompt 08): type,
- * length, turn banking and a small map. Pure, no DOM.
+ * length, turn banking (a road course: its corners and climb, prompt 14) and a small map.
+ * Pure, no DOM.
  */
-import { MAJOR_TURN_ANGLE, poseAt, type Track, type TrackData, type TrackType } from "@game/shared";
+import {
+  MAJOR_TURN_ANGLE,
+  poseAt,
+  surfaceHeight,
+  type Track,
+  type TrackData,
+  type TrackType,
+} from "@game/shared";
+import { roadCorners } from "../render/road-venue-layout.js";
 
 export const TRACK_TYPE_LABELS: Readonly<Record<TrackType, string>> = {
   "practice-oval": "Practice oval",
@@ -23,7 +32,7 @@ export interface TrackFacts {
   readonly type: string;
   /** e.g. "0.50 mi · 805 m". */
   readonly length: string;
-  /** e.g. "26° turns" or "22° turns · 8° kink". */
+  /** e.g. "26° turns" or "22° turns · 8° kink"; a road course "11 corners · 9 m climb". */
   readonly banking: string;
 }
 
@@ -33,6 +42,21 @@ export function trackFacts(data: TrackData, track: Track): TrackFacts {
     track.length >= 1000
       ? `${(track.length / 1000).toFixed(2)} km`
       : `${Math.round(track.length)} m`;
+  if (track.def.road) {
+    let low = Number.POSITIVE_INFINITY;
+    let high = Number.NEGATIVE_INFINITY;
+    for (let s = 0; s < track.length; s += 10) {
+      const h = surfaceHeight(track, s, 0);
+      low = Math.min(low, h);
+      high = Math.max(high, h);
+    }
+    const climb = Math.round(high - low);
+    return {
+      type: TRACK_TYPE_LABELS[data.type],
+      length: `${miles.toFixed(2)} mi · ${metres}`,
+      banking: `${roadCorners(track).length} corners · ${climb > 0 ? `${climb} m climb` : "flat"}`,
+    };
+  }
   let turns = 0;
   let kink = 0;
   for (const seg of data.def.segments) {

@@ -1,4 +1,5 @@
 import {
+  buildTrack,
   OPEN_CAR,
   OPEN_FRONT_OVERHANG,
   OPEN_FRONT_TRACK_HALF,
@@ -7,6 +8,7 @@ import {
   OPEN_TYRE_DIAMETER,
   OPEN_WHEELBASE,
   STOCK_CAR,
+  startGantrySpan,
   TRACK_LIST,
 } from "@game/shared";
 import { Box3, type Group, type Mesh, type Object3D, Vector3 } from "three";
@@ -17,6 +19,7 @@ import openCarData from "../../../assets/export/models/car_open_01.glb?inline";
 import carData from "../../../assets/export/models/car_stock_01.glb?inline";
 import venueData from "../../../assets/export/models/venue_props_01.glb?inline";
 import { CAR_SHAPES } from "./car-motion.js";
+import { roadGantryName } from "./road-venue-layout.js";
 import { footbridgeName, gantryName } from "./venue-layout.js";
 
 async function load(dataUrl: string): Promise<Group> {
@@ -203,13 +206,23 @@ describe("venue_props_01.glb", async () => {
     expect(seats("grandstand_tall")).toBe(30 * 3);
   });
 
-  it("has a gantry and a footbridge spanning every track's width", () => {
-    for (const data of TRACK_LIST) {
+  it("has a gantry and a footbridge spanning every oval's width", () => {
+    for (const data of TRACK_LIST.filter((d) => !d.def.road)) {
       const width = data.def.width;
       for (const prop of [gantryName(width), footbridgeName(width)]) {
         const size = new Box3().setFromObject(node(venue, prop)).getSize(new Vector3());
         expect(size.z, prop).toBeGreaterThan(width + 4);
       }
+    }
+  });
+
+  it("has a start gantry over every road course's barriers (prompt 14)", () => {
+    for (const data of TRACK_LIST.filter((d) => d.def.road)) {
+      const span = startGantrySpan(buildTrack(data.def));
+      if (span === undefined) throw new Error(`${data.def.id}: no gantry span`);
+      const name = roadGantryName(span);
+      const size = new Box3().setFromObject(node(venue, name)).getSize(new Vector3());
+      expect(size.z, name).toBeGreaterThan(span.left + span.right - 0.5);
     }
   });
 });

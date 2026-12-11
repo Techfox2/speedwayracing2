@@ -31,6 +31,9 @@ const TIME_SCALE = 3;
 const OPEN_TRACKS = [
   { id: "brinecliff-speedway", laps: [3, 6, 11] },
   { id: "larkmoor-superspeedway", laps: [2, 4, 6] },
+  // Prompt 14: the road course and the street circuit.
+  { id: "fernhallow-park", laps: [1, 3, 5] },
+  { id: "port-vellamy", laps: [1, 3, 5] },
   { id: "proving-oval", laps: [4, 9, 15] },
 ];
 

@@ -17,7 +17,7 @@ const TYRES = [
 
 /**
  * Race HUD (plain HTML): position, lap counter, lap times, speed, draft meter, countdown,
- * wrong-way warning, a compact standings list (L / gamepad Y hides it) and the tyre panel
+ * wrong-way warning, the track-limits banner and penalty (road courses), a compact standings list (L / gamepad Y hides it) and the tyre panel
  * (T / gamepad X hides it, prompt 12).
  */
 export class RaceHud {
@@ -33,6 +33,8 @@ export class RaceHud {
   private readonly draftFill: HTMLElement;
   private readonly countdown: HTMLElement;
   private readonly wrongWay: HTMLElement;
+  private readonly limits: HTMLElement;
+  private readonly penalty: HTMLElement;
   private readonly standings: HTMLOListElement;
   private readonly panel: HTMLElement;
   private readonly tyrePanel: HTMLElement;
@@ -63,6 +65,9 @@ export class RaceHud {
     this.current = row("Time", "current");
     this.last = row("Last", "last");
     this.best = row("Best", "best");
+    // Shown once the player has a track-limit penalty (road courses).
+    this.penalty = row("Penalty", "penalty");
+    if (this.penalty.parentElement) setVisible(this.penalty.parentElement, false);
     this.speed = el("div", "speedo");
     this.speed.dataset.field = "speed";
     this.speedValue = el("span", "value");
@@ -77,6 +82,8 @@ export class RaceHud {
     this.countdown.dataset.field = "countdown";
     this.wrongWay = el("div", "wrong-way", "⚠ WRONG WAY");
     this.wrongWay.dataset.field = "wrong-way";
+    this.limits = el("div", "limits-warning");
+    this.limits.dataset.field = "limits";
     this.standings = el("ol", "standings");
     this.standings.dataset.field = "standings";
     // Tyre panel: the four tyres as seen from above, each filled to its remaining life and
@@ -105,6 +112,7 @@ export class RaceHud {
       this.speed,
       this.countdown,
       this.wrongWay,
+      this.limits,
     );
     container.append(this.root);
     setVisible(this.root, false);
@@ -162,6 +170,13 @@ export class RaceHud {
     }
     setVisible(this.countdown, data.countdown > 0 || go);
     setVisible(this.wrongWay, data.wrongWay);
+    // The wrong-way warning matters more: the limits banner waits while it shows.
+    const limits = data.wrongWay ? undefined : data.limitsMessage;
+    if (limits !== undefined && limits !== this.limits.textContent)
+      this.limits.textContent = limits;
+    setVisible(this.limits, limits !== undefined);
+    if (this.penalty.parentElement) setVisible(this.penalty.parentElement, data.penaltySeconds > 0);
+    if (data.penaltySeconds > 0) this.penalty.textContent = `+${data.penaltySeconds} s`;
     setVisible(this.standings, this.standingsVisible && data.cars > 1);
     if (this.standingsVisible) this.renderStandings(standings);
     setVisible(this.tyrePanel, this.tyresVisible);
