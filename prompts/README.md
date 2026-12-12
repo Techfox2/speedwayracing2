@@ -30,4 +30,5 @@ Each prompt should say: goal, what to read first (always [`CLAUDE.md`](../CLAUDE
 | 13 | [Snap keyboard steering and per-track tyre wear](13-snap-steering-track-wear.md) | Done (2026-12-10) |
 | 14 | [Track builder and editor, road courses, pit lanes and pit stops](14-track-builder-road-courses-pit-stops.md) | Done: parts 1–4 (track specs, builder, `track check`; road-course track system; visual track editor; two road courses; R5 partly open, #55); part 5 (pit lanes and pit stops) carried out in prompt 15 part A |
 | 15 | [Pit lanes and pit stops, and road-course AI racecraft](15-pit-stops-road-course-ai.md) | Done: part A (pit lanes and pit stops, P1–P6; open #57–#60) and part B (road-course AI racecraft; A1 holds, A2 and A4 on road courses still open, #55) |
-| 16 | *(to write: championship mode, audio, how-to-play, web release preparation)* | Not written |
+| 16 | [Driving fixes, AI pace, small fixes, and a championship mode](16-driving-fixes-ai-pace-championship.md) | Ready to run (three parts, committed one by one) |
+| 17 | *(to write: audio, how-to-play, web release preparation)* | Not written |
