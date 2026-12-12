@@ -47,7 +47,7 @@ import {
   tractionThrottle,
 } from "../car/physics.js";
 import { plannedSpeed } from "../car/speed-plan.js";
-import type { CarInput, CarParams, CarState } from "../car/types.js";
+import { type CarInput, type CarParams, type CarState, Surface } from "../car/types.js";
 import { carWearGrip } from "../car/tyres.js";
 import {
   abs,
@@ -904,10 +904,12 @@ export function aiStep(
       ) * wear;
   const lateralShare = abs(car.yawRate * speed) / surfaceGrip;
   const slipFeel = abs(atan2(car.lateralSpeed, max(abs(speed), TRACTION_SLIP_SPEED)));
-  const maxThrottle = max(
-    tractionThrottle(params, speed, surfaceGrip, lateralShare, TRACTION_MARGIN),
-    min(1, 1 - slipFeel / TRACTION_SLIP),
-  );
+  // Not in the pit lane (prompt 16): there `tractionThrottle`, which knows the tyres' wear,
+  // is the limit. By feel a car that left its box on dead tyres floored it at the pit exit,
+  // spun, and did the same again and again.
+  const traction = tractionThrottle(params, speed, surfaceGrip, lateralShare, TRACTION_MARGIN);
+  const maxThrottle =
+    car.surface === Surface.Pit ? traction : max(traction, min(1, 1 - slipFeel / TRACTION_SLIP));
 
   let input: CarInput;
   if (spinning) {
@@ -930,7 +932,7 @@ export function aiStep(
     input = { steer: turnLeft ? -1 : 1, throttle: min(throttle, maxThrottle), brake: 0 };
   } else {
     // Within the limit: never brake or lift harder in a turn than the rear tyres take.
-    const maxDecel = maxTurnDecel(params, lateralShare) * TURN_DECEL_MARGIN;
+    const maxDecel = maxTurnDecel(params, lateralShare, speed) * TURN_DECEL_MARGIN;
     const pedals = limitDecel(params, speed, speedControl(speed, desired, road), maxDecel);
     input = {
       steer: road

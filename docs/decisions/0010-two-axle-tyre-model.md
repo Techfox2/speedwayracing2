@@ -52,6 +52,18 @@ Two additions inside the same model, after playtest 02 ("Maybe the speed could d
 
 Both are pure, deterministic and all maths goes through `shared/src/math`; the constants are game rules in `shared/` (`STOCK_CAR`, `OPEN_CAR`) and the race's `tyreWear` is validated by `resolveRaceConfig`, so the server can re-check results. Every golden hash changed (solo hashes through the drag and the wear, race hashes also through the AI's passing changes); old replays no longer match. No new ADR: this extends the tyre model rather than replacing it. Targets and values: [cars.md](../game-design/cars.md#cornering-drag-prompt-12-c1c5) (C1–C5, W1–W6).
 
+### Addendum (prompt 16): brakes, reverse and wheel slip
+
+After playtest 03 ("When sliding and pressing brakes, the wheels spin backwards. Handling at mid to slow speeds feels weird, and braking is also weird"). The cause of the first part was confirmed: "stopped" meant the speed **along the nose** was under 0.05 m/s, and then the brake drove the car backwards. In a slide that speed passes zero while the car still moves fast sideways, so the brake engaged reverse mid-slide (a 40° slide at 30 m/s with the brake held went to −10 m/s along the nose, 87° of slip, yaw 230°/s), and the wheels, drawn from that speed, spun backwards. Changes, all inside the same model:
+
+- **Reverse from a real stop.** `CarState.reverseHold` counts how long the brake has been held with the car's whole velocity under `STANDSTILL_SPEED` (0.5 m/s); reverse engages at `REVERSE_DELAY` (0.25 s) and stays until the car moves forward or the throttle is pressed. While moving, the brake only brakes.
+- **Brakes on the rolling, per axle.** `CarState.brake` is the brake pressure, ramping up over `BRAKE_RAMP_TIME` (0.12 s) and down over `BRAKE_RELEASE_TIME` (0.06 s). `brakeForces` splits the demand (`braking × pressure`) between the axles by `brakeBias` and caps each axle at `brakeGripRatio` × its grip on the load the deceleration puts on it (plus downforce, × wear, grass and kerbs via the surface grip); past the cap the axle locks and brakes less (down to `tyreSlideGrip` of its cap). The forces slow the speed along the nose towards zero, never past it, so braking cannot push the car in a new direction. The brake also takes over the engine braking (engine braking × (1 − pressure)). Engine braking no longer stacks on full brakes, which is most of why the stock car's peak deceleration fell from 43.5 to 32.5 m/s².
+- **Friction circle with the brakes.** Each axle's sideways grip shrinks with its brake use (`sideShare`), down to `LOCKED_SIDE_GRIP` (15%) when locked: locked fronts push the car wide, a nearly locked rear lets it rotate. The rear's share is the combined circle of drive and brake. `maxTurnDecel` includes the brake's share of the rear grip.
+- **Wheel slip.** `CarState.wheelSlip` (front, rear): −1 locked … 0 rolling … +1 wheelspin, for the renderer's wheel animation (each axle rolls at the ground speed along the car × (1 + slip)), never backwards unless the car rolls backwards.
+- **Per class:** stock `braking` 22 (was 25; with the engine braking no longer stacked it stops from top speed in ~101 m instead of 77 m), `brakeBias` 0.74, `brakeGripRatio` 1; open `braking` 50, `brakeBias` 0.76, `brakeGripRatio` 2.2 (its tyres take more braking than cornering, which keeps O4).
+
+The new state fields are hashed, so every golden hash changed; old replays no longer match. No new ADR: this refines the longitudinal part of the model. Targets D-A1–D-A8: [cars.md](../game-design/cars.md#driving-fixes-prompt-16-d-a1d-a8).
+
 ## Open questions
 
 - #45: Brinecliff's inside lane now holds at draft speed (T2 asked for a lift).

@@ -4,7 +4,13 @@
  * does with snap steering (./steering.ts): the steering is either the snap angle or straight,
  * so they steer more or less by tapping longer or shorter at a steady rhythm.
  */
-import type { CarInput, CarState } from "@game/shared";
+import {
+  BRAKE_RAMP_TIME,
+  BRAKE_RELEASE_TIME,
+  type CarInput,
+  type CarState,
+  FIXED_DT,
+} from "@game/shared";
 import { type DigitalControls, digitalToCarInput, KEYBOARD_STEERING } from "./steering.js";
 
 /**
@@ -50,22 +56,33 @@ export function rhythmTapper(
 }
 
 /**
- * Throttle and brake keys pulsed on and off (as a keyboard player feathers them) so that
- * they match analogue pedals on average.
+ * Pedal keys for analogue pedals: the throttle key pulses so its average matches the
+ * throttle. The brake pedal builds pressure over `BRAKE_RAMP_TIME` and lets off over
+ * `BRAKE_RELEASE_TIME` (prompt 16), so a key pulsed at the brake's duty would brake far
+ * less than asked: the brake key is pressed or let go each step, whichever keeps the car's
+ * brake pressure (`pressure`, from the car's state) closest to the wanted brake on average.
  */
-export function pedalKeys(): (pedals: { readonly throttle: number; readonly brake: number }) => {
+export function pedalKeys(): (
+  pedals: { readonly throttle: number; readonly brake: number },
+  pressure?: number,
+) => {
   readonly throttle: boolean;
   readonly brake: boolean;
 } {
   let throttleDebt = 0;
   let brakeDebt = 0;
-  return ({ throttle, brake }) => {
+  const rise = FIXED_DT / BRAKE_RAMP_TIME;
+  const fall = FIXED_DT / BRAKE_RELEASE_TIME;
+  return ({ throttle, brake }, pressure = 0) => {
     throttleDebt += throttle;
-    brakeDebt += brake;
     const throttleKey = throttleDebt >= 0.5;
-    const brakeKey = brakeDebt >= 0.5;
     if (throttleKey) throttleDebt -= 1;
-    if (brakeKey) brakeDebt -= 1;
+    const pressed = Math.min(1, pressure + rise);
+    const released = Math.max(0, pressure - fall);
+    const brakeKey =
+      brake > 0 && Math.abs(brakeDebt + brake - pressed) <= Math.abs(brakeDebt + brake - released);
+    brakeDebt += brake - (brakeKey ? pressed : released);
+    if (brake === 0) brakeDebt = Math.min(brakeDebt, 0);
     return { throttle: throttleKey, brake: brakeKey };
   };
 }
@@ -85,7 +102,7 @@ export function keyboardOnly(
   const pedals = pedalKeys();
   return (car) => {
     const input = want(car);
-    const keys: DigitalControls = { ...steer(input.steer), ...pedals(input) };
+    const keys: DigitalControls = { ...steer(input.steer), ...pedals(input, car.brake) };
     onKeys?.(keys);
     return digitalToCarInput(keys);
   };

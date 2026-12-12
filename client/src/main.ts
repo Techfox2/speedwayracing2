@@ -190,6 +190,13 @@ if (import.meta.env.MODE === "e2e") {
       },
       setCamera: (view) => renderer.setCameraOverride(view ?? undefined),
       carPositions: () => renderer.carPositions(),
+      playerWheels: () => renderer.carWheels(session.playerIndex),
+      patchPlayerCar: (patch) => {
+        const cars = session.race.cars.map((rc, i) =>
+          i === session.playerIndex ? { ...rc, car: { ...rc.car, ...patch } } : rc,
+        );
+        session.race = { ...session.race, cars };
+      },
       player: () => ({
         ...renderer.followed,
         s: distanceAlongTrack(track, session.current.x, session.current.y),

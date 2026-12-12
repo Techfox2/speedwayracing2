@@ -32,10 +32,14 @@ export { CONTACT_TOUCH_MARGIN, resolveContacts } from "./car/contact.js";
 export type { DraftState } from "./car/draft.js";
 export { computeDrafts, draftAmount } from "./car/draft.js";
 export * from "./car/open.js";
+export type { BrakeForces } from "./car/physics.js";
 export {
   availableGrip,
   axleSlipAngles,
+  BRAKE_RAMP_TIME,
+  BRAKE_RELEASE_TIME,
   bankedGrip,
+  brakeForces,
   cornerDrag,
   downforceGrip,
   fullLockAngle,
@@ -46,6 +50,8 @@ export {
   limitDecel,
   longitudinalDecel,
   maxTurnDecel,
+  REVERSE_DELAY,
+  STANDSTILL_SPEED,
   steeringLimitSpeed,
   stepCar,
   trackTyreWear,
@@ -54,7 +60,14 @@ export {
 export { plannedSpeed } from "./car/speed-plan.js";
 export { createCarState } from "./car/state.js";
 export { dragForTopSpeed, grassSpeedDragFor, STOCK_CAR } from "./car/stock.js";
-export type { CarInput, CarParams, CarState, PitService, TyreWear } from "./car/types.js";
+export type {
+  CarInput,
+  CarParams,
+  CarState,
+  PitService,
+  TyreWear,
+  WheelSlip,
+} from "./car/types.js";
 export { NEUTRAL_INPUT, Surface } from "./car/types.js";
 export {
   addWear,

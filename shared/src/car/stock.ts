@@ -10,8 +10,21 @@ import type { CarParams } from "./types.js";
 export const STOCK_TOP_SPEED = 75;
 /** Full-throttle acceleration from standstill, m/s². */
 export const STOCK_ACCELERATION = 12;
-/** Full-brake deceleration, m/s². */
-export const STOCK_BRAKING = 25;
+/**
+ * Full-brake deceleration from the tyres, m/s² (drag and rolling resistance come on top).
+ * 25 until prompt 16, when braking became grip-limited (`brakeGripRatio`): with the drag's
+ * load transfer at top speed (≈ 11 m/s² of drag) 25 locked the light rear, so 22 is what the
+ * tyres take with the rear the last to lock (D-A3, D-A4).
+ */
+export const STOCK_BRAKING = 22;
+/**
+ * Front share of the brake force (prompt 16). Under full braking the front carries 68%
+ * (from rest) to 77% (top speed, where drag adds to the load transfer) of the weight; 0.74
+ * keeps both axles short of locking at every speed on clean tarmac.
+ */
+export const STOCK_BRAKE_BIAS = 0.74;
+/** Lengthways grip of the tyres as a multiple of their cornering grip (prompt 16). */
+export const STOCK_BRAKE_GRIP_RATIO = 1;
 /** Reverse acceleration and top speed (brake held while stopped). */
 export const STOCK_REVERSE_ACCELERATION = 6;
 export const STOCK_REVERSE_TOP_SPEED = 10;
@@ -233,6 +246,8 @@ export const STOCK_CAR: CarParams = {
   topSpeed: STOCK_TOP_SPEED,
   acceleration: STOCK_ACCELERATION,
   braking: STOCK_BRAKING,
+  brakeBias: STOCK_BRAKE_BIAS,
+  brakeGripRatio: STOCK_BRAKE_GRIP_RATIO,
   reverseAcceleration: STOCK_REVERSE_ACCELERATION,
   reverseTopSpeed: STOCK_REVERSE_TOP_SPEED,
   engineBraking: STOCK_ENGINE_BRAKING,

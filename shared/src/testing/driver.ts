@@ -83,6 +83,11 @@ export type ThrottlePlan =
       readonly kind: "grip";
       readonly use: number;
       readonly decel: number;
+      /**
+       * Brakes this many metres late (prompt 16, R1): plans for each corner as if it were
+       * that much further on. Default 0.
+       */
+      readonly lateBy?: number;
     }
   | {
       readonly kind: "lift";
@@ -246,11 +251,22 @@ export function driverInput(
       ) * wear
     : availableGrip(params, bank, state.yawRate > 0 ? 1 : 0, 0, speed) * wear;
   const lateralShare = abs(state.yawRate * speed) / grip;
-  const maxDecel = maxTurnDecel(params, lateralShare) * TURN_DECEL_MARGIN;
+  const maxDecel = maxTurnDecel(params, lateralShare, speed) * TURN_DECEL_MARGIN;
   let throttle = 1;
   if (setup.plan.kind === "grip") {
     const { use, decel } = setup.plan;
-    const pedals = gripPlanInput(track, params, here.s, lateral, speed, use, decel, wear, onLine);
+    const late = setup.plan.lateBy ?? 0;
+    const pedals = gripPlanInput(
+      track,
+      params,
+      here.s - late,
+      lateral,
+      speed,
+      use,
+      decel,
+      wear,
+      onLine,
+    );
     const limited = limitDecel(params, speed, pedals, maxDecel);
     if (!onLine) return { steer, ...limited };
     // Road courses: slow corners, so like the AI it never asks the rear tyres for more drive

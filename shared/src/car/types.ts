@@ -4,7 +4,10 @@ export interface CarInput {
   readonly steer: number;
   /** 0..1 */
   readonly throttle: number;
-  /** 0..1. When stopped, holding brake reverses. */
+  /**
+   * 0..1. Brakes while the car moves in any direction; reverses only from a standstill, once
+   * the brake has been held there for `REVERSE_DELAY` (prompt 16, ./physics.ts).
+   */
   readonly brake: number;
   /**
    * The pit service the driver has chosen for its next stop (prompt 15, ../race/pit.ts):
@@ -71,6 +74,30 @@ export interface CarState {
   readonly wallContact: boolean;
   /** Wear of each tyre (prompt 12); grip falls with it (`wearGripFactor` in ./tyres.ts). */
   readonly tyreWear: TyreWear;
+  /**
+   * Brake pressure in the last step, 0..1 (prompt 16): the brake input, built up over
+   * `BRAKE_RAMP_TIME` and let off over `BRAKE_RELEASE_TIME` (./physics.ts). The brake lights
+   * show it.
+   */
+  readonly brake: number;
+  /**
+   * Seconds the brake has been held with the car at a standstill (prompt 16), up to
+   * `REVERSE_DELAY`: at that value reverse is engaged, and it stays engaged until the car
+   * moves forward or the throttle is pressed.
+   */
+  readonly reverseHold: number;
+  /**
+   * How each axle's wheels turn against the ground in the last step (prompt 16; visual and
+   * tools): 0 = rolling with the ground, −1 = locked by the brakes, above 0 = wheelspin (the
+   * rear under full throttle at low speed). See `wheelSlips` in ./physics.ts.
+   */
+  readonly wheelSlip: WheelSlip;
+}
+
+/** Longitudinal slip of the front and rear wheels (`CarState.wheelSlip`). */
+export interface WheelSlip {
+  readonly front: number;
+  readonly rear: number;
 }
 
 /** Stats of a car class. All values are SI units (metres, seconds, radians). */
@@ -80,8 +107,24 @@ export interface CarParams {
   readonly topSpeed: number;
   /** Full-throttle acceleration from standstill, m/s². */
   readonly acceleration: number;
-  /** Full-brake deceleration, m/s². */
+  /**
+   * Full-brake deceleration from the tyres on clean tarmac, m/s² (air drag and rolling
+   * resistance come on top; engine braking fades out as the brake goes on). Since prompt 16
+   * the tyres must be able to take it: each axle's brake force is capped by its grip
+   * (`brakeGripRatio`), so it is less on grass, gravel, kerbs, worn tyres or a light axle.
+   */
   readonly braking: number;
+  /**
+   * Share (0..1) of the brake force on the front axle (prompt 16): set so that under full
+   * braking on a straight the rear, light from the load transfer, is the last to lock.
+   */
+  readonly brakeBias: number;
+  /**
+   * The tyres' grip lengthways (braking) as a multiple of their sideways grip on the same
+   * load (prompt 16): each axle can brake with up to this × its cornering grip. 1 for the
+   * stock car; more for the open car's slicks, downforce and carbon brakes.
+   */
+  readonly brakeGripRatio: number;
   readonly reverseAcceleration: number;
   readonly reverseTopSpeed: number;
   /** Extra deceleration per unit of throttle lifted while moving forward, m/s² (engine braking). */

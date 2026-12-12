@@ -1,8 +1,11 @@
 import { cos, sin } from "../math/index.js";
 import { poseAt } from "../track/track.js";
 import type { Track } from "../track/types.js";
-import { type CarState, Surface } from "./types.js";
+import { type CarState, Surface, type WheelSlip } from "./types.js";
 import { FRESH_TYRES } from "./tyres.js";
+
+/** Wheels rolling with the ground (`CarState.wheelSlip`). */
+export const ROLLING: WheelSlip = { front: 0, rear: 0 };
 
 /** A stationary car on the track at distance `s`, offset `lateral` metres to the right. */
 export function createCarState(track: Track, s: number, lateral = 0): CarState {
@@ -23,5 +26,8 @@ export function createCarState(track: Track, s: number, lateral = 0): CarState {
     surface: Surface.Track,
     wallContact: false,
     tyreWear: FRESH_TYRES,
+    brake: 0,
+    reverseHold: 0,
+    wheelSlip: ROLLING,
   };
 }

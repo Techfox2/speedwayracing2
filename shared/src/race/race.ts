@@ -232,7 +232,7 @@ function coolDown(car: RaceCar, steer: number, params: CarParams, track: Track):
     params,
     speed,
     { throttle: 0, brake: rolling ? brake : 0 },
-    maxTurnDecel(params, share) * COOL_DOWN_DECEL_MARGIN,
+    maxTurnDecel(params, share, speed) * COOL_DOWN_DECEL_MARGIN,
   );
   return { steer, ...pedals };
 }

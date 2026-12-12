@@ -24,11 +24,12 @@ import { buildTrack } from "./track.js";
 // question #50). The Proving Oval keeps the factor 1 and Larkmoor too, so theirs did not.
 // Changed in prompt 15 (all but the Proving Oval's solo run): the recorded inputs drive the
 // car into the infield, where the new pit lane's walls now stand (without the pit lane every
-// hash is the same as before; the physics did not change).
+// hash is the same as before; the physics did not change). All changed in prompt 16:
+// brakes and reverse (see ../sim/simulate.test.ts and ../race/multi-car.test.ts).
 const GOLDEN: Record<string, { readonly solo: string; readonly race: string }> = {
-  [PROVING_OVAL_DATA.def.id]: { solo: "0b89710d", race: "020254d9" },
-  [BRINECLIFF_SPEEDWAY_DATA.def.id]: { solo: "c5418d97", race: "18c0ce47" },
-  [LARKMOOR_SUPERSPEEDWAY_DATA.def.id]: { solo: "8afaa406", race: "3a983f28" },
+  [PROVING_OVAL_DATA.def.id]: { solo: "0360c12c", race: "e6b6bf00" },
+  [BRINECLIFF_SPEEDWAY_DATA.def.id]: { solo: "8f9cbef4", race: "2f3f8eee" },
+  [LARKMOOR_SUPERSPEEDWAY_DATA.def.id]: { solo: "f478115a", race: "27c3813d" },
 };
 
 const HUMAN_INPUTS: CarInput[][] = RECORDED_INPUTS.map((input) => [input]);

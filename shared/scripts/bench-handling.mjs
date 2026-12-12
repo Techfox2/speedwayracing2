@@ -16,14 +16,13 @@ import {
   LARKMOOR_SUPERSPEEDWAY_LAYOUT,
   OPEN_CAR,
   PROVING_OVAL,
-  PROVING_OVAL_LAYOUT,
   STOCK_CAR,
-  stepCar,
   TRACK_LIST,
 } from "../dist/index.js";
 import { cornerLoss, sawing } from "../dist/testing/corner-bench.js";
 import { DRAFT_STRAIGHT_END, runDraftBenchmark } from "../dist/testing/draft-bench.js";
 import { driveLaps, laneSetup } from "../dist/testing/driver.js";
+import { brakingDistance } from "../dist/testing/driving-bench.js";
 import {
   DRAFT_SPEED,
   LANES,
@@ -126,16 +125,9 @@ function openWheel() {
     const c = createCarState(proving, s, 0);
     return { ...c, speed: v, vx: v * Math.cos(c.heading), vy: v * Math.sin(c.heading) };
   };
-  const braking = (car) => {
-    let c = moving(PROVING_OVAL_LAYOUT.turn1Start - 400, car.topSpeed);
-    let d = 0;
-    while (c.speed > car.topSpeed / 2) {
-      const n = stepCar(c, { steer: 0, throttle: 0, brake: 1 }, car, proving);
-      d += Math.hypot(n.x - c.x, n.y - c.y);
-      c = n;
-    }
-    return d;
-  };
+  // Prompt 16: on the front straight without the pit lane (driving-bench); the old start,
+  // 400 m before turn 1, was still in turn 4's exit and the stock car hit the wall ~54 m in.
+  const braking = (car) => brakingDistance(car, car.topSpeed, car.topSpeed / 2);
   const both = (r) => r.hit.endSpeed + r.hitterEndSpeed;
   const spinsAt = (car) => {
     for (let closing = 4; closing <= 30; closing++) {

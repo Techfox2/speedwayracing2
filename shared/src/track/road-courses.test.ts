@@ -52,28 +52,35 @@ function carAt(track: Track, s: number, lateral: number, kmh: number, deg = 0): 
   return { ...car, speed: kmh * KMH, heading: car.heading - (deg * Math.PI) / 180 };
 }
 
+/** R1: how late the "late" driver brakes for every corner, m. */
+const LATE_BRAKING_M = 10;
+
 describe("R1: braking matters on the road course", () => {
   const { track } = fernhallow;
 
   it(
     "braking late runs off the track; braking early costs seconds a lap",
     () => {
-      const lap = (share: number) =>
+      const lap = (share: number, lateBy = 0) =>
         driveLaps(
           track,
           STOCK_CAR,
-          racingLineSetup({ kind: "grip", use: 0.94, decel: STOCK_CAR.braking * share }),
+          racingLineSetup({ kind: "grip", use: 0.94, decel: STOCK_CAR.braking * share, lateBy }),
           1,
         );
       const good = lap(0.9);
       const timid = lap(0.3);
-      const late = lap(1.3);
+      // Prompt 16: the plan's braking is capped by what the tyres take (`maxTurnDecel`, the
+      // brakes now share the rear grip), so asking for 30% more than the brakes have no
+      // longer brakes later. Braking 10 m late for every corner does.
+      const late = lap(0.9, LATE_BRAKING_M);
       expect(good.lapTime).toBeDefined();
       expect(good.limitStepsPerLap).toBe(0);
       // Braking at 30% of what the car can: over 3 s slower.
       expect((timid.lapTime ?? 0) - (good.lapTime ?? 0)).toBeGreaterThan(3);
-      // Planning on 30% more braking than the car has: off the track at the hairpin.
-      expect(late.limitStepsPerLap + late.wallStepsPerLap).toBeGreaterThan(0);
+      // Braking 10 m late: off the track at the hairpin (beached in the gravel, or wide).
+      const off = late.lapTime === undefined || late.limitStepsPerLap + late.wallStepsPerLap > 0;
+      expect(off).toBe(true);
     },
     TIMEOUT_MS,
   );

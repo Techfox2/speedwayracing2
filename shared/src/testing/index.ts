@@ -7,6 +7,8 @@
 
 export { benchDriverFor } from "./ai-bench.js";
 export * from "./driver.js";
+// Braking and steering-response measurements (prompt 16), for the benches and traces.
+export { brakingDistance, steerResponse } from "./driving-bench.js";
 // The pit-stop test driver (prompt 15), for the e2e autopilot's pit stop.
 export { PIT_DRIVER_APPROACH, pitStopDriverInput } from "./pit-bench.js";
 export * from "./spin-bench.js";

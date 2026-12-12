@@ -292,6 +292,11 @@ export class GameRenderer {
     return this.cars.map(({ root: { position: p } }) => ({ x: p.x, y: p.y, z: p.z }));
   }
 
+  /** Wheel tread speeds and brake lights of car `index` as last drawn (for tests). */
+  carWheels(index: number): ReturnType<CarVisual["wheelRolls"]> | undefined {
+    return this.cars[index]?.wheelRolls();
+  }
+
   /** The chase camera jumps behind the followed car on the next frame (no smoothing). */
   snapCamera(): void {
     this.chase.reset();

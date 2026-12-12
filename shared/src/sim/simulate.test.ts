@@ -25,8 +25,14 @@ const track = buildTrack(PROVING_OVAL);
  * Changed in prompt 12: cornering drag (each axle loses speed in proportion to how hard it
  * works sideways, ADR 0010) and tyre wear (four tyres in the car state and the hash; wear
  * lowers grip). Replays recorded before prompt 12 no longer match.
+ *
+ * Changed in prompt 16: brakes and reverse (ADR 0010 addendum). The car state gains the
+ * brake pressure, the reverse hold and each axle's wheel slip (all hashed); the brake ramps
+ * up over 0.12 s, each axle brakes up to its tyres' grip and shares it with cornering, the
+ * brake takes over the engine braking, and reverse needs a real stop. Replays recorded
+ * before prompt 16 no longer match.
  */
-const GOLDEN_FINAL_HASH = "07d28f47";
+const GOLDEN_FINAL_HASH = "da4dea0d";
 
 describe("simulate", () => {
   it("returns the initial state plus one state per input", () => {
@@ -56,5 +62,8 @@ describe("simulate", () => {
     expect(hashCarState(s)).toBe(hashCarState({ ...s }));
     expect(hashCarState(s)).not.toBe(hashCarState({ ...s, x: s.x + 1e-12 }));
     expect(hashCarState(s)).not.toBe(hashCarState({ ...s, wallContact: true }));
+    expect(hashCarState(s)).not.toBe(hashCarState({ ...s, brake: 0.5 }));
+    expect(hashCarState(s)).not.toBe(hashCarState({ ...s, reverseHold: 0.1 }));
+    expect(hashCarState(s)).not.toBe(hashCarState({ ...s, wheelSlip: { front: -1, rear: 0 } }));
   });
 });

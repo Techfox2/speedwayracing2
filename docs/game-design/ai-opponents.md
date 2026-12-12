@@ -96,7 +96,7 @@ No DNFs, no invalid laps, no grass laps. Dustvale's contact rate is the highest 
 
 With the two-axle tyre model ([ADR 0010](../decisions/0010-two-axle-tyre-model.md)) the AI can spin like the player. It drives with the same rules the player has, plus these additions, all general (no per-track code):
 - **Pedals within the rear's grip.** Braking and lifting are eased to `maxTurnDecel` (`limitDecel`), the most the rear tyres take at the share of the grip the turn is using, and the speed plan brakes before turning in (`plannedSpeed`), not in the turn.
-- **Throttle by feel.** Above the traction-limited throttle (`tractionThrottle`), the AI feels the rear sliding and lifts in proportion: no extra throttle at 8° of slip (`TRACTION_SLIP`). This is what gets it back off the grass and out of a slide without spinning.
+- **Throttle by feel.** Above the traction-limited throttle (`tractionThrottle`), the AI feels the rear sliding and lifts in proportion: no extra throttle at 8° of slip (`TRACTION_SLIP`). This is what gets it back off the grass and out of a slide without spinning. *Prompt 16:* not in the pit lane, where the traction-limited throttle (which knows the tyres' wear) is the limit: a car that missed its box and left on dead tyres floored it at the pit exit, spun, and did the same again and again.
 - **Spin recovery.** A spun car is a stopped or wrong-way car: the recovery above (turn round at half throttle, reverse if stuck) brings it back.
 - **A calm start.** No bump-drafting in the first 45 s (`START_SETTLE_STEPS`), while the field is still nose to tail: with contact spins, early bumps caused lap-1 pile-ups.
 - **Creeping round a stopped car.** A car ahead slower than 3 m/s is an obstacle: the AI picks the nearest lane clear of it and passes at no more than 6 m/s (`CREEP_SPEED`) until it is by (before, it waited behind a parked car).
@@ -278,6 +278,10 @@ It stops if a stop now beats no stop by at least 1 s and beats waiting. Each dri
 Before the strategy allowed for a second stop, two Brinecliff cars with a worn-out right rear kept choosing "stop next lap" (a single stop on fresh tyres that wear out again looked cheaper later) and DNF'd; before the entry braking allowed for worn tyres, cars on dead tyres missed the entry and drove on in the gap beside the pit wall. The few remaining touches in the lane come when half the field stops within a lap: a car pulling out of its box meets one coming down the fast lane at walking pace (open question #58). Contact on track at High wear is higher than at Normal on Dustvale (226 in the 20-lap race against 96–150 before the stops worked): worn tyres in a tight bowl, not the pit lane.
 
 The test (`shared/src/testing/pit-stops.test.ts`) checks the Proving Oval and Brinecliff races, that no one stops at Normal wear, and the race's golden hash (P6).
+
+### Brakes (prompt 16 part A)
+
+The AI drives the same car as the player, so prompt 16's brakes (ramped pressure, each axle braking up to its tyres' grip, the brake taking over the engine braking; [cars.md](cars.md#driving-fixes-prompt-16-d-a1d-a8)) apply to it unchanged. Two helpers it uses follow them: `maxTurnDecel` counts the rear's share of the brakes in the friction circle, and `limitDecel` knows the brake takes over the engine braking (before, it eased the brake by too little and added a touch of throttle while braking at the limit). Dustvale's fewest overtakes in an Easy race fell to 6 (A2 asks 10; a to-do under #47 until part B's pace difference).
 
 ## Questions this doc must answer
 

@@ -29,6 +29,7 @@ import {
   type CarShape,
   carShape,
   createCarMotion,
+  type MotionPose,
   updateCarMotion,
 } from "./car-motion.js";
 import { CELLS, type Cell, cellUv, numberCell, SPONSORS } from "./decals.js";
@@ -478,20 +479,13 @@ export class CarVisual {
   }
 
   /** Visual motion for this frame: wheels, steering, roll, pitch, brake lights. */
-  animate(
-    pose: {
-      readonly speed: number;
-      readonly heading: number;
-      readonly vx?: number;
-      readonly vy?: number;
-    },
-    dt: number,
-  ): void {
+  animate(pose: MotionPose, dt: number): void {
     updateCarMotion(this.motion, pose, dt);
     const m = this.motion;
     for (const w of this.wheels) {
-      w.spin.rotation.z = -m.wheelAngle;
-      w.steer.rotation.y = FRONT_WHEELS.has(w.name) ? m.steer : 0;
+      const front = FRONT_WHEELS.has(w.name);
+      w.spin.rotation.z = -(front ? m.wheelAngle : m.rearWheelAngle);
+      w.steer.rotation.y = front ? m.steer : 0;
     }
     this.suspension.rotation.set(m.roll, 0, m.pitch);
     this.tail.emissiveIntensity = m.braking ? BRAKE_GLOW : TAIL_GLOW;
@@ -499,6 +493,12 @@ export class CarVisual {
 
   get braking(): boolean {
     return this.motion.braking;
+  }
+
+  /** Wheel tread speeds (front, rear axle; m/s) and the brake lights, for tests. */
+  wheelRolls(): { readonly front: number; readonly rear: number; readonly braking: boolean } {
+    const m = this.motion;
+    return { front: m.frontRoll, rear: m.rearRoll, braking: m.braking };
   }
 
   dispose(): void {

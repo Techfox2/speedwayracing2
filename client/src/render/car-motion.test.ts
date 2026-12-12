@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { createCarMotion, TYRE_RADIUS, updateCarMotion } from "./car-motion.js";
+import {
+  createCarMotion,
+  TYRE_RADIUS,
+  updateCarMotion,
+  WHEELSPIN_SPEED,
+  wheelRollSpeed,
+} from "./car-motion.js";
 
 const DT = 1 / 60;
 
@@ -41,6 +47,54 @@ describe("car motion (visual only)", () => {
 
   it("does not light the brakes when coasting", () => {
     const m = run(60, (i) => ({ speed: 70 - 8 * i * DT, heading: 0 }));
+    expect(m.braking).toBe(false);
+  });
+
+  it("D-A2: a wheel never turns against the ground under it while braking or sliding", () => {
+    for (const ground of [-12, -3, -0.2, 0, 0.2, 5, 40, 75]) {
+      for (const slip of [0, -0.1, -0.5, -0.9, -1, -1.5]) {
+        const roll = wheelRollSpeed(ground, slip);
+        expect(roll * ground).toBeGreaterThanOrEqual(0);
+        expect(Math.abs(roll)).toBeLessThanOrEqual(Math.abs(ground));
+      }
+    }
+    // Heavy braking slows the wheels clearly; locked wheels stop.
+    expect(wheelRollSpeed(40, -0.8)).toBeCloseTo(8, 9);
+    expect(wheelRollSpeed(40, -1)).toBe(0);
+    // Wheelspin turns them faster than the ground, forwards.
+    expect(wheelRollSpeed(2, 1)).toBeCloseTo(2 + WHEELSPIN_SPEED, 9);
+  });
+
+  it("D-A2: a car sliding sideways with locked wheels barely turns them; the rear spins up under wheelspin", () => {
+    const m = createCarMotion();
+    for (let i = 0; i < 30; i++) {
+      updateCarMotion(
+        m,
+        {
+          speed: 0.4,
+          heading: 0,
+          vx: 0.4,
+          vy: 20,
+          brake: 1,
+          wheelSlipFront: -1,
+          wheelSlipRear: -1,
+        },
+        DT,
+      );
+    }
+    expect(m.wheelAngle).toBe(0);
+    expect(m.rearWheelAngle).toBe(0);
+    expect(m.braking).toBe(true);
+    const spin = createCarMotion();
+    updateCarMotion(spin, { speed: 1, heading: 0, wheelSlipRear: 1 }, 0.1);
+    expect(spin.rearWheelAngle).toBeGreaterThan(spin.wheelAngle * 5);
+  });
+
+  it("lights the brakes from the brake pressure, also when stopped, and not when coasting", () => {
+    const m = createCarMotion();
+    updateCarMotion(m, { speed: 0, heading: 0, brake: 1 }, DT);
+    expect(m.braking).toBe(true);
+    updateCarMotion(m, { speed: 30, heading: 0, brake: 0 }, DT);
     expect(m.braking).toBe(false);
   });
 
