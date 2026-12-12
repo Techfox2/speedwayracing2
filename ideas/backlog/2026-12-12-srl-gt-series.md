@@ -1,7 +1,7 @@
 # SRL GT: a third series with GT race cars
 
 - **Date:** 2026-12-12
-- **Status:** Backlog
+- **Status:** Planned (before the first public web release, owner 2026-12-12)
 - **Tags:** #cars #tracks #ui
 
 ## Problem or opportunity
@@ -14,18 +14,19 @@ The SRL has a stock-car series (ovals) and an open-wheel series (ovals and road 
 - **The car**: an **original GT race-car design**: a low, wide two-door coupé shape with a big rear wing, wide arches, splitter, diffuser and roof scoop, in the cel-shaded style and shape rules of `docs/art-and-audio/design-language.md`. Built by the model scripts like the other cars, with our own liveries and made-up sponsors.
 - **Several body styles later** (for example front-engine and mid-engine silhouettes), all original, with the same physics class so racing stays fair (balance of performance is a later question).
 - **Physics class**: between the stock car and the open-wheel car. Heavier than the open-wheel car, some downforce, strong braking, ABS-like stable braking, a moderate draft, contact less costly than open-wheel. Built on the two-axle tyre model (ADR 0010), as a third `CarParams` set.
-- **Proportions** from general public figures for modern GT race cars, not from any specific car: length about **4.6–4.8 m**, width about **2.0–2.05 m**, height about **1.2–1.3 m**, wheelbase about **2.6–2.8 m**, wheels about 18 inch with wide slick tyres.
+- **Four makes (owner, 2026-12-12)**: four GT cars that look different and have different stats, each with an invented make name (the owner named one: **CFT Racing**). Their proportions come from the four reference models below, as numbers only: see `assets/source/models/reference/gt-proportions.md` (sets A–D: front-engine big coupé, front-engine compact, rear-engine, mid-engine). Every body is an original design.
+- **Different stats, fair racing**: each make has its own strengths (top speed, acceleration, braking, cornering, traction, tyre wear) from its layout and size, balanced so no make is simply fastest everywhere (a "balance of performance").
 
-## Reference models: not usable in the game
+## Reference models: numbers only
 
-On 2026-12-12 the owner shared four GT3 models from Sketchfab (a 2025 BMW M4 GT3 EVO, a 2009 Audi R8 LMS, a 2023 Porsche 911 GT3 R Rennsport and a 2020 Mercedes-AMG GT3), licensed **CC BY-NC-SA 4.0**. They were **not added to the repo** and must not be used, even as a base to modify:
+On 2026-12-12 the owner shared four GT3 models from Sketchfab (a 2025 BMW M4 GT3 EVO, a 2009 Audi R8 LMS, a 2023 Porsche 911 GT3 R Rennsport and a 2020 Mercedes-AMG GT3), licensed **CC BY-NC-SA 4.0**. They were **not added to the repo** and must not be used as models, even as a base to modify. On the owner's request their **proportions** (overall size, wheelbase, track, overhangs, wheel size, engine position) were measured and saved as numbers in `assets/source/models/reference/gt-proportions.md`. The reasons the files themselves can't be used:
 
 - **NonCommercial**: the game is planned for sale (Steam), so NC content can't ship in it.
 - **ShareAlike**: anything made from them would have to be released under the same licence.
 - **Real cars, brands and designs**: they reproduce real manufacturers' cars, logos and recognisable body shapes, which the originality rule (`CLAUDE.md`) forbids and which are protected trademarks and designs.
 - **Possible game extraction**: their texture names (for example `*_DiffuseAOSO`, `SwatchA`, `CalliperBadgeA`, `Global_Texture_*`, `nodamage_lod0`) follow naming patterns typical of models extracted from commercial racing games. If so, the Sketchfab licence wouldn't be valid in the first place.
 
-Only general, public facts about GT race cars (the size ranges above, typical features such as a rear wing and wide arches) are used. No measurements, shapes or textures were taken from the files.
+Only the measured numbers are used; no shapes, textures or other parts of the files.
 
 ## How it fits the design pillars
 

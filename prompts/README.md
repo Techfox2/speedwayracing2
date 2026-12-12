@@ -31,4 +31,5 @@ Each prompt should say: goal, what to read first (always [`CLAUDE.md`](../CLAUDE
 | 14 | [Track builder and editor, road courses, pit lanes and pit stops](14-track-builder-road-courses-pit-stops.md) | Done: parts 1–4 (track specs, builder, `track check`; road-course track system; visual track editor; two road courses; R5 partly open, #55); part 5 (pit lanes and pit stops) carried out in prompt 15 part A |
 | 15 | [Pit lanes and pit stops, and road-course AI racecraft](15-pit-stops-road-course-ai.md) | Done: part A (pit lanes and pit stops, P1–P6; open #57–#60) and part B (road-course AI racecraft; A1 holds, A2 and A4 on road courses still open, #55) |
 | 16 | [Driving fixes, AI pace, small fixes, and a championship mode](16-driving-fixes-ai-pace-championship.md) | Ready to run (three parts, committed one by one) |
-| 17 | *(to write: audio, how-to-play, web release preparation)* | Not written |
+| 17 | [SRL GT, a third series with four GT makes](17-srl-gt-series.md) | Ready to run after 16 (four parts, committed one by one) |
+| 18 | *(to write: audio, how-to-play, web release preparation)* | Not written |
