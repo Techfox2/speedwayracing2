@@ -34,6 +34,7 @@ import {
   classesFor,
   cornerList,
   generalTargets,
+  pitSummary,
   predictLap,
   roadSummary,
   trackMapSvg,
@@ -122,7 +123,7 @@ for (const spec of specs) {
   }
   say(`  checkpoints: ${shape.checkpoints} gates`);
   if (shape.issues.length === 0)
-    say("  no self-crossing, no jumps in curvature, banking or height");
+    say("  no self-crossing, no jumps in curvature, banking or height; pit lane clear");
   for (const issue of shape.issues) {
     const at = issue.s === undefined ? "" : ` at ${issue.s.toFixed(0)} m`;
     say(`  ${issue.level.toUpperCase()}: ${issue.message}${at}`);
@@ -146,6 +147,20 @@ for (const spec of specs) {
       say(`  ERROR: the AI racing line runs ${road.lineOverrun.toFixed(2)} m beyond its edge`);
       failed = true;
     } else say("  AI racing line inside the track");
+  }
+
+  // Pit lane (its checks are part of the shape issues above).
+  const pit = pitSummary(track);
+  say("Pit lane");
+  if (!pit) say("  none");
+  else {
+    const m = (v) => `${v.toFixed(0)} m`;
+    say(
+      `  ${pit.side} side, ${m(pit.length)} long: entry ${m(pit.entry)}, pit-in ${m(pit.pitIn)}, pit-out ${m(pit.pitOut)}, exit ${m(pit.exit)} (wall meets the edge at ${m(pit.merge)})`,
+    );
+    say(
+      `  ${pit.boxes} boxes, speed limit ${pit.speedLimit.toFixed(1)} m/s (${kmh(pit.speedLimit)})`,
+    );
   }
 
   // Corners.

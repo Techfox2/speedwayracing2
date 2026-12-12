@@ -39,6 +39,8 @@ button {
 .standings,
 .draft-meter,
 .tyre-panel,
+.pit-panel,
+.box-hint,
 .speedo,
 .wrong-way,
 .limits-warning,
@@ -52,6 +54,8 @@ button {
 .standings::before,
 .draft-meter::before,
 .tyre-panel::before,
+.pit-panel::before,
+.box-hint::before,
 .speedo::before,
 .wrong-way::before,
 .limits-warning::before,
@@ -331,7 +335,9 @@ button {
 }
 
 /* In a short window (800 × 600) the five track cards with two-line names made the start
-   screen scroll (prompt 14, part 4): smaller maps and padding keep it inside the window. */
+   screen scroll (prompt 14, part 4): smaller maps and padding keep it inside the window.
+   Prompt 15's tyre-wear row added a line of small rows: there the graphics row shares its
+   line with Start. */
 @media (max-height: 700px) {
   .choice.track-card {
     padding: 6px 6px 6px;
@@ -341,6 +347,20 @@ button {
     height: 34px;
     margin-bottom: 0;
   }
+
+  .panel.start > .primary {
+    grid-column: auto;
+    align-self: center;
+    justify-self: center;
+  }
+}
+
+/* Tyre-wear buttons (prompt 15): the multiplier in small type after the name, one line. */
+.choice .wear-factor {
+  font-family: var(--font-text);
+  font-size: var(--size-text-small);
+  font-weight: 700;
+  white-space: nowrap;
 }
 
 .option-row {
@@ -744,6 +764,81 @@ button {
   inset: auto 0 0;
   height: var(--life);
   background: color-mix(in srgb, var(--ui-gain) var(--life), var(--ui-loss));
+}
+
+/* Pit panel (prompt 15): above the tyre panel while the car is in the pit lane: the PIT tag
+   in the accent colour, the limiter, the service and, during the stop, the timer. The
+   "box this lap?" hint takes the same spot before the entry (they never show together). */
+.pit-panel,
+.box-hint {
+  position: absolute;
+  right: 22px;
+  /* Clear of the tyre panel below (124 px up, about 56 px tall) with a gap. */
+  bottom: 192px;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 6px 14px;
+  color: var(--ui-text-muted);
+  font-size: var(--size-text-small);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.pit-panel .pit-tag {
+  padding: 0 8px;
+  border-radius: var(--size-radius);
+  background: var(--ui-accent);
+  color: var(--ui-text-on-light);
+  font-family: var(--font-display);
+  font-size: var(--size-text);
+  font-weight: var(--font-display-weight);
+  transform: skewX(var(--size-slant));
+}
+
+.pit-panel .pit-limiter {
+  color: var(--ui-text);
+}
+
+.pit-panel .pit-limiter::before {
+  content: "⏲ ";
+}
+
+.pit-panel .pit-timer {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.pit-panel .pit-timer .bar {
+  width: 70px;
+  height: 8px;
+  overflow: hidden;
+  border: var(--outline) solid var(--ui-rule);
+  background: var(--ui-panel);
+  transform: skewX(var(--size-slant));
+}
+
+.pit-panel .pit-timer .fill {
+  width: 0;
+  height: 100%;
+  background: var(--ui-gain);
+}
+
+.pit-panel .pit-timer-text {
+  min-width: 3.4em;
+  color: var(--ui-text);
+  font-family: var(--font-display);
+  font-size: var(--size-text);
+  font-weight: var(--font-display-weight);
+  text-align: right;
+}
+
+.box-hint {
+  color: var(--ui-text);
+  text-transform: none;
+  letter-spacing: 0.02em;
 }
 
 .speedo {

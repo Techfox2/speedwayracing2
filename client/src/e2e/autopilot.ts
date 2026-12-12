@@ -5,7 +5,9 @@
  * top speed (the Proving Oval, the tri-oval, the superspeedway) it stays flat out; where a
  * turn does not (the short oval), it looks ahead and lifts or brakes in time for the speed
  * the turn's grip and the steering allow, with a margin. On a road course it follows the
- * racing line with the shared benches' test driver (prompt 14).
+ * racing line with the shared benches' test driver (prompt 14). Told to stop on a lap
+ * (prompt 15), it heads for the pits before the entry on that lap and drives the lane with
+ * the shared pit-stop test driver.
  */
 import {
   availableGrip,
@@ -14,12 +16,23 @@ import {
   type CarParams,
   type CarState,
   curvatureAt,
+  inPitLane,
+  type PitService,
+  pitLayout,
   poseAt,
   projectToTrack,
+  type RaceState,
   steeringLimitSpeed,
   type Track,
+  usesPitPlan,
 } from "@game/shared";
-import { driverInput, racingLineSetup } from "@game/shared/testing";
+import {
+  benchDriverFor,
+  driverInput,
+  PIT_DRIVER_APPROACH,
+  pitStopDriverInput,
+  racingLineSetup,
+} from "@game/shared/testing";
 import type { InputSource } from "../input/input-source.js";
 
 const MIN_LOOKAHEAD = 12;
@@ -90,18 +103,71 @@ function ovalInput(car: CarState, track: Track, params: CarParams, lane: number)
   return { steer: Math.max(-1, Math.min(1, -STEER_GAIN * error)), throttle, brake };
 }
 
+/** The race and the player's index in it, for the pit stop. */
+export interface AutopilotRace {
+  readonly race: RaceState;
+  readonly index: number;
+}
+
+/**
+ * The autopilot's input on the lap it stops on, or undefined to drive as usual: the pit-stop
+ * driver from the approach to the pit entry until the car is back on the track.
+ */
+function pitStopInput(
+  at: AutopilotRace,
+  track: Track,
+  params: CarParams,
+  pitLap: number,
+  service: PitService,
+): CarInput | undefined {
+  const rc = at.race.cars[at.index];
+  const layout = pitLayout(track);
+  if (!rc || !layout) return undefined;
+  const want = rc.progress.lapsCompleted + 1 === pitLap && rc.pit.stops === 0;
+  const toEntry = (((layout.def.entry - rc.point.s) % track.length) + track.length) % track.length;
+  // Past the entry the car is still "out" until the pit-in line and toEntry wraps to a
+  // whole lap: the pit-lane plan's own test keeps it, and so does being in the lane.
+  const plan =
+    usesPitPlan(track, rc.point, rc.pit.phase, want) ||
+    inPitLane(track, rc.point.s, rc.point.lateral);
+  if (!plan && !(want && toEntry < PIT_DRIVER_APPROACH)) return undefined;
+  return pitStopDriverInput(
+    at.race,
+    at.index,
+    track,
+    params,
+    benchDriverFor(track, params),
+    want,
+    service,
+  );
+}
+
 /** An InputSource that drives the car while `enabled` is true. `lane` undefined = inside. */
 export function createAutopilot(
   car: () => CarState | undefined,
   track: () => Track,
   params: () => CarParams,
-): InputSource & { enabled: boolean; lane: number | undefined } {
+  race: () => AutopilotRace | undefined = () => undefined,
+): InputSource & {
+  enabled: boolean;
+  lane: number | undefined;
+  /** Stop in the pits at the end of this lap (1-based; undefined = never). */
+  pitLap: number | undefined;
+  pitService: PitService;
+} {
   return {
     enabled: false,
     lane: undefined,
+    pitLap: undefined,
+    pitService: "four",
     sample() {
       const state = car();
       if (!this.enabled || state === undefined) return { steer: 0, throttle: 0, brake: 0 };
+      const at = race();
+      if (this.pitLap !== undefined && at !== undefined) {
+        const pit = pitStopInput(at, track(), params(), this.pitLap, this.pitService);
+        if (pit !== undefined) return pit;
+      }
       return autopilotInput(state, track(), params(), this.lane);
     },
     consumeActions: () => new Set(),

@@ -30,6 +30,7 @@ export const STANDARD_BUTTON = {
   b: 1,
   x: 2,
   y: 3,
+  rightBumper: 5,
   leftTrigger: 6,
   rightTrigger: 7,
   back: 8,
@@ -63,6 +64,7 @@ const BUTTON_ACTIONS: readonly (readonly [number, readonly InputAction[]])[] = [
   [STANDARD_BUTTON.dpadDown, ["down"]],
   [STANDARD_BUTTON.y, ["toggleStandings"]],
   [STANDARD_BUTTON.x, ["toggleTyres"]],
+  [STANDARD_BUTTON.rightBumper, ["pitService"]],
   [STANDARD_BUTTON.back, ["toggleDebug"]],
 ];
 

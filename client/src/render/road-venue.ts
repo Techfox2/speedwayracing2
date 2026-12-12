@@ -1,4 +1,4 @@
-import { barrierAt, halfWidthAt, surfaceHeight, type Track, type TrackData } from "@game/shared";
+import { halfWidthAt, surfaceHeight, type Track, type TrackData } from "@game/shared";
 import {
   type BufferGeometry,
   Color,
@@ -19,6 +19,7 @@ import {
   ROAD_VENUE,
   type RoadSpot,
   type RoadVenueLayout,
+  roadBarrierAt,
   roadVenueLayout,
   scatterRoadScenery,
 } from "./road-venue-layout.js";
@@ -117,7 +118,7 @@ export function buildRoadVenue(
   if (layout.pylon) place("timing_pylon", at(layout.pylon));
   // The gantry stands at the height of the road at the line, its legs a little sunk so they
   // reach the bank behind the barriers.
-  // TODO(open-question #31): props are visual only; the gantry's legs have no collision.
+  // Its legs stand behind the barriers and the garage wall, where no car can reach.
   const g = layout.gantry.spot;
   place(layout.gantry.name, matrixAt(g.x, g.y, surfaceHeight(track, 0, 0) - 0.5, g.yaw));
 
@@ -152,7 +153,7 @@ export function buildRoadVenue(
     list: stations(track, 3, f.s0, f.s1),
     lateral: (s: number) =>
       (f.side === "left" ? -1 : 1) *
-      (halfWidthAt(track, s) + barrierAt(track, s, f.side) + ROAD_VENUE.barrierThickness / 2),
+      (halfWidthAt(track, s) + roadBarrierAt(track, s, f.side) + ROAD_VENUE.barrierThickness / 2),
   }));
   const top = (s: number, lateral: number) => surfaceHeight(track, s, lateral) + 1.1;
   for (const run of fenceRuns) {

@@ -3,7 +3,9 @@ import { type CarInput, type CarState, NEUTRAL_INPUT } from "../car/types.js";
 import { hashCarState } from "../sim/hash.js";
 import { STEPS_PER_SECOND } from "../sim/timestep.js";
 import { driverInput, laneSetup } from "../testing/driver.js";
-import { projectToTrack } from "../track/track.js";
+import { withoutPitLane } from "../testing/no-pit.js";
+import { PROVING_OVAL } from "../track/proving-oval.js";
+import { buildTrack, projectToTrack } from "../track/track.js";
 import {
   CAR_CLASSES,
   DEFAULT_LAP_COUNT,
@@ -158,7 +160,9 @@ describe("race flow", () => {
 
   it("does not count a lap that cuts across the infield (real physics)", () => {
     // Steer at waypoints across the infield from the front straight to the back
-    // straight, skipping the turn-1 gate, then drive normally.
+    // straight, skipping the turn-1 gate, then drive normally. The oval without its pit
+    // lane: the pit walls in the infield would stop the car (prompt 15).
+    const track = buildTrack(withoutPitLane(PROVING_OVAL));
     const waypoints = [
       { x: 60, y: -120 },
       { x: 120, y: 0 },

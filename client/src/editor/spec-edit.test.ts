@@ -1,15 +1,24 @@
-import { buildTrackSpec, TRACK_SPECS, TRACK_TEMPLATES, type TrackSpec } from "@game/shared";
+import {
+  buildTrackSpec,
+  pitLayout,
+  TRACK_SPECS,
+  TRACK_TEMPLATES,
+  type TrackSpec,
+} from "@game/shared";
+import { pitIssues } from "@game/shared/testing";
 import { describe, expect, it } from "vitest";
 import { dragStartFor, handleValue } from "./plan-view.js";
 import {
   autoClose,
   deletePiece,
   insertPiece,
+  insideSide,
   isSpecId,
   movePiece,
   newPiece,
   piecesOf,
   setPieceField,
+  setPitLane,
   setRunoff,
   specConstName,
   specSource,
@@ -129,5 +138,38 @@ describe("track editor drag handles", () => {
     expect(handleValue(a, a.cx + Math.cos(t) * 50, a.cy + Math.sin(t) * 50)).toBe(
       Math.round(a.angleDeg + 10),
     );
+  });
+});
+
+describe("track editor pit lane (prompt 15)", () => {
+  it("adds a pit lane on the inside, edits it and removes it", () => {
+    const spec = road();
+    expect(spec.pit).toBeUndefined();
+    const added = setPitLane(spec, {});
+    expect(added.pit).toMatchObject({ side: insideSide(spec), boxes: 12 });
+    const built = buildTrackSpec(added);
+    expect(pitLayout(built.track)?.def.boxes).toBe(12);
+    const edited = setPitLane(added, { speedLimitKmh: 70, entry: 260, taper: 50 });
+    expect(edited.pit).toMatchObject({ speedLimitKmh: 70, entry: 260, taper: 50, boxes: 12 });
+    // An empty optional field goes back to its default.
+    expect(setPitLane(edited, { taper: "" }).pit?.taper).toBeUndefined();
+    expect(setPitLane(edited, undefined).pit).toBeUndefined();
+  });
+
+  it("an oval's pit lane goes in the infield", () => {
+    expect(insideSide(TRACK_TEMPLATES["short-oval"]())).toBe("left");
+  });
+
+  it("warns live when the boxes do not fit or the limit is missing", () => {
+    const spec = setPitLane(road(), {});
+    expect(() => buildTrackSpec(setPitLane(spec, { exit: 0, entry: 100 }))).toThrow(/boxes/);
+    expect(() => buildTrackSpec(setPitLane(spec, { speedLimitKmh: 0 }))).toThrow(/speed limit/);
+  });
+
+  it("every game track's pit lane passes the pit checks", () => {
+    for (const s of TRACK_SPECS) {
+      const errors = pitIssues(buildTrackSpec(s).track).filter((i) => i.level === "error");
+      expect(errors, s.id).toEqual([]);
+    }
   });
 });

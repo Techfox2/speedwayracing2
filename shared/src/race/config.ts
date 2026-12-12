@@ -83,10 +83,19 @@ export const DEFAULT_PLAYER_GRID_SLOT = -1;
 /**
  * Tyre wear multiplier of a race (prompt 12): 1 = the default rate, where today's short
  * races (about 1.5–5 minutes) lose about 1–3% of lap time to wear by the end and never
- * need a stop. Higher values (e.g. 3) are how longer races and pit-stop strategy will be
- * tested. TODO(open-question #49): whether the menu offers wear settings.
+ * need a stop. The start screen offers it as `TYRE_WEAR_CHOICES` (prompt 15, closing
+ * open question #49).
  */
 export const DEFAULT_TYRE_WEAR = 1;
+/**
+ * The start screen's tyre wear setting (prompt 15): Normal (1×, no stop needed) or High
+ * (3×, where a well-timed stop pays in the longest oval races).
+ */
+export const TYRE_WEAR_CHOICES = { normal: 1, high: 3 } as const;
+export type TyreWearChoice = keyof typeof TYRE_WEAR_CHOICES;
+/** The settings in the order the start screen shows them. */
+export const TYRE_WEAR_CHOICE_IDS: readonly TyreWearChoice[] = ["normal", "high"];
+export const DEFAULT_TYRE_WEAR_CHOICE: TyreWearChoice = "normal";
 /** Highest tyre wear multiplier a race accepts. */
 export const MAX_TYRE_WEAR = 10;
 

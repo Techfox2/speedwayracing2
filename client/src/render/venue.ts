@@ -346,7 +346,7 @@ export function buildVenue(
 
   // Start/finish gantry over the line and a footbridge over the back straight, each built
   // for this track's width.
-  // TODO(open-question #31): props are visual only; the gantry's inner leg has no collision.
+  // TODO(open-question #60): the gantry's inner leg (visual only) now stands in the pit lane.
   const gantry = gantryName(track.def.width);
   const footbridge = footbridgeName(track.def.width);
   place(gantry, outside(track, 0, 0));

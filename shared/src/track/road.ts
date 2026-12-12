@@ -240,14 +240,22 @@ export interface RoadContact {
  * Shares (grip, drag) of a strip of the ground from lateral a to b (a < b) at `s`, as the
  * width-weighted mix of the surfaces it covers.
  */
-function stripShares(track: Track, s: number, a: number, b: number) {
+function stripShares(
+  track: Track,
+  s: number,
+  a: number,
+  b: number,
+  paved?: readonly [number, number],
+) {
   const hw = halfWidthAt(track, s);
   let grip = 0;
   let drag = 0;
   const width = b - a;
   if (width <= 0) return { grip, drag };
   const add = (lo: number, hi: number, g: number, d: number) => {
-    const w = max(0, min(b, hi) - max(a, lo));
+    let w = max(0, min(b, hi) - max(a, lo));
+    // A paved pit lane over this surface (prompt 15) drives like the track.
+    if (paved && w > 0) w -= max(0, min(min(b, hi), paved[1]) - max(max(a, lo), paved[0]));
     grip += (w / width) * g;
     drag += (w / width) * d;
   };
@@ -268,16 +276,20 @@ function stripShares(track: Track, s: number, a: number, b: number) {
   return { grip, drag };
 }
 
-/** The ground under a car `halfWidth` wide whose centre is at (s, lateral). */
+/**
+ * The ground under a car `halfWidth` wide whose centre is at (s, lateral). `paved`: a pit
+ * lane's paved band here (lateral interval, ./pit.ts), which drives like the track.
+ */
 export function roadContact(
   track: Track,
   s: number,
   lateral: number,
   halfWidth: number,
+  paved?: readonly [number, number],
 ): RoadContact {
-  const whole = stripShares(track, s, lateral - halfWidth, lateral + halfWidth);
-  const left = stripShares(track, s, lateral - halfWidth, lateral);
-  const right = stripShares(track, s, lateral, lateral + halfWidth);
+  const whole = stripShares(track, s, lateral - halfWidth, lateral + halfWidth, paved);
+  const left = stripShares(track, s, lateral - halfWidth, lateral, paved);
+  const right = stripShares(track, s, lateral, lateral + halfWidth, paved);
   return {
     grip: whole.grip,
     drag: whole.drag,

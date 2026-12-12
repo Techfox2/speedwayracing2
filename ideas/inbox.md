@@ -58,3 +58,6 @@ One line per idea: `YYYY-MM-DD – idea – #tags`. Unsorted; anyone can append 
 - 2026-12-10 – Kerb rumble through gamepad vibration and a kerb sound, alongside the camera rumble – #controls #audio
 - 2026-12-11 – Finished cars pull off the racing line (or to the pit lane once it exists) after the flag instead of coasting to a stop on it: on road courses they now roll on through turn 1 (#36) – #race #ai
 - 2026-12-11 – A "traffic-aware" bench driver for the AI tests (brakes for and steers round cars ahead) so the human stand-in does not ram the lap-1 pack (#55) – #ai #tools
+- 2026-12-12 – A pit-lane speeding penalty mode (no limiter: the player keeps to the limit, a drive-through or time penalty if not) as an option for experienced players or ranked (#57) – #cars #ranked
+- 2026-12-12 – Pit crews on the box (animated crew figures, a jack and wheel guns) and a tyre-change sound, for the stop's 6–10 s – #art #audio
+- 2026-12-12 – A pit-board / radio message from the team: "Box this lap" with the gap the stop would cost, shown on the HUD hint – #ui

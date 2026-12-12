@@ -1,7 +1,8 @@
 /**
  * The track editor's top-down view (prompt 14 part 3): the built track drawn from the shared
  * data (racing surface, kerbs, run-off by surface, barriers, the AI racing line, the start
- * line and the gates), the selected piece highlighted, and drag handles that change it:
+ * line and the gates, the pit lane with its wall, boxes and pit-in/out lines), the selected
+ * piece highlighted, and drag handles that change it:
  * a straight's length, a turn's radius and its angle. Wheel zooms, dragging the background
  * pans, a click selects the piece under the pointer.
  */
@@ -12,6 +13,10 @@ import {
   kerbAt,
   lineLateral,
   type PieceLayout,
+  pitBox,
+  pitLayout,
+  pitS,
+  pitSection,
   poseAt,
   projectToTrack,
   roadSurfaceAt,
@@ -193,6 +198,7 @@ export class PlanView {
       hw,
       () => css(ENV.asphalt),
     );
+    this.drawPit(g, track, point);
     // Selected piece: a yellow band along its centre.
     const piece = built.layout[this.selected];
     if (piece) {
@@ -256,6 +262,77 @@ export class PlanView {
       g.strokeStyle = css(EDITOR_PLAN.handleOutline);
       g.lineWidth = 2;
       g.stroke();
+    }
+  }
+
+  /** The pit lane (prompt 15), from the same shared data as the physics. */
+  private drawPit(
+    g: CanvasRenderingContext2D,
+    track: Track,
+    point: (s: number, lateral: number) => [number, number],
+  ): void {
+    const layout = pitLayout(track);
+    if (!layout) return;
+    const at = (u: number, d: number) => point(pitS(layout, track, u), layout.sign * d);
+    const sections: { u: number; pavedIn: number; laneOut: number; wall: boolean; mid: number }[] =
+      [];
+    for (let u = 0; u <= layout.length; u += SAMPLE) {
+      const sec = pitSection(track, pitS(layout, track, u));
+      if (sec) {
+        sections.push({
+          u,
+          pavedIn: sec.pavedIn,
+          laneOut: sec.laneOut,
+          wall: sec.wall,
+          mid: (sec.wallIn + sec.laneIn) / 2,
+        });
+      }
+    }
+    g.fillStyle = css(EDITOR_PLAN.pitLane);
+    g.beginPath();
+    sections.forEach((sec, i) => {
+      const [x, y] = at(sec.u, sec.pavedIn);
+      if (i === 0) g.moveTo(x, y);
+      else g.lineTo(x, y);
+    });
+    for (const sec of [...sections].reverse()) g.lineTo(...at(sec.u, sec.laneOut));
+    g.closePath();
+    g.fill();
+    g.strokeStyle = css(EDITOR_PLAN.pitWall);
+    g.lineWidth = 2;
+    g.beginPath();
+    let open = false;
+    for (const sec of sections) {
+      if (!sec.wall) {
+        open = false;
+        continue;
+      }
+      const [x, y] = at(sec.u, sec.mid);
+      if (open) g.lineTo(x, y);
+      else g.moveTo(x, y);
+      open = true;
+    }
+    g.stroke();
+    const across = (u: number, colour: number) => {
+      const sec = pitSection(track, pitS(layout, track, u));
+      if (!sec) return;
+      g.strokeStyle = css(colour);
+      g.lineWidth = 2.5;
+      g.beginPath();
+      g.moveTo(...at(u, sec.laneIn));
+      g.lineTo(...at(u, sec.laneOut));
+      g.stroke();
+    };
+    across(layout.pitIn, EDITOR_PLAN.pitIn);
+    across(layout.pitOut, EDITOR_PLAN.pitOut);
+    g.fillStyle = css(EDITOR_PLAN.pitBox);
+    for (let i = 0; i < layout.boxes.length; i++) {
+      const box = pitBox(track, i);
+      if (!box) continue;
+      const [x, y] = point(box.s, box.lateral);
+      g.beginPath();
+      g.arc(x, y, Math.max(1.5, 2 * this.scale), 0, Math.PI * 2);
+      g.fill();
     }
   }
 

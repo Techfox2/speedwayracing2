@@ -11,8 +11,8 @@ function ordinal(n: number): string {
 }
 
 /**
- * After the race: the full classification (the player's row highlighted), the player's
- * laps, race again (same settings, new seed) or back to start. Cars still on track when
+ * After the race: the full classification (the player's row highlighted, each car's pit
+ * stops counted, prompt 15), the player's laps, race again (same settings, new seed) or back to start. Cars still on track when
  * the player finishes show "Running" until they take the flag.
  */
 export class ResultsScreen {
@@ -39,7 +39,9 @@ export class ResultsScreen {
     table.dataset.field = "classification";
     const head = el("thead");
     const headRow = el("tr");
-    for (const text of ["Pos", "Car", "Time", "Best lap"]) headRow.append(el("th", "", text));
+    for (const text of ["Pos", "Car", "Time", "Best lap", "Stops"]) {
+      headRow.append(el("th", "", text));
+    }
     head.append(headRow);
     this.table = el("tbody");
     table.append(head, this.table);
@@ -95,6 +97,7 @@ export class ResultsScreen {
           el("td", "car", r.label),
           el("td", "time", r.time),
           el("td", "best", formatLapTime(r.bestLap)),
+          el("td", "stops", String(r.stops)),
         );
         return tr;
       }),

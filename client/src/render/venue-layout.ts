@@ -7,9 +7,12 @@
 import {
   bendsOf,
   MAJOR_TURN_ANGLE,
+  pitS,
+  pitSection,
   poseAt,
   projectToTrack,
   type SceneryKind,
+  pitLayout as sharedPitLayout,
   type Track,
   type TrackData,
   type VenueTheme,
@@ -24,21 +27,31 @@ export const STAND_LENGTH = 24;
 export const STAND_DEPTH = 14.6;
 export const TALL_STAND_DEPTH = 29.3;
 
-/** Pit road on the infield side of the line, laterals negative (inside). Visual only. */
+/**
+ * The pit road on the infield side of the line, laterals negative (inside), for placing the
+ * pit garages and keeping the paddock clear of them. Read from the shared pit-lane data
+ * (prompt 15) where the track has a pit lane: the garages stand one per box behind the garage
+ * wall. s0..s1 spans the boxes.
+ */
 export interface PitLayout {
   readonly s0: number;
   readonly s1: number;
   readonly taper: number;
+  /** The pit wall's track-side and lane-side faces, and its height. */
   readonly wallNear: number;
   readonly wallFar: number;
   readonly wallHeight: number;
+  /** Behind the garage wall: where the garages' fronts stand. */
   readonly roadFar: number;
   readonly stallLength: number;
 }
 
-/** The pit road never runs longer than this either side of the line, m. */
+/** The garages stand this far behind the lane's outer edge (the garage wall), m. */
+const GARAGE_SETBACK = 0.4;
+
+/** Without pit-lane data: the pit road never runs longer than this either side of the line, m. */
 const PIT_MAX_HALF = 260;
-/** It runs this far into the first turn's entry spiral (share of the spiral). */
+/** ... and runs this far into the first turn's entry spiral (share of the spiral). */
 const PIT_SPIRAL_SHARE = 0.375;
 
 /** A bend of at least 60°: one of the oval's two turns (not a tri-oval kink). */
@@ -68,6 +81,30 @@ function turnRadius(track: Track): number {
 }
 
 export function pitLayout(track: Track): PitLayout {
+  const lane = sharedPitLayout(track);
+  const first = lane?.boxes[0];
+  const last = lane?.boxes[lane.boxes.length - 1];
+  if (lane && first !== undefined && last !== undefined) {
+    // Box positions as distances from the line (negative before it).
+    const sOf = (u: number) => {
+      const s = lane.def.entry + u;
+      return s > track.length / 2 ? s - track.length : s;
+    };
+    const spacing = lane.def.boxSpacing;
+    const sec = pitSection(track, pitS(lane, track, (first + last) / 2));
+    const laneIn = sec?.laneIn ?? track.halfWidth;
+    const laneOut = sec?.laneOut ?? track.halfWidth;
+    return {
+      s0: sOf(first) - spacing / 2,
+      s1: sOf(last) + spacing / 2,
+      taper: lane.def.taper,
+      wallNear: -(laneIn - lane.def.wallThickness),
+      wallFar: -laneIn,
+      wallHeight: 1.1,
+      roadFar: -(laneOut + GARAGE_SETBACK),
+      stallLength: spacing,
+    };
+  }
   const turn1 = majorTurns(track)[0];
   const spiral = turn1 ? segmentAt(track, turn1.s0).length : 0;
   const half = Math.min((turn1?.s0 ?? 140) + PIT_SPIRAL_SHARE * spiral, PIT_MAX_HALF);

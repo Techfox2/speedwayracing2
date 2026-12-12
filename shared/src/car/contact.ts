@@ -11,10 +11,10 @@
  */
 import { abs, clamp, cos, max, sin, sqrt } from "../math/index.js";
 import { FIXED_DT } from "../sim/timestep.js";
-import { barrierLateral } from "../track/road.js";
 import { projectToTrack } from "../track/track.js";
 import type { Track } from "../track/types.js";
 import type { CarParams, CarState } from "./types.js";
+import { wallBounds } from "./walls.js";
 
 /** Cars closer than this (m) count as touching even if no longer overlapping. */
 export const CONTACT_TOUCH_MARGIN = 0.05;
@@ -31,6 +31,9 @@ interface Body {
   yaw: number;
   readonly heading: number;
   wall: boolean;
+  /** Position before the contact pass (which side of a pit wall the car is on). */
+  readonly x0: number;
+  readonly y0: number;
 }
 
 export interface Contact {
@@ -110,38 +113,15 @@ function separation(a: Body, b: Body, params: CarParams) {
 
 function keepInsideWall(body: Body, params: CarParams, track: Track): void {
   const p = projectToTrack(track, body.x, body.y);
-  if (track.def.road) {
-    keepInsideBarriers(body, params, track, p);
-    return;
-  }
-  const limit = track.halfWidth - params.halfWidth;
-  if (p.lateral <= limit) return;
-  const nx = sin(p.heading);
-  const ny = -cos(p.heading);
-  body.x -= nx * (p.lateral - limit);
-  body.y -= ny * (p.lateral - limit);
-  const out = body.vx * nx + body.vy * ny;
-  if (out > 0) {
-    body.vx -= out * nx;
-    body.vy -= out * ny;
-  }
-  body.wall = true;
-}
-
-/** A road course's barriers on both sides (prompt 14): the same push as the oval's wall. */
-function keepInsideBarriers(
-  body: Body,
-  params: CarParams,
-  track: Track,
-  p: { readonly s: number; readonly lateral: number; readonly heading: number },
-): void {
-  const right = barrierLateral(track, p.s, "right") - params.halfWidth;
-  const left = barrierLateral(track, p.s, "left") + params.halfWidth;
-  const side = p.lateral > right ? 1 : p.lateral < left ? -1 : 0;
+  // Which side of a pit wall the car was on before the contact moved it (prompt 15).
+  const prevLateral =
+    track.def.pit === undefined ? p.lateral : projectToTrack(track, body.x0, body.y0).lateral;
+  const { lower, upper } = wallBounds(track, p.s, prevLateral, params.halfWidth);
+  const side = p.lateral > upper ? 1 : p.lateral < lower ? -1 : 0;
   if (side === 0) return;
   const nx = side * sin(p.heading);
   const ny = -side * cos(p.heading);
-  const depth = side > 0 ? p.lateral - right : left - p.lateral;
+  const depth = side > 0 ? p.lateral - upper : lower - p.lateral;
   body.x -= nx * depth;
   body.y -= ny * depth;
   const out = body.vx * nx + body.vy * ny;
@@ -179,6 +159,8 @@ export function resolveContacts(
     yaw: c.yawRate,
     heading: c.heading,
     wall: c.wallContact,
+    x0: c.x,
+    y0: c.y,
   }));
   const touchDistance = 2 * params.halfWidth;
   const reach = 2 * params.halfLength + CONTACT_TOUCH_MARGIN;

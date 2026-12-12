@@ -19,6 +19,7 @@ import {
   wrapAngle,
   wrapPositive,
 } from "../math/index.js";
+import { pitProblems } from "./pit.js";
 import { elevationAt, roadProblems } from "./road.js";
 import type {
   BuiltSegment,
@@ -271,7 +272,18 @@ export function buildTrack(def: TrackDef): Track {
     const problems = roadProblems(def.road, s);
     if (problems.length > 0) throw new Error(`Track ${def.id}: ${problems.join("; ")}`);
   }
-  return { def, length: s, halfWidth: def.width / 2, segments, checkpoints: def.checkpoints };
+  const track: Track = {
+    def,
+    length: s,
+    halfWidth: def.width / 2,
+    segments,
+    checkpoints: def.checkpoints,
+  };
+  if (def.pit) {
+    const problems = pitProblems(track);
+    if (problems.length > 0) throw new Error(`Track ${def.id}: ${problems.join("; ")}`);
+  }
+  return track;
 }
 
 function segmentIndexAt(track: Track, s: number): number {

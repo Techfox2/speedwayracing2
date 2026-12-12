@@ -6,7 +6,15 @@ export interface CarInput {
   readonly throttle: number;
   /** 0..1. When stopped, holding brake reverses. */
   readonly brake: number;
+  /**
+   * The pit service the driver has chosen for its next stop (prompt 15, ../race/pit.ts):
+   * four tyres (the default when left out) or the right-side tyres only (ovals).
+   */
+  readonly pitService?: PitService;
 }
+
+/** A pit stop's service: four new tyres, or the two right-side ones (ovals only). */
+export type PitService = "four" | "right";
 
 export const NEUTRAL_INPUT: CarInput = { steer: 0, throttle: 0, brake: 0 };
 
@@ -20,6 +28,8 @@ export const Surface = {
   Gravel: 3,
   /** Paved run-off (prompt 14): drives like the track, but is outside the track limits. */
   Runoff: 4,
+  /** The paved pit lane, its entry and its exit (prompt 15): drives like the track. */
+  Pit: 5,
 } as const;
 export type Surface = (typeof Surface)[keyof typeof Surface];
 

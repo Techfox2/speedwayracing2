@@ -21,6 +21,7 @@ import { createCarState } from "../car/state.js";
 import { STOCK_CAR } from "../car/stock.js";
 import { FIXED_DT } from "../sim/timestep.js";
 import { driverInput } from "../testing/driver.js";
+import { withoutPitLane } from "../testing/no-pit.js";
 import { PROVING_OVAL } from "./proving-oval.js";
 import {
   bankingAt,
@@ -33,7 +34,8 @@ import {
   surfacePose,
 } from "./track.js";
 
-const track = buildTrack(PROVING_OVAL);
+// Without its pit lane: the runs here cross the inner edge, where the pit walls now stand.
+const track = buildTrack(withoutPitLane(PROVING_OVAL));
 const DEG = Math.PI / 180;
 /** Wheel layout of the stock car model (client/src/render/car-motion.ts). */
 const HALF_TRACK = 0.8;

@@ -82,6 +82,45 @@ export interface TrackDef {
    * the edge, grass inside, flat infield), so the ovals' data and hashes do not change.
    */
   readonly road?: RoadDef;
+  /**
+   * The pit lane (prompt 15, ./pit.ts): a paved lane beside the track on one side, behind a
+   * pit wall, with a speed limit and a box per car. Leaving it out means no pit lane (the
+   * track drives exactly as before).
+   */
+  readonly pit?: PitLaneDef;
+}
+
+/**
+ * A track's pit lane (prompt 15; read through ./pit.ts). Distances are measured along the
+ * centreline; widths and offsets sideways from the edge of the racing surface on `side`.
+ * The lane leaves the track at `entry`, runs forward over the start/finish line and is back on
+ * the track at `exit`.
+ */
+export interface PitLaneDef {
+  /** The side of the track the lane is on (an oval's infield; a road course's pit side). */
+  readonly side: "left" | "right";
+  /** Where the lane leaves the racing surface, m along the lap. */
+  readonly entry: number;
+  /** Where it is back on the racing surface, m along the lap (ahead of `entry`, wrapping). */
+  readonly exit: number;
+  /**
+   * Length of the entry and the exit, m: over it the lane eases from the track edge out to its
+   * full offset (entry) and back (exit). The pit wall starts where the entry ends (the pit-in
+   * line) and runs on through the exit until it meets the track edge.
+   */
+  readonly taper: number;
+  /** Track edge to the pit wall's track-side face, m. */
+  readonly wallGap: number;
+  /** Thickness of the pit wall, m. */
+  readonly wallThickness: number;
+  /** Pit wall to the garage wall, m: the fast lane (inner half) and the boxes (outer half). */
+  readonly laneWidth: number;
+  /** Speed limit in the lane, m/s (between the pit-in and pit-out lines). */
+  readonly speedLimit: number;
+  /** Number of boxes (one per car of a full grid). */
+  readonly boxes: number;
+  /** Length of a box along the lane, m. */
+  readonly boxSpacing: number;
 }
 
 /** Surface beyond the kerb, up to the barrier. */

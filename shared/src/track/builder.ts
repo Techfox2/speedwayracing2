@@ -14,10 +14,19 @@ import { abs, cos, length2d, min, PI, sin, wrapPositive } from "../math/index.js
 import { layoutCheckpoints } from "./layout.js";
 import { ovalTemplatePieces } from "./oval-template.js";
 import { expandPieces, withLengths } from "./pieces.js";
+import { PIT_DEFAULTS } from "./pit.js";
 import { roadProblems } from "./road.js";
-import type { CheckpointSpec, PieceSpec, RoadSpec, RunoffSpec, TrackSpec } from "./spec.js";
+import type {
+  CheckpointSpec,
+  PieceSpec,
+  PitLaneSpec,
+  RoadSpec,
+  RunoffSpec,
+  TrackSpec,
+} from "./spec.js";
 import { buildTrack, traceSegments } from "./track.js";
 import type {
+  PitLaneDef,
   Pose,
   RoadDef,
   RoadKnot,
@@ -56,6 +65,7 @@ export type TrackGeometrySpec = Pick<
   | "ai"
   | "tyreWear"
   | "road"
+  | "pit"
 >;
 
 /** Where a piece lies along the lap, m from the line. */
@@ -322,6 +332,22 @@ function roadDef(
   return def;
 }
 
+/** The pit lane's data from its spec: distances along the lap, defaults filled in, m/s. */
+export function pitDef(pit: PitLaneSpec, length: number): PitLaneDef {
+  return {
+    side: pit.side,
+    entry: wrapPositive(length - pit.entry, length),
+    exit: wrapPositive(pit.exit, length),
+    taper: pit.taper ?? PIT_DEFAULTS.taper,
+    wallGap: pit.wallGap ?? PIT_DEFAULTS.wallGap,
+    wallThickness: PIT_DEFAULTS.wallThickness,
+    laneWidth: pit.laneWidth ?? PIT_DEFAULTS.laneWidth,
+    speedLimit: pit.speedLimitKmh / 3.6,
+    boxes: pit.boxes,
+    boxSpacing: pit.boxSpacing ?? PIT_DEFAULTS.boxSpacing,
+  };
+}
+
 /**
  * Builds a spec's geometry: the `TrackDef` (checked by `buildTrack`), the pieces as built,
  * where they lie and the closing report. Throws `TrackSpecError` (or `buildTrack`'s error)
@@ -346,6 +372,7 @@ export function buildTrackDef(spec: TrackGeometrySpec): BuiltGeometry {
     ...(spec.ai ? { ai: spec.ai } : {}),
     ...(spec.tyreWear !== undefined ? { tyreWear: spec.tyreWear } : {}),
     ...(spec.road ? { road: roadDef(spec.id, spec.road, spec.width, layout, length) } : {}),
+    ...(spec.pit ? { pit: pitDef(spec.pit, length) } : {}),
   };
   return { def, pieces, layout, closing };
 }

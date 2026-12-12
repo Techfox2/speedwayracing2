@@ -1,5 +1,4 @@
 import {
-  barrierAt,
   halfWidthAt,
   kerbAt,
   type RoadSpan,
@@ -11,8 +10,9 @@ import {
 import { type BufferGeometry, Group, Mesh, type MeshToonMaterial, type Texture } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { ENV, type EnvironmentColours, SWATCH } from "../theme/tokens.js";
+import { buildPitMeshes } from "./pit-mesh.js";
 import type { QualityPreset } from "./quality.js";
-import { roadGroundHeight } from "./road-venue-layout.js";
+import { roadBarrierAt as barrierAt, roadGroundHeight } from "./road-venue-layout.js";
 import { checkerTexture, paddingTexture } from "./textures.js";
 import { type MeshCategory, tag, toonMaterial } from "./toon.js";
 import { type ProfilePoint, type Station, stations, sweep } from "./track-geometry.js";
@@ -284,6 +284,8 @@ export function buildRoadMeshes(
   add(merged(caps), toonMaterial({ color: SWATCH.ink }));
   add(merged(backs), toonMaterial({ color: ENV.concrete }));
   add(merged(skirts), toonMaterial({ color: env.bank }));
+  // The pit lane (prompt 15), on the run-off at the surface's height.
+  buildPitMeshes(track, group, preset, decal(ENV.paint), false);
   // The flat outfield itself comes with the venue (road-venue.ts), at the same height.
   return { group, textures };
 }

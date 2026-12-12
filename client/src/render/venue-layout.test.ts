@@ -6,6 +6,7 @@ import { seededRandom } from "./textures.js";
 import {
   besideTrack,
   framePoint,
+  majorTurns,
   pitLayout,
   STAND_DEPTH,
   scatterBushes,
@@ -27,20 +28,26 @@ describe.each(TRACK_LIST.filter((d) => !d.def.road).map((d) => [d.def.name, d] a
     const track = buildTrack(data.def);
     const layout = venueLayout(track, data);
 
-    it("keeps the Proving Oval's pit road", () => {
+    it("builds the Proving Oval's pit buildings from its pit lane (prompt 15)", () => {
       if (data.def.id !== "proving-oval") return;
+      // Twelve 13 m boxes ending at the line, behind a 0.8 m pit wall.
       expect(pitLayout(track)).toMatchObject({
-        s0: -185,
-        s1: 185,
-        wallNear: -17,
-        wallFar: -17.6,
-        roadFar: -30,
+        s0: -155,
+        s1: 1,
+        wallNear: -15,
+        wallFar: -15.8,
+        roadFar: -28.2,
       });
     });
 
     it("puts the pit road on the front stretch, inside the apron", () => {
       const pit = layout.pit;
-      expect(pit.s1).toBeGreaterThan(60);
+      // One stall per box of the shared pit lane, around the line.
+      expect(pit.s1 - pit.s0).toBeGreaterThanOrEqual(12 * pit.stallLength);
+      // Along the front stretch: it may reach into a turn's entry or exit, not its apex.
+      const turns = majorTurns(track);
+      expect(pit.s1).toBeLessThan(turns[0]?.apex ?? 0);
+      expect(pit.s0).toBeGreaterThan((turns[turns.length - 1]?.apex ?? 0) - track.length);
       expect(pit.wallNear).toBeLessThan(-(track.halfWidth + data.def.apronWidth));
       // Stalls behind the pit road stay clear of the far side of the infield.
       for (const s of [pit.s0, 0, pit.s1]) {

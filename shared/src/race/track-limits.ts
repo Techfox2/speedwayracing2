@@ -14,6 +14,7 @@
  * `TRACK_LIMIT_PENALTY_SECONDS` to the car's race time.
  */
 import { abs, max } from "../math/index.js";
+import { onPitSurface } from "../track/pit.js";
 import { halfWidthAt, kerbAt } from "../track/road.js";
 import { curvatureAt } from "../track/track.js";
 import type { Track } from "../track/types.js";
@@ -55,6 +56,8 @@ export const NO_TRACK_LIMITS: TrackLimitState = {
 export function beyondTrackLimits(track: Track, point: TrackPoint, halfWidth: number): boolean {
   // TODO(open-question #54): ovals have no track limits (their apron drives like grass).
   if (!track.def.road) return false;
+  // The pit lane and its entry and exit are not off the track (prompt 15).
+  if (track.def.pit !== undefined && onPitSurface(track, point.s, point.lateral)) return false;
   const side = point.lateral < 0 ? "left" : "right";
   const limit = halfWidthAt(track, point.s) + kerbAt(track, point.s, side);
   return abs(point.lateral) - halfWidth > limit;

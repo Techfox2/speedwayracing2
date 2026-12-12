@@ -9,6 +9,7 @@ import {
   resolveRaceConfig,
   type SeriesId,
   Surface,
+  TYRE_WEAR_CHOICES,
 } from "@game/shared";
 import { advanceClock } from "./game/fixed-step.js";
 import { interpolateCar } from "./game/interpolate.js";
@@ -110,6 +111,7 @@ function newSession(): RaceSession {
     laps: choices.laps,
     opponents: choices.opponents,
     aiDifficulty: choices.difficulty,
+    tyreWear: TYRE_WEAR_CHOICES[choices.tyreWear],
     seed,
   };
   const next = new RaceSession(config, track, params);
@@ -164,6 +166,8 @@ if (import.meta.env.MODE === "e2e") {
       track: () => track,
       params: () => params,
       car: () => (screen === "race" ? session.current : undefined),
+      race: () =>
+        screen === "race" ? { race: session.race, index: session.playerIndex } : undefined,
       view: () => ({
         screen,
         phase: session.race.phase,
@@ -177,6 +181,8 @@ if (import.meta.env.MODE === "e2e") {
         trackId: session.config.trackId,
         laps: session.config.laps,
         carClass: session.config.carClass,
+        tyreWear: session.config.tyreWear,
+        pit: screen === "race" ? session.hud().pit : undefined,
         stepMicroseconds,
       }),
       setTimeScale: (scale) => {
@@ -288,6 +294,7 @@ function frame(): void {
   if (actions.has("toggleDebug")) debugHud.toggle();
   if (actions.has("toggleStandings")) raceHud.toggleStandings();
   if (actions.has("toggleTyres")) raceHud.toggleTyres();
+  if (actions.has("pitService") && screen === "race") session.togglePitService();
 
   let alpha = 1;
   let steps = 0;

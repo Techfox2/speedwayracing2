@@ -28,6 +28,6 @@ Each prompt should say: goal, what to read first (always [`CLAUDE.md`](../CLAUDE
 | 11 | [Make the standings list fit its slanted outline](11-hud-standings-slant.md) | Done (HUD fix) |
 | 12 | [Cornering speed loss, tyre wear, more overtakes, and UI leftovers](12-cornering-scrub-overtakes.md) | Done (2026-12-10) |
 | 13 | [Snap keyboard steering and per-track tyre wear](13-snap-steering-track-wear.md) | Done (2026-12-10) |
-| 14 | [Track builder and editor, road courses, pit lanes and pit stops](14-track-builder-road-courses-pit-stops.md) | In progress: parts 1–4 done (track specs, builder, `track check`; road-course track system; visual track editor; two road courses), part 4 with R5 partly open (#55); stopped before part 5 |
-| 15 | [Pit lanes and pit stops, and road-course AI racecraft](15-pit-stops-road-course-ai.md) | Ready to run (prompt 14 part 5, plus #55) |
+| 14 | [Track builder and editor, road courses, pit lanes and pit stops](14-track-builder-road-courses-pit-stops.md) | Done: parts 1–4 (track specs, builder, `track check`; road-course track system; visual track editor; two road courses; R5 partly open, #55); part 5 (pit lanes and pit stops) carried out in prompt 15 part A |
+| 15 | [Pit lanes and pit stops, and road-course AI racecraft](15-pit-stops-road-course-ai.md) | In progress: part A done (pit lanes and pit stops, P1–P6; open #57–#60); part B (road-course AI racecraft, #55) next |
 | 16 | *(to write: championship mode, audio, how-to-play, web release preparation)* | Not written |

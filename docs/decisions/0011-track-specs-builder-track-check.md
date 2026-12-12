@@ -47,6 +47,10 @@ The existing ovals were converted: Dustvale, Brinecliff and Larkmoor use the ova
 - Floating-point rounding is part of the contract: the builder's closing is exact only to ~1e-9 m, so the oval template keeps the old helper's own formulas for its back straight to stay bit-identical.
 - `track check` takes about 15 s per track with rendering (it builds the e2e client once); `--no-render` skips pictures and the performance draw for fast loops.
 
+## Amendment (prompt 15): pit lanes
+
+A pit lane is **one optional field of the spec** (`TrackSpec.pit`, a `PitLaneSpec`: side, entry and exit as distances before and after the line, speed limit in km/h, boxes, and optional taper, wall gap, lane width and box spacing), not a kind of piece. Considered: pit-lane pieces running alongside the track pieces (a parallel piece list with its own straights and turns, closed like the track). Rejected for now: every pit lane in the game runs beside one stretch of track and follows it, so its geometry is fully given by distances along the centreline and offsets from the edge; parallel pieces would need their own closing and a second self-crossing check, and could drift from the track they follow. The builder copies the field into `TrackDef.pit` (km/h → m/s, defaults filled in), `buildTrack` rejects a lane whose boxes do not fit or that has no speed limit, and `pnpm track check` adds the pit-lane checks and draws the lane on the map ([tracks.md](../game-design/tracks.md#pit-lanes-prompt-15)). A track without `pit` produces identical data. If a future venue needs a pit lane that leaves the track's side (a separate pit road behind the paddock), pieces for it can be added then.
+
 ## Open questions
 
 - A frame-time budget per device class (open question #32) should replace the draw-call/triangle proxy when real devices are measured.

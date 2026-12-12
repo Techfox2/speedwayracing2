@@ -23,6 +23,7 @@ import {
   runHandlingBenchmark,
   turnEntry,
 } from "./handling-bench.js";
+import { withoutPitLane } from "./no-pit.js";
 import {
   catchAfter,
   contactScenario,
@@ -35,7 +36,8 @@ import {
   WALKING_PACE,
 } from "./spin-bench.js";
 
-const track = buildTrack(PROVING_OVAL);
+// Without its pit lane: H7 drives on the infield grass, where the pit walls now stand.
+const track = buildTrack(withoutPitLane(PROVING_OVAL));
 const flatTrack = buildTrack(FLAT_PROVING_OVAL);
 const { turn1Start, turn1ArcStart, turn1Apex, backStraightStart } = PROVING_OVAL_LAYOUT;
 const DEG = Math.PI / 180;

@@ -11,6 +11,7 @@
  */
 import { abs, clamp, max, wrapPositive } from "../math/index.js";
 import { STEPS_PER_SECOND } from "../sim/timestep.js";
+import { pitSection } from "../track/pit.js";
 import { barrierAt, halfWidthAt } from "../track/road.js";
 import type { Track } from "../track/types.js";
 
@@ -94,11 +95,15 @@ export function gateCrossing(
   if (d === undefined) return 0;
   // A road course's gates reach across the run-off to the barriers (a car running wide
   // through the gravel still passes them).
-  const reach = track.def.road
+  const road = track.def.road
     ? halfWidthAt(track, gateS) +
       max(barrierAt(track, gateS, "left"), barrierAt(track, gateS, "right")) +
       CHECKPOINT_GATE_MARGIN
     : track.halfWidth + CHECKPOINT_GATE_MARGIN;
+  // A gate in the pit lane's stretch (the start/finish line, prompt 15) reaches across the
+  // lane to the garage wall: a lap through the pit lane counts.
+  const lane = track.def.pit !== undefined ? pitSection(track, gateS) : undefined;
+  const reach = lane ? max(road, lane.laneOut + CHECKPOINT_GATE_MARGIN) : road;
   if (abs(prev.lateral) > reach || abs(next.lateral) > reach) return 0;
   const before = wrapSigned(prev.s - gateS, track.length);
   const after = before + d;

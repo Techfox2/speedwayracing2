@@ -210,6 +210,33 @@ Targets that do not hold are listed as to-dos in those tests, naming **open ques
 - **The bench driver (A1, Fernhallow open).** The bench "human" follows the racing line and ignores traffic: from the back of the grid it runs into the lap-1 pack at the hairpin, spins into the gravel and turns on the spot there, at walking pace.
 A road-course overtaking model (passes made in the braking zones, the car alongside leaving room through the turn) and a bench driver that avoids traffic are the likely fix; both are bigger than tuning.
 
+### Pit strategy (prompt 15)
+
+The AI makes pit stops with the same rules as the player ([game-modes.md](game-modes.md#quick-race)) and no advantage: the same limiter, assist, service times and physics. Two parts, both in `shared/`:
+
+**When to stop** (`shared/src/ai/pit-strategy.ts`, pure; called once per lap by the race, `aiPitPlan` in `shared/src/race/race.ts`). A little before the pit entry (500 m, or a third of a short lap) each AI driver compares, in seconds:
+- **no stop**: the time its tyres will lose over the laps left, from its tyres' wear now and how fast they wore since its last decision (worn tyres slide more and wear faster, so the recent rate counts, never less than the average). A lap on tyres with grip share g costs about `(1 − g)²` of a lap (`WEAR_LAP_COST`, fitted to Medium lap times on the Proving Oval at 3×: about 14% of a lap at 61% grip, 30% at 45%);
+- **a stop now**: what a stop costs on this track (`estimatedPitLoss`: the lane at the limit against racing, the box and the service) plus the rest of the race on the new tyres, which may include **one more stop** where the tyres wear out within a stint (Brinecliff at High wear). Four tyres or, on an oval, the right side only, whichever is cheaper;
+- **a stop on a later lap**.
+It stops if a stop now beats no stop by at least 1 s and beats waiting. Each driver adds its own seeded bias of up to ±4 s to the stop (`PIT_STAGGER_SECONDS`), so a field on the same tyres spreads its stops over two or three laps instead of all diving in together. **At Normal wear a stop never pays in today's race lengths, so the AI never stops** (P5).
+
+**How it drives the lane** (`shared/src/ai/pit-driver.ts`): on its way in it moves over to the pit side of the track (`pitApproachLateral`) and slows to make the entry (`pitApproachSpeed`, braking at 12 m/s² scaled by the grip its worn tyres have left, so a car on dead tyres still makes the turn into the lane); in the lane it follows the entry taper, keeps to the fast lane, keeps a following gap and a side gap to a car alongside, brakes for its box (8 m/s²) and lets the assist put it in; leaving, it **waits in its box** while a car comes down the fast lane or one behind is pulling out, then pulls out slowly (5 m/s) into the fast lane and drives out. If it is held up on the wrong side of the track at the entry it gives up the stop for that lap.
+
+**Results (P5, 12 Medium cars, High wear, seed 1):**
+
+| Race | Stops (car@lap, F four / R right side) | Contacts in the lane | Finished |
+|---|---|---|---|
+| Proving Oval, 10 laps | 10 cars, laps 4–5 (4 right side) | 2 | 12/12 |
+| Proving Oval, 10 laps, seed 7 | 9 cars, laps 4–6 | 4 | 12/12 |
+| Brinecliff, 10 laps | 12 cars, laps 3–5; 2 stop again on lap 7 | 12 | 12/12 |
+| Dustvale, 20 laps | 12 cars, laps 10–14 | 2 | 12/12 |
+| Larkmoor, 6 laps | none (the tyres never near the cliff) | 0 | 12/12 |
+| Proving Oval, 10 laps, Normal wear | none | 0 | 12/12 |
+
+Before the strategy allowed for a second stop, two Brinecliff cars with a worn-out right rear kept choosing "stop next lap" (a single stop on fresh tyres that wear out again looked cheaper later) and DNF'd; before the entry braking allowed for worn tyres, cars on dead tyres missed the entry and drove on in the gap beside the pit wall. The few remaining touches in the lane come when half the field stops within a lap: a car pulling out of its box meets one coming down the fast lane at walking pace (open question #58). Contact on track at High wear is higher than at Normal on Dustvale (226 in the 20-lap race against 96–150 before the stops worked): worn tyres in a tight bowl, not the pit lane.
+
+The test (`shared/src/testing/pit-stops.test.ts`) checks the Proving Oval and Brinecliff races, that no one stops at Normal wear, and the race's golden hash (P6).
+
 ## Questions this doc must answer
 
 - How does AI fill empty grid slots online in casual mode?

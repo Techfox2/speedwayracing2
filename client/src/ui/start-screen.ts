@@ -11,6 +11,9 @@ import {
   TRACK_DATA,
   TRACK_LIST,
   type TrackData,
+  TYRE_WEAR_CHOICE_IDS,
+  TYRE_WEAR_CHOICES,
+  type TyreWearChoice,
 } from "@game/shared";
 import type { InputAction } from "../input/input-source.js";
 import { LEAGUE_ART_URLS } from "../render/decals.js";
@@ -25,6 +28,21 @@ const DIFFICULTY_LABELS: Readonly<Record<AiDifficulty, string>> = {
   easy: "Easy",
   medium: "Medium",
 };
+
+/** The tyre-wear settings' names; the multiplier comes from the shared table. */
+const TYRE_WEAR_NAMES: Readonly<Record<TyreWearChoice, string>> = {
+  normal: "Normal",
+  high: "High",
+};
+
+/** A tyre-wear button: the setting's name and its wear multiplier in small type, one line. */
+function fillTyreWear(button: HTMLButtonElement, value: Value): void {
+  const choice = value as TyreWearChoice;
+  const factor = document.createElement("small");
+  factor.className = "wear-factor";
+  factor.textContent = `${TYRE_WEAR_CHOICES[choice]}×`;
+  button.replaceChildren(`${TYRE_WEAR_NAMES[choice]} `, factor);
+}
 
 type Value = RaceChoices[keyof RaceChoices];
 
@@ -133,6 +151,12 @@ const ROWS: readonly OptionRow[] = [
     fill: text((v) => DIFFICULTY_LABELS[v as AiDifficulty]),
   },
   {
+    key: "tyreWear",
+    label: label("Tyre wear"),
+    values: () => TYRE_WEAR_CHOICE_IDS,
+    fill: fillTyreWear,
+  },
+  {
     key: "quality",
     label: label("Graphics"),
     values: () => QUALITY_CHOICES,
@@ -152,7 +176,7 @@ interface RowView {
 /**
  * Title screen: the series (SRL Stock or SRL Open; it picks the car), the track (only that
  * series' tracks, SRL Stock tracks first), laps (the selected track's choices), number of
- * AI opponents, their difficulty and the graphics preset, then start. Mouse, keyboard
+ * AI opponents, their difficulty, tyre wear (prompt 15) and the graphics preset, then start. Mouse, keyboard
  * (↑/↓ row, ←/→ value) or gamepad (D-pad).
  */
 export class StartScreen {

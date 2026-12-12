@@ -22,10 +22,13 @@ import { buildTrack } from "./track.js";
 // ../sim/simulate.test.ts and ../race/multi-car.test.ts. Brinecliff's changed again in
 // prompt 13: its surface wears tyres 1.8× as fast (`tyreWear` in its track data, open
 // question #50). The Proving Oval keeps the factor 1 and Larkmoor too, so theirs did not.
+// Changed in prompt 15 (all but the Proving Oval's solo run): the recorded inputs drive the
+// car into the infield, where the new pit lane's walls now stand (without the pit lane every
+// hash is the same as before; the physics did not change).
 const GOLDEN: Record<string, { readonly solo: string; readonly race: string }> = {
-  [PROVING_OVAL_DATA.def.id]: { solo: "0b89710d", race: "20b54555" },
-  [BRINECLIFF_SPEEDWAY_DATA.def.id]: { solo: "581a993c", race: "3202999e" },
-  [LARKMOOR_SUPERSPEEDWAY_DATA.def.id]: { solo: "2da2faa9", race: "b9e1c08a" },
+  [PROVING_OVAL_DATA.def.id]: { solo: "0b89710d", race: "020254d9" },
+  [BRINECLIFF_SPEEDWAY_DATA.def.id]: { solo: "c5418d97", race: "18c0ce47" },
+  [LARKMOOR_SUPERSPEEDWAY_DATA.def.id]: { solo: "8afaa406", race: "3a983f28" },
 };
 
 const HUMAN_INPUTS: CarInput[][] = RECORDED_INPUTS.map((input) => [input]);

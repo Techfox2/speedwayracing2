@@ -15,6 +15,17 @@ export const DUSTVALE_BOWL_SPEC: TrackSpec = {
     turn: { radius: 62, spiral: 100, bankingDeg: 26 },
   },
   checkpoints: { auto: { finalGateBeforeLine: 60 } },
+  // The pit lane (prompt 15): a short track's pit road wraps round the ends of the infield;
+  // in from turn 2's exit spiral, out into turn 1's entry spiral, with a low limit.
+  pit: {
+    side: "left",
+    entry: 150,
+    exit: 150,
+    speedLimitKmh: 80,
+    boxes: 12,
+    taper: 50,
+    wallGap: 5,
+  },
   laps: { choices: [6, 12, 20], default: 6 },
   ai: { planDecel: 12 },
   tyreWear: 1,

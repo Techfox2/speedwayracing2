@@ -1,6 +1,7 @@
 import {
   COUNTDOWN_STEPS,
   DEFAULT_RACE_CONFIG,
+  lapChoices,
   type RaceConfig,
   resolveRaceConfig,
   STEPS_PER_SECOND,
@@ -93,5 +94,28 @@ describe("labels", () => {
     expect(live.heading).toBe("LAP 1/3");
     const order = session.standings().map((r) => (r.isPlayer ? "00" : r.label.replace("Car ", "")));
     expect(live.order).toEqual(order);
+  });
+
+  it("reports the pit lane to the HUD; R switches the service on an oval only (prompt 15)", () => {
+    const oval = new RaceSession(DEFAULT_RACE_CONFIG, track, params);
+    expect(oval.hud().pit).toMatchObject({
+      available: true,
+      phase: "out",
+      rightAllowed: true,
+      service: "four",
+      stops: 0,
+      boxHint: false,
+    });
+    oval.togglePitService();
+    expect(oval.hud().pit.service).toBe("right");
+    const roadConfig: RaceConfig = {
+      ...DEFAULT_RACE_CONFIG,
+      trackId: "fernhallow-park",
+      laps: lapChoices("fernhallow-park", "stock")[0] ?? 1,
+    };
+    const road = resolveRaceConfig(roadConfig);
+    const session = new RaceSession(roadConfig, road.track, road.params);
+    session.togglePitService();
+    expect(session.hud().pit).toMatchObject({ rightAllowed: false, service: "four" });
   });
 });

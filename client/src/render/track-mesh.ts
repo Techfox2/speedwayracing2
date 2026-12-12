@@ -13,12 +13,12 @@ import {
 } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { ENV, type EnvironmentColours, SWATCH } from "../theme/tokens.js";
+import { buildPitMeshes } from "./pit-mesh.js";
 import type { QualityPreset } from "./quality.js";
 import { buildRoadMeshes } from "./road-mesh.js";
 import { checkerTexture, fenceTexture, paddingTexture } from "./textures.js";
 import { type MeshCategory, type ToonOptions, tag, toonMaterial } from "./toon.js";
 import { range, type Station, stations, surfaceProfile, sweep } from "./track-geometry.js";
-import { pitLayout } from "./venue-layout.js";
 import { toWorld } from "./world.js";
 
 /** Layout of everything that runs alongside the racing surface, in metres. */
@@ -261,91 +261,8 @@ export function buildTrackMeshes(
     );
   }
 
-  buildPitLane(track, group, white, preset);
+  buildPitMeshes(track, group, preset, white, true);
   return { group, textures };
-}
-
-function buildPitLane(
-  track: Track,
-  group: Group,
-  white: MeshToonMaterial,
-  preset: QualityPreset,
-): void {
-  const P = pitLayout(track);
-  const pitStations = stations(track, TRACKSIDE.spacing, P.s0, P.s1);
-  const road = toonMaterial({ color: ENV.pitRoad });
-  const parts = [
-    sweep(
-      pitStations,
-      () => [
-        [P.roadFar, 0.01],
-        [P.wallFar, 0.01],
-      ],
-      {
-        uv: (s, _j, p) => [p[0] / 8, s / 8],
-      },
-    ),
-  ];
-  // Entry and exit: the road narrows to meet the apron.
-  const edge = infieldEdge(track);
-  for (const [a, b, wide] of [
-    [P.s0 - P.taper, P.s0, 1],
-    [P.s1, P.s1 + P.taper, 0],
-  ] as const) {
-    const list = stations(track, 5, a, b);
-    parts.push(
-      sweep(
-        list,
-        (st) => {
-          const t = (st.s - a) / (b - a);
-          const k = wide ? t : 1 - t;
-          return [
-            [edge + (P.roadFar - edge) * k, 0.01],
-            [edge, 0.01],
-          ];
-        },
-        { uv: (s, _j, p) => [p[0] / 8, s / 8] },
-      ),
-    );
-  }
-  const merged = mergeGeometries(parts, false);
-  for (const p of parts) p.dispose();
-  const roadMesh = new Mesh(merged ?? undefined, road);
-  roadMesh.receiveShadow = preset.shadows;
-  group.add(tag(roadMesh, "ground"));
-
-  // Painted lines: along the pit wall, and a box line between stalls.
-  const lineParts = [
-    sweep(pitStations, () => [
-      [P.wallFar - 0.6, 0.016],
-      [P.wallFar - 0.45, 0.016],
-    ]),
-    dashes(track, P.s0, P.s1, 0.15, P.stallLength - 0.15, P.roadFar, P.roadFar + 6, 0.016),
-  ].filter((g): g is BufferGeometry => g !== undefined);
-  group.add(tag(new Mesh(mergeGeometries(lineParts, false) ?? undefined, white), "decal"));
-  for (const p of lineParts) p.dispose();
-
-  // Pit wall: pit side up, across the top, track side down.
-  const wallParts = [
-    sweep(pitStations, () => [
-      [P.wallFar, 0],
-      [P.wallFar, P.wallHeight],
-      [P.wallNear, P.wallHeight],
-      [P.wallNear, 0],
-    ]),
-  ];
-  const wall = new Mesh(
-    mergeGeometries(wallParts, false) ?? undefined,
-    toonMaterial({ color: ENV.concreteLight }),
-  );
-  wall.castShadow = preset.shadows;
-  wall.receiveShadow = preset.shadows;
-  group.add(tag(wall, "ground"));
-  const cap = sweep(pitStations, () => [
-    [P.wallFar - 0.02, P.wallHeight + 0.01],
-    [P.wallNear + 0.02, P.wallHeight + 0.01],
-  ]);
-  group.add(tag(new Mesh(cap, toonMaterial({ color: SWATCH.ink })), "ground"));
 }
 
 /** A fan of triangles from the middle of the oval to the infield edge. */

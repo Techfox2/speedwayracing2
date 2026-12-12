@@ -43,6 +43,9 @@ export const PROVING_OVAL_SPEC: TrackSpec = {
   checkpoints: {
     at: [0, 435.6194490192345, 871.238898038469, 1306.8583470577034, 1642.477796076938],
   },
+  // The pit lane (prompt 15): on the infield along the front straight, 2 m beyond the apron;
+  // in from turn 2's exit spiral, out into turn 1's entry spiral.
+  pit: { side: "left", entry: 230, exit: 210, speedLimitKmh: 120, boxes: 12, wallGap: 6 },
   laps: { choices: [3, 5, 10], default: 3 },
   openLaps: { choices: [4, 9, 15], default: 4 },
   tyreWear: 1,

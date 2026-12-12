@@ -1,7 +1,9 @@
 /**
  * Track specs and the builder (ADR 0011): the converted ovals must give exactly the data the
  * hand-written tracks and the prompt-08 oval helper gave (frozen copies in ./fixtures/), so
- * every golden hash stays the same; and automatic closing must close a loop.
+ * every golden hash stays the same; and automatic closing must close a loop. Since prompt 15
+ * each track also has a pit lane (`TrackDef.pit`), which the old data did not: everything
+ * else must still match exactly.
  */
 import { describe, expect, it } from "vitest";
 import { BRINECLIFF_SPEEDWAY, BRINECLIFF_SPEEDWAY_LAYOUT } from "./brinecliff-speedway.js";
@@ -40,12 +42,16 @@ describe("the converted ovals build exactly the old track data", () => {
     [LARKMOOR_SUPERSPEEDWAY_SPEC, LARKMOOR_SUPERSPEEDWAY, LARKMOOR_SUPERSPEEDWAY_LAYOUT],
   ] as const)("%s", (spec, def, layout) => {
     const old = legacy(spec);
-    expect(def).toEqual(old.def);
+    const { pit, ...rest } = def;
+    expect(pit).toBeDefined();
+    expect(rest).toEqual(old.def);
     expect(layout).toEqual(old.layout);
   });
 
   it("proving-oval (hand-written pieces, start and gates)", () => {
-    expect(PROVING_OVAL_DATA).toEqual(LEGACY_PROVING);
+    const { pit, ...def } = PROVING_OVAL_DATA.def;
+    expect(pit).toBeDefined();
+    expect({ ...PROVING_OVAL_DATA, def }).toEqual(LEGACY_PROVING);
   });
 });
 

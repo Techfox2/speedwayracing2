@@ -1,7 +1,7 @@
 // Checks that the text of every slanted HUD block sits inside the block's slanted outline
 // (docs/art-and-audio/design-language.md, "Slanted blocks"): the standings list with 6, 8
-// and 12 cars, the position/lap panel, the speed, the draft meter, the tyre panel, the
-// wrong-way warning and the debug overlay, at 1280×720, 1920×1080 and a narrow 800×600
+// and 12 cars, the position/lap panel, the speed, the draft meter, the tyre panel, the pit
+// panel with its stop timer (prompt 15), the wrong-way warning and the debug overlay, at 1280×720, 1920×1080 and a narrow 800×600
 // window, and that no two blocks come closer than MIN_GAP (prompt 12: the wrong-way warning
 // at 800×600). Before the races it checks that the whole start screen fits each window with
 // both series (prompt 12): nothing scrolls or is cut off, every choice stays inside the
@@ -62,6 +62,8 @@ const BLOCKS = [
   { block: ".speedo", cells: ".speedo > *" },
   { block: ".draft-meter", cells: ".draft-meter > *" },
   { block: ".tyre-panel", cells: ".tyre-panel > span:not(.tyres), .tyre-panel > .tyre-life" },
+  // Prompt 15: the pit panel, shown with its stop timer as during a stop.
+  { block: ".pit-panel", cells: ".pit-panel > *:not(.pit-timer), .pit-panel .pit-timer-text" },
   { block: ".wrong-way", cells: ".wrong-way" },
   { block: ".debug-hud", cells: ".debug-hud .row > *" },
 ];
@@ -293,6 +295,14 @@ try {
       document.querySelector('[data-field="wrong-way"]').hidden = false;
     });
     await page.addStyleTag({ content: '[data-field="wrong-way"] { display: block !important }' });
+    // And the pit panel with the limiter, the service and the stop timer (prompt 15).
+    await page.addStyleTag({
+      content: '[data-field="pit"], [data-field="pit-timer"] { display: flex !important }',
+    });
+    await page.evaluate(() => {
+      document.querySelector(".pit-panel .pit-timer-text").textContent = "10.0 s";
+      document.querySelector('[data-field="pit-service"]').textContent = "4 tyres";
+    });
     for (const vp of VIEWPORTS) {
       await page.setViewportSize(vp);
       await page.waitForTimeout(300);
@@ -324,6 +334,7 @@ try {
       await page.setViewportSize(VIEWPORTS[0]);
       await page.keyboard.press("F3");
       await page.addStyleTag({ content: '[data-field="wrong-way"] { display: none !important }' });
+      await page.addStyleTag({ content: '[data-field="pit"] { display: none !important }' });
       await page.waitForTimeout(500);
       await page.screenshot({ path: join(shotsDir, `hud-${cars}-cars.png`) });
       console.log(`  hud-${cars}-cars.png`);

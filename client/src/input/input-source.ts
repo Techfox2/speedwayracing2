@@ -14,6 +14,8 @@ export type InputAction =
   | "toggleStandings"
   /** Show or hide the tyre panel during a race (prompt 12). */
   | "toggleTyres"
+  /** Switch the pit service between four tyres and right side only (ovals, prompt 15). */
+  | "pitService"
   /** The active gamepad was disconnected: the game must pause (not toggle). */
   | "forcePause";
 
@@ -34,12 +36,17 @@ export interface InputSource {
   dispose(): void;
 }
 
-/** Per control, the stronger of two inputs wins (steer by magnitude). */
+/**
+ * Per control, the stronger of two inputs wins (steer by magnitude). A pit-service choice
+ * (prompt 15; only the e2e autopilot sends one) is kept, the later source's first.
+ */
 export function strongerInput(a: CarInput, b: CarInput): CarInput {
+  const pitService = b.pitService ?? a.pitService;
   return {
     steer: Math.abs(b.steer) > Math.abs(a.steer) ? b.steer : a.steer,
     throttle: Math.max(a.throttle, b.throttle),
     brake: Math.max(a.brake, b.brake),
+    ...(pitService !== undefined && { pitService }),
   };
 }
 

@@ -3,13 +3,21 @@
  * (`vite build --mode e2e`); main.ts imports this module behind that compile-time check,
  * so the regular production build drops it entirely.
  */
-import { type CarParams, type CarState, poseAt, type RaceResult, type Track } from "@game/shared";
+import {
+  type CarParams,
+  type CarState,
+  type PitService,
+  poseAt,
+  type RaceResult,
+  type Track,
+} from "@game/shared";
+import type { PitHudData } from "../game/session.js";
 import type { ClassificationRow } from "../game/standings.js";
 import type { InputSource } from "../input/input-source.js";
 import { roadCorners } from "../render/road-venue-layout.js";
 import type { CameraView, RenderStats } from "../render/scene.js";
 import { majorTurns } from "../render/venue-layout.js";
-import { createAutopilot } from "./autopilot.js";
+import { type AutopilotRace, createAutopilot } from "./autopilot.js";
 
 /** Where things are on the current track, for placing screenshot cameras. */
 export interface TrackSummary {
@@ -78,6 +86,10 @@ export interface E2EView {
   readonly laps: number;
   /** Car class of the race (id = series id: "stock" or "open"). */
   readonly carClass: string;
+  /** Tyre wear multiplier of the race (prompt 15). */
+  readonly tyreWear: number;
+  /** The HUD's pit data during a race (prompt 15). */
+  readonly pit: PitHudData | undefined;
   /** Average time of one race step in the browser, µs. */
   readonly stepMicroseconds: number;
 }
@@ -87,6 +99,8 @@ export interface E2EHost {
   track(): Track;
   params(): CarParams;
   car(): CarState | undefined;
+  /** The race and the player's index in it (during a race). */
+  race(): AutopilotRace | undefined;
   view(): E2EView;
   /** Multiplies the game clock (to run a race faster than real time). */
   setTimeScale(scale: number): void;
@@ -112,6 +126,8 @@ declare global {
       setAutopilot(enabled: boolean): void;
       /** Lateral offset the autopilot drives at, m; null = the track's inside lane (default). */
       setAutopilotLane(lateral: number | null): void;
+      /** Make the autopilot stop in the pits at the end of lap `lap` (null: never). */
+      setAutopilotPitStop(lap: number | null, service?: PitService): void;
       setTimeScale(scale: number): void;
       view(): E2EView;
       setCamera(view: CameraView | null): void;
@@ -128,6 +144,7 @@ export function installE2EHooks(host: E2EHost): InputSource {
     () => host.car(),
     () => host.track(),
     () => host.params(),
+    () => host.race(),
   );
   window.__gameE2E = {
     setAutopilot: (enabled) => {
@@ -135,6 +152,10 @@ export function installE2EHooks(host: E2EHost): InputSource {
     },
     setAutopilotLane: (lateral) => {
       autopilot.lane = lateral ?? undefined;
+    },
+    setAutopilotPitStop: (lap, service) => {
+      autopilot.pitLap = lap ?? undefined;
+      autopilot.pitService = service ?? "four";
     },
     setTimeScale: (scale) => host.setTimeScale(scale),
     view: () => host.view(),

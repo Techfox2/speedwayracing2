@@ -35,11 +35,14 @@ import { buildTrack } from "./track.js";
 // (cornering drag, tyre wear, AI passing): see ../sim/simulate.test.ts and
 // ../race/multi-car.test.ts. Brinecliff's changed again in prompt 13: its surface wears
 // tyres 1.8× as fast (`tyreWear` in its track data, open question #50); the others' tracks
-// keep the factor 1, so their hashes did not change.
+// keep the factor 1, so their hashes did not change. All three changed in prompt 15: the
+// recorded inputs drive the car off the inside of the track into the infield, where the new
+// pit lane's walls now stand (without the pit lane every hash is the same as before; the
+// physics did not change).
 const GOLDEN: Record<string, { readonly solo: string; readonly race: string }> = {
-  [DUSTVALE_BOWL_DATA.def.id]: { solo: "07e71523", race: "abe24fa4" },
-  [BRINECLIFF_SPEEDWAY_DATA.def.id]: { solo: "aa51ee88", race: "4a264ca6" },
-  [LARKMOOR_SUPERSPEEDWAY_DATA.def.id]: { solo: "27d00d3f", race: "021b927a" },
+  [DUSTVALE_BOWL_DATA.def.id]: { solo: "7c75d6f8", race: "90fc90a5" },
+  [BRINECLIFF_SPEEDWAY_DATA.def.id]: { solo: "b8113f72", race: "2ca77a20" },
+  [LARKMOOR_SUPERSPEEDWAY_DATA.def.id]: { solo: "761af4cd", race: "64ae4d20" },
 };
 
 const HUMAN_INPUTS: CarInput[][] = RECORDED_INPUTS.map((input) => [input]);

@@ -6,13 +6,21 @@ import {
   countdownValue,
   createRace,
   currentLapSeconds,
+  limiterActive,
+  PIT_SERVICE_SECONDS,
+  type PitPhase,
+  type PitService,
+  pitLayout,
+  pitU,
   playerSlot,
   type RaceCar,
   type RaceConfig,
   type RaceResult,
   type RaceState,
   raceResults,
+  rightSideServiceAllowed,
   STEPS_PER_SECOND,
+  serviceSecondsLeft,
   stepRace,
   TRACK_LIMIT_PENALTY_SECONDS,
   TRACK_LIMIT_WARNINGS_PER_PENALTY,
@@ -24,6 +32,33 @@ import { formatLapTime, trackLimitMessage } from "../hud/format.js";
 
 /** The track-limits banner stays on screen this long after a warning, s. */
 export const TRACK_LIMIT_BANNER_SECONDS = 3;
+/**
+ * The "box this lap?" hint (prompt 15) shows within this distance before the pit entry, m,
+ * when the player's most worn tyre is within `BOX_HINT_WEAR_MARGIN` of its cliff (or past
+ * it) and there are at least `BOX_HINT_MIN_LAPS_LEFT` laps to go after a stop.
+ */
+export const BOX_HINT_DISTANCE = 600;
+export const BOX_HINT_WEAR_MARGIN = 0.08;
+export const BOX_HINT_MIN_LAPS_LEFT = 2;
+
+/** What the HUD shows about the pit lane and stops (prompt 15). */
+export interface PitHudData {
+  /** The track has a pit lane. */
+  readonly available: boolean;
+  readonly phase: PitPhase;
+  /** The speed limiter holds the car. */
+  readonly limiter: boolean;
+  /** The service the player will get (or is getting). */
+  readonly service: PitService;
+  /** The right-side-only service is offered here (ovals). */
+  readonly rightAllowed: boolean;
+  /** Seconds left of the service under way (0 when none) and its full length. */
+  readonly serviceLeft: number;
+  readonly serviceTotal: number;
+  readonly stops: number;
+  /** Show the gentle "box this lap?" hint. */
+  readonly boxHint: boolean;
+}
 
 import {
   type ClassificationRow,
@@ -58,6 +93,7 @@ export interface RaceHudData {
   readonly limitsMessage: string | undefined;
   /** Track-limit time penalty so far, s (0 = none). */
   readonly penaltySeconds: number;
+  readonly pit: PitHudData;
 }
 
 /**
@@ -70,6 +106,8 @@ export class RaceSession {
   prevCars: readonly CarState[];
   cars: readonly CarState[];
   readonly playerIndex: number;
+  /** The pit service the player has chosen (four tyres unless switched, ovals only). */
+  pitService: PitService = "four";
 
   constructor(
     readonly config: RaceConfig,
@@ -97,9 +135,16 @@ export class RaceSession {
     return this.prevCars[this.playerIndex] ?? this.current;
   }
 
+  /** Switches the pit service between four tyres and right side only (where offered). */
+  togglePitService(): void {
+    if (!rightSideServiceAllowed(this.track)) return;
+    this.pitService = this.pitService === "four" ? "right" : "four";
+  }
+
   step(input: CarInput): void {
     this.prevCars = this.cars;
-    this.race = stepRace(this.race, [input], this.track, this.params);
+    const given = { ...input, pitService: input.pitService ?? this.pitService };
+    this.race = stepRace(this.race, [given], this.track, this.params);
     this.cars = this.race.cars.map((c) => c.car);
   }
 
@@ -140,6 +185,46 @@ export class RaceSession {
             )
           : undefined,
       penaltySeconds: trackLimitPenaltySeconds(car.limits),
+      pit: this.pitHud(),
+    };
+  }
+
+  private pitHud(): PitHudData {
+    const car = this.player;
+    const layout = pitLayout(this.track);
+    const rightAllowed = rightSideServiceAllowed(this.track);
+    const service =
+      car.pit.phase === "service" || car.pit.phase === "leaving"
+        ? car.pit.service
+        : rightAllowed
+          ? this.pitService
+          : "four";
+    const wear = car.car.tyreWear;
+    const worst = Math.max(wear.fl, wear.fr, wear.rl, wear.rr);
+    const lapsLeft = this.config.laps - car.progress.lapsCompleted - 1;
+    const toEntry =
+      layout === undefined
+        ? Number.POSITIVE_INFINITY
+        : (((layout.def.entry - car.point.s) % this.track.length) + this.track.length) %
+          this.track.length;
+    const boxHint =
+      layout !== undefined &&
+      !car.finished &&
+      car.pit.phase === "out" &&
+      pitU(layout, this.track, car.point.s) === undefined &&
+      toEntry < BOX_HINT_DISTANCE &&
+      lapsLeft >= BOX_HINT_MIN_LAPS_LEFT &&
+      worst >= this.params.tyreWearCliff - BOX_HINT_WEAR_MARGIN;
+    return {
+      available: layout !== undefined,
+      phase: car.pit.phase,
+      limiter: limiterActive(this.track, car.pit, car.point),
+      service,
+      rightAllowed,
+      serviceLeft: serviceSecondsLeft(car.pit, this.race.step),
+      serviceTotal: PIT_SERVICE_SECONDS[service],
+      stops: car.pit.stops,
+      boxHint,
     };
   }
 

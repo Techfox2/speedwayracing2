@@ -19,7 +19,7 @@
     "bench:tyres": "pnpm --filter @game/shared build && node shared/scripts/bench-tyres.mjs",
     "models:build": "pnpm --filter @game/shared build && node tools/models/build-models.mjs",
     "track": "pnpm --filter @game/shared build && node tools/track/track.mjs",
-    "e2e": "pnpm --filter @game/client build:e2e && node tests/e2e/race-flow.e2e.mjs && node tests/e2e/hud-slant.e2e.mjs && node tests/e2e/srl-open.e2e.mjs"
+    "e2e": "pnpm --filter @game/client build:e2e && node tests/e2e/race-flow.e2e.mjs && node tests/e2e/hud-slant.e2e.mjs && node tests/e2e/srl-open.e2e.mjs && node tests/e2e/pit-stops.e2e.mjs"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.10",

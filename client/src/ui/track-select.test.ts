@@ -111,6 +111,15 @@ describe("start-screen choices", () => {
     expect(loadChoices(store, fallback)).toEqual(chosen);
   });
 
+  it("remember the tyre-wear choice (prompt 15); old saves and nonsense read as Normal", () => {
+    expect(fallback.tyreWear).toBe("normal");
+    const store = memoryStore();
+    saveChoices(store, { ...fallback, tyreWear: "high" });
+    expect(loadChoices(store, fallback).tyreWear).toBe("high");
+    expect(parseChoices(JSON.stringify({ laps: 3 }), fallback).tyreWear).toBe("normal");
+    expect(parseChoices(JSON.stringify({ tyreWear: "extreme" }), fallback).tyreWear).toBe("normal");
+  });
+
   it("fall back value by value when saved data is missing, broken or out of date", () => {
     expect(parseChoices(null, fallback)).toEqual(fallback);
     expect(parseChoices("{not json", fallback)).toEqual(fallback);

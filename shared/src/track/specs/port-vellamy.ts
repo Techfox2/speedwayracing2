@@ -74,6 +74,18 @@ export const PORT_VELLAMY_SPEC: TrackSpec = {
     { kind: "straight", length: 120 },
   ],
   checkpoints: { auto: { finalGateBeforeLine: 80 } },
+  // The pit lane (prompt 15): a tight street pit lane behind the right-hand barrier of the
+  // start straight, in just after Turn 9, narrow, with a short taper and a low limit.
+  pit: {
+    side: "right",
+    entry: 110,
+    exit: 380,
+    speedLimitKmh: 60,
+    boxes: 12,
+    taper: 40,
+    wallGap: 1,
+    laneWidth: 10,
+  },
   openLaps: { choices: [1, 3, 5], default: 1 },
   tyreWear: 0.7,
   venue: {

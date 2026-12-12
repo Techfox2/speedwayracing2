@@ -19,6 +19,16 @@ export const BRINECLIFF_SPEEDWAY_SPEC: TrackSpec = {
     kink: { radius: 500, spiral: 120, angleDeg: 26, bankingDeg: 8 },
   },
   checkpoints: { auto: { finalGateBeforeLine: 150 } },
+  // The pit lane (prompt 15): on the infield inside the tri-oval kink, boxes before the line.
+  pit: {
+    side: "left",
+    entry: 300,
+    exit: 420,
+    speedLimitKmh: 120,
+    boxes: 12,
+    taper: 70,
+    wallGap: 7,
+  },
   laps: { choices: [3, 6, 10], default: 3 },
   openLaps: { choices: [3, 6, 11], default: 3 },
   ai: { straightCurvature: 1 / 450 },

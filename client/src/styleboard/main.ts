@@ -417,6 +417,7 @@ const classification: ClassificationRow[] = standings.map((s, i) => ({
   time: i === 0 ? "2:04.311" : i < 10 ? `+${(i * 0.7).toFixed(3)}` : "+1 lap",
   bestLap: 40.6 + i * 0.05,
   finished: true,
+  stops: i % 3 === 0 ? 1 : 0,
 }));
 const result: RaceResult = {
   carId: session.playerIndex,
@@ -428,6 +429,7 @@ const result: RaceResult = {
   totalSeconds: 125.7,
   penaltySeconds: 0,
   trackLimitWarnings: 0,
+  pitStops: 1,
   laps: [
     { seconds: 42.31, valid: true },
     { seconds: 40.84, valid: true },
@@ -464,6 +466,7 @@ function frame(title: string, background: HTMLCanvasElement): HTMLElement {
         laps: 3,
         opponents,
         difficulty: "medium",
+        tyreWear: "high",
         quality: "high",
       },
       () => {},
@@ -493,6 +496,18 @@ function frame(title: string, background: HTMLCanvasElement): HTMLElement {
         // The track-limits banner and a penalty, so the style board shows them (prompt 14).
         limitsMessage: "⚠ TRACK LIMITS · WARNING 1/3",
         penaltySeconds: 3,
+        // A pit stop under way, so the style board shows the pit panel (prompt 15).
+        pit: {
+          available: true,
+          phase: "service",
+          limiter: true,
+          service: "right",
+          rightAllowed: true,
+          serviceLeft: 3.4,
+          serviceTotal: 6,
+          stops: 0,
+          boxHint: false,
+        },
       },
       68.6,
       60,

@@ -44,9 +44,10 @@ import {
   wrapAngle,
 } from "../math/index.js";
 import { FIXED_DT } from "../sim/timestep.js";
+import { onPitSurface, pitPavedBand, pitPavedShare } from "../track/pit.js";
 import {
-  barrierLateral,
   elevationSlopeAt,
+  halfWidthAt,
   type RoadSurface,
   roadContact,
   roadSurfaceAt,
@@ -55,6 +56,7 @@ import { projectToTrack, surfaceBankAt } from "../track/track.js";
 import type { Track } from "../track/types.js";
 import { type CarInput, type CarParams, type CarState, Surface } from "./types.js";
 import { addWear, axleWearGrip, rightShare } from "./tyres.js";
+import { wallBounds } from "./walls.js";
 
 /** Acceleration due to gravity, m/s². */
 export const GRAVITY = 9.81;
@@ -245,16 +247,25 @@ export function groundUnder(
   params: CarParams,
 ): { readonly grip: number; readonly drag: number; readonly yaw: number } {
   if (!track.def.road) {
-    const onGrass = grassFraction(lateral, track, params);
+    let onGrass = grassFraction(lateral, track, params);
+    // The paved pit lane and its entry and exit (prompt 15) drive like the track.
+    if (onGrass > 0 && track.def.pit !== undefined) {
+      const paved = pitPavedShare(track, s, lateral - params.halfWidth, lateral + params.halfWidth);
+      if (paved > 0) onGrass = max(0, onGrass - paved);
+    }
     const grassSide = sign(lateral) * sign(towardsLow); // +1 = the car's right side
     return { grip: onGrass, drag: onGrass, yaw: grassSide * min(onGrass, 1 - onGrass) };
   }
-  const c = roadContact(track, s, lateral, params.halfWidth);
+  const paved = track.def.pit !== undefined ? pitPavedBand(track, s) : undefined;
+  const c = roadContact(track, s, lateral, params.halfWidth, paved);
   return { grip: c.grip, drag: c.drag, yaw: (sign(towardsLow) * (c.dragRight - c.dragLeft)) / 2 };
 }
 
 /** Surface under a point (for `CarState.surface`). */
 export function surfaceUnder(track: Track, s: number, lateral: number): Surface {
+  if (track.def.pit !== undefined && abs(lateral) > halfWidthAt(track, s)) {
+    if (onPitSurface(track, s, lateral)) return Surface.Pit;
+  }
   if (!track.def.road) return abs(lateral) <= track.halfWidth ? Surface.Track : Surface.Grass;
   return ROAD_SURFACE[roadSurfaceAt(track, s, lateral)];
 }
@@ -681,12 +692,10 @@ export function stepCar(
   let wallYawDamp = 1;
   const moved = projectToTrack(track, x, y);
   // Oval: one wall at the outer edge. Road course: a barrier each side (../track/road.ts).
-  const wallLimit = road
-    ? barrierLateral(track, moved.s, "right") - params.halfWidth
-    : track.halfWidth - params.halfWidth;
-  const leftLimit = road
-    ? barrierLateral(track, moved.s, "left") + params.halfWidth
-    : Number.NEGATIVE_INFINITY;
+  // A pit lane adds its pit wall and garage wall (prompt 15, ./walls.ts).
+  const bounds = wallBounds(track, moved.s, here.lateral, params.halfWidth);
+  const wallLimit = bounds.upper;
+  const leftLimit = bounds.lower;
   // +1: through the right-hand wall, -1: through the left-hand barrier, 0: clear.
   const wallSide = moved.lateral > wallLimit ? 1 : moved.lateral < leftLimit ? -1 : 0;
   if (wallSide !== 0) {

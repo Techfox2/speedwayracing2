@@ -151,6 +151,35 @@ export interface OvalTemplateSpec {
   };
 }
 
+/**
+ * A pit lane (prompt 15, ./pit.ts): a paved lane on one side of the track with a speed limit
+ * and a box per car, behind a pit wall. It leaves the track `entry` m before the start/finish
+ * line, runs over the line (the timing line reaches across it) and is back on the track
+ * `exit` m after it. The pit-in line (limiter on, start of the pit wall) is `taper` m after
+ * the entry; the boxes follow, then the pit-out line (limiter off); the wall runs on through
+ * the exit.
+ */
+export interface PitLaneSpec {
+  /** The track's side the lane is on: the infield of an oval, the pit side of a road course. */
+  readonly side: "left" | "right";
+  /** Where the lane leaves the track, m before the start/finish line. */
+  readonly entry: number;
+  /** Where it is back on the track, m after the line. */
+  readonly exit: number;
+  /** Speed limit between the pit-in and pit-out lines, km/h. */
+  readonly speedLimitKmh: number;
+  /** Boxes, one per car (12 for a full grid). */
+  readonly boxes: number;
+  /** Length of the entry and of the exit, m (default 60). */
+  readonly taper?: number;
+  /** Track edge to the pit wall, m (default 3). */
+  readonly wallGap?: number;
+  /** Pit wall to garage wall, m (default 12): the fast lane, then the boxes. */
+  readonly laneWidth?: number;
+  /** Length of a box, m (default 13). */
+  readonly boxSpacing?: number;
+}
+
 /** Lap choices aimed at about 1.5, 3 and 5 minutes of racing, and the default. */
 export interface LapChoices {
   readonly choices: readonly number[];
@@ -192,5 +221,7 @@ export interface TrackSpec {
   readonly tyreWear?: number;
   /** Road-course features (kerbs, run-off, barriers both sides, width, elevation). */
   readonly road?: RoadSpec;
+  /** The pit lane (prompt 15); leave out for a track without one. */
+  readonly pit?: PitLaneSpec;
   readonly venue: VenueTheme;
 }

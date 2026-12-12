@@ -54,10 +54,12 @@ import {
   wrapPositive,
 } from "../math/index.js";
 import type { TrackPoint } from "../race/laps.js";
+import type { PitPhase } from "../race/pit.js";
 import { FIXED_DT, STEPS_PER_SECOND } from "../sim/timestep.js";
 import { halfWidthAt } from "../track/road.js";
 import { bankingAt, curvatureAt, poseAt } from "../track/track.js";
 import type { Track } from "../track/types.js";
+import { pitApproachLateral, pitApproachSpeed, pitDriveInput, usesPitPlan } from "./pit-driver.js";
 import { lineCornerSpeed, lineLateral, lineOffsetAt } from "./racing-line.js";
 import { Random } from "./random.js";
 import type { AiSkill } from "./skill.js";
@@ -279,6 +281,8 @@ export interface AiMemory {
 export interface AiCarView {
   readonly car: CarState;
   readonly point: TrackPoint;
+  /** Its pit phase (../race/pit.ts), for the drivers in the pit lane; "out" if not given. */
+  readonly pitPhase?: PitPhase;
 }
 
 export function laneOffsets(track: Track): readonly number[] {
@@ -395,9 +399,18 @@ export function aiStep(
   track: Track,
   params: CarParams,
   step: number,
+  pit?: AiPitOrder,
 ): { readonly input: CarInput; readonly memory: AiMemory } {
   const road = track.def.road !== undefined;
   const absolutePoint = (allCars[self] as AiCarView).point;
+  // In the pit lane, or on the way in (prompt 15): the pit-lane plan (./pit-driver.ts).
+  if (pit !== undefined && usesPitPlan(track, absolutePoint, pit.phase, pit.wanted)) {
+    const rel = fromLine(track, absolutePoint.s, absolutePoint.lateral);
+    return {
+      input: pitDriveInput(track, params, self, allCars, pit.phase),
+      memory: { ...memory, plan: rel, target: rel, mode: "follow", passTarget: -1 },
+    };
+  }
   // From here on, laterals are from the racing line on a road course (`relativeViews`).
   const cars = relativeViews(allCars, track);
   const me = cars[self] as AiCarView;
@@ -585,6 +598,19 @@ export function aiStep(
     }
   }
 
+  // Heading for the pits (prompt 15): over to the pit side of the track before the entry,
+  // and no passing on the way.
+  const pitApproach =
+    pit?.wanted === true && pit.phase === "out" ? pitApproachS(track, point.s) : 0;
+  if (pitApproach > 0) {
+    const lat = pitApproachLateral(track, point.s + pitApproach, EDGE_MARGIN + 0.5);
+    if (lat !== undefined) {
+      plan = fromLine(track, point.s, lat);
+      mode = "follow";
+      passTarget = -1;
+    }
+  }
+
   // A stopped car in the way: pick the nearest lane clear of it, now (not at the next
   // decision), and creep past.
   const obstacle =
@@ -637,9 +663,12 @@ export function aiStep(
 
   // --- Speed ----------------------------------------------------------------------------------
   // Each driver's own pace (`AiMemory.pace`, 0 or slower): a little less grip use and commitment.
-  const use =
+  // Heading for the pits it takes the last turn a little easy, so it can hold the pit side.
+  const use = min(
+    pitApproach > 0 ? PIT_APPROACH_GRIP_USE : Number.POSITIVE_INFINITY,
     min(road ? ROAD_GRIP_USE_CAP : 1, skill.gripUse * (1 + memory.pace)) +
-    (mistake === "lateLift" ? LATE_LIFT_GRIP_BONUS : 0);
+      (mistake === "lateLift" ? LATE_LIFT_GRIP_BONUS : 0),
+  );
   // Road courses: the difficulty's braking share, scaled by the driver's own pace like its
   // grip use.
   const planDecel =
@@ -664,6 +693,8 @@ export function aiStep(
     PLAN_DISTANCE,
     road ? ROAD_PLAN_STEP : PLAN_STEP,
   );
+  // Heading for the pits: slow enough to make the entry and reach the limit by the pit-in line.
+  if (pitApproach > 0) desired = min(desired, pitApproachSpeed(track, point.s, wear));
   const aheadLat = ahead?.view.point.lateral ?? 0;
   // On a road course the lines of cars in different lanes meet at the apexes (each lane is
   // clamped to the same edge there): near and in a turn a car ahead is in the path over a
@@ -785,6 +816,27 @@ export function aiStep(
       reverseUntil,
     },
   };
+}
+
+/** A car heading for the pits moves over to the pit side within this distance of the entry, m. */
+const PIT_APPROACH_DISTANCE = 350;
+/** Its grip use on the way (worn tyres at the limit would push it wide of the pit side). */
+const PIT_APPROACH_GRIP_USE = 0.88;
+
+/** Distance to the pit entry if it is within `PIT_APPROACH_DISTANCE` ahead (else 0). */
+function pitApproachS(track: Track, s: number): number {
+  const entry = track.def.pit?.entry;
+  if (entry === undefined) return 0;
+  const d = wrapPositive(entry - s, track.length);
+  return d > 0 && d < min(PIT_APPROACH_DISTANCE, track.length / 3) ? d : 0;
+}
+
+/** What the race tells an AI driver about its pit stop (prompt 15). */
+export interface AiPitOrder {
+  /** Its pit phase (../race/pit.ts). */
+  readonly phase: PitPhase;
+  /** It means to stop at the next pit entry (its strategy, ./pit-strategy.ts). */
+  readonly wanted: boolean;
 }
 
 function nearestLane(lanes: readonly number[], lateral: number): number {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { degToRad, PI } from "../math/index.js";
 import { STEPS_PER_SECOND } from "../sim/timestep.js";
+import { withoutPitLane } from "../testing/no-pit.js";
 import { PROVING_OVAL, PROVING_OVAL_LAYOUT } from "../track/proving-oval.js";
 import { buildTrack, projectToTrack } from "../track/track.js";
 import type { TrackDef } from "../track/types.js";
@@ -9,7 +10,8 @@ import { createCarState } from "./state.js";
 import { STOCK_CAR, STOCK_GRASS_TOP_SPEED } from "./stock.js";
 import { type CarInput, type CarState, NEUTRAL_INPUT, Surface } from "./types.js";
 
-const oval = buildTrack(PROVING_OVAL);
+// Without its pit lane: these tests turn into the infield, where the pit walls now stand.
+const oval = buildTrack(withoutPitLane(PROVING_OVAL));
 
 // A test-only oval with very long straights, for top-speed checks.
 const LONG_OVAL: TrackDef = {

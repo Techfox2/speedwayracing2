@@ -97,11 +97,11 @@ Lap rules (`shared/src/race/laps.ts`):
 - Moves of more than 20 m in one step never count as crossings. These happen when the nearest centreline point flips across the infield.
 - **Wrong way:** the warning shows after 1 s of moving backwards along the track faster than 3 m/s, and clears as soon as the car moves forwards.
 
-**Visuals (prompt 04).** The racing surface, markings and trackside are swept along the shared track data at load time (`client/src/render/track-mesh.ts`), so what is drawn always matches the physics; a unit test checks the surface against `surfaceHeight`. The Proving Oval shows: asphalt with grain and a darker racing groove, white edge lines, dashed lane lines, a chequered start/finish line, a 4 m paved apron with a blue band, a padded outer wall with a cap, a catch fence with posts, a grass bank behind the wall, and a visual-only pit lane with pit wall and stalls on the infield side of the front straight. Around it: grandstands with a crowd on the front straight and in both turns, a press box, light towers, an infield paddock (garages, media centre, team trucks), a timing pylon, a start/finish gantry showing the track name, a footbridge, billboards with made-up brands, flags, a car park, trees, bushes and hills. The props come from `assets/export/models/venue_props_01.glb` ([ADR 0008](../decisions/0008-script-generated-gltf-models.md)).
+**Visuals (prompt 04).** The racing surface, markings and trackside are swept along the shared track data at load time (`client/src/render/track-mesh.ts`), so what is drawn always matches the physics; a unit test checks the surface against `surfaceHeight`. The Proving Oval shows: asphalt with grain and a darker racing groove, white edge lines, dashed lane lines, a chequered start/finish line, a 4 m paved apron with a blue band, a padded outer wall with a cap, a catch fence with posts, a grass bank behind the wall, and a pit lane with pit wall and stalls on the infield side of the front straight (real since prompt 15, [Pit lanes](#pit-lanes-prompt-15)). Around it: grandstands with a crowd on the front straight and in both turns, a press box, light towers, an infield paddock (garages, media centre, team trucks), a timing pylon, a start/finish gantry showing the track name, a footbridge, billboards with made-up brands, flags, a car park, trees, bushes and hills. The props come from `assets/export/models/venue_props_01.glb` ([ADR 0008](../decisions/0008-script-generated-gltf-models.md)).
 
-Visual only, not in the physics: the apron is still grass in the physics (only its shape is shared, see above), and the pit wall, buildings and gantry legs have no collision (open questions [#30 and #31](../../roadmap/open-questions.md)).
+Visual only, not in the physics: the apron is still grass in the physics (only its shape is shared, see above; open question [#30](../../roadmap/open-questions.md)). Since prompt 15 the pit wall and the garage wall are in the physics (#31 closed); the buildings behind the garage wall and the gantry legs stand where no car can reach.
 
-Each track will eventually need: centre line spline, width, banking per segment, pit lane (if pit stops exist), start/finish line, checkpoints (done), sectors, AI racing lines, spawn grid. Built from a spec and checked with `pnpm track check` ([How to add a track](#how-to-add-a-track-prompt-14)).
+Each track will eventually need: centre line spline, width, banking per segment, pit lane (done, prompt 15), start/finish line, checkpoints (done), sectors, AI racing lines, spawn grid. Built from a spec and checked with `pnpm track check` ([How to add a track](#how-to-add-a-track-prompt-14)).
 
 ## How to add a track (prompt 14)
 
@@ -214,7 +214,7 @@ Two original courses built with the builder (`shared/src/track/specs/fernhallow-
 **Gravel.** Part 2's gravel (4× grass drag) stopped a car that ran in so dead that it could not drive out at low speed; at **2.25×** (`GRAVEL_DRAG_SHARE`) gravel still costs clearly more than grass (R3) and a stopped car drives out (`road.test.ts`).
 
 **Venues for any layout** (`client/src/render/road-venue-layout.ts`, pure and unit-tested, and `road-venue.ts`), laid out from the track and its theme:
-- **Pit straight**: the longest straight through the line. Pit garages (10 stalls, `ROAD_VENUE.pitStalls`) on the inside of the lap, in one row at the farthest barrier along it, with the paddock (garages, team trucks) behind them; the main grandstands opposite, centred on the line, with a press box and flags; the timing pylon; a start/finish gantry over both barriers (`gantry_road_lL_rR`, one model per span from `startGantrySpan`) carrying the track name. TODO(open-question #31): none of these have collision yet (part 5 makes the pit lane real).
+- **Pit straight**: the longest straight through the line. Pit garages (10 stalls, `ROAD_VENUE.pitStalls`) on the inside of the lap, in one row at the farthest barrier along it, with the paddock (garages, team trucks) behind them; the main grandstands opposite, centred on the line, with a press box and flags; the timing pylon; a start/finish gantry over both barriers (`gantry_road_lL_rR`, one model per span from `startGantrySpan`) carrying the track name. Since prompt 15 the garages stand behind the pit lane's boxes (one per box, from the shared lane data) and the barrier on the pit side gives way to the pit wall and the garage wall, which cars collide with.
 - **Key corners**: grandstands at the two slowest corners (`cornerStandCorners`), a marshal post at the outside of every corner entry (`marshal_post`, orange `PROP_COLOURS.marshal`), billboards along the longest back straight and two by the main stands (the series' made-up brands).
 - **Scenery**: parkland clumps of trees and bushes, scaled with the venue's area; hills outside.
 - **Street circuit** (`environment: "city"`): city blocks (`city_block_low/mid/tall`, eight light tints from `CITY_TINTS`) along the streets, each with a shop front showing one of 16 made-up shop names (`SHOP_NAMES` in `signage.ts`, an atlas texture), a grid of blocks filling the rest of the view, and catch fences (3.2 m) along every barrier closer than 5 m to the road.
@@ -224,6 +224,49 @@ Two original courses built with the builder (`shared/src/track/specs/fernhallow-
 
 **Track limits in the HUD**: a corner cut shows a yellow banner, "⚠ TRACK LIMITS · WARNING 1/3", for 3 s (`TRACK_LIMIT_BANNER_SECONDS`), or "⚠ TRACK LIMITS · +3 S PENALTY" when the third warning adds the penalty; the HUD's timing panel then shows a "Penalty" row with the seconds added.
 
+## Pit lanes (prompt 15)
+
+Every track has a pit lane: **track data** (`TrackDef.pit`, a `PitLaneDef`, built from a spec's `pit` field; read through `shared/src/track/pit.ts`), so the physics, the surface, the lap rules, the pit rules, the AI, the venue mesh, `track check` and the editor all use the same numbers. A track without `pit` behaves exactly as before.
+
+**Shape** (along the lane, `u` from its entry; sideways from the track edge on the pit side):
+
+    entry ── taper (open, eases out) ── pit-in line (wall starts, limiter on) ── 15 m ── 12 boxes × 13 m ── 15 m ── pit-out line (limiter off) ── … ── exit taper (eases back in) ── exit
+
+- The lane is on the **inside** of the lap: an oval's infield (left), a clockwise road course's right. It leaves the track at `entry` (m before the line), runs over the start/finish line and is back on the track at `exit` (m after it), so a lap driven through it counts like any other.
+- **Entry** (`taper`, default 60 m): the lane eases out from the track edge; it is open to the track, the only way in, and paved from the track edge.
+- **Pit wall** (`wallGap` from the track edge, 0.8 m thick): from the pit-in line on, and through the exit until it meets the track edge, so a car on the track cannot get into the exit and a car in the lane can only leave at its end. **Garage wall** `laneWidth` (default 12 m) beyond the pit wall, the whole length. Both are **two-sided walls in the physics** (`shared/src/car/walls.ts`): a car stays on the side it was on (P1, `shared/src/race/pit.test.ts`). On a road course they replace the barrier on the pit side along the lane.
+- **Inside the lane:** the boxes in a row 2.5 m from the garage wall (`PIT_BOX_WALL_GAP`), the fast lane 3.5 m inside them (`PIT_FAST_LANE_GAP`). A car turns into its box after the box before it (`pitTurnIn` = box spacing − 3 m), so it never cuts across a car being serviced there.
+- **Surface:** the lane is paved and drives like the track (`Surface.Pit`); lap times of a car that never uses the lane are the same to the bit with and without it on every track (`shared/src/testing/pit-stops.test.ts`).
+
+| | Side | Entry / exit (m from the line) | Lane | Speed limit | Wall gap | Taper |
+|---|---|---|---|---|---|---|
+| Proving Oval | left | 230 / 210 | 440 m | **120 km/h** | 6 m | 60 m |
+| Dustvale Bowl | left | 150 / 150 | 300 m | 80 km/h | 5 m | 50 m |
+| Brinecliff Speedway | left | 300 / 420 | 720 m | 120 km/h | 7 m | 70 m |
+| Larkmoor Superspeedway | left | 350 / 500 | 850 m | 130 km/h | 8 m | 80 m |
+| Fernhallow Park | right | 250 / 450 | 700 m | 80 km/h | 6 m | 60 m |
+| Port Vellamy | right | 110 / 380 | 490 m | 60 km/h | 1 m | 40 m, lane 10 m |
+
+- The **speed limits** follow the track's size (a short bowl and the road courses slow, the big ovals faster), and set what a stop costs. The Proving Oval's went from 100 to **120 km/h** in this prompt: its lane is long for a short lap, and at 100 km/h a well-timed stop at High wear only broke even with no stop (P3).
+- **Fernhallow Park:** the lane runs inside the main (pit) straight on the right, the inside of the clockwise lap: in from the last straight, out well before the hairpin's braking zone.
+- **Port Vellamy (the compromise):** a street circuit has no room for a full pit lane, so its lane is narrow (10 m instead of 12), its wall only 1 m from the track edge (a concrete block line, like a temporary street pit), its entry and exit short (40 m tapers) and its limit low (60 km/h). It still holds 12 boxes along the start straight, in just after Turn 9. The garage wall stands where the street's barrier was, so the buildings behind did not move.
+- **What a stop costs** (P2; the test driver, a 4-lap race with a stop after lap 2 against the same race without, no tyre wear; `pitStopCost` in `shared/src/testing/pit-bench.ts`):
+
+| | Four tyres | Right side (ovals) | Of which in the lane |
+|---|---|---|---|
+| Proving Oval, stock / open | 22.1 / 22.6 s | 18.1 / 18.6 s | 25.2 / 24.3 s with the service |
+| Dustvale Bowl, stock | 21.9 s | 17.9 s | 23.8 s |
+| Brinecliff Speedway, stock / open | 22.4 / 23.0 s | 18.4 / 19.0 s | 29.2 / 27.8 s |
+| Larkmoor Superspeedway, stock / open | 22.5 / 22.6 s | 18.5 / 18.6 s | 30.7 / 29.1 s |
+| Fernhallow Park, stock / open | 23.3 / 23.9 s | – | 31.1 / 29.7 s |
+| Port Vellamy, open | 23.6 s | – | 29.6 s |
+
+  The right-side stop is always exactly 4 s cheaper (the service time). "In the lane" is entry to exit including the service; the rest of the lane time is what racing those metres would take anyway.
+- **When a stop pays** (P3/P4, the test driver, 10 laps, `shared/src/testing/pit-stops.test.ts`): on the **Proving Oval at High wear** no stop takes 275.1 s; a four-tyre stop after lap 3/4/5/6/7 changes that by +5.7 / +0.4 / **−1.3** / −0.6 / +3.4 s, right side only +6.7 / +3.0 / +0.8 / +0.4 / +2.7 s (late in the race the right-side stop is as good as four tyres, P4). On **Brinecliff at High wear** (its surface wears 1.8× faster) a stop after lap 3/4/5 saves 14 / 26 / 29 s, the right side only after lap 4 about 10 s; the test driver, which does not slow for worn tyres, cannot finish stops after lap 5. At **Normal wear** every stop costs 17–23 s on both (no stop ever pays).
+- **Fernhallow Park at High wear** (measurement only, the longest races): with the stock car (4 laps) no stop takes 289.1 s and a stop after lap 1/2/3 costs 20.5 / 19.5 / 20.4 s, so no stop is faster. With the open car (5 laps) the test driver cannot finish without a stop (it spins on the worn rears and stops, it does not slow for them); with one stop after lap 2 or 3 it finishes in 335.8 s (310.1 s at Normal wear, no stop). On Port Vellamy (open, 5 laps, High wear) a stop after lap 3 saves 47.5 s (449.2 s without). Whether High wear should mean the same on every track is open question #59.
+
+**Checks.** `pnpm track check` checks each lane (`pitIssues` in `shared/src/testing/track-check.ts`): the data is sound (speed limit set, the boxes fit between the pit-in line and the exit, `pitProblems`, which `buildTrack` also enforces), the garage wall keeps 3 m from every other part of the track, the lane never crosses the racing surface, on a road course the AI racing line keeps 1.5 m from the pit wall and the exit does not merge on the inside of a bend tighter than 250 m (where the line clips the apex). An oval's exit blends onto the apron at the entry of turn 1 by design. The SVG map draws the lane, its wall, the pit-in and pit-out lines and the boxes. All six tracks pass. The [editor](#track-editor-prompt-14) shows the lane and edits it (on/off, side, entry, exit, boxes, limit, taper, wall gap) with live warnings.
+
 ## Questions this doc must answer
 
 - How many tracks at web release? (**Draft:** 3 layouts × 2 times of day. Built so far: the three SRL Stock ovals, the Proving Oval and, since prompt 14, the Fernhallow Park road course and the Port Vellamy street circuit, daytime only.)
@@ -232,6 +275,6 @@ Two original courses built with the builder (`shared/src/track/specs/fernhallow-
 
 ## Open questions
 
-- Pit stops: yes/no (affects track design and race length).
+- Pit stops: yes (prompt 15, [Pit lanes](#pit-lanes-prompt-15)); their rules in ranked are open question #57.
 - Mirrored/reverse layouts to stretch content?
 - Player-made tracks (track editor for players) — long-term idea?

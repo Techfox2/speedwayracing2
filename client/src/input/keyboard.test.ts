@@ -24,6 +24,14 @@ describe("keyboard input", () => {
     kb.dispose();
   });
 
+  it("R switches the pit service (prompt 15)", () => {
+    const target = new EventTarget();
+    const kb = createKeyboardInput(target);
+    target.dispatchEvent(key("keydown", "KeyR"));
+    expect([...kb.consumeActions()]).toEqual(["pitService"]);
+    kb.dispose();
+  });
+
   it("forgets held keys and steering on releaseAll", () => {
     const target = new EventTarget();
     const kb = createKeyboardInput(target);

@@ -19,6 +19,17 @@ export const LARKMOOR_SUPERSPEEDWAY_SPEC: TrackSpec = {
     kink: { radius: 1100, spiral: 200, angleDeg: 24, bankingDeg: 9 },
   },
   checkpoints: { auto: { finalGateBeforeLine: 250 } },
+  // The pit lane (prompt 15): on the infield along the front stretch, a fast limit for a
+  // superspeedway.
+  pit: {
+    side: "left",
+    entry: 350,
+    exit: 500,
+    speedLimitKmh: 130,
+    boxes: 12,
+    taper: 80,
+    wallGap: 8,
+  },
   laps: { choices: [2, 3, 6], default: 2 },
   openLaps: { choices: [2, 4, 6], default: 2 },
   ai: { straightCurvature: 1 / 1000 },

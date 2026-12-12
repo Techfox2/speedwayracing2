@@ -10,9 +10,9 @@
  * line with a steeper drop past a cliff (`wearGripFactor`), applied per axle (the average of
  * its two tyres).
  *
- * Ready for pit stops: `fitFreshTyres` replaces the four values, which is all a stop has to
- * do to the car; a later prompt can add pit lanes, stops, compounds and strategy around it
- * without changing how wear builds up or how it costs grip.
+ * Pit stops (prompt 15, ../race/pit.ts): `fitFreshTyres` replaces the four values and
+ * `fitFreshRightTyres` the two right-side ones, which is all a stop does to the car; wear
+ * builds up and costs grip the same way before and after.
  */
 import { clamp, max, min } from "../math/index.js";
 import type { CarParams, CarState, TyreWear } from "./types.js";
@@ -26,6 +26,15 @@ export const MAX_OUTSIDE_SHARE = 0.9;
 /** The same car on a fresh set of four tyres (a pit stop's tyre change). */
 export function fitFreshTyres(state: CarState): CarState {
   return { ...state, tyreWear: FRESH_TYRES };
+}
+
+/**
+ * The same car with fresh tyres on the right side only (prompt 15: an oval pit stop's quicker
+ * two-tyre service; the right-side tyres wear fastest on a left-turning oval). The left-side
+ * tyres keep their wear.
+ */
+export function fitFreshRightTyres(state: CarState): CarState {
+  return { ...state, tyreWear: { ...state.tyreWear, fr: 0, rr: 0 } };
 }
 
 /**

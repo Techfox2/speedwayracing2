@@ -12,9 +12,11 @@
  * and of everything placed before it.
  */
 import {
-  barrierAt,
   curvatureAt,
+  barrierAt as dataBarrierAt,
   halfWidthAt,
+  pitLayout,
+  pitSection,
   poseAt,
   projectToTrack,
   type SceneryKind,
@@ -26,6 +28,22 @@ import {
   type VenueTheme,
 } from "@game/shared";
 import { type Rect, STAND_DEPTH, STAND_LENGTH } from "./venue-layout.js";
+
+/** The pit lane's garage wall is this thick, m (pit-mesh.ts draws it). */
+export const PIT_GARAGE_WALL_THICKNESS = 0.4;
+
+/**
+ * The barrier's distance from the track edge on `side` at `s`: the track data's, or along the
+ * pit lane on its side (prompt 15) the back of the lane's garage wall, where the physics puts
+ * the limit too. Everything beside a road course (meshes, props, paddock) uses this.
+ */
+export function roadBarrierAt(track: Track, s: number, side: Side): number {
+  const lane = pitLayout(track);
+  const sec =
+    lane && (lane.sign > 0 ? "right" : "left") === side ? pitSection(track, s) : undefined;
+  if (!sec) return dataBarrierAt(track, s, side);
+  return sec.laneOut - sec.edge + PIT_GARAGE_WALL_THICKNESS;
+}
 
 export const ROAD_VENUE = {
   /** Samples along the lap for the outfield height and the corner search, m. */
@@ -143,7 +161,7 @@ export function roadGroundHeight(track: Track): number {
   let lowest = 0;
   for (let s = 0; s <= track.length; s += ROAD_VENUE.sampleStep) {
     for (const side of ["left", "right"] as const) {
-      const face = sideSign(side) * (halfWidthAt(track, s) + barrierAt(track, s, side));
+      const face = sideSign(side) * (halfWidthAt(track, s) + roadBarrierAt(track, s, side));
       lowest = Math.min(lowest, surfaceHeight(track, s, face));
     }
   }
@@ -154,7 +172,7 @@ export function roadGroundHeight(track: Track): number {
 function barrierBack(track: Track, s: number, side: Side): number {
   return (
     sideSign(side) *
-    (halfWidthAt(track, s) + barrierAt(track, s, side) + ROAD_VENUE.barrierThickness)
+    (halfWidthAt(track, s) + roadBarrierAt(track, s, side) + ROAD_VENUE.barrierThickness)
   );
 }
 
@@ -166,7 +184,7 @@ export function behindBarrier(
   groundY: number,
   extra = 0,
 ): number {
-  const face = sideSign(side) * (halfWidthAt(track, s) + barrierAt(track, s, side));
+  const face = sideSign(side) * (halfWidthAt(track, s) + roadBarrierAt(track, s, side));
   const drop = Math.max(0, surfaceHeight(track, s, face) - 0.3 - groundY);
   const run = Math.max(ROAD_VENUE.bankMinRun, drop * ROAD_VENUE.bankRunPerDrop);
   return barrierBack(track, s, side) + sideSign(side) * (run + extra);
@@ -355,7 +373,15 @@ export function roadVenueLayout(track: Track, data: TrackData): RoadVenueLayout 
   const spot = (s: number, side: Side, extra = 0) => roadSpot(track, s, behind(s, side, extra));
 
   const main = straightThroughLine(track);
-  const pitSide: Side = loopArea(track) > 0 ? "left" : "right";
+  // The pits on the pit lane's side (prompt 15), else the inside of the lap.
+  const lane = pitLayout(track);
+  const pitSide: Side = lane
+    ? lane.sign > 0
+      ? "right"
+      : "left"
+    : loopArea(track) > 0
+      ? "left"
+      : "right";
   const standSide = otherSide(pitSide);
   const corners = roadCorners(track);
 
@@ -368,21 +394,31 @@ export function roadVenueLayout(track: Track, data: TrackData): RoadVenueLayout 
   occupied.take(roadSpot(track, -3, -span.left), 3, 3);
   occupied.take(roadSpot(track, -3, span.right), 3, 3);
 
-  // Pit garages on the inside of the pit straight, from just before the line.
+  // Pit garages: one behind each box of the pit lane (prompt 15), else along the inside of
+  // the pit straight from just before the line.
   const pits: RoadSpot[] = [];
-  const pitStart = Math.max(main.s0 + 40, -V.stallLength * 3);
+  const boxS = lane?.boxes.map((u) => {
+    const s = lane.def.entry + u;
+    return s > L / 2 ? s - L : s;
+  });
+  const stallCount = boxS?.length ?? V.pitStalls;
+  const stallLength = lane?.def.boxSpacing ?? V.stallLength;
+  const pitStart =
+    boxS?.[0] !== undefined
+      ? boxS[0] - stallLength / 2
+      : Math.max(main.s0 + 40, -V.stallLength * 3);
   // One line for the whole row: as far out as the farthest barrier along it.
-  const stallAt = (k: number) => pitStart + V.stallLength * (k + 0.5);
+  const stallAt = (k: number) => boxS?.[k] ?? pitStart + V.stallLength * (k + 0.5);
   let pitLateral = 0;
-  for (let k = 0; k < V.pitStalls; k++) {
+  for (let k = 0; k < stallCount; k++) {
     for (const ds of [-V.stallLength / 2, 0, V.stallLength / 2]) {
       const l = behind(stallAt(k) + ds, pitSide);
       if (Math.abs(l) > Math.abs(pitLateral)) pitLateral = l;
     }
   }
-  for (let k = 0; k < V.pitStalls; k++) {
+  for (let k = 0; k < stallCount; k++) {
     const s = stallAt(k);
-    if (s > main.s1 - 30) break;
+    if (!lane && s > main.s1 - 30) break;
     const at = roadSpot(track, s, pitLateral);
     if (occupied.place(track, at, V.stallLength / 2, V.stallDepth)) pits.push(at);
   }
@@ -492,7 +528,7 @@ export function roadVenueLayout(track: Track, data: TrackData): RoadVenueLayout 
   const trucks: RoadSpot[] = [];
   const paddockRow = (extra: number, halfLength: number, depth: number, step: number) => {
     const placed: RoadSpot[] = [];
-    for (let s = pitStart + halfLength; s < pitStart + V.pitStalls * V.stallLength; s += step) {
+    for (let s = pitStart + halfLength; s < pitStart + stallCount * stallLength; s += step) {
       const at = roadSpot(track, s, pitLateral + sideSign(pitSide) * (V.stallDepth + extra));
       if (occupied.place(track, at, halfLength, depth)) placed.push(at);
     }
@@ -613,7 +649,7 @@ export function roadVenueLayout(track: Track, data: TrackData): RoadVenueLayout 
   for (const side of ["left", "right"] as const) {
     let start: number | undefined;
     for (let s = 0; s <= L; s += V.sampleStep) {
-      const close = barrierAt(track, s, side) <= V.fenceMaxBarrier && s < L;
+      const close = roadBarrierAt(track, s, side) <= V.fenceMaxBarrier && s < L;
       if (close && start === undefined) start = s;
       if (!close && start !== undefined) {
         fences.push({ s0: start, s1: s, side });

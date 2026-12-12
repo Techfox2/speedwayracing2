@@ -31,7 +31,7 @@ import {
   type TrackSpec,
   TrackSpecError,
 } from "@game/shared";
-import { checkShape, roadSummary } from "@game/shared/testing";
+import { checkShape, pitSummary, roadSummary } from "@game/shared/testing";
 import { interpolateCar } from "../game/interpolate.js";
 import { createKeyboardInput } from "../input/keyboard.js";
 import { prepareLook } from "../render/look-assets.js";
@@ -51,6 +51,7 @@ import {
   piecesOf,
   type RunoffKey,
   setPieceField,
+  setPitLane,
   setRunoff,
 } from "./spec-edit.js";
 
@@ -227,6 +228,13 @@ function renderWarnings(problems: readonly string[]): void {
         items.push(["error", `AI racing line runs ${road.lineOverrun.toFixed(2)} m off the track`]);
       }
     }
+    const pit = pitSummary(built.track);
+    if (pit) {
+      items.push([
+        "info",
+        `pit lane ${pit.length.toFixed(0)} m · ${pit.boxes} boxes · limit ${(pit.speedLimit * 3.6).toFixed(0)} km/h · wall meets the edge at ${pit.merge.toFixed(0)} m`,
+      ]);
+    }
     if (shape.issues.length === 0 && problems.length === 0) items.push(["ok", "shape clean"]);
   }
   list.replaceChildren(
@@ -294,6 +302,7 @@ function renderSpecFields(): void {
       ),
     );
   }
+  parts.push(...pitFields());
   if (spec.oval) {
     const note = document.createElement("p");
     note.className = "note";
@@ -309,6 +318,32 @@ function renderSpecFields(): void {
     parts.push(note, convert);
   }
   box.replaceChildren(...parts);
+}
+
+/** The pit lane's fields (prompt 15): add or remove it, side, entry, exit, boxes, limit. */
+function pitFields(): HTMLElement[] {
+  const toggle = document.createElement("label");
+  toggle.textContent = "Pit lane";
+  const box = document.createElement("input");
+  box.type = "checkbox";
+  box.checked = spec.pit !== undefined;
+  box.addEventListener("change", () => edit(setPitLane(spec, box.checked ? {} : undefined)));
+  toggle.append(box);
+  const pit = spec.pit;
+  if (!pit) return [toggle];
+  const set = (key: Parameters<typeof setPitLane>[1] & object) => edit(setPitLane(spec, key));
+  return [
+    toggle,
+    select("Pit side", pit.side, ["left", "right"], (v) => set({ side: v })),
+    input("Pit entry (m before line)", pit.entry, (v) => set({ entry: num(v) ?? pit.entry })),
+    input("Pit exit (m after line)", pit.exit, (v) => set({ exit: num(v) ?? pit.exit })),
+    input("Boxes", pit.boxes, (v) => set({ boxes: num(v) ?? pit.boxes })),
+    input("Pit speed limit (km/h)", pit.speedLimitKmh, (v) =>
+      set({ speedLimitKmh: num(v) ?? pit.speedLimitKmh }),
+    ),
+    input("Pit taper (m)", pit.taper, (v) => set({ taper: num(v) })),
+    input("Pit wall gap (m)", pit.wallGap, (v) => set({ wallGap: num(v) })),
+  ];
 }
 
 function describe(p: PieceSpec): string {

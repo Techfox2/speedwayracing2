@@ -8,13 +8,14 @@
  * pictures. Not part of the public API of @game/shared; never import it from game code.
  */
 
-import { lineOverrun } from "../ai/racing-line.js";
+import { lineLateral, lineOverrun } from "../ai/racing-line.js";
 import { availableGrip, gripTurnSpeed, steeringLimitSpeed } from "../car/physics.js";
 import type { CarParams } from "../car/types.js";
 import { abs, ceil, cos, floor, max, min, PI, sin, wrapPositive } from "../math/index.js";
 import { CAR_CLASSES } from "../race/config.js";
 import { GRID_DISTANCE_AFTER_LINE, GRID_ROW_SPACING } from "../race/race.js";
 import type { BuiltGeometry } from "../track/builder.js";
+import { type PitLayout, pitBox, pitLayout, pitProblems, pitS, pitSection } from "../track/pit.js";
 import {
   barrierAt,
   elevationAt,
@@ -158,6 +159,7 @@ export function checkShape(track: Track, built?: BuiltGeometry): ShapeReport {
     });
   }
   if (road) issues.push(...roadShapeIssues(track, step, n));
+  issues.push(...pitIssues(track));
   // Checkpoints: the whole 12-car grid must start past the last gate, so lap 1 counts.
   const cps = track.checkpoints;
   const last = cps[cps.length - 1] ?? 0;
@@ -185,6 +187,132 @@ export function checkShape(track: Track, built?: BuiltGeometry): ShapeReport {
     checkpoints: cps.length,
     issues,
   };
+}
+
+/** Clearance from the garage wall to any other part of the track, m (pit lane check). */
+export const PIT_CLEARANCE = 3;
+/** A car on the AI racing line keeps this far from the pit wall, m (half a car and a bit). */
+export const PIT_LINE_CLEARANCE = 1.5;
+/** A road course's pit exit may not merge on the inside of a bend tighter than this, m. */
+export const PIT_MERGE_MIN_RADIUS = 250;
+/** ... within this distance of where the pit wall meets the track edge, m. */
+const PIT_MERGE_WINDOW = 30;
+
+/** Where the pit lane is, for the CLI and the map (undefined: the track has no pit lane). */
+export interface PitSummary {
+  readonly side: "left" | "right";
+  readonly entry: number;
+  readonly exit: number;
+  readonly length: number;
+  /** Pit-in and pit-out lines (limiter on, off), m along the lap. */
+  readonly pitIn: number;
+  readonly pitOut: number;
+  /** Where the pit wall meets the track edge again at the exit, m along the lap. */
+  readonly merge: number;
+  readonly boxes: number;
+  readonly speedLimit: number;
+}
+
+/** Track distance where the exit's pit wall ends (meets the track edge). */
+function pitMergeS(track: Track, layout: PitLayout): number {
+  for (let u = layout.exitTaper; u <= layout.length; u += 0.5) {
+    const sec = pitSection(track, pitS(layout, track, u));
+    if (sec && !sec.wall) return pitS(layout, track, u);
+  }
+  return pitS(layout, track, layout.length);
+}
+
+export function pitSummary(track: Track): PitSummary | undefined {
+  const layout = pitLayout(track);
+  if (!layout) return undefined;
+  const { def } = layout;
+  return {
+    side: def.side,
+    entry: def.entry,
+    exit: def.exit,
+    length: layout.length,
+    pitIn: pitS(layout, track, layout.pitIn),
+    pitOut: pitS(layout, track, layout.pitOut),
+    merge: pitMergeS(track, layout),
+    boxes: def.boxes,
+    speedLimit: def.speedLimit,
+  };
+}
+
+/**
+ * Pit-lane checks (prompt 15): the data is sound (`pitProblems`: speed limit set, the boxes
+ * fit between pit-in and exit), the lane and its garage wall stay clear of every other part
+ * of the track (inside the venue's walls), the lane stays on its own side (it never crosses
+ * the racing surface: the entry and exit only touch it where they merge), and on a road
+ * course the racing line keeps clear of the pit wall and the exit does not merge on the
+ * inside of a tight bend, where the line clips the apex. An oval's exit blends onto the
+ * apron at the entry of turn 1 by design (the AI lanes stay on the racing surface there).
+ */
+export function pitIssues(track: Track): ShapeIssue[] {
+  const layout = pitLayout(track);
+  if (!layout) return [];
+  const issues: ShapeIssue[] = pitProblems(track).map((message) => ({
+    level: "error" as const,
+    message,
+  }));
+  const L = track.length;
+  let clash: { s: number; gap: number } | undefined;
+  let crosses: number | undefined;
+  let lineHits: number | undefined;
+  const road = track.def.road !== undefined;
+  for (let u = 0; u <= layout.length; u += 2) {
+    const s = pitS(layout, track, u);
+    const sec = pitSection(track, s);
+    if (!sec) continue;
+    if (sec.pavedIn < sec.edge - 1e-6 && crosses === undefined) crosses = s;
+    if (road && sec.wall && lineHits === undefined) {
+      const lineD = layout.sign * lineLateral(track, s, 0);
+      if (lineD + PIT_LINE_CLEARANCE > sec.wallIn) lineHits = s;
+    }
+    // The far side of the garage wall, plus a margin, must still be nearest this part of
+    // the track (not another straight or the infield's far side).
+    const reach = sec.laneOut + PIT_CLEARANCE;
+    const p = poseAt(track, s);
+    const lateral = layout.sign * reach;
+    const x = p.x + lateral * sin(p.heading);
+    const y = p.y - lateral * cos(p.heading);
+    const q = projectToTrack(track, x, y);
+    const ds = abs(wrapPositive(q.s - s + L / 2, L) - L / 2);
+    if (ds > 1 + reach * 0.5 && clash === undefined) clash = { s, gap: reach };
+  }
+  if (clash) {
+    issues.push({
+      level: "error",
+      message: `the pit lane's garage wall (${clash.gap.toFixed(0)} m out) comes within ${PIT_CLEARANCE} m of another part of the track`,
+      s: clash.s,
+    });
+  }
+  if (crosses !== undefined) {
+    issues.push({ level: "error", message: "the pit lane crosses the racing surface", s: crosses });
+  }
+  if (lineHits !== undefined) {
+    issues.push({
+      level: "error",
+      message: `the AI racing line comes within ${PIT_LINE_CLEARANCE} m of the pit wall`,
+      s: lineHits,
+    });
+  }
+  if (!road) return issues;
+  const merge = pitMergeS(track, layout);
+  let tightest = Number.POSITIVE_INFINITY;
+  for (let d = -PIT_MERGE_WINDOW; d <= PIT_MERGE_WINDOW; d += 1) {
+    // Curvature > 0 turns left: the pit side is the inside when it points the same way.
+    const k = -layout.sign * curvatureAt(track, wrapPositive(merge + d, L));
+    if (k > 0) tightest = min(tightest, 1 / k);
+  }
+  if (tightest < PIT_MERGE_MIN_RADIUS) {
+    issues.push({
+      level: "warning",
+      message: `the pit exit merges on the inside of a ${tightest.toFixed(0)} m bend (the racing line runs there)`,
+      s: merge,
+    });
+  }
+  return issues;
 }
 
 export interface RoadSummary {
@@ -572,9 +700,54 @@ export function trackMapSvg(
       return `<circle cx="${X(x)}" cy="${Y(y)}" r="13" fill="#ff5a36" stroke="#1b1e24" stroke-width="2"/><text x="${X(x)}" y="${Number(Y(y)) + 5}" font-size="14" font-weight="bold" text-anchor="middle" fill="#fff">${c.number}</text><text x="${X(x)}" y="${Number(Y(y)) + 28}" font-size="11" text-anchor="middle" fill="#1b1e24">${speeds} m/s</text>`;
     })
     .join("");
+  const pit = pitMapSvg(track, X, Y);
   const width = (w * scale + 40).toFixed(0);
   const height = (h * scale + 40).toFixed(0);
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" font-family="sans-serif"><rect width="100%" height="100%" fill="#cfe3b4"/>${ribbon}${centre}${gates}${labels}<text x="20" y="${Number(height) - 8}" font-size="13" fill="#1b1e24">${track.def.name} · ${(track.length / 1000).toFixed(2)} km · corner speeds on the centreline</text></svg>\n`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" font-family="sans-serif"><rect width="100%" height="100%" fill="#cfe3b4"/>${ribbon}${pit}${centre}${gates}${labels}<text x="20" y="${Number(height) - 8}" font-size="13" fill="#1b1e24">${track.def.name} · ${(track.length / 1000).toFixed(2)} km · corner speeds on the centreline</text></svg>\n`;
+}
+
+/** The pit lane on the map: paved lane, pit wall, boxes, pit-in and pit-out lines. */
+function pitMapSvg(track: Track, X: (x: number) => string, Y: (y: number) => string): string {
+  const layout = pitLayout(track);
+  if (!layout) return "";
+  const at = (s: number, d: number): string => {
+    const p = poseAt(track, s);
+    const lateral = layout.sign * d;
+    return `${X(p.x + lateral * sin(p.heading))},${Y(p.y - lateral * cos(p.heading))}`;
+  };
+  const inner: string[] = [];
+  const outer: string[] = [];
+  const wall: string[] = [];
+  for (let u = 0; u <= layout.length; u += 2) {
+    const s = pitS(layout, track, u);
+    const sec = pitSection(track, s);
+    if (!sec) continue;
+    inner.push(at(s, sec.pavedIn));
+    outer.push(at(s, sec.laneOut));
+    if (sec.wall) wall.push(at(s, (sec.wallIn + sec.laneIn) / 2));
+  }
+  const lane = `<path d="M${inner.join("L")}L${outer.reverse().join("L")}Z" fill="#5a606c" stroke="#1b1e24" stroke-width="1"/>`;
+  const wallPath = `<path d="M${wall.join("L")}" fill="none" stroke="#f4f1e8" stroke-width="2"/>`;
+  const line = (u: number, colour: string) => {
+    const s = pitS(layout, track, u);
+    const sec = pitSection(track, s);
+    if (!sec) return "";
+    const [x1, y1] = at(s, sec.laneIn).split(",");
+    const [x2, y2] = at(s, sec.laneOut).split(",");
+    return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${colour}" stroke-width="2.5"/>`;
+  };
+  const boxes = layout.boxes
+    .map((_, i) => {
+      const box = pitBox(track, i);
+      if (!box) return "";
+      const [cx, cy] = at(box.s, layout.sign * box.lateral).split(",");
+      return `<circle cx="${cx}" cy="${cy}" r="2" fill="#ffc531"/>`;
+    })
+    .join("");
+  const sIn = pitS(layout, track, layout.pitIn);
+  const [lx, ly] = at(sIn, layout.def.laneWidth + layout.def.wallGap + 30).split(",");
+  const label = `<text x="${lx}" y="${ly}" font-size="12" fill="#1b1e24">PIT · ${(layout.def.speedLimit * 3.6).toFixed(0)} km/h · ${layout.def.boxes} boxes</text>`;
+  return `${lane}${wallPath}${line(layout.pitIn, "#ff5a36")}${line(layout.pitOut, "#2bb3a3")}${boxes}${label}`;
 }
 
 /** Re-export for scripts that print a corner's speed. */

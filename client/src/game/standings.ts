@@ -79,6 +79,8 @@ export interface ClassificationRow {
   readonly time: string;
   readonly bestLap: number | undefined;
   readonly finished: boolean;
+  /** Pit stops made (prompt 15). */
+  readonly stops: number;
 }
 
 /** Full race classification for the results screen. */
@@ -103,6 +105,7 @@ export function classification(
       time,
       bestLap: r.bestLapSeconds,
       finished: r.finished || r.dnf,
+      stops: r.pitStops,
     };
   });
 }

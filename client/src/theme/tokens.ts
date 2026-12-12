@@ -78,6 +78,12 @@ export const EDITOR_PLAN = {
   handleRadius: SWATCH.pink,
   handleAngle: SWATCH.teal,
   handleOutline: SWATCH.ink,
+  /** The pit lane (prompt 15): lane, pit wall, boxes, pit-in and pit-out lines. */
+  pitLane: shade(SWATCH.warmGrey, 0.55),
+  pitWall: WHITE,
+  pitBox: SWATCH.yellow,
+  pitIn: SWATCH.pink,
+  pitOut: SWATCH.teal,
 } as const satisfies Record<string, Hex>;
 
 // --- Environment (natural colours tuned to sit with the palette) -------------------------

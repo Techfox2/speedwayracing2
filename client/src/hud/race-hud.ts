@@ -1,5 +1,5 @@
 import type { SeriesId, TyreWear } from "@game/shared";
-import type { RaceHudData } from "../game/session.js";
+import type { PitHudData, RaceHudData } from "../game/session.js";
 import type { StandingRow } from "../game/standings.js";
 import { el, seriesTag, setVisible } from "../ui/dom.js";
 import { formatLapTime, speedKmh } from "./format.js";
@@ -15,10 +15,15 @@ const TYRES = [
   ["rr", "Rear right"],
 ] as const;
 
+/** The pit service as the HUD names it. */
+export const PIT_SERVICE_LABELS = { four: "4 tyres", right: "Right side" } as const;
+
 /**
  * Race HUD (plain HTML): position, lap counter, lap times, speed, draft meter, countdown,
- * wrong-way warning, the track-limits banner and penalty (road courses), a compact standings list (L / gamepad Y hides it) and the tyre panel
- * (T / gamepad X hides it, prompt 12).
+ * wrong-way warning, the track-limits banner and penalty (road courses), a compact standings
+ * list (L / gamepad Y hides it), the tyre panel (T / gamepad X hides it, prompt 12) and the
+ * pit panel (prompt 15): "PIT" with the limiter and the service (R / gamepad RB switches it
+ * on ovals), the stop timer, and a gentle "box this lap?" hint near the tyres' cliff.
  */
 export class RaceHud {
   private readonly root: HTMLElement;
@@ -40,6 +45,13 @@ export class RaceHud {
   private readonly tyrePanel: HTMLElement;
   private readonly tyreLife: HTMLElement;
   private readonly tyreShapes: Record<keyof TyreWear, HTMLElement>;
+  private readonly pitPanel: HTMLElement;
+  private readonly pitLimiter: HTMLElement;
+  private readonly pitService: HTMLElement;
+  private readonly pitTimer: HTMLElement;
+  private readonly pitTimerFill: HTMLElement;
+  private readonly pitTimerText: HTMLElement;
+  private readonly boxHint: HTMLElement;
   private series: HTMLElement | undefined;
   private standingsKey = "";
   private tyreKey = "";
@@ -104,7 +116,30 @@ export class RaceHud {
     this.tyreLife = el("b", "tyre-life");
     this.tyreLife.dataset.field = "tyre-life";
     this.tyrePanel.append(grid, el("span", "", "Tyres"), this.tyreLife);
+    // Pit panel: shown in the pit lane (and with the hint before it).
+    this.pitPanel = el("div", "pit-panel");
+    this.pitPanel.dataset.field = "pit";
+    this.pitLimiter = el("span", "pit-limiter", "Limiter");
+    this.pitService = el("span", "pit-service");
+    this.pitService.dataset.field = "pit-service";
+    this.pitTimer = el("div", "pit-timer");
+    this.pitTimer.dataset.field = "pit-timer";
+    const timerBar = el("div", "bar");
+    this.pitTimerFill = el("div", "fill");
+    timerBar.append(this.pitTimerFill);
+    this.pitTimerText = el("b", "pit-timer-text");
+    this.pitTimer.append(timerBar, this.pitTimerText);
+    this.pitPanel.append(
+      el("b", "pit-tag", "PIT"),
+      this.pitLimiter,
+      this.pitService,
+      this.pitTimer,
+    );
+    this.boxHint = el("div", "box-hint");
+    this.boxHint.dataset.field = "box-hint";
     this.root.append(
+      this.pitPanel,
+      this.boxHint,
       this.standings,
       panel,
       this.tyrePanel,
@@ -181,6 +216,31 @@ export class RaceHud {
     if (this.standingsVisible) this.renderStandings(standings);
     setVisible(this.tyrePanel, this.tyresVisible);
     if (this.tyresVisible) this.renderTyres(data.tyres, data.tyreCliff);
+    this.renderPit(data.pit);
+  }
+
+  /** Pit panel and the "box this lap?" hint. */
+  private renderPit(pit: PitHudData): void {
+    const inLane = pit.available && pit.phase !== "out";
+    setVisible(this.pitPanel, inLane);
+    const switchable = pit.rightAllowed && pit.phase !== "service" && pit.phase !== "leaving";
+    const service = `${PIT_SERVICE_LABELS[pit.service]}${switchable ? " · R" : ""}`;
+    if (inLane) {
+      setVisible(this.pitLimiter, pit.limiter);
+      if (this.pitService.textContent !== service) this.pitService.textContent = service;
+      const serving = pit.phase === "service";
+      setVisible(this.pitTimer, serving);
+      if (serving) {
+        const done = pit.serviceTotal > 0 ? 1 - pit.serviceLeft / pit.serviceTotal : 1;
+        this.pitTimerFill.style.width = `${Math.round(done * 100)}%`;
+        this.pitTimerText.textContent = `${pit.serviceLeft.toFixed(1)} s`;
+      }
+    }
+    setVisible(this.boxHint, pit.boxHint && !inLane);
+    if (pit.boxHint) {
+      const hint = `Box this lap? Tyres near the cliff · ${PIT_SERVICE_LABELS[pit.service]}${pit.rightAllowed ? " (R)" : ""}`;
+      if (this.boxHint.textContent !== hint) this.boxHint.textContent = hint;
+    }
   }
 
   /** Tyre panel: redrawn only when a tyre's whole-per-cent life or the cliff state changes. */

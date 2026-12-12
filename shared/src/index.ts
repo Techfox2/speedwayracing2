@@ -1,7 +1,21 @@
 // Public API of @game/shared. Pure TypeScript: no DOM, no Node APIs, no I/O.
 
-export type { AiCarView, AiMemory, AiMistake, AiMode } from "./ai/driver.js";
+export type { AiCarView, AiMemory, AiMistake, AiMode, AiPitOrder } from "./ai/driver.js";
 export { aiStep, createAiMemory, laneOffsets } from "./ai/driver.js";
+export type { PitCarView } from "./ai/pit-driver.js";
+export {
+  pitApproachLateral,
+  pitDriveInput,
+  pitTargetLateral,
+  usesPitPlan,
+} from "./ai/pit-driver.js";
+export type { PitDecisionInput } from "./ai/pit-strategy.js";
+export {
+  aiPitDecision,
+  type PitPlanCosts,
+  pitPlanCosts,
+  WEAR_LAP_COST,
+} from "./ai/pit-strategy.js";
 export {
   LINE_EDGE_MARGIN,
   lineCornerSpeed,
@@ -40,13 +54,14 @@ export {
 export { plannedSpeed } from "./car/speed-plan.js";
 export { createCarState } from "./car/state.js";
 export { dragForTopSpeed, grassSpeedDragFor, STOCK_CAR } from "./car/stock.js";
-export type { CarInput, CarParams, CarState, TyreWear } from "./car/types.js";
+export type { CarInput, CarParams, CarState, PitService, TyreWear } from "./car/types.js";
 export { NEUTRAL_INPUT, Surface } from "./car/types.js";
 export {
   addWear,
   axleWearGrip,
   carWearGrip,
   FRESH_TYRES,
+  fitFreshRightTyres,
   fitFreshTyres,
   MAX_OUTSIDE_SHARE,
   meanWear,
@@ -66,6 +81,7 @@ export {
   DEFAULT_PLAYER_GRID_SLOT,
   DEFAULT_RACE_CONFIG,
   DEFAULT_TYRE_WEAR,
+  DEFAULT_TYRE_WEAR_CHOICE,
   defaultLapCount,
   hostsCarClass,
   isLapCount,
@@ -79,6 +95,9 @@ export {
   TRACK_DATA,
   TRACK_LIST,
   TRACKS,
+  TYRE_WEAR_CHOICE_IDS,
+  TYRE_WEAR_CHOICES,
+  type TyreWearChoice,
 } from "./race/config.js";
 export type { LapProgress, LapRecord, TrackPoint } from "./race/laps.js";
 export {
@@ -90,6 +109,22 @@ export {
   WRONG_WAY_SPEED,
   WRONG_WAY_STEPS,
 } from "./race/laps.js";
+export type { PitCarState, PitPhase } from "./race/pit.js";
+export {
+  applyPitService,
+  assistDistance,
+  assistInput,
+  estimatedPitLoss,
+  limitedInput,
+  limiterActive,
+  NO_PIT,
+  PIT_SERVICE_SECONDS,
+  pitInput,
+  pitServiceFor,
+  rightSideServiceAllowed,
+  serviceSecondsLeft,
+  updatePit,
+} from "./race/pit.js";
 export type {
   Driver,
   DriverSpec,
@@ -167,6 +202,30 @@ export {
 } from "./track/oval.js";
 export { ovalTemplatePieces } from "./track/oval-template.js";
 export { expandPieces } from "./track/pieces.js";
+export type { PitLayout, PitSection } from "./track/pit.js";
+export {
+  inPitLane,
+  inSpeedLimitZone,
+  onPitSurface,
+  PIT_BOX_LEAD,
+  PIT_BOX_TRAIL,
+  PIT_BOX_WALL_GAP,
+  PIT_DEFAULTS,
+  PIT_FAST_LANE_GAP,
+  PIT_TURN_IN_CLEARANCE,
+  pitBox,
+  pitBoxRowLateral,
+  pitD,
+  pitFastLaneLateral,
+  pitLayout,
+  pitPavedBand,
+  pitProblems,
+  pitS,
+  pitSection,
+  pitTurnIn,
+  pitU,
+  pitWallBounds,
+} from "./track/pit.js";
 export { PORT_VELLAMY, PORT_VELLAMY_DATA, PORT_VELLAMY_LAYOUT } from "./track/port-vellamy.js";
 export { PROVING_OVAL, PROVING_OVAL_DATA, PROVING_OVAL_LAYOUT } from "./track/proving-oval.js";
 export type { RoadSurface, Side } from "./track/road.js";
@@ -194,6 +253,7 @@ export type {
   LapChoices,
   OvalTemplateSpec,
   PieceSpec,
+  PitLaneSpec,
   RoadPieceFields,
   RoadSpec,
   RunoffSpec,
@@ -230,6 +290,7 @@ export {
 } from "./track/track.js";
 export type {
   BuiltSegment,
+  PitLaneDef,
   Pose,
   RoadDef,
   RoadKnot,

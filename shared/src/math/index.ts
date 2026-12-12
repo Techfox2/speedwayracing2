@@ -101,6 +101,11 @@ export function wrapPositive(x: number, period: number): number {
   return x - period * floor(x / period);
 }
 
+/** Wraps a value into [−period/2, period/2) (e.g. a signed distance along a lap). */
+export function wrapSigned(x: number, period: number): number {
+  return wrapPositive(x + period / 2, period) - period / 2;
+}
+
 export function degToRad(deg: number): number {
   return (deg * PI) / 180;
 }

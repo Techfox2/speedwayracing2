@@ -101,6 +101,12 @@ describe("gamepad input", () => {
     expect(source.consumeActions().has("pause")).toBe(true);
   });
 
+  it("the right bumper switches the pit service (prompt 15)", () => {
+    const pad = new FakePad(0).press(STANDARD_BUTTON.rightBumper);
+    const { source } = setup(pad);
+    expect([...source.consumeActions()]).toEqual(["pitService"]);
+  });
+
   it("ignores pads without the standard mapping", () => {
     const pad = new FakePad(0).stick(1);
     pad.mapping = "";
@@ -162,6 +168,20 @@ describe("keyboard and gamepad together", () => {
   it("the stronger input wins per control", () => {
     const combined = combineInputs([fixed(0.3, 1, 0), fixed(-0.8, 0.5, 0.2)]);
     expect(combined.sample(FIXED_DT, atSpeed(0))).toEqual({ steer: -0.8, throttle: 1, brake: 0.2 });
+  });
+
+  it("keeps a pit-service choice from any source", () => {
+    const pit: InputSource = {
+      ...fixed(0, 0, 0),
+      sample: () => ({ steer: 0, throttle: 0, brake: 0, pitService: "right" }),
+    };
+    const combined = combineInputs([fixed(0.3, 1, 0), pit]);
+    expect(combined.sample(FIXED_DT, atSpeed(0))).toEqual({
+      steer: 0.3,
+      throttle: 1,
+      brake: 0,
+      pitService: "right",
+    });
   });
 
   it("merges actions from every source", () => {

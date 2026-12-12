@@ -87,6 +87,9 @@ export const FERNHALLOW_PARK_SPEC: TrackSpec = {
     { kind: "straight", length: 300, elevation: 0 },
   ],
   checkpoints: { auto: { finalGateBeforeLine: 100 } },
+  // The pit lane (prompt 15): inside the main straight (the right-hand side), in from the
+  // last straight, out well before the braking zone of the hairpin.
+  pit: { side: "right", entry: 250, exit: 450, speedLimitKmh: 80, boxes: 12, wallGap: 6 },
   laps: { choices: [1, 3, 4], default: 1 },
   openLaps: { choices: [1, 3, 5], default: 1 },
   tyreWear: 0.6,

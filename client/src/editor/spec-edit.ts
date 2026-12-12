@@ -3,7 +3,14 @@
  * a `TrackSpec` (insert, delete, move and change pieces, close the loop) and the source text
  * of a spec file. No DOM, so they are unit tested.
  */
-import type { PieceSpec, RunoffSpec, StraightPiece, TrackSpec, TurnPiece } from "@game/shared";
+import type {
+  PieceSpec,
+  PitLaneSpec,
+  RunoffSpec,
+  StraightPiece,
+  TrackSpec,
+  TurnPiece,
+} from "@game/shared";
 
 /** The pieces of a spec (an oval template has none until converted). */
 export function piecesOf(spec: TrackSpec): readonly PieceSpec[] {
@@ -114,6 +121,53 @@ export function setRunoff(
   if (Object.keys(side).length === 0) delete runoff[key];
   else runoff[key] = side as Partial<RunoffSpec>;
   return setPieceField(spec, index, "runoff", Object.keys(runoff).length > 0 ? runoff : undefined);
+}
+
+/**
+ * The side a new pit lane goes on: the inside of the lap (an oval's infield; a road course
+ * that runs clockwise has it on the right). An oval template always runs anticlockwise.
+ */
+export function insideSide(spec: TrackSpec): "left" | "right" {
+  if (spec.oval) return "left";
+  let turned = 0;
+  for (const p of piecesOf(spec)) {
+    if (p.kind === "straight") continue;
+    const angle = Math.abs(p.angleDeg ?? 90);
+    turned += p.direction === "left" ? angle : -angle;
+  }
+  return turned >= 0 ? "left" : "right";
+}
+
+/** Defaults for a new pit lane (prompt 15): long enough for 12 boxes, entry and exit. */
+export const NEW_PIT_LANE: Omit<PitLaneSpec, "side"> = {
+  entry: 220,
+  exit: 160,
+  speedLimitKmh: 80,
+  boxes: 12,
+};
+
+/**
+ * Adds a pit lane (on the inside), removes it (`patch` undefined), or changes its fields.
+ * An empty optional field goes back to its default.
+ */
+export function setPitLane(
+  spec: TrackSpec,
+  patch: Partial<Record<keyof PitLaneSpec, string | number | undefined>> | undefined,
+): TrackSpec {
+  if (patch === undefined) {
+    const { pit: _pit, ...rest } = spec;
+    return rest;
+  }
+  const base: Record<string, unknown> = {
+    ...(spec.pit ?? { side: insideSide(spec), ...NEW_PIT_LANE }),
+  };
+  for (const [key, value] of Object.entries(patch)) {
+    if (value === undefined || value === "") {
+      if (key === "taper" || key === "wallGap" || key === "laneWidth" || key === "boxSpacing")
+        delete base[key];
+    } else base[key] = value;
+  }
+  return { ...spec, pit: base as unknown as PitLaneSpec };
 }
 
 /**

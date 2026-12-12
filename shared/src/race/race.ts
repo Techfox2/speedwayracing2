@@ -14,15 +14,25 @@
  * at "go" (step COUNTDOWN_STEPS).
  */
 import { type AiMemory, aiStep, createAiMemory } from "../ai/driver.js";
+import { aiPitDecision } from "../ai/pit-strategy.js";
 import { deriveSeed } from "../ai/random.js";
 import { AI_SKILLS, type AiDifficulty } from "../ai/skill.js";
 import { type Contact, resolveContacts } from "../car/contact.js";
 import { computeDrafts } from "../car/draft.js";
 import { availableGrip, limitDecel, maxTurnDecel, stepCar } from "../car/physics.js";
 import { createCarState } from "../car/state.js";
-import { type CarInput, type CarParams, type CarState, NEUTRAL_INPUT } from "../car/types.js";
-import { abs, ceil, max } from "../math/index.js";
+import {
+  type CarInput,
+  type CarParams,
+  type CarState,
+  NEUTRAL_INPUT,
+  type PitService,
+  type TyreWear,
+} from "../car/types.js";
+import { abs, ceil, max, min, wrapPositive } from "../math/index.js";
 import { STEPS_PER_SECOND } from "../sim/timestep.js";
+import { pitLayout, pitU } from "../track/pit.js";
+import { halfWidthAt } from "../track/road.js";
 import { projectToTrack } from "../track/track.js";
 import type { Track } from "../track/types.js";
 import { carCount, playerSlot, type RaceConfig } from "./config.js";
@@ -34,6 +44,14 @@ import {
   type TrackPoint,
   updateLapProgress,
 } from "./laps.js";
+import {
+  estimatedPitLoss,
+  NO_PIT,
+  type PitCarState,
+  pitInput,
+  rightSideServiceAllowed,
+  updatePit,
+} from "./pit.js";
 import {
   NO_TRACK_LIMITS,
   TRACK_LIMIT_PENALTY_SECONDS,
@@ -100,6 +118,24 @@ export interface RaceCar {
   readonly contacts: number;
   /** Track-limit warnings and penalties (road courses only, ./track-limits.ts). */
   readonly limits: TrackLimitState;
+  /** Pit lane and stops (prompt 15, ./pit.ts). */
+  readonly pit: PitCarState;
+  /**
+   * An AI driver's plan for the next pit entry, decided once a lap a little before it (its
+   * strategy): the service it stops for, "stay" to stay out, undefined while not decided.
+   */
+  readonly pitPlan: PitService | "stay" | undefined;
+  /**
+   * The tyre wear and laps driven at the AI's last pit decision or stop, from which its
+   * strategy works out how fast its tyres wear now (undefined before the first).
+   */
+  readonly pitMark: PitMark | undefined;
+}
+
+/** Tyre wear at a point of the race (see `RaceCar.pitMark`). */
+export interface PitMark {
+  readonly wear: TyreWear;
+  readonly lapsDriven: number;
 }
 
 export interface RaceState {
@@ -174,6 +210,9 @@ export function createRace(
       draft: 0,
       contacts: 0,
       limits: NO_TRACK_LIMITS,
+      pit: NO_PIT,
+      pitPlan: undefined,
+      pitMark: undefined,
     };
   });
   return { config, phase: "countdown", step: 0, cars, flagStep: undefined, contacts: [] };
@@ -198,6 +237,91 @@ function coolDown(car: RaceCar, steer: number, params: CarParams, track: Track):
   return { steer, ...pedals };
 }
 
+/** The AI decides about a stop this far before the pit entry, m (or a third of a lap). */
+export const PIT_DECISION_DISTANCE = 500;
+/** Its bias (s, either way) on stopping now rather than a lap later: staggers the stops. */
+export const PIT_STAGGER_SECONDS = 4;
+
+/**
+ * An AI car's pit plan this step: kept until it has passed the pit entry; decided afresh when
+ * it crosses the decision point before the entry (`PIT_DECISION_DISTANCE`), from its strategy
+ * (../ai/pit-strategy.ts).
+ */
+function lapsDrivenBy(rc: RaceCar, track: Track): number {
+  return rc.progress.lapsCompleted + wrapPositive(rc.point.s, track.length) / track.length;
+}
+
+/** An AI car's pit plan this step and its new mark (see `RaceCar.pitPlan`, `pitMark`). */
+function aiPitPlan(
+  race: RaceState,
+  rc: RaceCar,
+  track: Track,
+  params: CarParams,
+): { readonly plan: PitService | "stay" | undefined; readonly mark: PitMark | undefined } {
+  const keep = { plan: rc.pitPlan, mark: rc.pitMark };
+  const layout = pitLayout(track);
+  if (!layout) return { plan: undefined, mark: undefined };
+  if (rc.pit.phase !== "out") return keep; // its stop under way
+  // Past the entry, on its way to the pit-in line.
+  const u = pitU(layout, track, rc.point.s);
+  if (u !== undefined && u < layout.pitIn + PIT_IN_SLACK) {
+    // Too far from the pit side at the entry (held up on the way over): it stays out this
+    // lap rather than dive across.
+    const offEdge = halfWidthAt(track, rc.point.s) - layout.sign * rc.point.lateral;
+    if (rc.pitPlan !== "stay" && u < PIT_ENTRY_CHECK && offEdge > PIT_ENTRY_MAX_OFF_EDGE) {
+      return { plan: "stay", mark: rc.pitMark };
+    }
+    return keep;
+  }
+
+  const reach = min(PIT_DECISION_DISTANCE, track.length / 3);
+  const toEntry = wrapPositive(layout.def.entry - rc.point.s, track.length);
+  if (toEntry > reach) return { plan: undefined, mark: rc.pitMark }; // past the entry
+  if (rc.pitPlan !== undefined) return keep;
+  // Decided once per pass, the first step it is within reach of the entry.
+  const lapsDriven = lapsDrivenBy(rc, track);
+  const last = rc.progress.laps[rc.progress.laps.length - 1];
+  const lapSeconds =
+    last?.valid === true ? last.steps / STEPS_PER_SECOND : track.length / (params.topSpeed * 0.8);
+  const raceSpeed = params.topSpeed * 0.9;
+  // The lane spans the line: after a stop now there are this many laps to go.
+  const lapsLeft = race.config.laps - rc.progress.lapsCompleted - 1;
+  const seed = deriveSeed(race.config.seed, rc.id + PIT_SEED_OFFSET);
+  const bias = ((seed % 1000) / 1000 - 0.5) * 2 * PIT_STAGGER_SECONDS;
+  const mark = rc.pitMark;
+  const service = aiPitDecision({
+    params,
+    wear: rc.car.tyreWear,
+    lapsDriven,
+    since:
+      mark !== undefined && lapsDriven - mark.lapsDriven >= 0.5
+        ? { wear: mark.wear, laps: lapsDriven - mark.lapsDriven }
+        : undefined,
+    lapsLeft,
+    lapSeconds,
+    pitLoss: {
+      four: estimatedPitLoss(track, params, "four", raceSpeed),
+      right: rightSideServiceAllowed(track)
+        ? estimatedPitLoss(track, params, "right", raceSpeed)
+        : undefined,
+    },
+    bias,
+  });
+  return { plan: service ?? "stay", mark: { wear: rc.car.tyreWear, lapsDriven } };
+}
+
+/**
+ * A car more than this far from the pit-side edge (m) within `PIT_ENTRY_CHECK` m of the pit
+ * entry gives up its stop for this lap.
+ */
+const PIT_ENTRY_MAX_OFF_EDGE = 4.5;
+const PIT_ENTRY_CHECK = 10;
+/** A plan holds this far past the pit-in line while the car has not entered the lane, m. */
+const PIT_IN_SLACK = 5;
+
+/** Offset of the seed stream for the pit stagger (apart from the AI drivers' own streams). */
+const PIT_SEED_OFFSET = 1000;
+
 function pairKey(a: number, b: number): number {
   return a * MAX_CARS + b;
 }
@@ -218,27 +342,45 @@ export function stepRace(
   const step = race.step + 1;
   const countdown = race.phase === "countdown";
   const racing = race.phase === "racing";
-  const views = race.cars.map((c) => ({ car: c.car, point: c.point }));
+  const views = race.cars.map((c) => ({ car: c.car, point: c.point, pitPhase: c.pit.phase }));
 
-  // 1. Inputs (AI memories advance here).
+  // 1. Inputs (AI memories advance here). The pit rules then hold a car being serviced,
+  // steer it into its box and limit its speed in the lane (./pit.ts).
   let human = 0;
   const drivers: Driver[] = [];
-  const inputs = race.cars.map((rc): CarInput => {
+  const asked: (PitService | undefined)[] = [];
+  const pitPlans = race.cars.map((rc) =>
+    racing && rc.driver.kind === "ai" && !rc.finished
+      ? aiPitPlan(race, rc, track, params)
+      : { plan: undefined, mark: rc.pitMark },
+  );
+  const driverInputs = race.cars.map((rc, i): CarInput => {
     const d = rc.driver;
     if (d.kind === "human") {
       const given = humanInputs[human++] ?? NEUTRAL_INPUT;
       drivers.push(d);
+      asked.push(given.pitService);
       if (countdown) return NEUTRAL_INPUT; // inputs are ignored until "go"
       return rc.finished ? coolDown(rc, given.steer, params, track) : given;
     }
     if (countdown) {
       drivers.push(d);
+      asked.push(undefined);
       return NEUTRAL_INPUT;
     }
-    const ai = aiStep(rc.id, views, d.memory, AI_SKILLS[d.difficulty], track, params, step);
+    const plan = pitPlans[i]?.plan;
+    const service = plan === "stay" ? undefined : plan;
+    asked.push(service);
+    const order = track.def.pit
+      ? { phase: rc.pit.phase, wanted: service !== undefined }
+      : undefined;
+    const ai = aiStep(rc.id, views, d.memory, AI_SKILLS[d.difficulty], track, params, step, order);
     drivers.push({ ...d, memory: ai.memory });
     return rc.finished ? coolDown(rc, ai.input.steer, params, track) : ai.input;
   });
+  const inputs = race.cars.map((rc, i) =>
+    pitInput(track, params, rc.pit, rc.car, rc.point, rc.id, driverInputs[i] ?? NEUTRAL_INPUT),
+  );
 
   // 2. Drafts, physics, contact.
   const drafts = computeDrafts(
@@ -268,8 +410,18 @@ export function stepRace(
   const flagOut = race.flagStep !== undefined;
   const timeUp = race.flagStep !== undefined && step >= race.flagStep + FINISH_GRACE_STEPS;
   const cars = race.cars.map((rc, i): RaceCar => {
-    const car = contact.cars[i] as CarState;
-    const point = trackPoint(track, car);
+    const point = trackPoint(track, contact.cars[i] as CarState);
+    const pitted = updatePit(
+      rc.pit,
+      track,
+      rc.id,
+      contact.cars[i] as CarState,
+      rc.point,
+      point,
+      step,
+      asked[i],
+    );
+    const car = pitted.car;
     const limits =
       racing && !rc.finished
         ? updateTrackLimits(rc.limits, track, rc.point, point, params.halfWidth, step)
@@ -282,6 +434,13 @@ export function stepRace(
       point,
       draft: drafts.amount[i] ?? 0,
       contacts: rc.contacts + (newContacts[i] ?? 0),
+      pit: pitted.pit,
+      pitPlan: pitPlans[i]?.plan,
+      // A stop resets the mark to the fresh tyres.
+      pitMark:
+        pitted.pit.stops > rc.pit.stops
+          ? { wear: car.tyreWear, lapsDriven: lapsDrivenBy({ ...rc, point }, track) }
+          : pitPlans[i]?.mark,
     };
     if (!racing || rc.finished) return common;
     const progress = updateLapProgress(rc.progress, track, rc.point, point, step);
@@ -398,6 +557,8 @@ export interface RaceResult {
   readonly penaltySeconds: number;
   /** Track-limit warnings in the race. */
   readonly trackLimitWarnings: number;
+  /** Pit stops made (services completed, prompt 15). */
+  readonly pitStops: number;
   /** Every lap attempt in order; invalid laps did not count towards the race distance. */
   readonly laps: readonly LapResult[];
   /** Fastest valid lap, s, and its index in `laps`. */
@@ -433,6 +594,7 @@ export function raceResults(race: RaceState, track: Track): RaceResult[] {
             trackLimitPenaltySeconds(c.limits),
       penaltySeconds: trackLimitPenaltySeconds(c.limits),
       trackLimitWarnings: c.limits.warnings,
+      pitStops: c.pit.stops,
       laps,
       bestLapSeconds: bestLapIndex === undefined ? undefined : laps[bestLapIndex]?.seconds,
       bestLapIndex,

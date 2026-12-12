@@ -53,8 +53,13 @@ const HUMAN_INPUTS: CarInput[][] = RECORDED_INPUTS.map((input) => [input]);
  * ../sim/simulate.test.ts), and the AI's passing (commits to passes, passes on the inside
  * in turns, a stopped car seen further ahead, each Easy driver's own pace, wear in its
  * grip model).
+ *
+ * Changed in prompt 15: the recorded-input car at the back of the grid leaves the track
+ * into the Proving Oval's infield, where the new pit lane's walls now stand; the AI cars
+ * then race round it differently. Without the pit lane the hash is the old one (9f444cd5):
+ * the physics and the AI on the track did not change.
  */
-const GOLDEN_RACE_HASH = "9f444cd5";
+const GOLDEN_RACE_HASH = "2424388f";
 
 describe("multi-car race config", () => {
   it("offers 5, 7 or 11 opponents, with the default from one constant", () => {

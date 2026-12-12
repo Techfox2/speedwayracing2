@@ -10,6 +10,7 @@ import {
   DEFAULT_AI_DIFFICULTY,
   DEFAULT_OPPONENT_COUNT,
   DEFAULT_RACE_CONFIG,
+  DEFAULT_TYRE_WEAR_CHOICE,
   defaultLapCount,
   hostsCarClass,
   isLapCount,
@@ -20,6 +21,8 @@ import {
   type SeriesId,
   TRACK_DATA,
   TRACK_LIST,
+  TYRE_WEAR_CHOICE_IDS,
+  type TyreWearChoice,
 } from "@game/shared";
 import { QUALITY_CHOICES, type Quality } from "../render/quality.js";
 
@@ -30,6 +33,8 @@ export interface RaceChoices {
   readonly laps: LapCount;
   readonly opponents: OpponentCount;
   readonly difficulty: AiDifficulty;
+  /** Tyre wear: Normal (1×) or High (3×) (prompt 15). */
+  readonly tyreWear: TyreWearChoice;
   /** Graphics preset (visual only). */
   readonly quality: Quality;
 }
@@ -59,6 +64,7 @@ export function defaultChoices(quality: Quality): RaceChoices {
     laps: defaultLapCount(trackId),
     opponents: DEFAULT_OPPONENT_COUNT,
     difficulty: DEFAULT_AI_DIFFICULTY,
+    tyreWear: DEFAULT_TYRE_WEAR_CHOICE,
     quality,
   };
 }
@@ -116,6 +122,7 @@ export function parseChoices(text: string | null, fallback: RaceChoices): RaceCh
     laps,
     opponents: oneOf(OPPONENT_COUNT_CHOICES, r.opponents, fallback.opponents),
     difficulty: oneOf(AI_DIFFICULTIES, r.difficulty, fallback.difficulty),
+    tyreWear: oneOf(TYRE_WEAR_CHOICE_IDS, r.tyreWear, fallback.tyreWear),
     quality: oneOf(QUALITY_CHOICES, r.quality, fallback.quality),
   };
 }
