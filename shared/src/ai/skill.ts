@@ -50,6 +50,24 @@ export interface AiSkill {
    * a good deal earlier than Medium (target A4 on road courses).
    */
   readonly roadBrakeShare: number;
+  /**
+   * Road-course racecraft (prompt 15). The chance, at a decision close behind a car on the
+   * approach to a slow corner, that it pulls alongside to out-brake it (the inside if there
+   * is room there at the turn, else the outside).
+   */
+  readonly brakingPass: number;
+  /**
+   * While it does, the extra share of the car's braking it plans with on top of
+   * `roadBrakeShare` (never more than its tyres take: capped below the full braking).
+   */
+  readonly lateBrake: number;
+  /**
+   * How much room it leaves to the car ahead through a turn onto a long straight (a share
+   * of the exit-run gap), so it is on the throttle earlier and comes out with a run.
+   */
+  readonly exitPass: number;
+  /** The chance it covers the inside, once, when a car is close behind on the approach. */
+  readonly defend: number;
 }
 
 export const AI_SKILLS: Readonly<Record<AiDifficulty, AiSkill>> = {
@@ -65,6 +83,10 @@ export const AI_SKILLS: Readonly<Record<AiDifficulty, AiSkill>> = {
     turnPasses: true,
     paceSpread: 0.0175,
     roadBrakeShare: 0.62,
+    brakingPass: 0.3,
+    lateBrake: 0.04,
+    exitPass: 0.2,
+    defend: 0.15,
   },
   medium: {
     lineWander: 0.5,
@@ -78,5 +100,9 @@ export const AI_SKILLS: Readonly<Record<AiDifficulty, AiSkill>> = {
     turnPasses: true,
     paceSpread: 0,
     roadBrakeShare: 0.75,
+    brakingPass: 0.8,
+    lateBrake: 0.1,
+    exitPass: 0.6,
+    defend: 0.35,
   },
 };

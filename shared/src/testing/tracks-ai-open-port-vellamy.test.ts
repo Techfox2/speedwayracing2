@@ -4,6 +4,6 @@ import { PORT_VELLAMY_DATA } from "../track/port-vellamy.js";
 import { describeTrackAiTargets } from "./fixtures/track-ai-targets.js";
 
 describeTrackAiTargets(PORT_VELLAMY_DATA, "open", {
-  A2: "open question #55: 6 overtakes in the fewest Easy race, 10 asked",
-  A4: "open question #55: Medium is quicker but rarely gets past",
+  A2: "open question #55: 5 overtakes in the fewest Easy race, 10 asked",
+  A4: "open question #55: Medium is quicker alone but rarely gets past after lap 1",
 });

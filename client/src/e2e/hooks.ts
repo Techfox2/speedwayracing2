@@ -110,6 +110,23 @@ export interface E2EHost {
   player(): PlayerView;
   /** Draw calls, triangles and texture memory of the last frame. */
   renderStats(): RenderStats & { readonly quality: string };
+  /** World positions of the cars as last drawn (Three.js axes), in grid order. */
+  carPositions(): readonly { readonly x: number; readonly y: number; readonly z: number }[];
+}
+
+/**
+ * One car in the race (prompt 15: screenshots of AI racecraft): where it is drawn, its
+ * heading, distance along the lap and speed, and for an AI car its mode and pass target.
+ */
+export interface E2ECar {
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+  readonly heading: number;
+  readonly s: number;
+  readonly speed: number;
+  readonly mode: string | undefined;
+  readonly passTarget: number | undefined;
 }
 
 export interface PlayerView {
@@ -134,6 +151,8 @@ declare global {
       player(): PlayerView;
       renderStats(): RenderStats & { readonly quality: string };
       trackSummary(): TrackSummary;
+      /** The cars of the race under way (empty outside a race). */
+      cars(): readonly E2ECar[];
     };
   }
 }
@@ -163,6 +182,24 @@ export function installE2EHooks(host: E2EHost): InputSource {
     player: () => host.player(),
     renderStats: () => host.renderStats(),
     trackSummary: () => summarise(host.track()),
+    cars: () => {
+      const at = host.race();
+      if (!at) return [];
+      const drawn = host.carPositions();
+      return at.race.cars.map((rc, i) => {
+        const ai = rc.driver.kind === "ai" ? rc.driver.memory : undefined;
+        return {
+          x: drawn[i]?.x ?? 0,
+          y: drawn[i]?.y ?? 0,
+          z: drawn[i]?.z ?? 0,
+          heading: rc.car.heading,
+          s: rc.point.s,
+          speed: rc.car.speed,
+          mode: ai?.mode,
+          passTarget: ai?.passTarget,
+        };
+      });
+    },
   };
   return autopilot;
 }

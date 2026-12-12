@@ -57,7 +57,9 @@ One line per idea: `YYYY-MM-DD – idea – #tags`. Unsorted; anyone can append 
 - 2026-12-10 – Lap-time-optimal AI racing line (speed profile in the optimisation, not only curvature): the prompt 14 line can stay on the inside between two turns the same way instead of swinging out – #ai #tracks
 - 2026-12-10 – Kerb rumble through gamepad vibration and a kerb sound, alongside the camera rumble – #controls #audio
 - 2026-12-11 – Finished cars pull off the racing line (or to the pit lane once it exists) after the flag instead of coasting to a stop on it: on road courses they now roll on through turn 1 (#36) – #race #ai
-- 2026-12-11 – A "traffic-aware" bench driver for the AI tests (brakes for and steers round cars ahead) so the human stand-in does not ram the lap-1 pack (#55) – #ai #tools
+- 2026-12-11 – A "traffic-aware" bench driver for the AI tests (brakes for and steers round cars ahead) so the human stand-in does not ram the lap-1 pack (#55; prompt 15 part B made it lift and brake for a car in its path, steering round is still to do) – #ai #tools
 - 2026-12-12 – A pit-lane speeding penalty mode (no limiter: the player keeps to the limit, a drive-through or time penalty if not) as an option for experienced players or ranked (#57) – #cars #ranked
 - 2026-12-12 – Pit crews on the box (animated crew figures, a jack and wheel guns) and a tyre-change sound, for the stop's 6–10 s – #art #audio
 - 2026-12-12 – A pit-board / radio message from the team: "Box this lap" with the gap the stop would cost, shown on the HUD hint – #ui
+- 2026-12-12 – A little driver-to-driver pace difference in road-course AI fields (Medium drivers all drive alike, and the road grip cap leaves no room for a spread), so a quicker driver catches up after lap 1 and the braking-zone passes get used (#55) – #ai
+- 2026-12-12 – An AI test measure of road-course overtakes after lap 1 (passes made once the field has settled), next to the raw position changes A2 counts (#55) – #ai #tools

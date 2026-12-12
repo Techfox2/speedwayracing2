@@ -201,14 +201,56 @@ The same driver (`aiStep`) drives road courses and street circuits; nothing bran
 | | A1 finish, valid laps | A2 overtakes | A3 contact | A6 spins | A4 Medium beats Easy |
 |---|---|---|---|---|---|
 | Fernhallow, SRL Stock | holds | **no**: 17.5 per race on average (20 asked) | holds | holds | holds |
-| Fernhallow, SRL Open | **no**: the bench driver DNFs in one race | **no**: 7 in the fewest Easy race (10 asked) | holds | holds | **no** |
+| Fernhallow, SRL Open | **no**: the bench driver DNFs in one race (holds since prompt 15) | **no**: 7 in the fewest Easy race (10 asked) | holds | holds | **no** |
 | Port Vellamy, SRL Open | holds | **no**: 6 in the fewest Easy race (10 asked) | holds | holds | **no** |
 
 Targets that do not hold are listed as to-dos in those tests, naming **open question #55**, instead of being run. What is behind them:
 - **Overtakes (A2).** A pass on a road course has to be done before the braking zone. On a straight, pulling out of the draft takes away the speed the pass needs, so most passes stall and are called off; equal cars in an Easy or a Medium field rarely get alongside. Letting passes go on into the braking zone or start late brought back the side-by-side contact at the apex (0.2–0.8 contacts per car per lap). Keeping the longer approach gap all race also keeps a quicker car about 18–20 m back through the turns, too far to draft or out-brake the car in front; dropping it after the opening laps brought passing back on Fernhallow but contact on Port Vellamy.
 - **Medium against Easy in the open car (A4).** Medium is quicker alone but gets past an Easy car only on lap 1; after that the order hardly changes. With the stock car's bigger draft Medium does get past on Fernhallow.
 - **The bench driver (A1, Fernhallow open).** The bench "human" follows the racing line and ignores traffic: from the back of the grid it runs into the lap-1 pack at the hairpin, spins into the gravel and turns on the spot there, at walking pace.
-A road-course overtaking model (passes made in the braking zones, the car alongside leaving room through the turn) and a bench driver that avoids traffic are the likely fix; both are bigger than tuning.
+A road-course overtaking model (passes made in the braking zones, the car alongside leaving room through the turn) and a bench driver that avoids traffic are the likely fix; both are bigger than tuning. Prompt 15 built both (next section): A1 now holds; A2 and A4 still do not.
+
+### Road-course racecraft (prompt 15)
+
+Same car, same physics, no advantage: the AI only drives the road differently. All of it is gated on road data, so nothing changes on the ovals (their golden hashes are unchanged). In `shared/src/ai/driver.ts`, constants named below:
+- **Braking-zone passes.** Close behind a car (under 10 m, `BRAKING_PASS_GAP`) on the approach to a **slow corner** (its slowest point in the first 80 m under 80% of the approach speed), within 250 m of its normal braking point and with too little straight left for an ordinary pass, a driver may pull alongside to out-brake it (`AiSkill.brakingPass`: **Medium 0.8, Easy 0.3** per decision). It moves to a line 3.9 m to one side of the other car (`BRAKING_PASS_OFFSET`): the **inside** if that line fits the track both here and where the turn starts, else the **outside** (laterals are measured from a racing line that sweeps across the road, so a lane picked on the straight can be off the edge by the turn; on these tracks the line is often on the inside already, see below).
+- **Committed once alongside.** A pass that is alongside on the inside (nose at most 1 m behind the other car's tail, `BRAKING_PASS_OVERLAP`) by the braking zone is no longer called off at 120 m: it goes on into the turn, and while it does the driver brakes a little later than usual, planning with its `roadBrakeShare` plus `AiSkill.lateBrake` (**Medium +10%, Easy +4%** of the car's braking), never more than 88% (`BRAKING_PASS_MAX_SHARE`), so it stays inside its own grip. On the outside a pass must still be done before the turn, as in prompt 14; there are no dive-bombs from behind.
+- **The passed car gives room.** The car on the outside keeps the side gap to a car alongside (`SIDE_GAP`) through the turn, as every AI car already did.
+- **Exit runs.** Through a turn onto a straight of at least 300 m (`EXIT_STRAIGHT`), a follower keeps `0.12 × AiSkill.exitPass` s more gap per m/s (**Medium 0.6, Easy 0.2**), so it is on the throttle earlier and comes out of the turn with a run into the draft.
+- **Light defending.** With a car within 10 m behind on the approach to a slow corner, a driver covers the inside by 2 m, **once per approach** (no weaving), with chance `AiSkill.defend` (**Medium 0.35, Easy 0.15**). Not on lap 1 (before `START_SETTLE_STEPS`): there it kept the pack from sorting itself out and cost overtakes.
+- **The bench driver avoids traffic** (`benchTrafficInput`, `shared/src/testing/ai-bench.ts`): it keeps its plan, but lifts and brakes for a car in its path within 80 m, keeping 5 m plus 0.15 s per m/s, like a player who lifts behind a slower car. A1 on Fernhallow with the open car now holds (it is run again).
+
+**Results** (the R5 tests' 4 seeds, middle lap choice of 3 laps; overtakes per race, then the average):
+
+| | Part A (prompt 15) | Part B (prompt 15) |
+|---|---|---|
+| Fernhallow stock, Easy | 22, 16, 17, 15: **17.5** | 19, 17, 19, 14: **17.3** |
+| Fernhallow stock, Medium | 9, 15, 18, 18: **15.0** | 9, 15, 18, 15: **14.3** |
+| Fernhallow open, Easy | 14, 13, 18, 7: **13.0** | 16, 14, 18, 7: **13.8** |
+| Fernhallow open, Medium | 12, 12, 19, 13: **14.0** | 10, 11, 17, 12: **12.5** |
+| Port Vellamy open, Easy | 16, 10, 6, 10: **10.5** | 16, 9, 5, 9: **9.8** |
+| Port Vellamy open, Medium | 19, 6, 18, 10: **13.3** | 19, 6, 17, 10: **13.0** |
+
+Contact (A3) is **0.000** contacts per car per lap in every one of these races (Fernhallow open Easy had 0.014 before), no AI spins (A6), and A1 holds on all three. A4 is unchanged: Medium beats Easy in every mixed Fernhallow stock race, but not in seed 2 on Fernhallow open (mean position 6.83 against Easy's 6.17) or in seeds 1, 3 and 4 on Port Vellamy. **A2 and A4 still do not hold on the road courses** (open question #55; the tests keep them as to-dos naming it). Why the racecraft does not move them:
+- **Nearly every overtake happens on lap 1.** A 12-car field sorts itself out on the first lap and then runs 20–100 m apart (Fernhallow stock, Medium, seed 1: all 13 overtakes on lap 1; after it, 98% of the gaps between cars in order are over 20 m). Racecraft needs a car within a few metres; in a 3-lap race of equal cars it rarely gets one. The 4-seed counts above move by a race or two either way: noise, not a trend.
+- **Out-braking alone gains little between equal cars.** From 60 to 25 m/s, braking at 88% of the car's brakes instead of Medium's 75% gains about 0.1 s, some 3 m at the turn. A braking-zone pass works only when a run out of the draft has already brought the attacker within a few metres, and on a road course the following gap on the approach (about 18 m at 60 m/s, which keeps A3 at zero) and the 180 m rule for ordinary passes hold that back. In a sample of 9 races the passes made on purpose went from 12 to 13–14; the braking-zone attempts (44 in those races, or 1,471 when allowed to start from 25 m back) added at most one finished pass.
+- **The racing line is on the inside before most slow corners.** 80 m before the turn the line is already in the inside half of the road at 7 of Fernhallow's 8 turns and 6 of Port Vellamy's 9, often within 2 m of the edge, so the car in front covers the inside without trying and the move has to go round the outside, where it must be done before the turn.
+- **Medium against Easy in the open car (A4).** Medium is quicker alone, but in a race the order after lap 1 hardly changes (Port Vellamy, mixed, seed 1: the same pattern of Medium and Easy cars in the running order from 20 s into the race to the last lap), for the same reasons. Medium drivers also all drive alike (`paceSpread` 0) and the road grip cap (93%) leaves them no spread on a road course.
+
+**`pnpm bench:ai` and `pnpm bench:ai open`** (20 seeds, middle lap choice; before = prompt 15 part A, after = part B). The four ovals' tables (both classes) are identical before and after. The road courses:
+
+| | Overtakes per race: Easy / Medium / mixed | Contacts per car per lap: Easy / Medium | Mixed: mean position Medium vs Easy, Medium wins | Bench driver vs 11 Easy / 11 Medium: median position, contacts per car per lap, DNFs |
+|---|---|---|---|---|
+| Fernhallow stock, before | 17.4 / 16.6 / 16.6 | 0.000 / 0.000 | 5.69 vs 7.31, 20/20 | 1st, 0.600, 0 / 2nd, 0.698, 5 |
+| Fernhallow stock, after | 17.4 / 16.8 / 16.0 | 0.000 / 0.000 | 5.65 vs 7.35, 20/20 | 11th, 0.003, 0 / 11th, 0.006, 0 |
+| Fernhallow open, before | 14.4 / 14.7 / 11.9 | 0.006 / 0.008 | 6.31 vs 6.69, 20/20 | 6.5th, 0.961, 8 / 11th, 0.780, 9 |
+| Fernhallow open, after | 14.8 / 13.6 / 11.8 | 0.008 / 0.000 | 6.30 vs 6.70, 20/20 | 11th, 0.022, 0 / 11th, 0.008, 0 |
+| Port Vellamy open, before | 9.4 / 10.9 / 9.0 | 0.006 / 0.000 | 6.04 vs 6.96, 20/20 | 6th, 1.242, 0 / 6th, 1.784, 0 |
+| Port Vellamy open, after | 9.3 / 10.9 / 9.0 | 0.006 / 0.000 | 6.01 vs 6.99, 20/20 | 11th, 0.011, 0 / 11th, 0.000, 0 |
+
+The bench driver's change is the traffic: before, it drove through the field (it won every Fernhallow stock race against Easy by running into cars, 0.6 contacts per car per lap); now it lifts behind a car in its path and, starting last, finishes near the back. It is a stand-in for a human that never passes, which is what A1 needs (every car finishes with valid laps), not a measure of how fast a player can be.
+
+What would move them is a design choice, raised in #55 rather than made in code: longer road races (race lengths are open question #6), A2 restated for road courses (passes after lap 1, or per lap), a racing line with a wide entry so there is an inside to attack and defend, or more driver-to-driver pace difference in road-course fields. Tried and dropped (all measured on the same seeds): letting passes start with 60–100 m of straight left and bump-drafting closer to the turn (fewer overtakes, Fernhallow stock Medium 11.5–11.8), a closer following gap on the approach (fewer), a per-driver pace spread on road courses (no change: the grip cap flattens it), braking-zone attempts from up to 25 m back (no change: they never get alongside), and prompt 15's first version with lanes tracked across the road (fewer overtakes, and Medium spins 0.10 per car per race on Fernhallow open).
 
 ### Pit strategy (prompt 15)
 

@@ -20,6 +20,17 @@
  * zone, calls off one not half done by then, and makes no passes in a turn: the lines of
  * cars side by side meet at the apex. On the ovals nothing changes.
  *
+ * Road-course racecraft (prompt 15): close behind a car on the approach to a slow corner,
+ * with too little straight left for a pass, it may pull alongside to out-brake it, on the
+ * inside if there is room there at the turn (the racing line often runs along the inside
+ * before a turn), else on the outside. Alongside on the inside by the braking zone, it is
+ * committed: it goes on into the turn and brakes a little later than usual, within its own
+ * grip (`AiSkill.lateBrake`); the car it passes leaves it room like any car alongside. On the
+ * outside it must be done before the turn, as before. A car with an attacker close behind on
+ * the approach covers the inside once (`AiSkill.defend`), never weaving, and through a turn
+ * onto a long straight a follower leaves a little more room, for a run out of it
+ * (`AiSkill.exitPass`).
+ *
  * Since prompt 09 the car can oversteer and spin. The AI brakes in a straight line and
  * never brakes or lifts harder in a turn than the rear tyres take (`plannedSpeed`,
  * `maxTurnDecel`); if it spins anyway (a mistake or contact) it brakes hard until the car
@@ -126,6 +137,36 @@ const ROAD_FOLLOW_GAP_PER_SPEED = 0.1;
  */
 const ROAD_PASS_MIN_STRAIGHT = 180;
 const ROAD_PASS_ABORT_REACH = 120;
+/**
+ * Road-course racecraft (prompt 15). A corner is "slow" (worth out-braking someone into)
+ * where the slowest point of its first `CORNER_LOOK` m is under `SLOW_CORNER_SHARE` of the
+ * approach speed. A braking-zone pass starts from at most `BRAKING_PASS_GAP` m behind,
+ * within `BRAKING_PASS_REACH` m of its normal braking point, on a line `BRAKING_PASS_OFFSET`
+ * m to one side of the other car. Alongside means its nose at most `BRAKING_PASS_OVERLAP`
+ * m behind the other car's tail. Out-braking, it plans with at most
+ * `BRAKING_PASS_MAX_SHARE` of the car's braking.
+ */
+const SLOW_CORNER_SHARE = 0.8;
+const CORNER_LOOK = 80;
+const BRAKING_PASS_GAP = 10;
+const BRAKING_PASS_REACH = 250;
+const BRAKING_PASS_OFFSET = SIDE_GAP + 1.2;
+const BRAKING_PASS_OVERLAP = 1;
+const BRAKING_PASS_MAX_SHARE = 0.88;
+/**
+ * Light defending: an attacker within `DEFEND_GAP` m behind, at most `DEFEND_SLOWER` m/s
+ * slower, makes it cover the inside by `DEFEND_STEP` m, once per approach, and only after
+ * the start (`START_SETTLE_STEPS`): on lap 1 it kept the pack from sorting itself out.
+ */
+const DEFEND_GAP = 10;
+const DEFEND_SLOWER = 2;
+const DEFEND_STEP = 2;
+/**
+ * Exit run: through a turn onto a straight of at least `EXIT_STRAIGHT` m, a follower keeps
+ * `EXIT_RUN_GAP_PER_SPEED` × `AiSkill.exitPass` s more gap per m/s.
+ */
+const EXIT_STRAIGHT = 300;
+const EXIT_RUN_GAP_PER_SPEED = 0.12;
 /** Road courses: it sees a car ahead as far away as braking at this share takes from its speed. */
 const ROAD_SIGHT_BRAKE_SHARE = 0.5;
 /** Cars further ahead than this are ignored, m. */
@@ -264,6 +305,8 @@ export interface AiMemory {
   readonly passTarget: number;
   /** Committed to the pass under way (`AiSkill.passCommit`, prompt 12). */
   readonly committed: boolean;
+  /** Road courses: it has already covered the inside on this approach (prompt 15). */
+  readonly defended: boolean;
   /**
    * This driver's own pace, between −`AiSkill.paceSpread` and 0, rolled from its seed:
    * Easy drivers are not clones (prompt 12: an Easy field ran as a train nobody could
@@ -320,6 +363,7 @@ export function createAiMemory(
     mode: "follow",
     passTarget: -1,
     committed: false,
+    defended: false,
     pace,
     nextDecision: 0,
     mistake: "none",
@@ -486,6 +530,40 @@ export function aiStep(
       );
     });
 
+  // Road-course racecraft (prompt 15). The side of the next turn, and whether this car is
+  // on its inside of a car at `otherLat`.
+  const turnSideAhead = sign(curvatureAt(track, point.s + straight));
+  const insideOf = (otherLat: number) => turnSideAhead * (point.lateral - otherLat) < -1;
+  const roadDecel = params.braking * skill.roadBrakeShare * (1 + memory.pace);
+  const wear = carWearGrip(params, car.tyreWear);
+  // Metres to its normal braking point for the next turn on line `lat` (negative: past
+  // it), if that turn is slow; undefined if not, or in a turn.
+  const brakingPoint = (lat: number) => {
+    if (!road || straight <= 0) return undefined;
+    const v = cornerMin(track, params, point.s + straight, lat, skill.gripUse, wear);
+    if (v > speed * SLOW_CORNER_SHARE) return undefined;
+    return straight - (speed * speed - v * v) / (2 * roadDecel);
+  };
+  // Where to out-brake a car at `otherLat`: beside it, inside first, on a line that fits the
+  // track both here and where the turn starts (laterals are from a line that sweeps across
+  // the road, so a lane picked here can be off the edge by the turn) and is clear.
+  const brakingPassLane = (otherLat: number, other: number) => {
+    const sTurn = point.s + straight;
+    const lineTurn = lineOffsetAt(track, sTurn);
+    const halfTurn = halfWidthAt(track, sTurn) - EDGE_MARGIN;
+    const fits = (lane: number) =>
+      lane >= minEdge &&
+      lane <= maxEdge &&
+      lane >= -halfTurn - lineTurn &&
+      lane <= halfTurn - lineTurn;
+    return [
+      otherLat - turnSideAhead * BRAKING_PASS_OFFSET,
+      otherLat + turnSideAhead * BRAKING_PASS_OFFSET,
+    ]
+      .filter(fits)
+      .find((lane) => laneFree(lane, other));
+  };
+
   // --- Decisions (every reactionSteps) ------------------------------------------------------
   let {
     preferredLane,
@@ -493,6 +571,7 @@ export function aiStep(
     mode,
     passTarget,
     committed,
+    defended,
     nextDecision,
     mistake,
     mistakeUntil,
@@ -527,7 +606,15 @@ export function aiStep(
         passTarget = -1;
         preferredLane = nearestLane(lanes, plan);
       } else if (
-        (road && straight < ROAD_PASS_ABORT_REACH && dsT > 0) ||
+        // On a road course, not half done by the braking zone; unless alongside on the
+        // inside (a braking-zone pass: committed into the turn).
+        (road &&
+          straight < ROAD_PASS_ABORT_REACH &&
+          dsT > 0 &&
+          !(
+            insideOf(target.point.lateral) &&
+            dsT < length + (straight > 0 ? BRAKING_PASS_OVERLAP : 0)
+          )) ||
         (straight > 0 &&
           straight < PASS_ABORT_STRAIGHT &&
           dsT - length >
@@ -556,7 +643,24 @@ export function aiStep(
       const passGap = min(PASS_GAP_MAX, PASS_GAP + max(0, closing) * PASS_GAP_PER_CLOSING);
       const minStraight = min(PASS_MIN_STRAIGHT, speed * PASS_MIN_STRAIGHT_SECONDS);
       const roomToPass = road ? straight > ROAD_PASS_MIN_STRAIGHT : true;
-      if (hasRun && ahead.gap < passGap && straight > minStraight && roomToPass) {
+      const toBrake = roomToPass ? undefined : brakingPoint(ahead.view.point.lateral);
+      if (
+        toBrake !== undefined &&
+        mode !== "pass" &&
+        ahead.gap < BRAKING_PASS_GAP &&
+        toBrake > 0 &&
+        toBrake < BRAKING_PASS_REACH
+      ) {
+        // Too little straight left for a pass, but close behind on the approach to a slow
+        // corner: maybe pull alongside to out-brake it.
+        const lane = brakingPassLane(ahead.view.point.lateral, ahead.index);
+        if (lane !== undefined && rng.chance(skill.brakingPass)) {
+          mode = "pass";
+          passTarget = ahead.index;
+          committed = true;
+          plan = lane;
+        }
+      } else if (hasRun && ahead.gap < passGap && straight > minStraight && roomToPass) {
         const options = lanes
           .filter((lane) => abs(lane - ahead.view.point.lateral) > LANE_CLEAR_HALF_WIDTH)
           .filter((lane) => laneFree(lane, ahead.index))
@@ -595,8 +699,35 @@ export function aiStep(
       mode = "follow";
       passTarget = -1;
       if (speed > SETTLED_SPEED && laneFree(preferredLane, -1)) plan = preferredLane;
+      // Light defending on a road course: a car close behind on the approach to a slow
+      // corner, not alongside yet: cover the inside, once (no weaving).
+      if (road && !defended && step >= START_SETTLE_STEPS) {
+        const toBrake = brakingPoint(point.lateral);
+        const attacked = cars.some((c, j) => {
+          const ds = rel[j] ?? 0;
+          return (
+            j !== self &&
+            ds < -(length + 1.5) &&
+            ds > -(length + DEFEND_GAP) &&
+            c.car.speed > speed - DEFEND_SLOWER
+          );
+        });
+        if (toBrake !== undefined && toBrake > 0 && toBrake < BRAKING_PASS_REACH && attacked) {
+          defended = true;
+          const inside = point.lateral - turnSideAhead * DEFEND_STEP;
+          if (
+            rng.chance(skill.defend) &&
+            inside >= minEdge &&
+            inside <= maxEdge &&
+            laneFree(inside, -1, 0)
+          ) {
+            plan = inside;
+          }
+        }
+      }
     }
   }
+  if (road && straight === 0) defended = false;
 
   // Heading for the pits (prompt 15): over to the pit side of the track before the entry,
   // and no passing on the way.
@@ -670,16 +801,25 @@ export function aiStep(
       (mistake === "lateLift" ? LATE_LIFT_GRIP_BONUS : 0),
   );
   // Road courses: the difficulty's braking share, scaled by the driver's own pace like its
-  // grip use.
+  // grip use; out-braking a car on its inside, a little more (never more than its tyres
+  // take).
+  const passTargetView = passTarget >= 0 ? cars[passTarget] : undefined;
+  const brakingPass =
+    road &&
+    mode === "pass" &&
+    passTargetView !== undefined &&
+    insideOf(passTargetView.point.lateral);
+  const lateBrakeDecel = min(
+    params.braking * BRAKING_PASS_MAX_SHARE,
+    roadDecel + params.braking * skill.lateBrake,
+  );
   const planDecel =
-    track.def.ai?.planDecel ??
-    (road ? params.braking * skill.roadBrakeShare * (1 + memory.pace) : PLAN_DECEL);
+    track.def.ai?.planDecel ?? (road ? (brakingPass ? lateBrakeDecel : roadDecel) : PLAN_DECEL);
   // The pace is never positive, but keep the guard: a driver's commitment must never rise
   // above its difficulty's (an Easy driver turning flat out would beat Medium where the turns
   // are flat, A4).
   const turnShare = min(1, skill.turnSpeedShare * (1 + min(0, memory.pace)));
   const turnCap = turnShare * params.topSpeed;
-  const wear = carWearGrip(params, car.tyreWear);
   let desired = plannedSpeed(
     params,
     (d) => {
@@ -715,7 +855,12 @@ export function aiStep(
     // Approaching a turn on a road course: a longer gap (cars ahead may brake earlier).
     const brakingZone = nearTurn;
     const perSpeed = FOLLOW_GAP_PER_SPEED + (brakingZone ? ROAD_FOLLOW_GAP_PER_SPEED : 0);
-    const keep = bumpDraft && !brakingZone ? DRAFT_GAP : FOLLOW_GAP + perSpeed * speed;
+    // Through a turn onto a long straight: a little more room, for a run out of it.
+    const exitRun =
+      road && straight === 0 && straightAfterTurn(track, point.s) >= EXIT_STRAIGHT
+        ? EXIT_RUN_GAP_PER_SPEED * skill.exitPass
+        : 0;
+    const keep = bumpDraft && !brakingZone ? DRAFT_GAP : FOLLOW_GAP + (perSpeed + exitRun) * speed;
     const follow = ahead.view.car.speed + (ahead.gap - keep) * FOLLOW_GAIN;
     desired = min(desired, obstacle !== undefined ? max(follow, CREEP_SPEED) : follow);
   }
@@ -808,6 +953,7 @@ export function aiStep(
       mode,
       passTarget,
       committed,
+      defended,
       pace: memory.pace,
       nextDecision,
       mistake,
@@ -901,4 +1047,29 @@ function speedControl(
     throttle: clamp(1 + (want - speed) * (road ? ROAD_THROTTLE_GAIN : THROTTLE_GAIN), 0, 1),
     brake: speed < NO_BRAKE_SPEED ? 0 : clamp(brake, 0, 1),
   };
+}
+
+/** Slowest speed the AI takes in the first `CORNER_LOOK` m of the turn at `s` on line `lat`. */
+function cornerMin(
+  track: Track,
+  params: CarParams,
+  s: number,
+  lat: number,
+  use: number,
+  wear: number,
+): number {
+  let v = Number.POSITIVE_INFINITY;
+  for (let d = 0; d <= CORNER_LOOK; d += ROAD_PLAN_STEP) {
+    v = min(v, cornerSpeed(track, params, s + d, lat, use, wear));
+  }
+  return v;
+}
+
+/** Length of the straight after the turn at `s`, m (0 if none within reach). */
+function straightAfterTurn(track: Track, s: number): number {
+  for (let d = 0; d <= PLAN_DISTANCE * 2; d += PLAN_STEP) {
+    const left = straightLeft(track, s + d);
+    if (left > 0) return left;
+  }
+  return 0;
 }

@@ -189,6 +189,7 @@ if (import.meta.env.MODE === "e2e") {
         timeScale = scale;
       },
       setCamera: (view) => renderer.setCameraOverride(view ?? undefined),
+      carPositions: () => renderer.carPositions(),
       player: () => ({
         ...renderer.followed,
         s: distanceAlongTrack(track, session.current.x, session.current.y),

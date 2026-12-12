@@ -6,7 +6,7 @@
 import type { AiDifficulty } from "../ai/skill.js";
 import { STOCK_CAR } from "../car/stock.js";
 import type { CarInput, CarParams, CarState } from "../car/types.js";
-import { abs, atan2, clamp, max, min, sign } from "../math/index.js";
+import { abs, atan2, clamp, max, min, sign, wrapPositive } from "../math/index.js";
 import {
   CAR_CLASSES,
   type LapCount,
@@ -130,6 +130,48 @@ function benchInput(car: CarState, track: Track, setup: DriverSetup, params: Car
   return { steer: clamp(sign(slip) * sign(car.speed), -1, 1), throttle: 0, brake: 1 };
 }
 
+/**
+ * The bench driver in traffic on a road course (prompt 15, open question #55): it keeps its
+ * plan, but never runs into a car in its path: within `BENCH_TRAFFIC_SIGHT` m ahead and
+ * `BENCH_TRAFFIC_HALF_WIDTH` m of its own lateral it slows to that car's speed, keeping a
+ * gap of `BENCH_TRAFFIC_GAP` m plus `BENCH_TRAFFIC_GAP_PER_SPEED` s. Like a player who lifts
+ * behind a slower car instead of driving through it; the racing physics are unchanged.
+ * Before prompt 15 it was blind to traffic and on Fernhallow's first lap ran into the pack and
+ * out into the gravel.
+ */
+const BENCH_TRAFFIC_SIGHT = 80;
+const BENCH_TRAFFIC_HALF_WIDTH = 2.6;
+const BENCH_TRAFFIC_GAP = 5;
+const BENCH_TRAFFIC_GAP_PER_SPEED = 0.15;
+const BENCH_TRAFFIC_GAIN = 0.6;
+
+function benchTrafficInput(
+  race: RaceState,
+  index: number,
+  track: Track,
+  setup: DriverSetup,
+  params: CarParams,
+): CarInput {
+  const me = race.cars[index];
+  if (!me) throw new Error(`no car ${index}`);
+  const input = benchInput(me.car, track, setup, params);
+  if (!track.def.road || isSpinning(me.car)) return input;
+  let limit = Number.POSITIVE_INFINITY;
+  for (let j = 0; j < race.cars.length; j++) {
+    const other = race.cars[j];
+    if (j === index || !other) continue;
+    const ds = wrapPositive(other.point.s - me.point.s, track.length);
+    if (ds <= 0 || ds > BENCH_TRAFFIC_SIGHT) continue;
+    if (abs(other.point.lateral - me.point.lateral) > BENCH_TRAFFIC_HALF_WIDTH) continue;
+    const gap = ds - 2 * params.halfLength;
+    const keep = BENCH_TRAFFIC_GAP + BENCH_TRAFFIC_GAP_PER_SPEED * me.car.speed;
+    limit = min(limit, other.car.speed + (gap - keep) * BENCH_TRAFFIC_GAIN);
+  }
+  const over = me.car.speed - max(0, limit);
+  if (over <= 0) return input;
+  return { ...input, throttle: 0, brake: max(input.brake, min(1, over * 0.5)) };
+}
+
 /** Runs one race; any "human" slots are driven by BENCH_DRIVER. */
 export function runRace(setup: RaceSetup): RaceStats {
   const config: RaceConfig = {
@@ -162,9 +204,10 @@ export function runRace(setup: RaceSetup): RaceStats {
   const wasSpinning = new Array<boolean>(n).fill(false);
   const maxSteps = MAX_RACE_SECONDS * STEPS_PER_SECOND;
   while (race.phase !== "finished" && race.step < maxSteps) {
-    const human = race.cars
-      .filter((c) => c.driver.kind === "human")
-      .map((c) => benchInput(c.car, track, bench, params));
+    const current = race;
+    const human = race.cars.flatMap((c, i) =>
+      c.driver.kind === "human" ? [benchTrafficInput(current, i, track, bench, params)] : [],
+    );
     const prevLaps = race.cars.map((c) => c.progress.laps.length);
     const prev = race.cars;
     race = stepRace(race, human, track, params);

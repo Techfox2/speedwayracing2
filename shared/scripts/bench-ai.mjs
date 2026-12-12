@@ -30,7 +30,8 @@ const list = seeds(SEED_COUNT);
 /** The Proving Oval's AI targets are measured over 10 laps; other tracks use the middle choice. */
 const lapsFor = (data) => {
   if (CAR_CLASS === "open") return data.openLaps?.choices[1];
-  return data.def.id === "proving-oval" ? 10 : data.laps.choices[1];
+  // Open-only tracks (Port Vellamy) have no stock laps and are skipped.
+  return data.def.id === "proving-oval" ? 10 : data.laps?.choices[1];
 };
 
 const row = (summary) => ({

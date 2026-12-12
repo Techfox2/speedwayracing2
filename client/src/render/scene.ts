@@ -287,6 +287,11 @@ export class GameRenderer {
     this.shake = Math.max(this.shake, SHAKE_AMPLITUDE * strength);
   }
 
+  /** World positions of every car (for tests and screenshots, in grid order). */
+  carPositions(): { x: number; y: number; z: number }[] {
+    return this.cars.map(({ root: { position: p } }) => ({ x: p.x, y: p.y, z: p.z }));
+  }
+
   /** The chase camera jumps behind the followed car on the next frame (no smoothing). */
   snapCamera(): void {
     this.chase.reset();
