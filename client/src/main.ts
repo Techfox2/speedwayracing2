@@ -9,7 +9,7 @@ import {
   resolveRaceConfig,
   type SeriesId,
   Surface,
-  TYRE_WEAR_CHOICES,
+  tyreWearFor,
 } from "@game/shared";
 import { advanceClock } from "./game/fixed-step.js";
 import { interpolateCar } from "./game/interpolate.js";
@@ -111,7 +111,7 @@ function newSession(): RaceSession {
     laps: choices.laps,
     opponents: choices.opponents,
     aiDifficulty: choices.difficulty,
-    tyreWear: TYRE_WEAR_CHOICES[choices.tyreWear],
+    tyreWear: tyreWearFor(choices.tyreWear, choices.trackId),
     seed,
   };
   const next = new RaceSession(config, track, params);

@@ -38,6 +38,7 @@ const row = (summary) => ({
   races: summary.races,
   "finish spread (s)": summary.spreadSeconds.toFixed(1),
   "overtakes/race": summary.overtakesPerRace.toFixed(1),
+  "after lap 1": summary.lateOvertakesPerRace.toFixed(1),
   "contacts/car/lap": summary.contactsPerCarLap.toFixed(3),
   "after-flag contacts/race": summary.coolDownContactsPerRace.toFixed(1),
   "grass laps": `${(summary.grassLapShare * 100).toFixed(1)}%`,

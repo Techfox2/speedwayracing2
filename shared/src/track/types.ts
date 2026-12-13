@@ -249,6 +249,13 @@ export interface TrackData {
    * TODO(open-question #6): final numbers come from playtests.
    */
   readonly openLaps?: { readonly choices: readonly number[]; readonly default: number };
+  /**
+   * The race's tyre wear multiplier at the High setting on this track (prompt 16, open
+   * question #59), in place of `TYRE_WEAR_CHOICES.high`: High should mean a stop worth
+   * considering in the track's longest race, and the tracks' surfaces wear differently
+   * (`TrackDef.tyreWear`). Leaving it out keeps `TYRE_WEAR_CHOICES.high`.
+   */
+  readonly highTyreWear?: number;
   readonly venue: VenueTheme;
 }
 

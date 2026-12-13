@@ -111,6 +111,7 @@ export {
   TYRE_WEAR_CHOICE_IDS,
   TYRE_WEAR_CHOICES,
   type TyreWearChoice,
+  tyreWearFor,
 } from "./race/config.js";
 export type { LapProgress, LapRecord, TrackPoint } from "./race/laps.js";
 export {
@@ -219,7 +220,10 @@ export type { PitLayout, PitSection } from "./track/pit.js";
 export {
   inPitLane,
   inSpeedLimitZone,
+  OVAL_GANTRY_INFIELD,
+  OVAL_GANTRY_OUTER,
   onPitSurface,
+  ovalGantryLegs,
   PIT_BOX_LEAD,
   PIT_BOX_TRAIL,
   PIT_BOX_WALL_GAP,

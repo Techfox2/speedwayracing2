@@ -498,18 +498,24 @@ def team_truck(mats):
     return root
 
 
-def gantry(mats, width, span=None):
+def gantry(mats, width, span=None, legs=None):
     """Start/finish gantry over the line: inner leg in the infield (+Y), outer leg
     behind the wall (-Y). A box truss of chamfered chords carries a chamfered sign
     housing (the sign faces both ways along the track, UVs 0..1) and a row of start
-    lights under it on both faces. A road course's gantry (`span` = {left, right}, m from
-    the centreline) stands its legs behind the barriers on both sides instead
-    (gantry_road_lL_rR; +Y is the left of travel)."""
+    lights under it on both faces. An oval's gantry takes its legs from `legs` =
+    {inner, outer, base} (ovalGantryLegs in shared/src/track/pit.ts): since prompt 16 the
+    inner leg stands on the pit wall at the line, its footing as wide as the wall (`base`),
+    instead of 8 m into the infield, which was inside the pit lane. A road course's gantry
+    (`span` = {left, right}, m from the centreline) stands its legs behind the barriers on
+    both sides instead (gantry_road_lL_rR; +Y is the left of travel)."""
+    bases = {}
     if span is None:
         root = empty(f"gantry_w{width:g}")
         hw = width / 2
-        inner_y = hw + 8.0
-        outer_y = -(hw + 1.6)
+        inner_y = legs["inner"] if legs else hw + 8.0
+        outer_y = -(legs["outer"] if legs else hw + 1.6)
+        if legs and legs.get("base") is not None:
+            bases[inner_y] = legs["base"]
     else:
         root = empty(f"gantry_road_l{span['left']:g}_r{span['right']:g}")
         hw = width / 2
@@ -524,7 +530,9 @@ def gantry(mats, width, span=None):
     along = rot_z(math.pi / 2)  # ... or along Y
     leg_h = deck + depth + 0.3
     for y in (inner_y, outer_y):
-        mb.bevel_box((0, 0, 0), (0.7, 1.5, 1.5), 0.12, "concrete", translate(0, y, 0.35) @ up)
+        base = bases.get(y, 1.5)
+        mb.bevel_box((0, 0, 0), (0.7, base, 1.5), min(0.12, base / 4), "concrete",
+                     translate(0, y, 0.35) @ up)
         # Two slender legs per side, braced, rather than one heavy post.
         for x in (-0.45, 0.45):
             mb.bevel_box((0, 0, 0), (leg_h, 0.32, 0.32), 0.07, "metal",
@@ -916,7 +924,12 @@ def build(params):
         city_block(mats, "city_block_low", 2), city_block(mats, "city_block_mid", 4),
         city_block(mats, "city_block_tall", 6),
     ]
-    roots += [gantry(mats, w) for w in widths] + [footbridge(mats, w) for w in widths]
+    ovals = params["track"].get("ovalGantries")
+    if ovals:
+        roots += [gantry(mats, g["width"], legs=g) for g in ovals]
+    else:
+        roots += [gantry(mats, w) for w in widths]
+    roots += [footbridge(mats, w) for w in widths]
     roots += [gantry(mats, g["width"], g) for g in params["track"].get("roadGantries", [])]
     return {root.name: count_triangles(root) for root in roots}
 

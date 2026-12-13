@@ -154,6 +154,23 @@ const BRAKING_PASS_OFFSET = SIDE_GAP + 1.2;
 const BRAKING_PASS_OVERLAP = 1;
 const BRAKING_PASS_MAX_SHARE = 0.88;
 /**
+ * Pressing (prompt 16, open question #55): a road-course driver whose following has held it
+ * more than `HELD_MARGIN` m/s under the speed it wanted for `PRESSING_STEPS` steps (the
+ * count falls `HELD_DECAY` per step while it is free, and stops at `HELD_MAX_STEPS`) is
+ * faster than the car ahead. It then keeps no extra gap into the braking zones, and tries
+ * to out-brake it from up to `PRESSING_PASS_GAP` m behind, with at least
+ * `PRESSING_PASS_CHANCE` at each decision, keeps a full exit run onto a long straight, and
+ * calls off a pass later (`PRESSING_ABORT_REACH`). Its grip and braking stay its own.
+ */
+const HELD_MARGIN = 1;
+const PRESSING_STEPS = 4 * STEPS_PER_SECOND;
+const HELD_DECAY = 2;
+const HELD_MAX_STEPS = 10 * STEPS_PER_SECOND;
+const PRESSING_PASS_GAP = 18;
+const PRESSING_PASS_CHANCE = 0.5;
+/** Pressing, it calls off a pass not half done only this close to the turn, m, and takes a full exit run. */
+const PRESSING_ABORT_REACH = 70;
+/**
  * Light defending: an attacker within `DEFEND_GAP` m behind, at most `DEFEND_SLOWER` m/s
  * slower, makes it cover the inside by `DEFEND_STEP` m, once per approach, and only after
  * the start (`START_SETTLE_STEPS`): on lap 1 it kept the pack from sorting itself out.
@@ -308,7 +325,8 @@ export interface AiMemory {
   /** Road courses: it has already covered the inside on this approach (prompt 15). */
   readonly defended: boolean;
   /**
-   * This driver's own pace, between −`AiSkill.paceSpread` and 0, rolled from its seed:
+   * This driver's own pace, between −`AiSkill.paceSpread` (on a road course
+   * `roadPaceSpread`) and 0, rolled from its seed:
    * Easy drivers are not clones (prompt 12: an Easy field ran as a train nobody could
    * pass). Lowers its grip use and its turn commitment by that share; never raises them.
    */
@@ -317,6 +335,12 @@ export interface AiMemory {
   readonly mistake: AiMistake;
   readonly mistakeUntil: number;
   readonly slowSteps: number;
+  /**
+   * Road courses (prompt 16, open question #55): how long it has been held up by the car
+   * ahead, in steps (up while following slows it, down while not). A driver held up long
+   * enough presses: closer into the braking zones and ready to out-brake from further back.
+   */
+  readonly heldSteps: number;
   readonly reverseUntil: number;
 }
 
@@ -344,6 +368,7 @@ export function createAiMemory(
   track: Track,
   skill: AiSkill,
   startS = 0,
+  paceSeed?: number,
 ): AiMemory {
   const rng = new Random(seed);
   const lanes = laneOffsets(track);
@@ -351,7 +376,12 @@ export function createAiMemory(
   const inside = rng.chance(skill.insideLaneChance);
   // On a road course every driver prefers the racing line (lane 0 relative to it).
   const preferredLane = track.def.road ? 0 : inside ? (lanes[0] ?? 0) : anyLane;
-  const pace = -rng.range(0, 1) * skill.paceSpread;
+  // The pace is drawn from the race's stream either way (so a race without pace seeds is
+  // unchanged); a driver with its own pace seed (a championship driver, prompt 16) keeps the
+  // pace that seed gives in every race.
+  const rolled = rng.range(0, 1);
+  const share = paceSeed === undefined ? rolled : new Random(paceSeed).range(0, 1);
+  const pace = -share * (track.def.road ? skill.roadPaceSpread : skill.paceSpread);
   const start = fromLine(track, startS, startLateral);
   return {
     rng: rng.state,
@@ -369,6 +399,7 @@ export function createAiMemory(
     mistake: "none",
     mistakeUntil: 0,
     slowSteps: 0,
+    heldSteps: 0,
     reverseUntil: 0,
   };
 }
@@ -578,8 +609,10 @@ export function aiStep(
     wanderGoal,
     slowSteps,
     reverseUntil,
+    heldSteps,
   } = memory;
   if (mistake !== "none" && step >= mistakeUntil) mistake = "none";
+  const pressing = road && heldSteps >= PRESSING_STEPS;
   if (step >= nextDecision) {
     nextDecision = step + skill.reactionSteps;
     wanderGoal = rng.range(-1, 1) * skill.lineWander;
@@ -609,7 +642,7 @@ export function aiStep(
         // On a road course, not half done by the braking zone; unless alongside on the
         // inside (a braking-zone pass: committed into the turn).
         (road &&
-          straight < ROAD_PASS_ABORT_REACH &&
+          straight < (pressing ? PRESSING_ABORT_REACH : ROAD_PASS_ABORT_REACH) &&
           dsT > 0 &&
           !(
             insideOf(target.point.lateral) &&
@@ -647,14 +680,15 @@ export function aiStep(
       if (
         toBrake !== undefined &&
         mode !== "pass" &&
-        ahead.gap < BRAKING_PASS_GAP &&
+        ahead.gap < (pressing ? PRESSING_PASS_GAP : BRAKING_PASS_GAP) &&
         toBrake > 0 &&
         toBrake < BRAKING_PASS_REACH
       ) {
         // Too little straight left for a pass, but close behind on the approach to a slow
         // corner: maybe pull alongside to out-brake it.
         const lane = brakingPassLane(ahead.view.point.lateral, ahead.index);
-        if (lane !== undefined && rng.chance(skill.brakingPass)) {
+        const chance = pressing ? max(skill.brakingPass, PRESSING_PASS_CHANCE) : skill.brakingPass;
+        if (lane !== undefined && rng.chance(chance)) {
           mode = "pass";
           passTarget = ahead.index;
           committed = true;
@@ -794,10 +828,12 @@ export function aiStep(
 
   // --- Speed ----------------------------------------------------------------------------------
   // Each driver's own pace (`AiMemory.pace`, 0 or slower): a little less grip use and commitment.
+  // Since prompt 16 the pace scales the grip use after the road-course cap, so a Medium driver's
+  // pace counts on a road course too (its 0.99 is above the cap).
   // Heading for the pits it takes the last turn a little easy, so it can hold the pit side.
   const use = min(
     pitApproach > 0 ? PIT_APPROACH_GRIP_USE : Number.POSITIVE_INFINITY,
-    min(road ? ROAD_GRIP_USE_CAP : 1, skill.gripUse * (1 + memory.pace)) +
+    min(road ? ROAD_GRIP_USE_CAP : 1, skill.gripUse) * (1 + memory.pace) +
       (mistake === "lateLift" ? LATE_LIFT_GRIP_BONUS : 0),
   );
   // Road courses: the difficulty's braking share, scaled by the driver's own pace like its
@@ -850,20 +886,25 @@ export function aiStep(
     abs(aheadLat - line) < pathHalf ||
     abs(aheadLat - point.lateral) < pathHalf ||
     (mode !== "pass" && speed > SETTLED_SPEED && abs(aheadLat - plan) < pathHalf);
+  let held = false;
   if (ahead !== undefined && inPath) {
     const bumpDraft = straight > 0 && mode !== "follow" && step >= START_SETTLE_STEPS;
     // Approaching a turn on a road course: a longer gap (cars ahead may brake earlier).
     const brakingZone = nearTurn;
-    const perSpeed = FOLLOW_GAP_PER_SPEED + (brakingZone ? ROAD_FOLLOW_GAP_PER_SPEED : 0);
+    // Pressing a slower car (held up for a while): no extra room into the braking zone.
+    const perSpeed =
+      FOLLOW_GAP_PER_SPEED + (brakingZone && !pressing ? ROAD_FOLLOW_GAP_PER_SPEED : 0);
     // Through a turn onto a long straight: a little more room, for a run out of it.
     const exitRun =
       road && straight === 0 && straightAfterTurn(track, point.s) >= EXIT_STRAIGHT
-        ? EXIT_RUN_GAP_PER_SPEED * skill.exitPass
+        ? EXIT_RUN_GAP_PER_SPEED * (pressing ? 1 : skill.exitPass)
         : 0;
     const keep = bumpDraft && !brakingZone ? DRAFT_GAP : FOLLOW_GAP + (perSpeed + exitRun) * speed;
     const follow = ahead.view.car.speed + (ahead.gap - keep) * FOLLOW_GAIN;
+    held = road && mode !== "pass" && follow < desired - HELD_MARGIN;
     desired = min(desired, obstacle !== undefined ? max(follow, CREEP_SPEED) : follow);
   }
+  heldSteps = held ? min(heldSteps + 1, HELD_MAX_STEPS) : max(0, heldSteps - HELD_DECAY);
 
   // --- Recovery -------------------------------------------------------------------------------
   const trackHeading = poseAt(track, point.s).heading;
@@ -962,6 +1003,7 @@ export function aiStep(
       mistakeUntil,
       slowSteps,
       reverseUntil,
+      heldSteps,
     },
   };
 }

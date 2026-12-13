@@ -32,6 +32,15 @@ const A6_MAX_SPINS = { medium: 0.05, easy: 0.25 } as const;
  * question #48 answered). The average stays at 20.
  */
 const A2_MIN_PER_RACE: Readonly<Record<string, number>> = { stock: 10, open: 10 };
+/**
+ * A2 on road courses (prompt 16, open question #55): road racing has fewer passes than an
+ * oval, and lap 1's shuffle says little about racing, so a road course asks for passes after
+ * lap 1 (between two cars that have both completed a lap), on average per 3-lap race: 4 for
+ * SRL Stock, 3 for SRL Open (its cars brake later, leaving less to gain in a braking zone).
+ * About one pass a lap for a 12-car field: a faster car stuck behind a slower one gets by
+ * within a lap or two.
+ */
+export const A2_ROAD_LATE_PER_RACE: Readonly<Record<string, number>> = { stock: 4, open: 3 };
 
 /** The middle of a track's three lap choices for a car class. */
 const middleLaps = (data: TrackData, carClass: string): number => {
@@ -93,18 +102,30 @@ export function describeTrackAiTargets(
       TIMEOUT_MS,
     );
 
-    target("A2")(
-      "A2: overtakes happen in every race",
-      () => {
-        const fewest = A2_MIN_PER_RACE[carClass] ?? 10;
-        for (const difficulty of ["easy", "medium"] as const) {
-          const stats = aiOnly(difficulty);
-          for (const s of stats) expect(s.overtakes, difficulty).toBeGreaterThanOrEqual(fewest);
-          expect(summarise(difficulty, stats).overtakesPerRace).toBeGreaterThanOrEqual(20);
-        }
-      },
-      TIMEOUT_MS,
-    );
+    if (data.def.road) {
+      target("A2")(
+        `A2 (road course): at least ${A2_ROAD_LATE_PER_RACE[carClass] ?? 3} passes after lap 1 per race on average`,
+        () => {
+          for (const difficulty of ["easy", "medium"] as const) {
+            const late = summarise(difficulty, aiOnly(difficulty)).lateOvertakesPerRace;
+            expect(late, difficulty).toBeGreaterThanOrEqual(A2_ROAD_LATE_PER_RACE[carClass] ?? 3);
+          }
+        },
+        TIMEOUT_MS,
+      );
+    } else
+      target("A2")(
+        "A2: overtakes happen in every race",
+        () => {
+          const fewest = A2_MIN_PER_RACE[carClass] ?? 10;
+          for (const difficulty of ["easy", "medium"] as const) {
+            const stats = aiOnly(difficulty);
+            for (const s of stats) expect(s.overtakes, difficulty).toBeGreaterThanOrEqual(fewest);
+            expect(summarise(difficulty, stats).overtakesPerRace).toBeGreaterThanOrEqual(20);
+          }
+        },
+        TIMEOUT_MS,
+      );
 
     target("A3")(
       "A3: contact is rare (under 0.1 contacts per car per lap)",

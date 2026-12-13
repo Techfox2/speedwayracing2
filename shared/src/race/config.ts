@@ -93,6 +93,16 @@ export const DEFAULT_TYRE_WEAR = 1;
  */
 export const TYRE_WEAR_CHOICES = { normal: 1, high: 3 } as const;
 export type TyreWearChoice = keyof typeof TYRE_WEAR_CHOICES;
+
+/**
+ * The race's tyre wear multiplier for a setting on a track (prompt 16, open question #59):
+ * Normal is 1 everywhere; High is the track's own `TrackData.highTyreWear`, else
+ * `TYRE_WEAR_CHOICES.high`.
+ */
+export function tyreWearFor(choice: TyreWearChoice, trackId: string): number {
+  if (choice === "normal") return TYRE_WEAR_CHOICES.normal;
+  return TRACK_DATA[trackId]?.highTyreWear ?? TYRE_WEAR_CHOICES.high;
+}
 /** The settings in the order the start screen shows them. */
 export const TYRE_WEAR_CHOICE_IDS: readonly TyreWearChoice[] = ["normal", "high"];
 export const DEFAULT_TYRE_WEAR_CHOICE: TyreWearChoice = "normal";
@@ -114,6 +124,12 @@ export interface RaceConfig {
   readonly playerGridSlot: number;
   /** Tyre wear multiplier (`DEFAULT_TYRE_WEAR` = 1; 0 = no wear, up to `MAX_TYRE_WEAR`). */
   readonly tyreWear: number;
+  /**
+   * Championship drivers (prompt 16): each AI car's own pace seed, by grid slot, so a driver
+   * keeps its pace (`AiMemory.pace`) from race to race wherever it starts. Leave out (or a
+   * slot undefined) for the pace the race seed gives.
+   */
+  readonly paceSeeds?: readonly (number | undefined)[];
 }
 
 /** Car classes a race can use, by id. */

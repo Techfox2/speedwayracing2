@@ -196,6 +196,7 @@ export function createRace(
               track,
               AI_SKILLS[spec],
               point.s,
+              config.paceSeeds?.[i],
             ),
           };
     return {

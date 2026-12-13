@@ -23,7 +23,7 @@
  * Walls are two-sided: a car is kept on the side of a wall it was on in the step before.
  * A track without `TrackDef.pit` never reaches this code.
  */
-import { clamp, max, min, wrapPositive } from "../math/index.js";
+import { clamp, floor, max, min, wrapPositive } from "../math/index.js";
 import { halfWidthAt } from "./road.js";
 import type { PitLaneDef, Track } from "./types.js";
 
@@ -326,3 +326,34 @@ export function pitProblems(track: Track): string[] {
   }
   return problems;
 }
+
+/**
+ * An oval's start/finish gantry legs (prompt 16, open question #60), in metres from the
+ * centreline at the line: `outer` behind the outer wall, `inner` on the infield side. Where
+ * a pit lane on the infield side has its pit wall at the line, the inner leg stands on that
+ * wall (`base` = the wall's thickness, so its footing stays on the wall), clear of both the
+ * racing surface and the lane; otherwise it stands `OVAL_GANTRY_INFIELD` m inside the track's
+ * edge as before. The model build makes one gantry per oval (`gantry_wW`) from these numbers.
+ * Undefined on a road course (see `startGantrySpan`).
+ */
+export function ovalGantryLegs(
+  track: Track,
+): { inner: number; outer: number; base: number | undefined } | undefined {
+  if (track.def.road) return undefined;
+  const hw = track.def.width / 2;
+  const outer = hw + OVAL_GANTRY_OUTER;
+  const layout = pitLayout(track);
+  const sec = pitSection(track, 0);
+  if (layout && layout.sign < 0 && sec?.wall) {
+    const inner = round1((sec.wallIn + sec.laneIn) / 2);
+    return { inner, outer, base: layout.def.wallThickness };
+  }
+  return { inner: hw + OVAL_GANTRY_INFIELD, outer, base: undefined };
+}
+
+/** Without a pit wall at the line, the gantry's inner leg stands this far past the track edge, m. */
+export const OVAL_GANTRY_INFIELD = 8;
+/** Its outer leg stands this far past the outer edge, behind the wall, m. */
+export const OVAL_GANTRY_OUTER = 1.6;
+
+const round1 = (x: number): number => floor(x * 10 + 0.5) / 10;
