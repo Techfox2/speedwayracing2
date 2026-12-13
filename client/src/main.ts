@@ -5,17 +5,24 @@ import {
   distanceAlongTrack,
   FIXED_DT,
   GAME_NAME,
+  type RoundSetup,
   raceSeconds,
+  recordRound,
   resolveRaceConfig,
+  resolveRound,
+  roundSetup,
+  type Season,
   type SeriesId,
+  STEPS_PER_SECOND,
   Surface,
+  slotResults,
   tyreWearFor,
 } from "@game/shared";
 import { advanceClock } from "./game/fixed-step.js";
 import { interpolateCar } from "./game/interpolate.js";
 import { RateMeter } from "./game/rate-meter.js";
 import { RaceSession } from "./game/session.js";
-import { carNumber, towerRows } from "./game/standings.js";
+import { carNumber, entrantNames, towerRows } from "./game/standings.js";
 import { DebugHud } from "./hud/debug-hud.js";
 import { RaceHud } from "./hud/race-hud.js";
 import { createGamepadInput } from "./input/gamepad.js";
@@ -27,6 +34,7 @@ import { type GameModels, loadGameModels } from "./render/models.js";
 import { defaultQuality, type Quality } from "./render/quality.js";
 import { GameRenderer, type LookAssets } from "./render/scene.js";
 import { PLAYER_NUMBER } from "./theme/tokens.js";
+import { ChampionshipScreen, saveSeason } from "./ui/championship-screen.js";
 import { LoadingOverlay } from "./ui/loading-overlay.js";
 import { PauseOverlay } from "./ui/pause-overlay.js";
 import { defaultChoices, loadChoices, type RaceChoices, saveChoices } from "./ui/race-choices.js";
@@ -43,7 +51,15 @@ const STEP_TIME_SMOOTHING = 0.02;
 /** How often the venue's timing tower refreshes the running order, s. */
 const TOWER_UPDATE_SECONDS = 0.5;
 
-type Screen = "start" | "race" | "results";
+/**
+ * After the player finishes a championship round, the rest of the field races on this many
+ * steps per frame until every car has taken the flag (the round result needs every
+ * position), at most `ROUND_FINISH_MAX_SECONDS` of race time after the player's finish.
+ */
+const ROUND_FINISH_STEPS_PER_FRAME = 600;
+const ROUND_FINISH_MAX_SECONDS = 600;
+
+type Screen = "start" | "race" | "results" | "championship";
 
 const platform = createBrowserPlatform("#app");
 platform.setTitle(GAME_NAME);
@@ -96,13 +112,20 @@ let timeScale = 1;
 let stepMicroseconds = 0;
 let lastFrame = platform.now();
 let towerTimer = 0;
+/** The championship round being raced (undefined: a quick race). */
+let round: { season: Season; setup: RoundSetup; finishing: boolean } | undefined;
 
 /**
  * A new race with the current choices and a fresh random seed. The seed is the one value
  * the client may take from Math.random: everything after it is deterministic (ADR 0007).
  */
+function newSeed(): number {
+  return Math.floor(Math.random() * 2 ** 32);
+}
+
 function newSession(): RaceSession {
-  const seed = Math.floor(Math.random() * 2 ** 32);
+  round = undefined;
+  const seed = newSeed();
   const config = {
     ...DEFAULT_RACE_CONFIG,
     // The series' car class has the series' id (SRL Stock: "stock", SRL Open: "open").
@@ -120,9 +143,14 @@ function newSession(): RaceSession {
 }
 
 function carLooks(race: RaceSession) {
-  return race.race.cars.map((c) => ({
-    number: c.driver.kind === "human" ? undefined : carNumber(c.id),
-  }));
+  const grid = round?.setup.grid;
+  return race.race.cars.map((c, i) => {
+    const entrant = grid?.[i];
+    if (c.driver.kind === "human") return { number: undefined };
+    // Championship: each rival keeps its number and livery all season.
+    if (entrant) return { number: Number(entrant.number), livery: entrant.livery };
+    return { number: carNumber(c.id) };
+  });
 }
 
 /**
@@ -150,7 +178,21 @@ function rebuildRenderer(quality: Quality): void {
   towerTimer = 0;
 }
 
-const startScreen = new StartScreen(platform.root, GAME_NAME, choices, startRace, applyChoices);
+const startScreen = new StartScreen(
+  platform.root,
+  GAME_NAME,
+  choices,
+  startRace,
+  applyChoices,
+  showChampionship,
+);
+const championshipScreen = new ChampionshipScreen(
+  platform.root,
+  platform.storage,
+  newSeed,
+  raceRound,
+  showStart,
+);
 const resultsScreen = new ResultsScreen(platform.root, () => startRace(choices), showStart);
 
 const sources: InputSource[] = [
@@ -211,6 +253,7 @@ function setScreen(next: Screen): void {
   screen = next;
   startScreen.hide();
   resultsScreen.hide();
+  championshipScreen.hide();
   raceHud.hide();
   if (next === "start") startScreen.show();
   if (next === "race") {
@@ -243,9 +286,59 @@ function startRace(chosen: RaceChoices): void {
 }
 
 function showStart(): void {
+  if (round !== undefined) {
+    // Back from a championship: the start screen's track again.
+    ({ track, params } = resolveChoices(choices));
+    rebuildRenderer(choices.quality);
+  }
   session = newSession();
   setPaused(false);
   setScreen("start");
+}
+
+/** The championship hub of the chosen series (prompt 16 part C). */
+function showChampionship(chosen: RaceChoices): void {
+  applyChoices(chosen);
+  setPaused(false);
+  setScreen("championship");
+  championshipScreen.showHub(chosen.series);
+}
+
+/** Races the season's next round: its track, grid, rivals and seed come from the season. */
+function raceRound(season: Season): void {
+  const setup = roundSetup(season);
+  const resolved = resolveRound(setup);
+  const trackChanged = resolved.track.def.id !== track.def.id;
+  ({ track, params } = resolved);
+  round = { season, setup, finishing: false };
+  session = new RaceSession(setup.config, track, params, entrantNames(setup.grid));
+  if (trackChanged) rebuildRenderer(choices.quality);
+  else renderer.setCars(carLooks(session), session.config.carClass);
+  playerContacts = 0;
+  playerOnWall = false;
+  setPaused(false);
+  setScreen("race");
+}
+
+/**
+ * After the player's finish in a round: the rest of the field races on (fast) to the flag,
+ * then the round is recorded and saved and its result shown.
+ */
+function finishRound(): void {
+  if (!round) return;
+  const limit =
+    (session.player.finishStep ?? session.race.step) + ROUND_FINISH_MAX_SECONDS * STEPS_PER_SECOND;
+  for (let i = 0; i < ROUND_FINISH_STEPS_PER_FRAME; i++) {
+    if (session.race.phase === "finished" || session.race.step >= limit) break;
+    timedStep();
+  }
+  if (session.race.phase !== "finished" && session.race.step < limit) return;
+  const season = recordRound(round.season, round.setup, slotResults(session.allResults()));
+  saveSeason(platform.storage, season);
+  round = { ...round, season, finishing: false };
+  setPaused(false);
+  setScreen("championship");
+  championshipScreen.showRound(season);
 }
 
 renderer.resize(platform.viewport());
@@ -308,6 +401,10 @@ function frame(): void {
   let steps = 0;
   if (screen === "start") {
     startScreen.handle(actions);
+  } else if (screen === "championship") {
+    championshipScreen.handle(actions);
+  } else if (screen === "race" && round?.finishing) {
+    finishRound();
   } else if (screen === "results") {
     resultsScreen.handle(actions);
     // The other cars race on behind the results until they have all taken the flag.
@@ -330,7 +427,16 @@ function frame(): void {
       for (let i = 0; i < steps; i++) timedStep();
       shakeOnContact();
       const sinceFinish = session.secondsSinceFinish;
-      if (sinceFinish !== undefined && sinceFinish >= RESULTS_DELAY_SECONDS) setScreen("results");
+      // A DNF (still running when the race ended) is classified at once: no delay to wait
+      // out (its secondsSinceFinish stays 0, so it waited forever before prompt 16).
+      const done =
+        session.player.dnf === true ||
+        (sinceFinish !== undefined && sinceFinish >= RESULTS_DELAY_SECONDS);
+      if (done) {
+        if (round) {
+          round = { ...round, finishing: true };
+        } else setScreen("results");
+      }
     }
   }
   stepsPerSecond.tick(now, steps);
@@ -344,7 +450,7 @@ function frame(): void {
   if (towerTimer <= 0) {
     towerTimer = TOWER_UPDATE_SECONDS;
     renderer.setTimingTower({
-      ...towerRows(session.race, track, PLAYER_NUMBER),
+      ...towerRows(session.race, track, PLAYER_NUMBER, session.names),
       series: session.config.carClass as SeriesId,
     });
   }

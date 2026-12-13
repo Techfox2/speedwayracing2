@@ -61,6 +61,7 @@ export interface PitHudData {
 }
 
 import {
+  type CarNames,
   type ClassificationRow,
   classification,
   type StandingRow,
@@ -113,6 +114,8 @@ export class RaceSession {
     readonly config: RaceConfig,
     readonly track: Track,
     readonly params: CarParams,
+    /** Championship drivers by grid slot (prompt 16); none in a quick race. */
+    readonly names?: CarNames,
   ) {
     this.race = createRace(config, track);
     this.playerIndex = playerSlot(config);
@@ -229,11 +232,11 @@ export class RaceSession {
   }
 
   standings(): StandingRow[] {
-    return standings(this.race, this.track);
+    return standings(this.race, this.track, this.names);
   }
 
   classification(): ClassificationRow[] {
-    return classification(this.race, this.track, formatLapTime);
+    return classification(this.race, this.track, formatLapTime, this.names);
   }
 
   /** Raw results of every car, in race order. */

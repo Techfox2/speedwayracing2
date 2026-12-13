@@ -62,7 +62,39 @@ Pick car, track, laps, AI difficulty → race. Default mode for the first sessio
 Solo laps against the clock and optional ghost replays. Per-track leaderboards; weekly featured track (see ideas inbox). Lap times are validated on the server (see [anti-cheat.md](../systems/anti-cheat.md)).
 
 ## Career / season
-A series of races against AI with points standings, ending in a championship. Gives a structured single-player path and unlocks.
+A series of races against AI with points standings, ending in a championship. Gives a structured single-player path and unlocks. The first piece is the championship below (prompt 16); unlocks and XP come later (see [progression.md](../systems/progression.md#championship-and-progression-later)).
+
+## Championship (prompt 16)
+
+One season per series against the same eleven AI drivers, offline. The start screen has two modes: **Quick race** (the choices on the screen) and **Championship** (the series chosen on the screen). The rules are pure functions in `shared/src/championship/` with tests; the client only shows them and saves the season.
+
+**Calendars** (data, `CALENDARS` in `shared/src/championship/season.ts`). Each round is about 6–10 minutes for the winner (open question #6), measured with the bench driver at Medium (CH2):
+
+| Round | SRL Stock | Laps | Winner (min) | SRL Open | Laps | Winner (min) |
+|---|---|---|---|---|---|---|
+| 1 | Proving Oval | 20 | 8.4 | Brinecliff Speedway | 16 | 7.6 |
+| 2 | Dustvale Bowl | 32 | 7.9 | Larkmoor Superspeedway | 10 | 7.8 |
+| 3 | Brinecliff Speedway | 15 | 8.5 | Fernhallow Park | 6 | 6.2 |
+| 4 | Larkmoor Superspeedway | 9 | 8.0 | Port Vellamy | 7 | 7.6 |
+| 5 | Fernhallow Park | 7 | 8.3 | Proving Oval | 18 | 6.3 |
+
+(Winner times: CH2's season at Medium, seed 2026.) One set of tyres lasts every round at Normal wear, so no round needs a pit stop: the open car at first had 8 laps of Fernhallow and 24 of the Proving Oval, and past the tyre cliff the bench driver lost so much time that it missed the flag in Fernhallow. A stop is still allowed in any round. On the Proving Oval and Brinecliff the stock car's laps still slow by 2–5 s by the end on one set.
+
+A round's length is the calendar's own, not one of the quick-race lap choices. Tyre wear is Normal (the quick race's default); no qualifying, no damage, no refuelling.
+
+**The field.** The player (car 00, the player's livery) and eleven AI drivers with made-up names and their own car numbers and palette liveries (`CHAMPIONSHIP_DRIVERS`; each name was checked not to be a real racing driver's). Each driver's pace difference (prompt 16 part B: grip-limit closeness and braking lateness, never extra grip, power or speed) comes from the season's seed, so a driver is as quick in round 5 as in round 1. The AI difficulty is chosen when the season starts and holds all season.
+
+**Points** (`POINTS_BY_POSITION`, our own table): 30, 24, 20, 17, 15, 13, 11, 9, 7, 5, 3, 1 for 1st to 12th; a DNF scores nothing. The gaps shrink down the order, so a win is worth chasing and a bad round is not the end of a season. **Fastest lap:** +2 for the car with the round's fastest lap, if it finished (on by default, `Season.fastestLapRule`); equal laps go to whoever set it first, then the better finisher.
+
+**Tie-breaks** (equal points): more wins, then more 2nds, 3rds and so on (countback); then the better result in the latest round both raced (a DNF behind every finisher); then car-number order (the order of the entrants list), so the standings never depend on chance.
+
+**Grid** (open question #26 for championships). Round 1: the AI drivers in car-number order with the player at the back, as in a quick race. After that the current standings, leader on pole. Straight, not reversed: a reversed grid would hand a better start to a bad round, and the standings should never reward that; a leader starting at the front of a 12-car field still has to race to keep it.
+
+**Flow.** Start screen → Championship → the season hub (series, calendar, standings; the difficulty and **Start season** when there is no season, else **Race round N** and **New season**) → the race → the round result (result with the points each car gained, the fastest lap marked, the standings with the gain) → back to the hub, or after the last round the final standings (the champion, the standings, the player's season: position, points, wins, podiums, best finish, fastest laps). After the player takes the flag the rest of the field races on (fast, behind the HUD) to the flag, because the result needs every position.
+
+**Saving.** One season per series under a neutral key (`championship.stock.v1`, `championship.open.v1`) through the platform's storage, saved after every round (CH3: resume after any round). If the browser forgets (private mode, blocked storage) the season runs for the session and is gone on a reload, never an error; a broken save counts as no season. **New season** asks first when a season exists ("Keep my season" is the default).
+
+Not in the championship (on purpose): XP, levels, rewards, unlocks, ranked, online, qualifying.
 
 ## Casual online
 Matchmade races without rating changes. Good for learning online racing.
@@ -82,5 +114,5 @@ Host picks track, car class, laps, rules; friends join by code/link. No ranked, 
 ## Open questions
 
 - Grid size (8, 12, 16?) — depends on netcode and performance.
-- Career length and structure.
+- Career length and structure. (Prompt 16: a championship is one five-round season per series; a longer career is still open.)
 - Split-screen local multiplayer on PC?

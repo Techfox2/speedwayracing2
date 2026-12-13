@@ -43,6 +43,15 @@ flowchart TB
 
 One free reroll per day. Challenges should push variety, not grinding a single mode.
 
+## Championship and progression (later)
+
+The offline championship (prompt 16, [game-modes.md](../game-design/game-modes.md#championship-prompt-16)) gives **no** XP, levels, credits, rewards or unlocks yet, and never touches ranked. When the XP and reward systems are built, it is meant to connect like this (draft, nothing of it is in the code):
+
+- **XP per round, as a quick race:** for time raced and the finish, by the same shared XP rules as any offline race (level = time and effort). The championship's points and standings never feed XP or level directly, and nothing in the championship ever feeds rank (rule 2).
+- **A season reward on completion:** finishing a season (any position) could give a cosmetic (e.g. a season badge on the car); winning it a second cosmetic. Cosmetic only, so a season is never needed to be competitive.
+- **Unlocks:** later seasons or harder AI could unlock by level, not by championship results, so a weak driver is never locked out of content.
+- **Server checks:** offline results are not trusted (CLAUDE.md). Any XP or reward from a championship round would be re-checked on the server like any other offline race (inputs and seed replayed with the shared rules), so the season format keeps the seed and every round's results for that.
+
 ## Content updates and progression
 
 Each content update (draft cadence: every ~6–10 weeks, aligned with ranked seasons) can add: cars, tracks, cosmetics, challenges, a level-cap raise. New content should be reachable by existing high-level players without a grind wall.

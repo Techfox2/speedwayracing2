@@ -11,9 +11,44 @@ import {
 /** Below this speed, time gaps are estimated as if the car were doing it, m/s. */
 const MIN_GAP_SPEED = 20;
 
-/** Label of a car in the HUD and results: the player is "You", AI cars "Car N". */
-export function carLabel(car: Pick<RaceCar, "id" | "driver">): string {
-  return car.driver.kind === "human" ? "You" : `Car ${carNumber(car.id)}`;
+/**
+ * Championship drivers by grid slot (prompt 16): the car number, a short label for the HUD
+ * (the family name) and the full name for the results. Quick races have none.
+ */
+export interface CarName {
+  readonly number: string;
+  readonly short: string;
+  readonly full: string;
+}
+export type CarNames = readonly (CarName | undefined)[];
+
+/**
+ * Names by grid slot of a championship round's entrants: number, surname (HUD) and full
+ * name (results). The player's slot is labelled "You" by `carLabel` whatever it holds.
+ */
+export function entrantNames(
+  grid: readonly { readonly name: string; readonly number: string }[],
+): CarNames {
+  return grid.map((e) => ({
+    number: e.number,
+    short: e.name.split(" ").pop() ?? e.name,
+    full: e.name,
+  }));
+}
+
+/**
+ * Label of a car in the HUD and results: the player is "You", AI cars "Car N", or in a
+ * championship the driver's name (short in the HUD, full in the results).
+ */
+export function carLabel(
+  car: Pick<RaceCar, "id" | "driver">,
+  names?: CarNames,
+  full = false,
+): string {
+  if (car.driver.kind === "human") return "You";
+  const name = names?.[car.id];
+  if (name) return full ? `#${name.number} ${name.full}` : name.short;
+  return `Car ${carNumber(car.id)}`;
 }
 
 /** Number shown on an AI car (its grid slot, counted from 1). */
@@ -39,7 +74,7 @@ function totalDistance(track: Track, car: RaceCar): number {
 }
 
 /** Live standings, in race order, with the gap to the car ahead. */
-export function standings(race: RaceState, track: Track): StandingRow[] {
+export function standings(race: RaceState, track: Track, names?: CarNames): StandingRow[] {
   const results = raceResults(race, track);
   return results.map((r, i): StandingRow => {
     const car = race.cars[r.carId] as RaceCar;
@@ -47,7 +82,7 @@ export function standings(race: RaceState, track: Track): StandingRow[] {
     return {
       position: r.position,
       carId: r.carId,
-      label: carLabel(car),
+      label: carLabel(car, names),
       isPlayer: car.driver.kind === "human",
       gap: ahead === undefined ? "" : gapText(track, car, ahead),
     };
@@ -88,6 +123,7 @@ export function classification(
   race: RaceState,
   track: Track,
   formatTime: (seconds: number | undefined) => string,
+  names?: CarNames,
 ): ClassificationRow[] {
   return raceResults(race, track).map((r) => {
     const car = race.cars[r.carId] as RaceCar;
@@ -100,7 +136,7 @@ export function classification(
     return {
       position: r.position,
       carId: r.carId,
-      label: carLabel(car),
+      label: carLabel(car, names, true),
       isPlayer: car.driver.kind === "human",
       time,
       bestLap: r.bestLapSeconds,
@@ -121,9 +157,16 @@ export interface TowerRows {
  * racing, "FINISH" once the flag is out; then every car's number from the leader down (the
  * player shows as `playerNumber`).
  */
-export function towerRows(race: RaceState, track: Track, playerNumber: string): TowerRows {
+export function towerRows(
+  race: RaceState,
+  track: Track,
+  playerNumber: string,
+  names?: CarNames,
+): TowerRows {
   const rows = standings(race, track);
-  const order = rows.map((r) => (r.isPlayer ? playerNumber : String(carNumber(r.carId))));
+  const order = rows.map((r) =>
+    r.isPlayer ? playerNumber : (names?.[r.carId]?.number ?? String(carNumber(r.carId))),
+  );
   if (race.phase === "countdown") return { heading: "GRID", order };
   if (race.flagStep !== undefined) return { heading: "FINISH", order };
   const leader = rows[0] ? (race.cars[rows[0].carId] as RaceCar) : undefined;

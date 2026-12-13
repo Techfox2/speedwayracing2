@@ -81,6 +81,44 @@ export {
   rightShare,
   wearGripFactor,
 } from "./car/tyres.js";
+export type { RoundEntry, RoundResult, StandingsRow } from "./championship/points.js";
+export {
+  championshipStandings,
+  FASTEST_LAP_BONUS,
+  fastestLapEntrant,
+  POINTS_BY_POSITION,
+  positionPoints,
+  roundPoints,
+} from "./championship/points.js";
+export type {
+  Calendar,
+  CalendarRound,
+  ChampionshipEntrant,
+  RoundSetup,
+  Season,
+  SlotResult,
+} from "./championship/season.js";
+export {
+  CALENDARS,
+  CHAMPIONSHIP_DRIVERS,
+  calendarOf,
+  calendarProblems,
+  createSeason,
+  gridOrder,
+  isSeasonOver,
+  nextRound,
+  PLAYER_CAR_NUMBER,
+  PLAYER_ENTRANT_ID,
+  parseSeason,
+  recordRound,
+  resolveRound,
+  roundSetup,
+  seasonEntrants,
+  seasonKey,
+  seasonStandings,
+  serializeSeason,
+  slotResults,
+} from "./championship/season.js";
 export { GAME_NAME } from "./game-info.js";
 export type { SeriesId, SeriesInfo } from "./league.js";
 export { LEAGUE, SERIES } from "./league.js";
