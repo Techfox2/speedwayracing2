@@ -9,6 +9,8 @@
 import {
   DEFAULT_RACE_CONFIG,
   GAME_NAME,
+  GT_MAKE_IDS,
+  GT_MAKES,
   LEAGUE,
   OPPONENT_COUNT_CHOICES,
   type OpponentCount,
@@ -41,6 +43,8 @@ import {
   AI_LIVERIES,
   ENV,
   FONTS,
+  GT_LIVERIES,
+  GT_WORKS_LIVERIES,
   LIGHT,
   OPEN_LIVERIES,
   PLAYER_LIVERY,
@@ -202,6 +206,45 @@ for (const view of ["Car, front 3/4", "Car, rear 3/4"]) {
   openGrid.append(figure);
 }
 openSection.append(openGrid);
+
+// --- SRL GT cars (prompt 17) ------------------------------------------------------------------
+
+const gtSection = section(
+  "SRL GT: the four makes",
+  "car_gt_01.py builds one original body per make from its size (GT_DIMENSIONS): " +
+    GT_MAKE_IDS.map((m) => `${GT_MAKES[m].name} ${GT_MAKES[m].model}`).join(", ") +
+    ". Each has its own nose, mouth, lamps, roofline, vents, wing and tail lamps; shown in " +
+    "the makes' works liveries (prompt 17).",
+);
+const gtGrid = el("div", "variant-grid two");
+for (const make of GT_MAKE_IDS) {
+  renderer.setCars(
+    carLooks.map((l, i) => ({ ...l, make, works: i === 1 })),
+    "gt",
+  );
+  for (const view of ["Car, front 3/4", "Car, rear 3/4"]) {
+    const figure = el("figure", "board-figure");
+    figure.append(
+      shot(view),
+      el("figcaption", "board-small", `${GT_MAKES[make].name}, ${view.slice(5)}`),
+    );
+    gtGrid.append(figure);
+  }
+}
+renderer.setCars(
+  carLooks.map((l, i) => ({
+    ...l,
+    make: GT_MAKE_IDS[i % GT_MAKE_IDS.length] ?? "cft",
+    works: i > 0 && i <= 4,
+  })),
+  "gt",
+);
+{
+  const figure = el("figure", "board-figure");
+  figure.append(shot("12-car grid"), el("figcaption", "board-small", "A mixed SRL GT grid"));
+  gtGrid.append(figure);
+}
+gtSection.append(gtGrid);
 renderer.setCars(carLooks);
 
 // --- Palette and roles ----------------------------------------------------------------------
@@ -362,10 +405,23 @@ const openList = el("div", "liveries");
   );
   openList.append(row);
 });
+const gtList = el("div", "liveries");
+[PLAYER_LIVERY, ...GT_LIVERIES, ...Object.values(GT_WORKS_LIVERIES)].forEach((scheme, i) => {
+  const row = el("div", "livery");
+  row.append(
+    chip(scheme.main, "main"),
+    chip(scheme.second, "second"),
+    chip(scheme.number, "number"),
+    el("b", "", i === 0 ? "Player (00)" : scheme.name),
+  );
+  gtList.append(row);
+});
 liveries.append(
   liveryList,
   el("p", "board-small", `${SERIES.open.name}: 12 schemes (second colour on the wings).`),
   openList,
+  el("p", "board-small", "SRL GT: 12 schemes and each make's works scheme (prompt 17)."),
+  gtList,
   el(
     "p",
     "board-small",

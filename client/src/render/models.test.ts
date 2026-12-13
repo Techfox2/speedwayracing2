@@ -1,5 +1,9 @@
 import {
   buildTrack,
+  GT_DIMENSIONS,
+  GT_MAKE_IDS,
+  GT_MAKE_PARAMS,
+  type GtMakeId,
   OPEN_CAR,
   OPEN_FRONT_OVERHANG,
   OPEN_FRONT_TRACK_HALF,
@@ -15,6 +19,10 @@ import { Box3, type Group, type Mesh, type Object3D, Vector3 } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { describe, expect, it } from "vitest";
 // Inlined as data URLs so the test needs no file system access (no Node types in client/).
+import gtBrennvikData from "../../../assets/export/models/car_gt_brennvik_01.glb?inline";
+import gtCftData from "../../../assets/export/models/car_gt_cft_01.glb?inline";
+import gtIlvaneData from "../../../assets/export/models/car_gt_ilvane_01.glb?inline";
+import gtOstvaldData from "../../../assets/export/models/car_gt_ostvald_01.glb?inline";
 import openCarData from "../../../assets/export/models/car_open_01.glb?inline";
 import carData from "../../../assets/export/models/car_stock_01.glb?inline";
 import venueData from "../../../assets/export/models/venue_props_01.glb?inline";
@@ -170,6 +178,101 @@ describe("car_open_01.glb (SRL Open)", async () => {
     }
   });
 });
+
+const GT_MODEL_DATA: Readonly<Record<GtMakeId, string>> = {
+  cft: gtCftData,
+  brennvik: gtBrennvikData,
+  ostvald: gtOstvaldData,
+  ilvane: gtIlvaneData,
+};
+
+for (const make of GT_MAKE_IDS) {
+  describe(`car_gt_${make}_01.glb (SRL GT, prompt 17)`, async () => {
+    const car = await load(GT_MODEL_DATA[make]);
+    const d = GT_DIMENSIONS[make];
+    const params = GT_MAKE_PARAMS[make];
+
+    it("detailed level matches the make's physics size: length, width and wing height", () => {
+      const size = new Box3().setFromObject(node(car, "car_lod0")).getSize(new Vector3());
+      expect(Math.abs(size.x - 2 * params.halfLength)).toBeLessThan(TOLERANCE);
+      expect(Math.abs(size.z - 2 * params.halfWidth)).toBeLessThan(TOLERANCE);
+      expect(Math.abs(size.y - d.wingHeight)).toBeLessThan(TOLERANCE);
+    });
+
+    it("the roof is at the body height, under the wing", () => {
+      const roof = new Box3().setFromObject(node(car, "lod0_greenhouse"));
+      expect(Math.abs(roof.max.y - d.height)).toBeLessThan(0.1);
+    });
+
+    it("far level keeps the length and the width", () => {
+      const size = new Box3().setFromObject(node(car, "car_lod1")).getSize(new Vector3());
+      expect(Math.abs(size.x - 2 * params.halfLength)).toBeLessThan(TOLERANCE);
+      expect(size.z).toBeLessThanOrEqual(2 * params.halfWidth + TOLERANCE);
+      expect(size.z).toBeGreaterThan(2 * params.halfWidth - 0.1);
+    });
+
+    it("sits on the ground, centred on the car's origin", () => {
+      const box = new Box3().setFromObject(node(car, "car_lod0"));
+      expect(Math.abs(box.min.y)).toBeLessThan(0.01);
+      expect(Math.abs(box.max.x + box.min.x)).toBeLessThan(TOLERANCE);
+      expect(Math.abs(box.max.z + box.min.z)).toBeLessThan(TOLERANCE);
+    });
+
+    it("puts the wheels where the make's dimensions say (and the renderer's shape agrees)", () => {
+      const front = d.length / 2 - d.frontOverhang;
+      const rear = -d.length / 2 + d.rearOverhang;
+      const expected = {
+        fl: [front, d.frontTrackHalf, d.frontTyreDiameter / 2],
+        fr: [front, -d.frontTrackHalf, d.frontTyreDiameter / 2],
+        rl: [rear, d.rearTrackHalf, d.rearTyreDiameter / 2],
+        rr: [rear, -d.rearTrackHalf, d.rearTyreDiameter / 2],
+      } as const;
+      for (const [w, [x, y, r]] of Object.entries(expected)) {
+        const p = node(car, `lod0_wheel_${w}`).position;
+        expect(p.x, w).toBeCloseTo(x, 3);
+        expect(p.z, w).toBeCloseTo(-y, 3);
+        expect(p.y, w).toBeCloseTo(r, 3);
+      }
+      expect(front - rear).toBeCloseTo(params.wheelbase, 6);
+      const shape = CAR_SHAPES[`gt:${make}`];
+      expect(shape?.wheelbase).toBeCloseTo(d.wheelbase, 6);
+      expect(shape?.rearAxle).toBeCloseTo(rear, 6);
+      expect(shape?.halfTrack).toBeCloseTo(d.rearTrackHalf, 6);
+      expect(shape?.tyreRadius).toBeCloseTo(d.rearTyreDiameter / 2, 6);
+    });
+
+    it("stays within the triangle budget (detailed < 10k, far level much cheaper)", () => {
+      const near = triangles(node(car, "car_lod0"));
+      const far = triangles(node(car, "car_lod1"));
+      expect(near).toBeLessThan(10_000);
+      expect(far).toBeLessThan(near / 3);
+    });
+
+    it("has the livery materials, the make's decal slots and four wheel pivots per level", () => {
+      for (const lod of ["lod0", "lod1"]) {
+        const names = materialNames(node(car, `car_${lod}`));
+        for (const m of ["paint", "stripe", "decal_number_l", "decal_lamp_l", "decal_grille"]) {
+          expect(names.has(m), `${lod} ${m}`).toBe(true);
+        }
+        expect(names.has("taillight"), `${lod} taillight`).toBe(true);
+        for (const w of ["fl", "fr", "rl", "rr"]) node(car, `${lod}_wheel_${w}`);
+      }
+      const near = materialNames(node(car, "car_lod0"));
+      for (const m of [
+        "decal_vent_l",
+        "decal_make_nose",
+        "decal_make_tail",
+        "decal_badge_l",
+        "decal_sponsor_l",
+        "decal_number_roof",
+        "decal_banner",
+        "glass",
+      ]) {
+        expect(near.has(m), m).toBe(true);
+      }
+    });
+  });
+}
 
 describe("venue_props_01.glb", async () => {
   const venue = await load(venueData);

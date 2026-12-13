@@ -1,3 +1,4 @@
+import { GT_DIMENSIONS, GT_MAKE_IDS } from "@game/shared";
 import { angleDelta } from "../game/interpolate.js";
 
 /**
@@ -46,10 +47,31 @@ export const CAR_SHAPES: Readonly<Record<string, CarShape>> = {
     rearAxle: -1.25,
     blob: { length: 5.2, width: 2.2 },
   },
+  // SRL GT (prompt 17): one shape per make, keyed "gt:<make>", from the same GT_DIMENSIONS
+  // the models are built from (car_gt_01.py). The tyre radius is the rear tyre's.
+  ...Object.fromEntries(
+    GT_MAKE_IDS.map((make) => {
+      const d = GT_DIMENSIONS[make];
+      const shape: CarShape = {
+        tyreRadius: d.rearTyreDiameter / 2,
+        wheelbase: d.wheelbase,
+        halfTrack: d.rearTrackHalf,
+        rearAxle: -d.length / 2 + d.rearOverhang,
+        blob: { length: d.length + 0.2, width: d.width + 0.2 },
+      };
+      return [`gt:${make}`, shape];
+    }),
+  ),
 };
 
-/** The shape of car class `carClass` (the stock car's for an unknown id). */
-export function carShape(carClass: string): CarShape {
+/**
+ * The shape of car class `carClass` (the stock car's for an unknown id); for SRL GT, of
+ * `make` (the first make's if none is given).
+ */
+export function carShape(carClass: string, make?: string): CarShape {
+  if (carClass === "gt") {
+    return CAR_SHAPES[`gt:${make ?? GT_MAKE_IDS[0]}`] ?? (CAR_SHAPES.stock as CarShape);
+  }
   return CAR_SHAPES[carClass] ?? (CAR_SHAPES.stock as CarShape);
 }
 /** Largest drawn steering angle of the front wheels, rad. */

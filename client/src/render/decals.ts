@@ -1,5 +1,10 @@
-import { LEAGUE, SERIES } from "@game/shared";
+import { GT_MAKE_IDS, type GtMakeId, LEAGUE, SERIES } from "@game/shared";
 import { CanvasTexture, LinearMipmapLinearFilter, SRGBColorSpace } from "three";
+import makeBrennvikUrl from "../../../assets/export/ui/gt-make-brennvik.svg?url";
+import makeCftUrl from "../../../assets/export/ui/gt-make-cft.svg?url";
+import makeIlvaneUrl from "../../../assets/export/ui/gt-make-ilvane.svg?url";
+import makeOstvaldUrl from "../../../assets/export/ui/gt-make-ostvald.svg?url";
+import gtBadgeUrl from "../../../assets/export/ui/srl-gt-badge.svg?url";
 import openBadgeUrl from "../../../assets/export/ui/srl-open-badge.svg?url";
 import stockBadgeUrl from "../../../assets/export/ui/srl-stock-badge.svg?url";
 import wordmarkUrl from "../../../assets/export/ui/srl-wordmark.svg?url";
@@ -180,7 +185,22 @@ export const CELLS = {
   /** Solid white: body faces sample this, so the body and its decals share one texture. */
   white: { x: 1008, y: 1008, w: 16, h: 16 } as Cell,
   tyre: { x: 0, y: 752, w: 1024, h: 48 } as Cell,
+  // --- SRL GT (prompt 17) -------------------------------------------------------------
+  /** The SRL GT series badge (small: it sits on the front wings). */
+  badgeGt: { x: 256, y: 656, w: 64, h: 64 } as Cell,
+  /** A make's headlamp (the left one; the right-hand quad mirrors it). */
+  gtLamp: (make: GtMakeId): Cell => ({ x: makeIndex(make) * 128, y: 880, w: 128, h: 64 }),
+  /** A make's mark (its badge, from the SVG in assets/export/ui/). */
+  gtBadge: (make: GtMakeId): Cell => ({ x: 512 + makeIndex(make) * 64, y: 880, w: 64, h: 64 }),
+  /** A make's mouth on the nose. */
+  gtGrille: (make: GtMakeId): Cell => ({ x: makeIndex(make) * 192, y: 944, w: 192, h: 64 }),
+  /** A make's side vent behind the front wheel. */
+  gtVent: (make: GtMakeId): Cell => ({ x: 768 + makeIndex(make) * 64, y: 944, w: 64, h: 64 }),
 } as const;
+
+function makeIndex(make: GtMakeId): number {
+  return Math.max(0, GT_MAKE_IDS.indexOf(make));
+}
 
 /** UV rectangle of a cell for model UVs (v counted from the top: glTF, flipY false). */
 export function cellUv(cell: Cell): { u0: number; v0: number; u1: number; v1: number } {
@@ -626,6 +646,138 @@ function drawTyre(ctx: Ctx, cell: Cell, displayFont: FontFn) {
   }
 }
 
+// --- SRL GT makes (prompt 17): each make's own lamp, mouth and vent shapes ---------------
+
+/** A filled polygon from points in the unit square of `cell` (0..1 across and down). */
+function unitPoly(ctx: Ctx, cell: Cell, pts: readonly number[], fill: string, stroke?: string) {
+  ctx.beginPath();
+  for (let i = 0; i < pts.length; i += 2) {
+    const px = cell.x + (pts[i] ?? 0) * cell.w;
+    const py = cell.y + (pts[i + 1] ?? 0) * cell.h;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+  ctx.fillStyle = fill;
+  ctx.fill();
+  if (stroke) {
+    ctx.lineWidth = 4;
+    ctx.lineJoin = "round";
+    ctx.strokeStyle = stroke;
+    ctx.stroke();
+  }
+}
+
+/**
+ * A make's headlamp, seen from above on the front wing (u across the car from the middle
+ * outwards, v from the nose back). Each make has its own signature, none of them a real
+ * make's: CFT three slanted dashes, Brennvik a hooded slit, Ostvald two stacked squares,
+ * Ilvane an arrowhead.
+ */
+function drawGtLamp(ctx: Ctx, cell: Cell, make: GtMakeId) {
+  const lamp = css(CAR_PARTS.headlight);
+  const ink = css(SWATCH.ink);
+  const lens = css(tint(SWATCH.yellow, 0.9));
+  if (make === "cft") {
+    for (let k = 0; k < 3; k++) {
+      const o = k * 0.27;
+      unitPoly(
+        ctx,
+        cell,
+        [0.12 + o, 0.15, 0.3 + o, 0.15, 0.22 + o, 0.85, 0.04 + o, 0.85],
+        lamp,
+        ink,
+      );
+    }
+  } else if (make === "brennvik") {
+    unitPoly(ctx, cell, [0.05, 0.62, 0.9, 0.3, 0.95, 0.48, 0.1, 0.8], lamp, ink);
+    unitPoly(ctx, cell, [0.04, 0.5, 0.92, 0.12, 0.96, 0.26, 0.08, 0.6], ink);
+  } else if (make === "ostvald") {
+    unitPoly(ctx, cell, [0.2, 0.1, 0.48, 0.1, 0.48, 0.45, 0.2, 0.45], lamp, ink);
+    unitPoly(ctx, cell, [0.2, 0.55, 0.48, 0.55, 0.48, 0.9, 0.2, 0.9], lamp, ink);
+    unitPoly(ctx, cell, [0.27, 0.2, 0.4, 0.2, 0.4, 0.33, 0.27, 0.33], lens);
+  } else {
+    unitPoly(
+      ctx,
+      cell,
+      [0.06, 0.2, 0.62, 0.2, 0.95, 0.5, 0.62, 0.8, 0.06, 0.8, 0.36, 0.5],
+      lamp,
+      ink,
+    );
+    unitPoly(ctx, cell, [0.5, 0.4, 0.7, 0.5, 0.5, 0.6], lens);
+  }
+}
+
+/**
+ * A make's mouth on the nose (u across the car, v down). No slats and no split grilles:
+ * CFT a low letterbox with one light blade, Brennvik a wide rounded mouth with two ducts,
+ * Ostvald three small intakes, Ilvane a pointed duct.
+ */
+function drawGtGrille(ctx: Ctx, cell: Cell, make: GtMakeId) {
+  const ink = css(SWATCH.ink);
+  const dark = css(shade(SWATCH.ink, 0.4));
+  const blade = css(shade(SWATCH.warmGrey, 0.35));
+  if (make === "cft") {
+    unitPoly(ctx, cell, [0.04, 0.35, 0.96, 0.35, 0.92, 0.85, 0.08, 0.85], ink);
+    unitPoly(ctx, cell, [0.08, 0.55, 0.92, 0.55, 0.92, 0.63, 0.08, 0.63], blade);
+  } else if (make === "brennvik") {
+    ctx.beginPath();
+    ctx.ellipse(
+      cell.x + cell.w / 2,
+      cell.y + cell.h * 0.58,
+      cell.w * 0.46,
+      cell.h * 0.34,
+      0,
+      0,
+      Math.PI * 2,
+    );
+    ctx.fillStyle = ink;
+    ctx.fill();
+    unitPoly(ctx, cell, [0.16, 0.5, 0.3, 0.5, 0.3, 0.72, 0.16, 0.72], dark);
+    unitPoly(ctx, cell, [0.7, 0.5, 0.84, 0.5, 0.84, 0.72, 0.7, 0.72], dark);
+  } else if (make === "ostvald") {
+    for (const [a, b] of [
+      [0.04, 0.3],
+      [0.37, 0.63],
+      [0.7, 0.96],
+    ] as const) {
+      unitPoly(ctx, cell, [a, 0.4, b, 0.4, b - 0.02, 0.85, a + 0.02, 0.85], ink);
+    }
+  } else {
+    unitPoly(ctx, cell, [0.08, 0.3, 0.92, 0.3, 0.6, 0.9, 0.4, 0.9], ink);
+    unitPoly(ctx, cell, [0.3, 0.42, 0.7, 0.42, 0.56, 0.7, 0.44, 0.7], dark);
+  }
+}
+
+/**
+ * A make's side vent behind the front wheel (u along the side, v down): CFT three diagonal
+ * gills, Brennvik one rounded vent with a strake, Ostvald a single slot, Ilvane a deep
+ * door scoop. All body-coloured surrounds: no contrasting side blades.
+ */
+function drawGtVent(ctx: Ctx, cell: Cell, make: GtMakeId) {
+  const ink = css(SWATCH.ink);
+  const strake = css(shade(SWATCH.warmGrey, 0.35));
+  if (make === "cft") {
+    for (let k = 0; k < 3; k++) {
+      const o = k * 0.28;
+      unitPoly(ctx, cell, [0.1 + o, 0.85, 0.24 + o, 0.85, 0.42 + o, 0.15, 0.3 + o, 0.15], ink);
+    }
+  } else if (make === "brennvik") {
+    unitPoly(
+      ctx,
+      cell,
+      [0.12, 0.25, 0.88, 0.25, 0.94, 0.5, 0.88, 0.75, 0.12, 0.75, 0.06, 0.5],
+      ink,
+    );
+    unitPoly(ctx, cell, [0.1, 0.46, 0.9, 0.46, 0.9, 0.56, 0.1, 0.56], strake);
+  } else if (make === "ostvald") {
+    unitPoly(ctx, cell, [0.1, 0.4, 0.9, 0.3, 0.9, 0.5, 0.1, 0.6], ink);
+  } else {
+    unitPoly(ctx, cell, [0.04, 0.2, 0.96, 0.6, 0.96, 0.9, 0.3, 0.9], ink);
+    unitPoly(ctx, cell, [0.3, 0.55, 0.9, 0.72, 0.9, 0.84, 0.5, 0.84], css(shade(SWATCH.ink, 0.5)));
+  }
+}
+
 function loadImage(url: string): Promise<HTMLImageElement | undefined> {
   return new Promise((resolve) => {
     const img = new Image();
@@ -638,21 +790,46 @@ function loadImage(url: string): Promise<HTMLImageElement | undefined> {
 /** The league marks (SVG files in assets/export/ui/) as images, for drawing into canvases. */
 export async function loadLeagueArt(): Promise<LeagueArt> {
   if (typeof Image === "undefined") return {};
-  const [wordmark, stock, open] = await Promise.all([
+  const [wordmark, stock, open, gt, ...makes] = await Promise.all([
     loadImage(wordmarkUrl),
     loadImage(stockBadgeUrl),
     loadImage(openBadgeUrl),
+    loadImage(gtBadgeUrl),
+    ...GT_MAKE_IDS.map((m) => loadImage(MAKE_MARK_URLS[m])),
   ]);
-  return { wordmark, stock, open };
+  return {
+    wordmark,
+    stock,
+    open,
+    gt,
+    makes: Object.fromEntries(GT_MAKE_IDS.map((m, i) => [m, makes[i]])),
+  };
 }
 
 export interface LeagueArt {
   readonly wordmark?: HTMLImageElement | undefined;
   readonly stock?: HTMLImageElement | undefined;
   readonly open?: HTMLImageElement | undefined;
+  /** The SRL GT series badge (prompt 17). */
+  readonly gt?: HTMLImageElement | undefined;
+  /** Each GT make's mark (prompt 17). */
+  readonly makes?: Partial<Record<GtMakeId, HTMLImageElement | undefined>>;
 }
 
-export const LEAGUE_ART_URLS = { wordmark: wordmarkUrl, stock: stockBadgeUrl, open: openBadgeUrl };
+export const LEAGUE_ART_URLS = {
+  wordmark: wordmarkUrl,
+  stock: stockBadgeUrl,
+  open: openBadgeUrl,
+  gt: gtBadgeUrl,
+};
+
+/** Each GT make's mark, an SVG in assets/export/ui/ (prompt 17). */
+export const MAKE_MARK_URLS: Readonly<Record<GtMakeId, string>> = {
+  cft: makeCftUrl,
+  brennvik: makeBrennvikUrl,
+  ostvald: makeOstvaldUrl,
+  ilvane: makeIlvaneUrl,
+};
 
 export function drawImageIn(ctx: Ctx, img: HTMLImageElement | undefined, cell: Cell) {
   if (!img) return;
@@ -689,6 +866,14 @@ export function drawAtlas(ctx: Ctx, art: LeagueArt): void {
   drawSwoosh(ctx, CELLS.swoosh("l"), true);
   drawSwoosh(ctx, CELLS.swoosh("r"), false);
   drawTyre(ctx, CELLS.tyre, font);
+  // SRL GT (prompt 17): the series badge, and each make's mark, lamp, mouth and vent.
+  drawImageIn(ctx, art.gt, CELLS.badgeGt);
+  for (const make of GT_MAKE_IDS) {
+    drawImageIn(ctx, art.makes?.[make], CELLS.gtBadge(make));
+    drawGtLamp(ctx, CELLS.gtLamp(make), make);
+    drawGtGrille(ctx, CELLS.gtGrille(make), make);
+    drawGtVent(ctx, CELLS.gtVent(make), make);
+  }
   ctx.fillStyle = css(TINT_WHITE);
   const white = CELLS.white;
   ctx.fillRect(white.x, white.y, white.w, white.h);

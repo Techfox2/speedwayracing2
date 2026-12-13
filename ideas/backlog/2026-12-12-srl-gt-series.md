@@ -64,5 +64,6 @@ Only the measured numbers are used; no shapes, textures or other parts of the fi
 ## Progress (prompt 17)
 
 - **Part A (2026-12-13): the GT class and the four makes' physics are built** (`shared/src/car/gt.ts`): CFT Racing (set A, the owner's name), Brennvik, Ostvald and Ilvane, each with its own size, engine position and balance-of-performance numbers; laps within 0.9% of each other on every GT track, each make best at something, targets G1–G6 ([cars.md](../../docs/game-design/cars.md#the-gt-class-srl-gt-prompt-17)).
+- **Part B (2026-12-13): the four models, badges and liveries are built**: one parametric script (`car_gt_01.py`), each make with its own silhouette, nose, lamps, vents, wing and tail lamps, its own mark (an SVG in the decal atlas), 12 GT liveries and a works scheme per make ([design-language.md](../../docs/art-and-audio/design-language.md#srl-gt-makes-prompt-17)).
 
 ## Decision (when moved to planned/shipped/rejected)

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Make mark (SRL GT, prompt 17): set D's make. A slanted feather quill with a split vane, on
+     a pointed oval. Original artwork. Ink #272931, pink #D35FAA, light #ECE8E6. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="256" height="256">
+  <title>Make mark D</title>
+  <path d="M8,64Q64,8 120,64Q64,120 8,64Z" transform="translate(4 4)" fill="#272931"/>
+  <path d="M8,64Q64,8 120,64Q64,120 8,64Z" fill="#D35FAA" stroke="#272931" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M34,88Q52,40 96,36Q88,58 60,72L74,74Q58,84 34,88Z" fill="#ECE8E6" stroke="#272931" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M34,88L70,52" stroke="#272931" stroke-width="3" stroke-linecap="round"/>
+</svg>

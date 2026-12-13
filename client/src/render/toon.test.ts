@@ -1,12 +1,17 @@
-import { DEFAULT_RACE_CONFIG, resolveRaceConfig } from "@game/shared";
+import { DEFAULT_RACE_CONFIG, GT_MAKE_IDS, resolveRaceConfig } from "@game/shared";
 import { BoxGeometry, type Group, Mesh, MeshStandardMaterial, Texture } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { describe, expect, it } from "vitest";
+import gtBrennvikData from "../../../assets/export/models/car_gt_brennvik_01.glb?inline";
+import gtCftData from "../../../assets/export/models/car_gt_cft_01.glb?inline";
+import gtIlvaneData from "../../../assets/export/models/car_gt_ilvane_01.glb?inline";
+import gtOstvaldData from "../../../assets/export/models/car_gt_ostvald_01.glb?inline";
 import openCarData from "../../../assets/export/models/car_open_01.glb?inline";
 import carData from "../../../assets/export/models/car_stock_01.glb?inline";
 import venueData from "../../../assets/export/models/venue_props_01.glb?inline";
 import { LIGHT, TOON } from "../theme/tokens.js";
-import { liveryFor } from "./car-model.js";
+import { CarKit, liveryFor } from "./car-model.js";
+import { carModelFor } from "./models.js";
 import { QUALITY_CHOICES, QUALITY_PRESETS } from "./quality.js";
 import { buildWorld } from "./scene.js";
 import {
@@ -34,6 +39,10 @@ describe("outline categories", async () => {
   const models = {
     car: await load(carData),
     openCar: await load(openCarData),
+    gtCft: await load(gtCftData),
+    gtBrennvik: await load(gtBrennvikData),
+    gtOstvald: await load(gtOstvaldData),
+    gtIlvane: await load(gtIlvaneData),
     venue: await load(venueData),
   };
   const { track } = resolveRaceConfig(DEFAULT_RACE_CONFIG);
@@ -54,6 +63,23 @@ describe("outline categories", async () => {
       expect(meshes).toBeGreaterThan(50);
     });
   }
+
+  it("a mixed SRL GT grid (every make, works and AI liveries) follows the rules too", () => {
+    const world = buildWorld(track, models, QUALITY_PRESETS.low, look);
+    for (let i = 0; i < 12; i++) {
+      const make = GT_MAKE_IDS[i % GT_MAKE_IDS.length] ?? "cft";
+      const kit = new CarKit(
+        carModelFor(models, "gt", make),
+        QUALITY_PRESETS.low,
+        look.atlas,
+        "gt",
+        make,
+      );
+      const livery = liveryFor(i, i === 0, String(i), "gt", make, i < 4);
+      world.group.add(kit.create(livery, i === 0).root);
+    }
+    expect(checkCategories(world.group)).toEqual([]);
+  });
 
   it("catches a mesh without a category, a non-toon material and a broken outline rule", () => {
     const untagged = new Mesh(new BoxGeometry(), toonMaterial());

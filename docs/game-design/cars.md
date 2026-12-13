@@ -16,7 +16,7 @@ Ranked queues are **per class** (or one fixed class per season) so cars in a rac
 
 ## Series (SRL)
 
-The races belong to a made-up league, the **Simulated Racing League (SRL)**, with three series. Each series is a car class with its own look ([design-language.md](../art-and-audio/design-language.md#the-two-series)). Names are placeholders; SRL is not the game's name.
+The races belong to a made-up league, the **Simulated Racing League (SRL)**, with three series. Each series is a car class with its own look ([design-language.md](../art-and-audio/design-language.md#the-series)). Names are placeholders; SRL is not the game's name.
 
 | Series | Car class | Status |
 |---|---|---|
@@ -406,6 +406,17 @@ Prompt 07 reworked it to the design language's shape rules (chamfered body edges
 Render cost on Larkmoor with 12 cars (software rendering in the test browser, `tests/e2e/frame-time.mjs --series open`): Low 63 draw calls / 269k triangles (stock 64 / 273k), High 99 / 608k (stock 114 / 654k); the open car is no more expensive than the stock car.
 
 Liveries come from 12 SRL Open schemes (the player still in yellow, wearing 00): the main colour on the body, the second colour on the wings, nose tip and helmet. Decal slots: the number on the nose, the engine cover sides and the rear wing (it reads from the chase camera), sponsors on the sidepods, the rear-wing endplates and the front wing, the SRL Open badge on the nose sides, tyre lettering.
+
+### The GT models (prompt 17)
+
+`assets/source/models/car_gt_01.py` builds the four SRL GT makes from one parametric body with four styles, one file per make (`car_gt_<make>_01.glb`). Each is an original design built from its make's size in `shared/` (`GT_DIMENSIONS`): a unit test per make checks the length, width, wing height, roof height and every wheel position against the physics, and the renderer's drawn shape (`CAR_SHAPES["gt:<make>"]`) against the same numbers. Each make's look (silhouette, nose, lamps, side vents, wing, tail lamps) is in [design-language.md](../art-and-audio/design-language.md#srl-gt-makes-prompt-17).
+
+| | CFT Racing | Brennvik | Ostvald | Ilvane |
+|---|---|---|---|---|
+| Triangles near / far | 6,564 / 1,334 | 6,534 / 1,328 | 6,492 / 1,306 | 6,478 / 1,356 |
+| File | 243 kB | 240 kB | 237 kB | 238 kB |
+
+The near level has open side windows with the driver's helmet behind them; the far level glazes them. In a race each car is drawn with its own make's model, decals and size (one car kit per make, built on first use).
 
 ## Upgrades – Draft
 

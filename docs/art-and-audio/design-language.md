@@ -4,7 +4,7 @@
 
 All values below come from one place, [`client/src/theme/tokens.ts`](../../client/src/theme/tokens.ts). A test ([`theme.test.ts`](../../client/src/theme/theme.test.ts)) fails if a colour literal turns up anywhere else in `client/src`. Rendering choices are recorded in [ADR 0009](../decisions/0009-cel-shaded-rendering-and-outlines.md). Run `pnpm dev` and open `/styleboard.html` to see the whole language on one page (dev only).
 
-Contents: [League](#the-league-srl) · [Series](#the-two-series) · [Principles](#principles) · [Tokens](#tokens) · [Liveries](#liveries) · [Cel shading](#cel-shading) · [Outlines](#outlines) · [Shapes](#shape-rules) · [Decals](#decals) · [Numbers](#race-numbers) · [Sponsors](#sponsors) · [Signage](#signage) · [Type and UI](#typography-and-ui) · [HUD](#hud-layout) · [Accessibility](#accessibility) · [Do and don't](#do-and-dont) · [Performance](#performance) · [Open items](#open-items)
+Contents: [League](#the-league-srl) · [Series](#the-series) · [Principles](#principles) · [Tokens](#tokens) · [Liveries](#liveries) · [Cel shading](#cel-shading) · [Outlines](#outlines) · [Shapes](#shape-rules) · [Decals](#decals) · [Numbers](#race-numbers) · [Sponsors](#sponsors) · [Signage](#signage) · [Type and UI](#typography-and-ui) · [HUD](#hud-layout) · [Accessibility](#accessibility) · [Do and don't](#do-and-dont) · [Performance](#performance) · [Open items](#open-items)
 
 ## The league (SRL)
 
@@ -14,14 +14,15 @@ The races in the game belong to a made-up league: the **Simulated Racing League 
 - "SRL" and "Simulated Racing League" still need a check that no real league or brand uses them in a way that clashes ([open question #38](../../roadmap/open-questions.md)).
 - The league mark is our own SVG wordmark: italic "SRL" in yellow with three speed strokes in teal, cyan and pink ([`assets/source/ui/srl-wordmark.svg`](../../assets/source/ui/)). It is a league mark, **not a game logo**; no game logo is designed yet.
 
-## The two series
+## The series
 
 | Series | Placeholder name | Car | Status | Badge colour |
 |---|---|---|---|---|
 | Stock cars on ovals | **SRL Stock** (SRL Stock Series) | The stock car (`car_stock_01`, 4.6 × 2.0 m) | In the game | Teal plate, "STOCK" |
 | Open-wheel | **SRL Open** (SRL Open-Wheel Series) | The open-wheel car (`car_open_01`, 5.0 × 2.0 m, open cockpit; [proportions](../../assets/source/models/reference/open-wheel-proportions.md), [cars.md](../game-design/cars.md)) | In the game since prompt 10 | Periwinkle plate, "OPEN" |
+| GT | **SRL GT** (SRL GT Series) | Four GT makes, one model each (`car_gt_<make>_01`, 4.51–5.03 m; [proportions](../../assets/source/models/reference/gt-proportions.md), [cars.md](../game-design/cars.md#the-gt-class-srl-gt-prompt-17)) | Cars since prompt 17 part B | Pink plate, a coupé with a wing |
 
-Both series share the palette, the toon rules, the sponsors and the number style. Per series, the badge colour and word, the car model and the AI livery set change (below); the start screen, HUD, results screen and timing tower show the series badge. The series names are placeholders until the owner confirms them.
+The series share the palette, the toon rules, the sponsors and the number style. Per series, the badge colour and word, the car model and the AI livery set change (below); the start screen, HUD, results screen and timing tower show the series badge. The series names are placeholders until the owner confirms them.
 
 ## Principles
 
@@ -147,6 +148,47 @@ The open car shows less body and more wing, so its schemes pair a body colour wi
 | 11 | deep teal (teal shade) | pink | light |
 
 Decals on the open car: numbers on the nose (reads from the front), the engine-cover sides and the rear wing's upper element (reads from the chase camera), sponsors on the sidepods, rear-wing endplates and front wing, the SRL Open badge on the nose sides, tyre lettering. Shape rules as for the stock car: lofted rounded sections for the tub, sidepods and engine cover; bevelled plates for wings and endplates; the helmet is the one round shape so the open cockpit reads at a glance.
+
+### SRL GT makes (prompt 17)
+
+Four original GT bodies, one parametric script (`assets/source/models/car_gt_01.py`), each built from its make's size (`GT_DIMENSIONS` in `shared/src/car/gt.ts`, the numbers in the proportions file, nothing else from the reference models). They share the shape rules (one lofted body of rounded sections with flared arches and a pinched waist, a greenhouse loft, chamfered plates for the splitter, diffuser and wing) and the decal set, and differ in everything that makes a car recognisable. Each make reads at a glance and from the chase camera by its **silhouette** (roofline and tail), its **rear** (wing and tail lamps, which glow when braking) and, close up, its **nose**:
+
+| Make | Silhouette | Nose (lamps and mouth) | Side | Rear |
+|---|---|---|---|---|
+| **CFT Racing** (set A, front engine) | The longest: a long bonnet with two raised ridges, a tall upright cabin set well back, a notchback with a short flat boot | Three slanted lamp dashes per side; a low letterbox mouth with one light blade across it | Three diagonal gills behind the front wheel | A wide wing high on two straight pylons with square endplates; two stacked bar lamps per side |
+| **Brennvik** (set B, front engine) | Compact and wide: round fat arches, a long bonnet with a central vented dome, a short cabin, a long fastback glass ending in a ducktail lip | A hooded slit lamp per side; a wide rounded mouth with two small ducts | One rounded vent with a single strake | A low wing on angled endplates over the ducktail; a triangular lamp per side |
+| **Ostvald** (set C, rear engine) | A low, short nose, the cabin forward, an upright rear window and a raised flat engine deck with louvres behind it; the widest rear arches | Two stacked square lamps per side; three small separate intakes | A single slot; intakes in the rear quarters, ahead of the rear wheels | A wing on tall endplates standing on the deck; a vertical bar lamp per side |
+| **Ilvane** (set D, mid engine) | Cab-forward: the windscreen starts just behind the front wheels, a roof scoop, a flat louvred engine cover to a short tail | An arrowhead lamp per side; a pointed duct mouth | A deep scoop in the doors | A wing on two outboard pylons from the rear arches; one full-width lamp bar |
+
+What they avoid (gt-proportions.md, "Signature features to avoid"): no split kidney grilles, no round lamps on upright wings, no fastback running in one curve down to a rear engine lid (Ostvald has a notch: an upright rear window, then the deck), no vertical-slat trapezoid grilles (no grille has slats), no contrasting blade panels behind the doors (every vent sits in body-coloured panels), no real make's badge, lamp shape or name. Each make's **mark** is our own SVG (`assets/source/ui/gt-make-*.svg`: CFT a slanted plate with three dashes, Brennvik two peaks on a rounded plate, Ostvald an open ring with wind lines, Ilvane a quill on a pointed oval), drawn into the decal atlas; the names come from `GT_MAKES` in `shared/src/car/gt.ts` only.
+
+Budget: 6.5k triangles near and 1.3k far per make (the stock car: 6.3k / 1.2k). The side windows are open on the near level, so the driver's helmet (light grey with a dark visor band, the same in every livery) shows against the dark cabin; the cabin is a decal slot (`decal_cabin`, no outline), because the outline copy of its near wall would otherwise fill the window with ink.
+
+### SRL GT liveries (prompt 17)
+
+A GT car shows a lot of body, so its main colour carries the car and the second colour picks out the wing, splitter lip, mirrors and the swoosh. Twelve schemes for the AI field plus each make's **works** scheme, worn by the first car of that make on the grid (the make's lead driver in a championship). The player keeps yellow and 00. No scheme repeats a stock or open main/second pair (`GT_LIVERIES` and `GT_WORKS_LIVERIES` in `client/src/theme/tokens.ts`; a theme test checks it).
+
+| Scheme | Main | Second | Number |
+|---|---|---|---|
+| **Player (00)** | yellow | ink | yellow |
+| 1 | light (warm grey tint) | purple | ink |
+| 2 | teal | pink | ink |
+| 3 | periwinkle | cyan | ink |
+| 4 | deep red | ink | light |
+| 5 | ink | cyan | cyan |
+| 6 | purple | pink | light |
+| 7 | cyan | periwinkle | ink |
+| 8 | pink | navy (periwinkle shade) | light |
+| 9 | warm grey | ink | ink |
+| 10 | navy | yellow | yellow |
+| 11 | coral (pink–yellow blend) | deep teal (teal shade) | ink |
+| 12 | deep teal | warm grey | light |
+| CFT Racing works | light | ink | deep red |
+| Brennvik works | deep teal | yellow | yellow |
+| Ostvald works | purple | light | ink |
+| Ilvane works | deep red | cyan | cyan |
+
+Decals on a GT car: the number on both doors and on the roof (reads from the chase camera), a sponsor on the bonnet and on the lower doors, the SRL GT badge on the front wings, the make's mark on the nose and the tail, the make's lamps on the front wings, its mouth on the nose and its vent behind the front wheels, the league banner on the windscreen, the tail panel line and the tyre lettering.
 
 ## Cel shading
 

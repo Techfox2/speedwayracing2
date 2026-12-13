@@ -1,4 +1,5 @@
 import {
+  type GtMakeId,
   PROVING_OVAL_DATA,
   surfacePose,
   TRACK_DATA,
@@ -29,7 +30,7 @@ import { disposeTree } from "./bake.js";
 import { CarKit, type CarVisual, liveryFor } from "./car-model.js";
 import { type CarShape, carShape } from "./car-motion.js";
 import { ChaseCamera } from "./chase-camera.js";
-import { carModelFor, type GameModels } from "./models.js";
+import { carModelFor, DEFAULT_GT_MAKE, type GameModels } from "./models.js";
 import { QUALITY_PRESETS, type Quality, type QualityPreset } from "./quality.js";
 import { buildRoadVenue } from "./road-venue.js";
 import type { SignageStyle, TimingTower, TowerInfo } from "./signage.js";
@@ -65,6 +66,10 @@ export interface CarLook {
    * A championship driver keeps its own all season (prompt 16).
    */
   readonly livery?: number;
+  /** SRL GT (prompt 17): the car's make (its model and decals). */
+  readonly make?: string;
+  /** SRL GT: the car wears its make's works livery. */
+  readonly works?: boolean;
 }
 
 /** A fixed camera (screenshots, model checks) instead of the chase camera. */
@@ -243,13 +248,24 @@ export class GameRenderer {
     return this.scene;
   }
 
-  /** The car kit of car class `carClass` (id = series id), built on first use. */
-  private kitFor(carClass: string): CarKit {
-    if (carClass === this.kit.carClass) return this.kit;
-    let kit = this.classKits.get(carClass);
+  /**
+   * The car kit of car class `carClass` (id = series id), built on first use; for SRL GT one
+   * per make (prompt 17).
+   */
+  private kitFor(carClass: string, make?: string): CarKit {
+    const gtMake = carClass === "gt" ? ((make ?? DEFAULT_GT_MAKE) as GtMakeId) : undefined;
+    if (carClass === this.kit.carClass && gtMake === undefined) return this.kit;
+    const key = gtMake ? `gt:${gtMake}` : carClass;
+    let kit = this.classKits.get(key);
     if (!kit) {
-      kit = new CarKit(carModelFor(this.models, carClass), this.preset, this.look.atlas, carClass);
-      this.classKits.set(carClass, kit);
+      kit = new CarKit(
+        carModelFor(this.models, carClass, gtMake),
+        this.preset,
+        this.look.atlas,
+        carClass,
+        gtMake,
+      );
+      this.classKits.set(key, kit);
     }
     return kit;
   }
@@ -263,7 +279,9 @@ export class GameRenderer {
       this.scene.remove(car.root);
       car.dispose();
     }
-    const kit = this.kitFor(carClass);
+    // The tyre marks use the player's car's wheel layout (SRL GT's makes differ by a few cm).
+    const playerLook = looks.find((l) => l.number === undefined) ?? looks[0];
+    const kit = this.kitFor(carClass, playerLook?.make);
     this.shape = kit.shape;
     this.tyres.setWheels(kit.shape.rearAxle, kit.shape.halfTrack);
     let ai = 0;
@@ -271,9 +289,16 @@ export class GameRenderer {
       const player = look.number === undefined;
       const livery = player
         ? liveryFor(0, true, undefined, carClass)
-        : liveryFor(look.livery ?? ai, false, String(look.number), carClass);
+        : liveryFor(
+            look.livery ?? ai,
+            false,
+            String(look.number),
+            carClass,
+            look.make,
+            look.works === true,
+          );
       if (!player) ai++;
-      const car = kit.create(livery, player);
+      const car = this.kitFor(carClass, look.make).create(livery, player);
       this.scene.add(car.root);
       return car;
     });
@@ -369,8 +394,8 @@ export class GameRenderer {
       pose.x,
       pose.y,
       pose.heading,
-      this.shape.halfTrack,
-      this.shape.wheelbase / 2,
+      car.shape.halfTrack,
+      car.shape.wheelbase / 2,
     );
     toWorld(pose.x, pose.y, ground.height, this.carPosition);
     car.root.position.copy(this.carPosition);

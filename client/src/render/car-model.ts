@@ -1,3 +1,4 @@
+import type { GtMakeId } from "@game/shared";
 import {
   BufferAttribute,
   type BufferGeometry,
@@ -17,6 +18,7 @@ import { css } from "../theme/colour.js";
 import {
   aiLiveriesFor,
   CAR_PARTS,
+  GT_WORKS_LIVERIES,
   LIGHT,
   type LiveryScheme,
   PLAYER_LIVERY,
@@ -81,16 +83,22 @@ interface LodTemplate {
 
 /**
  * Livery for car `index` of a race: the player's scheme, or the AI schemes of the car class
- * (id = series id) in grid order.
+ * (id = series id) in grid order. An SRL GT car of `make` can wear its make's works scheme
+ * (`works`, prompt 17).
  */
 export function liveryFor(
   index: number,
   player: boolean,
   number?: string,
   carClass = "stock",
+  make?: string,
+  works = false,
 ): CarLivery {
   const schemes = aiLiveriesFor(carClass);
-  const scheme = player ? PLAYER_LIVERY : (schemes[index % schemes.length] ?? PLAYER_LIVERY);
+  const worksScheme = works && make !== undefined ? GT_WORKS_LIVERIES[make] : undefined;
+  const scheme = player
+    ? PLAYER_LIVERY
+    : (worksScheme ?? schemes[index % schemes.length] ?? PLAYER_LIVERY);
   const hood = player ? 8 : (index * 3 + 2) % SPONSORS.length;
   return {
     scheme,
@@ -101,9 +109,25 @@ export function liveryFor(
   };
 }
 
-/** Atlas cell and tint for each decal slot of a livery. */
-function decalFor(slot: string, livery: CarLivery, carClass: string): { cell: Cell; tint: number } {
+/** Atlas cell and tint for each decal slot of a livery (`make`: an SRL GT car's make). */
+function decalFor(
+  slot: string,
+  livery: CarLivery,
+  carClass: string,
+  make: GtMakeId | undefined,
+): { cell: Cell; tint: number } {
   const white = TINT_WHITE;
+  if (make !== undefined) {
+    // SRL GT (prompt 17): the make's own lamps, mouth, vents and mark, and the GT badge.
+    if (slot.startsWith("decal_lamp_")) return { cell: CELLS.gtLamp(make), tint: white };
+    if (slot === "decal_grille") return { cell: CELLS.gtGrille(make), tint: white };
+    if (slot.startsWith("decal_vent_")) return { cell: CELLS.gtVent(make), tint: white };
+    if (slot.startsWith("decal_make_")) return { cell: CELLS.gtBadge(make), tint: white };
+    if (slot.startsWith("decal_badge_")) return { cell: CELLS.badgeGt, tint: white };
+    if (slot === "decal_banner") return { cell: CELLS.banner(1), tint: white };
+    // The cabin behind the open side windows: a dark, flat inside (no outline: it is a decal).
+    if (slot === "decal_cabin") return { cell: CELLS.white, tint: CAR_PARTS.under };
+  }
   if (slot.startsWith("decal_number_"))
     return { cell: numberCell(livery.number), tint: livery.scheme.number };
   if (slot === "decal_swoosh_l") return { cell: CELLS.swoosh("l"), tint: livery.scheme.second };
@@ -198,8 +222,10 @@ export class CarKit {
     atlas: Texture,
     /** Car class (id = series id): picks the decal badge and the drawn size. */
     readonly carClass = "stock",
+    /** SRL GT (prompt 17): the make, whose lamps, mouth, vents and mark the decals show. */
+    readonly make?: GtMakeId,
   ) {
-    this.shape = carShape(carClass);
+    this.shape = carShape(carClass, make);
     this.bodyMaterial = toonMaterial({
       vertexColors: true,
       map: atlas,
@@ -333,7 +359,7 @@ export class CarKit {
     const source = t.body.userData.decalUvs as Float32Array;
     for (const [name, list] of t.ranges) {
       if (!name.startsWith("decal_")) continue;
-      const { cell, tint } = decalFor(name, livery, this.carClass);
+      const { cell, tint } = decalFor(name, livery, this.carClass, this.make);
       for (const range of list) {
         mapRange(uv, source, range, cell);
         paintRanges(colours, [range], new Color(tint));
@@ -450,8 +476,11 @@ export class CarVisual {
   private readonly wheels: { name: string; steer: Group; spin: Group }[] = [];
   private readonly tail: MeshToonMaterial;
   private readonly geometries: BufferGeometry[] = [];
+  /** This car's drawn size (its class's, or its make's in SRL GT). */
+  readonly shape: CarShape;
 
   constructor(kit: CarKit, livery: CarLivery, alwaysNear: boolean) {
+    this.shape = kit.shape;
     this.motion = createCarMotion(kit.shape.tyreRadius);
     this.root.name = "car";
     this.body.rotation.order = "YXZ";

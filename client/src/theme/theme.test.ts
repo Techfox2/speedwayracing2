@@ -53,3 +53,28 @@ describe("SRL Open liveries (prompt 10)", async () => {
     for (const s of OPEN_LIVERIES) expect(stock.has(`${s.main}/${s.second}`), s.name).toBe(false);
   });
 });
+
+describe("SRL GT liveries (prompt 17)", async () => {
+  const { GT_LIVERIES, GT_WORKS_LIVERIES, OPEN_LIVERIES, AI_LIVERIES, PLAYER_LIVERY, SWATCH } =
+    await import("./tokens.js");
+  const works = Object.values(GT_WORKS_LIVERIES);
+
+  it("give at least 12 schemes plus a works scheme per make, all different, only the player in yellow", () => {
+    expect(GT_LIVERIES.length).toBeGreaterThanOrEqual(12);
+    expect(works).toHaveLength(4);
+    const all = [PLAYER_LIVERY, ...GT_LIVERIES, ...works];
+    const pairs = new Set(all.map((s) => `${s.main}/${s.second}`));
+    expect(pairs.size).toBe(all.length);
+    for (const s of [...GT_LIVERIES, ...works]) {
+      expect(s.main, s.name).not.toBe(SWATCH.yellow);
+      expect(s.second, s.name).not.toBe(s.main);
+    }
+  });
+
+  it("don't repeat a stock or open scheme's colour pair", () => {
+    const taken = new Set([...AI_LIVERIES, ...OPEN_LIVERIES].map((s) => `${s.main}/${s.second}`));
+    for (const s of [...GT_LIVERIES, ...works]) {
+      expect(taken.has(`${s.main}/${s.second}`), s.name).toBe(false);
+    }
+  });
+});

@@ -427,8 +427,92 @@ export const OPEN_LIVERIES: readonly LiveryScheme[] = [
   },
 ];
 
+/**
+ * SRL GT cars (prompt 17): twelve schemes for the AI field. A GT car shows a lot of body, so
+ * the main colour carries the car and the second colour picks out the wing, splitter,
+ * mirrors and the swoosh. No scheme repeats a stock or open pair; the player keeps
+ * PLAYER_LIVERY (yellow, 00).
+ */
+export const GT_LIVERIES: readonly LiveryScheme[] = [
+  {
+    name: "Light/purple",
+    main: tint(SWATCH.warmGrey, 0.6),
+    second: SWATCH.purple,
+    number: SWATCH.ink,
+  },
+  { name: "Teal/pink", main: SWATCH.teal, second: SWATCH.pink, number: SWATCH.ink },
+  { name: "Periwinkle/cyan", main: SWATCH.periwinkle, second: SWATCH.cyan, number: SWATCH.ink },
+  {
+    name: "Deep red/ink",
+    main: SWATCH.deepRed,
+    second: SWATCH.ink,
+    number: tint(SWATCH.warmGrey, 0.6),
+  },
+  { name: "Ink/cyan", main: SWATCH.ink, second: SWATCH.cyan, number: SWATCH.cyan },
+  {
+    name: "Purple/pink",
+    main: SWATCH.purple,
+    second: SWATCH.pink,
+    number: tint(SWATCH.warmGrey, 0.6),
+  },
+  { name: "Cyan/periwinkle", main: SWATCH.cyan, second: SWATCH.periwinkle, number: SWATCH.ink },
+  {
+    name: "Pink/periwinkle",
+    main: SWATCH.pink,
+    second: shade(SWATCH.periwinkle, 0.4),
+    number: tint(SWATCH.warmGrey, 0.6),
+  },
+  { name: "Grey/ink", main: SWATCH.warmGrey, second: SWATCH.ink, number: SWATCH.ink },
+  {
+    name: "Navy/yellow",
+    main: shade(SWATCH.periwinkle, 0.6),
+    second: SWATCH.yellow,
+    number: SWATCH.yellow,
+  },
+  {
+    name: "Coral/teal",
+    main: blend(SWATCH.pink, SWATCH.yellow, 0.45),
+    second: shade(SWATCH.teal, 0.3),
+    number: SWATCH.ink,
+  },
+  {
+    name: "Deep teal/grey",
+    main: shade(SWATCH.teal, 0.5),
+    second: SWATCH.warmGrey,
+    number: tint(SWATCH.warmGrey, 0.6),
+  },
+];
+
+/**
+ * Each GT make's "works" scheme (prompt 17): the factory team's colours, worn by the first AI
+ * car of that make on the grid (the make's lead driver in a championship). Distinct from
+ * every scheme above and from the stock and open pairs.
+ */
+export const GT_WORKS_LIVERIES: Readonly<Record<string, LiveryScheme>> = {
+  cft: {
+    name: "CFT works",
+    main: tint(SWATCH.warmGrey, 0.6),
+    second: SWATCH.ink,
+    number: SWATCH.deepRed,
+  },
+  brennvik: {
+    name: "Brennvik works",
+    main: shade(SWATCH.teal, 0.5),
+    second: SWATCH.yellow,
+    number: SWATCH.yellow,
+  },
+  ostvald: {
+    name: "Ostvald works",
+    main: SWATCH.purple,
+    second: tint(SWATCH.warmGrey, 0.6),
+    number: SWATCH.ink,
+  },
+  ilvane: { name: "Ilvane works", main: SWATCH.deepRed, second: SWATCH.cyan, number: SWATCH.cyan },
+};
+
 /** The AI liveries of a car class (id = series id). */
 export function aiLiveriesFor(carClass: string): readonly LiveryScheme[] {
+  if (carClass === "gt") return GT_LIVERIES;
   return carClass === "open" ? OPEN_LIVERIES : AI_LIVERIES;
 }
 

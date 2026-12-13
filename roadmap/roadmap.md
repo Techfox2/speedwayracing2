@@ -51,7 +51,7 @@ flowchart LR
 **Goal:** a polished free web version with offline modes.
 - [ ] SRL GT, a third series with four GT makes, before the first public web release (owner, 2026-12-12; [prompt 17](../prompts/17-srl-gt-series.md), [idea](../ideas/backlog/2026-12-12-srl-gt-series.md))
   - [x] Part A: the GT class and the four makes' physics, balanced within 0.9% a lap (targets G1–G6, [cars.md](../docs/game-design/cars.md#the-gt-class-srl-gt-prompt-17); balance after playtests is open question #63)
-  - [ ] Part B: the four car models, makes and liveries
+  - [x] Part B: the four car models (one parametric script, 6.5k triangles near), each make's badge, lamps, mouth and vents in the decal atlas, 12 GT liveries and four works schemes ([design-language.md](../docs/art-and-audio/design-language.md#srl-gt-makes-prompt-17))
   - [ ] Part C: the series in the game (make choice, AI, tracks, championship)
   - [ ] Part D: a new road course for SRL GT
 - [ ] Quick race, time trial (local), 3 tracks × day/night, 3+ cars (3 SRL Stock tracks by day built in prompt 08; night, more cars and time trial to do)

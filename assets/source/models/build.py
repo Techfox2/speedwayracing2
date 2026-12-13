@@ -17,6 +17,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import car_gt_01  # noqa: E402
 import car_open_01  # noqa: E402
 import car_stock_01  # noqa: E402
 import venue_props_01  # noqa: E402
@@ -25,6 +26,8 @@ from lib import export_glb, reset_scene  # noqa: E402
 MODELS = {
     "car_stock_01": car_stock_01.build,
     "car_open_01": car_open_01.build,
+    # SRL GT (prompt 17): one parametric script, one model file per make.
+    **{f"car_gt_{make}_01": car_gt_01.builder(make) for make in car_gt_01.MAKES},
     "venue_props_01": venue_props_01.build,
 }
 

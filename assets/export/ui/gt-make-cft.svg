@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Make mark (SRL GT, prompt 17): set A's make. A slanted ink plate with three slanted dashes,
+     the same signature as the make's headlamps. Original artwork; the make's name is drawn
+     beside it from shared/src/car/gt.ts. Ink #272931, light #ECE8E6, deep red #671109. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="256" height="256">
+  <title>Make mark A</title>
+  <path d="M30,28H120L98,104H8Z" transform="translate(4 4)" fill="#671109"/>
+  <path d="M30,28H120L98,104H8Z" fill="#272931" stroke="#ECE8E6" stroke-width="5" stroke-linejoin="round"/>
+  <g fill="#ECE8E6">
+    <path d="M40,46H92L88,56H36Z"/>
+    <path d="M34,62H86L82,72H30Z"/>
+    <path d="M28,78H80L76,88H24Z"/>
+  </g>
+</svg>

@@ -2,8 +2,13 @@
  * Dev-only model viewer: every model on a turntable, with the graphics preset switchable.
  * Run `pnpm dev` and open http://localhost:5173/viewer.html. Not part of the production
  * build (vite.config.ts builds index.html only).
- * URL options: ?model=<name>&quality=low|high&spin=0 (for fixed screenshots).
+ * URL options: ?model=<name>&quality=low|high&spin=0 (for fixed screenshots), &zoom=<k> (the
+ * camera's distance × k), &angle=<rad>
+ * (the camera's start angle round the turntable: 0.7 a front three-quarter view of a car,
+ * 2.4 a rear three-quarter).
  */
+
+import { GT_MAKE_IDS, type GtMakeId } from "@game/shared";
 import {
   AmbientLight,
   BasicShadowMap,
@@ -26,7 +31,7 @@ import {
 import { bake } from "../render/bake.js";
 import { CarKit, type CarVisual, liveryFor } from "../render/car-model.js";
 import { prepareLook } from "../render/look-assets.js";
-import { type GameModels, loadGameModels } from "../render/models.js";
+import { carModelFor, type GameModels, loadGameModels } from "../render/models.js";
 import { QUALITY_CHOICES, QUALITY_PRESETS, type Quality } from "../render/quality.js";
 import {
   lightIntensities,
@@ -53,6 +58,10 @@ const CAR_MODELS = [
   "open car near",
   "open car far",
   "open car liveries",
+  // SRL GT (prompt 17): each make near and far, the four makes side by side, every livery.
+  "gt makes",
+  "gt liveries",
+  ...GT_MAKE_IDS.flatMap((m) => [`gt ${m} near`, `gt ${m} far`]),
 ] as const;
 const SPIN_SPEED = 0.4;
 
@@ -72,6 +81,7 @@ const spin = params.get("spin") !== "0";
 let renderer: WebGLRenderer;
 let kit: CarKit;
 let openKit: CarKit;
+let gtKits: Partial<Record<GtMakeId, CarKit>> = {};
 const scene = new Scene();
 scene.background = new Color(ENV.haze);
 const intensity = lightIntensities();
@@ -110,8 +120,15 @@ function setup(): void {
   sun.shadow.mapSize.set(2048, 2048);
   kit?.dispose();
   openKit?.dispose();
+  for (const k of Object.values(gtKits)) k?.dispose();
   kit = new CarKit(models.car, preset, look.atlas);
   openKit = new CarKit(models.openCar, preset, look.atlas, "open");
+  gtKits = Object.fromEntries(
+    GT_MAKE_IDS.map((m) => [
+      m,
+      new CarKit(carModelFor(models, "gt", m), preset, look.atlas, "gt", m),
+    ]),
+  );
   show(current);
 }
 
@@ -123,7 +140,9 @@ function show(name: string): void {
     o.traverse((n) => {
       (n as Mesh).castShadow = true;
     });
-  if (name.startsWith("car") || name.startsWith("open car")) {
+  if (name.startsWith("gt ")) {
+    showGt(name);
+  } else if (name.startsWith("car") || name.startsWith("open car")) {
     const open = name.startsWith("open");
     const carClass = open ? "open" : "stock";
     const level = name.replace(/^open /, "");
@@ -189,6 +208,52 @@ function show(name: string): void {
   updatePanel(size);
 }
 
+/**
+ * SRL GT models (prompt 17): one make near or far, the four makes side by side in their works
+ * liveries, or every GT livery (the player's, the twelve AI schemes and the four works
+ * schemes) across the makes.
+ */
+function showGt(name: string): void {
+  const entries: { make: GtMakeId; livery: ReturnType<typeof liveryFor> }[] = [];
+  let far = false;
+  if (name === "gt makes") {
+    for (const m of GT_MAKE_IDS)
+      entries.push({ make: m, livery: liveryFor(0, false, "7", "gt", m, true) });
+  } else if (name === "gt liveries") {
+    const makeAt = (i: number) => GT_MAKE_IDS[i % GT_MAKE_IDS.length] ?? "cft";
+    entries.push({ make: makeAt(0), livery: liveryFor(0, true, undefined, "gt") });
+    aiLiveriesFor("gt").forEach((_, i) => {
+      entries.push({ make: makeAt(i + 1), livery: liveryFor(i, false, String(i + 1), "gt") });
+    });
+    for (const m of GT_MAKE_IDS)
+      entries.push({ make: m, livery: liveryFor(0, false, "1", "gt", m, true) });
+  } else {
+    const [, make, level] = name.split(" ");
+    far = level === "far";
+    entries.push({ make: make as GtMakeId, livery: liveryFor(2, false, "7", "gt") });
+  }
+  entries.forEach(({ make, livery }, i) => {
+    const car = gtKits[make]?.create(livery, !far);
+    if (!car) return;
+    if (far) {
+      car.root.traverse((n) => {
+        const lod = n as { isLOD?: boolean; levels?: { distance: number }[] };
+        const level = lod.levels?.[1];
+        if (lod.isLOD && level) level.distance = 0.01;
+      });
+    }
+    // Side by side across (the cars point along x), rows of four one car length apart.
+    const columns = 4;
+    car.root.position.set(
+      Math.floor(i / columns) * 6,
+      0,
+      (i % columns) * 2.8 - (Math.min(entries.length, columns) - 1) * 1.4,
+    );
+    turntable.add(car.root);
+    cars.push(car);
+  });
+}
+
 /** Triangles in the shown model(s) themselves, not counting the shadow pass. */
 function modelTriangles(): number {
   let count = 0;
@@ -230,7 +295,9 @@ function updatePanel(size: Vector3): void {
   panel.append(select, q, info);
 }
 
-let angle = 0.7;
+let angle = Number(params.get("angle") ?? 0.7) || 0.7;
+/** Camera distance multiplier (`&zoom=`, default 1). */
+const zoom = Number(params.get("zoom") ?? 1) || 1;
 let last = performance.now();
 function frame(): void {
   const now = performance.now();
@@ -238,7 +305,8 @@ function frame(): void {
   last = now;
   if (spin) angle += dt * SPIN_SPEED;
   const height = radius * 0.38;
-  camera.position.set(Math.cos(angle) * radius, height, Math.sin(angle) * radius);
+  const r = radius * zoom;
+  camera.position.set(Math.cos(angle) * r, height * zoom, Math.sin(angle) * r);
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
   const box = new Box3().setFromObject(turntable);

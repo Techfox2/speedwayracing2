@@ -14,6 +14,8 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   buildTrack,
+  GT_DIMENSIONS,
+  GT_MAKE_IDS,
   OPEN_CAR,
   OPEN_FRONT_OVERHANG,
   OPEN_FRONT_TRACK_HALF,
@@ -50,6 +52,13 @@ const params = {
     frontTyreWidth: OPEN_FRONT_TYRE_WIDTH,
     rearTyreWidth: OPEN_REAR_TYRE_WIDTH,
   },
+  // SRL GT (prompt 17): every make's size (GT_DIMENSIONS in shared/src/car/gt.ts).
+  gtCars: Object.fromEntries(
+    GT_MAKE_IDS.map((make) => {
+      const d = GT_DIMENSIONS[make];
+      return [make, { ...d, halfLength: d.length / 2, halfWidth: d.width / 2 }];
+    }),
+  ),
   track: {
     halfWidth: PROVING_OVAL.width / 2,
     wallHeight: PROVING_OVAL.wallHeight,
