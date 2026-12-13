@@ -13,7 +13,7 @@ Measurements for the four cars of the planned **SRL GT** series (see `ideas/back
 
 | | Set A | Set B | Set C | Set D |
 |---|---|---|---|---|
-| Game make | **CFT Racing** | to be named | to be named | to be named |
+| Game make | **CFT Racing** | **Brennvik** (prompt 17) | **Ostvald** (prompt 17) | **Ilvane** (prompt 17) |
 | Engine position | Front | Front | Rear (behind the rear axle) | Mid (between the axles) |
 | Overall length | 5.03 | 4.74 | 4.79 | 4.50 |
 | Overall width | 2.06 | 2.08 | 2.06 | 2.04 |
@@ -30,6 +30,25 @@ What the numbers say about each car's character (useful for its physics and its 
 - **Set B**: a front-engine car with a long bonnet and a short, wide stance: balanced, strong in medium corners.
 - **Set C**: short wheelbase with the engine behind the rear axle: great traction and braking, a lively, rotating rear end.
 - **Set D**: compact and mid-engined with a short rear overhang: agile, quick to change direction.
+
+## Final makes and dimensions (prompt 17)
+
+The game's makes, one per set, each an invented name checked against real car, motorsport and tuning brands (web searches on 2026-12-13 found no car, team or tuner of these names; "Harwick", one letter from a real NASCAR team, was dropped, and so was "Quillon", which clashed with an SRL Open driver's name already in the game). The owner's **CFT Racing** is one letter from a real French racing team, "TFT Racing": kept as the owner's choice and listed as open question #64.
+
+| | Set A | Set B | Set C | Set D |
+|---|---|---|---|---|
+| Make (id in `shared/`) | CFT Racing (`cft`) | Brennvik (`brennvik`) | Ostvald (`ostvald`) | Ilvane (`ilvane`) |
+| Model | Kelvane | Fjell | Tarn | Sorrel |
+| Engine | Front | Front | Rear | Mid |
+| Length × width, m | 5.03 × 2.06 | 4.74 × 2.08 | 4.79 × 2.06 | 4.51 × 2.04 |
+| Body height / wing top, m | 1.30 / 1.39 | 1.27 / 1.33 | 1.24 / 1.30 | 1.25 / 1.31 |
+| Wheelbase, m | 2.91 | 2.63 | 2.50 | 2.67 |
+| Overhangs front / rear, m | 0.95 / 1.17 | 0.97 / 1.14 | 1.10 / 1.19 | 1.01 / 0.83 |
+| Wheel centres off the centreline, front / rear, m | 0.810 / 0.795 | 0.83 / 0.83 | 0.795 / 0.79 | 0.84 / 0.85 |
+| Tyres, diameter front / rear, m | 0.68 / 0.72 | 0.68 / 0.71 | 0.70 / 0.70 | 0.66 / 0.71 |
+| Tyre width front / rear, m (ours) | 0.30 / 0.33 | 0.30 / 0.33 | 0.29 / 0.34 | 0.30 / 0.33 |
+
+These are the `GT_DIMENSIONS` in `shared/src/car/gt.ts`: the physics and the models both read them. Rounding: set D's length is 4.51 m (1.01 + 2.67 + 0.83; the measured 4.50 was rounded on its own), its body height is the class's 1.25 m; wing heights for sets B–D, which the reference gives only for set A, are ours. Every set's track is the measured one halved.
 
 ## Signature features to avoid
 

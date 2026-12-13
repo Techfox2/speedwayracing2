@@ -12,6 +12,8 @@ import {
   DUSTVALE_BOWL_LAYOUT,
   FIXED_DT,
   fullLockYawRate,
+  GT_MAKE_IDS,
+  GT_MAKE_PARAMS,
   hostsCarClass,
   LARKMOOR_SUPERSPEEDWAY_LAYOUT,
   OPEN_CAR,
@@ -41,7 +43,16 @@ import { type DigitalControls, digitalToCarInput, KEYBOARD_STEERING } from "./st
 const DEG = Math.PI / 180;
 /** S1: clean driving never slides wider than this (docs/game-design/cars.md). */
 const S1_SLIP = 1.5 * DEG;
-const CLASSES: readonly CarParams[] = [STOCK_CAR, OPEN_CAR];
+/** Every class, and every SRL GT make (prompt 17, G5). */
+const CLASSES: readonly CarParams[] = [
+  STOCK_CAR,
+  OPEN_CAR,
+  ...GT_MAKE_IDS.map((m) => GT_MAKE_PARAMS[m]),
+];
+/** A car's name in the test titles: its class, or its make for SRL GT. */
+const label = (params: CarParams) => params.make ?? params.id;
+/** The ovals SRL GT races on (prompt 17). */
+const GT_OVALS: ReadonlySet<string> = new Set(["proving-oval", "brinecliff-speedway"]);
 const LANES: readonly Lane[] = ["inside", "centre", "outside"];
 const KEYS_OFF: DigitalControls = { left: false, right: false, throttle: true, brake: false };
 
@@ -192,9 +203,11 @@ function tapLaps(data: TrackData, params: CarParams, lane: Lane): TapRun {
  * no lanes and need braking: their keyboard driving is left to a playtest (open question #52).
  */
 const K2_CASES = CLASSES.flatMap((params) =>
-  TRACK_LIST.filter((data) => !data.def.road && hostsCarClass(data.def.id, params.id)).flatMap(
-    (data) => LANES.map((lane) => ({ data, params, lane })),
-  ),
+  TRACK_LIST.filter(
+    (data) =>
+      !data.def.road &&
+      (params.make ? GT_OVALS.has(data.def.id) : hostsCarClass(data.def.id, params.id)),
+  ).flatMap((data) => LANES.map((lane) => ({ data, params, lane }))),
 );
 
 describe("K1: snap steering is instant", () => {
@@ -257,7 +270,7 @@ describe("K1: snap steering is instant", () => {
 describe("K2: tapping holds the line, holding the key tightens it", () => {
   const runs = new Map<string, TapRun>();
   const runOf = (data: TrackData, params: CarParams, lane: Lane): TapRun => {
-    const id = `${data.def.id}/${params.id}/${lane}`;
+    const id = `${data.def.id}/${label(params)}/${lane}`;
     let run = runs.get(id);
     if (run === undefined) {
       run = tapLaps(data, params, lane);
@@ -266,7 +279,7 @@ describe("K2: tapping holds the line, holding the key tightens it", () => {
     return run;
   };
 
-  it.each(K2_CASES.map((c) => [c.data.def.name, c.params.id, c.lane, c] as const))(
+  it.each(K2_CASES.map((c) => [c.data.def.name, label(c.params), c.lane, c] as const))(
     "%s, %s car, %s lane: tapping at a steady 0.2 s rhythm holds the lane through every turn",
     (_track, _class, _lane, { data, params, lane }) => {
       const run = runOf(data, params, lane);
@@ -283,7 +296,7 @@ describe("K2: tapping holds the line, holding the key tightens it", () => {
     60_000,
   );
 
-  it.each(K2_CASES.map((c) => [c.data.def.name, c.params.id, c.lane, c] as const))(
+  it.each(K2_CASES.map((c) => [c.data.def.name, label(c.params), c.lane, c] as const))(
     "%s, %s car, %s lane: holding the key tightens the line, never wide, no slide",
     (_track, _class, _lane, { data, params, lane }) => {
       // Tap into turn 1 on lap 2 until 20% into its arc, then hold the key.
@@ -339,7 +352,7 @@ describe("K2: tapping holds the line, holding the key tightens it", () => {
 });
 
 describe("K3: a short tap at top speed is a small correction, not a swerve", () => {
-  it.each(CLASSES.map((p) => [p.id, p] as const))(
+  it.each(CLASSES.map((p) => [label(p), p] as const))(
     "%s car: a 0.1 s tap moves the car 0.5–1.5 m sideways by the time it stops turning",
     (_id, params) => {
       // Front straight of the proving oval, 150 m before the line, centre, top speed.
@@ -370,7 +383,7 @@ describe("K3: a short tap at top speed is a small correction, not a swerve", () 
 });
 
 describe("C1: a keyboard correction on the straight costs almost no speed (prompt 12)", () => {
-  it.each(CLASSES.map((p) => [p.id, p] as const))(
+  it.each(CLASSES.map((p) => [label(p), p] as const))(
     "%s car: a 0.1 s snap tap at top speed costs under 0.75 km/h",
     (_id, params) => {
       // Cornering drag (docs/game-design/cars.md, C1–C5) charges for sideways work. A snap

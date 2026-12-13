@@ -1,10 +1,12 @@
 // Prompt 16 part A: the driving fixes after the owner's third playtest ("When sliding and
 // pressing brakes, the wheels spin backwards. Handling at mid to slow speeds feels weird, and
-// braking is also weird."). Targets D-A1–D-A8 in docs/game-design/cars.md, for both classes.
+// braking is also weird."). Targets D-A1–D-A8 in docs/game-design/cars.md, for every class
+// and, since prompt 17 (G5), every SRL GT make.
 // The keyboard parts of D-A6 and D-A7 (snap angle by speed) are client tests:
 // client/src/input/handling-tap.test.ts; the wheel animation of D-A2 is
 // client/src/render/car-motion.test.ts.
 import { describe, expect, it } from "vitest";
+import { GT_MAKE_IDS, GT_MAKE_PARAMS } from "../car/gt.js";
 import { OPEN_CAR } from "../car/open.js";
 import { BRAKE_RAMP_TIME, REVERSE_DELAY, STANDSTILL_SPEED, stepCar } from "../car/physics.js";
 import { STOCK_CAR } from "../car/stock.js";
@@ -29,7 +31,13 @@ import {
 import { driveToMidTurn, isSpinning, slidingCar, slipAngle } from "./spin-bench.js";
 
 const DEG = PI / 180;
-const CARS: readonly CarParams[] = [STOCK_CAR, OPEN_CAR];
+const CARS: readonly CarParams[] = [
+  STOCK_CAR,
+  OPEN_CAR,
+  ...GT_MAKE_IDS.map((m) => GT_MAKE_PARAMS[m]),
+];
+/** A car's name in the test titles: its class, and its make for SRL GT. */
+const carName = (params: CarParams) => (params.make ? `gt ${params.make}` : params.id);
 const dustvale = buildTrack(DUSTVALE_BOWL);
 const fernhallow = buildTrack(FERNHALLOW_PARK);
 const portVellamy = buildTrack(PORT_VELLAMY);
@@ -44,7 +52,7 @@ describe("D-A1: no reverse while moving", () => {
   ];
   for (const params of CARS) {
     for (const { name, car } of slides) {
-      it(`${params.id}: full brake in ${name} never drives the car backwards`, () => {
+      it(`${carName(params)}: full brake in ${name} never drives the car backwards`, () => {
         const start = car();
         const startDir = atan2(start.vy, start.vx);
         let state = start;
@@ -67,7 +75,7 @@ describe("D-A1: no reverse while moving", () => {
       });
     }
 
-    it(`${params.id}: reverse starts only after the brake is held ${REVERSE_DELAY} s at a stop`, () => {
+    it(`${carName(params)}: reverse starts only after the brake is held ${REVERSE_DELAY} s at a stop`, () => {
       let car = onStraight(20, params);
       let still: number | undefined;
       let reverse: number | undefined;
@@ -95,7 +103,7 @@ describe("D-A1: no reverse while moving", () => {
       expect(car.speed).toBeGreaterThan(2);
     });
 
-    it(`${params.id}: letting go of the brake before the hold is up restarts it`, () => {
+    it(`${carName(params)}: letting go of the brake before the hold is up restarts it`, () => {
       const { states } = brakeRun(onStraight(10, params), params, 5);
       let car = states[states.length - 1] as CarState;
       for (let i = 0; i < 10; i++) car = stepCar(car, FULL_BRAKE, params, proving);
@@ -110,7 +118,7 @@ describe("D-A1: no reverse while moving", () => {
 
 describe("D-A2: the wheels roll with the ground; heavy braking slows them clearly", () => {
   for (const params of CARS) {
-    it(`${params.id}: slip is 0 (rolling) to −1 (locked) under braking, never a backward spin`, () => {
+    it(`${carName(params)}: slip is 0 (rolling) to −1 (locked) under braking, never a backward spin`, () => {
       const { states } = brakeRun(onStraight(params.topSpeed, params), params, 5);
       let mostFront = 0;
       for (const car of states) {
@@ -130,7 +138,7 @@ describe("D-A2: the wheels roll with the ground; heavy braking slows them clearl
       for (const car of light.states) expect(car.wheelSlip.front).toBeGreaterThan(-0.05);
     });
 
-    it(`${params.id}: braking in a slide locks the wheels rather than turning them backwards`, () => {
+    it(`${carName(params)}: braking in a slide locks the wheels rather than turning them backwards`, () => {
       let car = slidingCar(dustvale, 120, 0, 30, 60 * DEG);
       for (let i = 0; i < 2 * STEPS_PER_SECOND; i++) {
         car = stepCar(car, FULL_BRAKE, params, dustvale);
@@ -140,7 +148,7 @@ describe("D-A2: the wheels roll with the ground; heavy braking slows them clearl
       }
     });
 
-    it(`${params.id}: full throttle from a standstill spins the rear wheels briefly`, () => {
+    it(`${carName(params)}: full throttle from a standstill spins the rear wheels briefly`, () => {
       let car = onStraight(0, params);
       car = stepCar(car, { steer: 0, throttle: 1, brake: 0 }, params, proving);
       expect(car.wheelSlip.rear).toBeGreaterThan(0);
@@ -154,7 +162,7 @@ describe("D-A2: the wheels roll with the ground; heavy braking slows them clearl
 
 describe("D-A3: progressive braking", () => {
   for (const params of CARS) {
-    it(`${params.id}: full brake builds up over ${BRAKE_RAMP_TIME} s, then holds`, () => {
+    it(`${carName(params)}: full brake builds up over ${BRAKE_RAMP_TIME} s, then holds`, () => {
       const start = onStraight(40, params);
       const { states } = brakeRun(start, params, 1);
       const decel = (i: number) =>
@@ -173,7 +181,7 @@ describe("D-A3: progressive braking", () => {
       expect(decel(rampSteps)).toBeGreaterThan(params.braking);
     });
 
-    it(`${params.id}: the brakes take what the tyres give: less on grass and on worn tyres`, () => {
+    it(`${carName(params)}: the brakes take what the tyres give: less on grass and on worn tyres`, () => {
       const decelOver = (car: CarState) => {
         const { states } = brakeRun(car, params, 0.6);
         return (velocity(car) - velocity(states[states.length - 1] as CarState)) / 0.6;
@@ -207,12 +215,24 @@ describe("D-A3: progressive braking", () => {
     const openHalf = brakingDistance(OPEN_CAR, OPEN_CAR.topSpeed, OPEN_CAR.topSpeed / 2);
     expect(openHalf).toBeLessThan(stockHalf * 0.85);
   });
+
+  it("GT makes (prompt 17): strong braking, between the stock car and the open car", () => {
+    for (const m of GT_MAKE_IDS) {
+      const params = GT_MAKE_PARAMS[m];
+      const top = brakingDistance(params, params.topSpeed);
+      const mid = brakingDistance(params, 35);
+      expect(top, m).toBeLessThan(brakingDistance(STOCK_CAR, STOCK_CAR.topSpeed));
+      expect(top, m).toBeGreaterThan(brakingDistance(OPEN_CAR, OPEN_CAR.topSpeed));
+      expect(mid, m).toBeLessThan(brakingDistance(STOCK_CAR, 35));
+      expect(mid, m).toBeGreaterThan(brakingDistance(OPEN_CAR, 35));
+    }
+  });
 });
 
 describe("D-A4: straight-line braking is stable", () => {
   for (const params of CARS) {
     for (const from of [params.topSpeed, params.topSpeed / 2, 15]) {
-      it(`${params.id}: full brake from ${from} m/s without steering does not rotate the car`, () => {
+      it(`${carName(params)}: full brake from ${from} m/s without steering does not rotate the car`, () => {
         const start = onStraight(from, params);
         const { states } = brakeRun(start, params, 6);
         let worstYaw = 0;
@@ -254,7 +274,7 @@ describe("D-A5: trail braking", () => {
       ["Fernhallow Park", fernhallow],
       ["Port Vellamy", portVellamy],
     ] as const) {
-      it(`${params.id}, ${name}: light braking while turning in tightens the line without a spin`, () => {
+      it(`${carName(params)}, ${name}: light braking while turning in tightens the line without a spin`, () => {
         const { car, input } = cornerEntry(params, track);
         const lift = turnRun(car, { steer: input.steer, throttle: 0, brake: 0 }, params, track);
         const trail = turnRun(car, { steer: input.steer, throttle: 0, brake: 0.2 }, params, track);
@@ -263,7 +283,7 @@ describe("D-A5: trail braking", () => {
         expect(trail.turned).toBeGreaterThan(lift.turned);
       });
 
-      it(`${params.id}, ${name}: hard braking with full lock rotates the car or locks the fronts`, () => {
+      it(`${carName(params)}, ${name}: hard braking with full lock rotates the car or locks the fronts`, () => {
         const { car, input } = cornerEntry(params, track);
         const lock = input.steer < 0 ? -1 : 1;
         const light = turnRun(car, { steer: lock, throttle: 0, brake: 0.2 }, params, track);
@@ -277,7 +297,7 @@ describe("D-A5: trail braking", () => {
 
 describe("D-A6: proportionate response across speeds (stick input)", () => {
   for (const params of CARS) {
-    it(`${params.id}: a fixed stick input's peak yaw rate and turn change smoothly from 10 to 75 m/s`, () => {
+    it(`${carName(params)}: a fixed stick input's peak yaw rate and turn change smoothly from 10 to 75 m/s`, () => {
       let last: { peakYaw: number; turned: number } | undefined;
       for (let v = 10; v <= 75; v += 5) {
         const r = steerResponse(params, v, 0.3, 0.5);
@@ -295,10 +315,21 @@ describe("D-A6: proportionate response across speeds (stick input)", () => {
   }
 });
 
+/**
+ * D-A7's slip limit: 4°, or 4.5° for a car whose rear axle is more than 1.45 m behind its
+ * centre of mass (prompt 17: CFT Racing's 2.91 m wheelbase gives 4.2° of geometric slip in a
+ * full-lock turn at 20 m/s; a car following its wheels round a tight turn points its nose
+ * inside its path by about that distance over the radius, which is not a slide).
+ */
+function settleSlipLimit(params: CarParams): number {
+  const rearDistance = (1 - params.cgToFront) * params.wheelbase;
+  return (rearDistance > 1.45 ? 4.5 : 4) * DEG;
+}
+
 describe("D-A7: the car settles after a steering input", () => {
   for (const params of CARS) {
     for (const v of [20, 35, 50]) {
-      it(`${params.id} at ${v} m/s: the yaw rate is back near zero within 0.3 s of a release`, () => {
+      it(`${carName(params)} at ${v} m/s: the yaw rate is back near zero within 0.3 s of a release`, () => {
         for (const [steer, hold] of [
           [1, 0.1],
           [1, 0.3],
@@ -308,7 +339,7 @@ describe("D-A7: the car settles after a steering input", () => {
           expect(r.settled).toBeLessThan(SETTLE_WINDOW);
           // No overshoot into a slide the other way.
           expect(r.overshoot).toBeLessThan(0.2 * r.peakYaw);
-          expect(r.worstSlip).toBeLessThan(4 * DEG);
+          expect(r.worstSlip).toBeLessThan(settleSlipLimit(params));
         }
       });
     }
@@ -319,7 +350,7 @@ describe("D-A8: gentle throttle at low speed is safe", () => {
   // Dustvale's turn 1 (flat-out radius ~62 m), steering at half lock.
   for (const params of CARS) {
     for (const v of [5, 10, 15, 20]) {
-      it(`${params.id} at ${v} m/s in a turn: throttle 0.3 does not step the rear out`, () => {
+      it(`${carName(params)} at ${v} m/s in a turn: throttle 0.3 does not step the rear out`, () => {
         let car = slidingCar(dustvale, 120, 0, v, 0);
         let worst = 0;
         for (let i = 0; i < 2 * STEPS_PER_SECOND; i++) {

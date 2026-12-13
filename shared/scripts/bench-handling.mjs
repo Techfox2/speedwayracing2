@@ -2,7 +2,8 @@
 // (builds @game/shared first, then imports the compiled benchmark from dist/).
 // Proving Oval first (targets B1–B5, D1–D3), then every SRL Stock track (targets T1–T4).
 // Optional argument: one track id, e.g. `pnpm bench:handling dustvale-bowl`, or `open` for the
-// SRL Open open-wheel class against the stock car (prompt 10, targets O1–O6).
+// SRL Open open-wheel class against the stock car (prompt 10, targets O1–O6), or `gt` for the
+// SRL GT makes (prompt 17, targets G1–G4: balance of performance, categories, character).
 import {
   availableGrip,
   BRINECLIFF_SPEEDWAY_DATA,
@@ -12,10 +13,17 @@ import {
   DUSTVALE_BOWL_DATA,
   DUSTVALE_BOWL_LAYOUT,
   draftAmount,
+  FERNHALLOW_PARK_DATA,
+  GT_BALANCE,
+  GT_DIMENSIONS,
+  GT_MAKE_IDS,
+  GT_MAKE_PARAMS,
   LARKMOOR_SUPERSPEEDWAY_DATA,
   LARKMOOR_SUPERSPEEDWAY_LAYOUT,
   OPEN_CAR,
+  PORT_VELLAMY_DATA,
   PROVING_OVAL,
+  PROVING_OVAL_DATA,
   STOCK_CAR,
   TRACK_LIST,
 } from "../dist/index.js";
@@ -23,6 +31,7 @@ import { cornerLoss, sawing } from "../dist/testing/corner-bench.js";
 import { DRAFT_STRAIGHT_END, runDraftBenchmark } from "../dist/testing/draft-bench.js";
 import { driveLaps, laneSetup } from "../dist/testing/driver.js";
 import { brakingDistance } from "../dist/testing/driving-bench.js";
+import { bestIn, GT_CATEGORIES, gtMakeBench } from "../dist/testing/gt-bench.js";
 import {
   DRAFT_SPEED,
   LANES,
@@ -31,6 +40,7 @@ import {
 } from "../dist/testing/handling-bench.js";
 import { contactScenario } from "../dist/testing/spin-bench.js";
 import { runTrackBenchmark } from "../dist/testing/track-bench.js";
+import { predictLap } from "../dist/testing/track-check.js";
 
 const only = process.argv[2];
 const PROVING_OVAL_DATA_DEF = PROVING_OVAL;
@@ -43,7 +53,8 @@ const SRL_TRACKS = [
 const KMH = 3.6;
 const deg = (a) => ((a * 180) / Math.PI).toFixed(2);
 
-if (only === "open") openWheel();
+if (only === "gt") gtMakes();
+else if (only === "open") openWheel();
 else {
   if (only === undefined || only === "proving-oval") provingOval();
   for (const [data, layout] of SRL_TRACKS) srlTrack(data, layout);
@@ -275,5 +286,103 @@ function srlTrack(data, layout) {
       contacts: l.contacts,
     })),
   );
+  console.log(`(${((performance.now() - started) / 1000).toFixed(1)} s)`);
+}
+
+/**
+ * SRL GT (prompt 17): the balance-of-performance table, each make's measured categories (G3)
+ * and character measures (G4), and the best clean lap of every make on every GT track with
+ * the stock and open cars beside them (G1, G2).
+ */
+function gtMakes() {
+  const started = performance.now();
+  console.log("\n== SRL GT: the makes (GT_BALANCE and GT_DIMENSIONS in shared/src/car/gt.ts)");
+  const cols = [
+    "make",
+    "engine",
+    "length",
+    "wheelbase",
+    "top km/h",
+    "accel",
+    "brake",
+    "bias",
+    "grip",
+    "downforce",
+    "df front",
+    "rear bias",
+    "cg→front",
+    "yaw inertia",
+    "load transfer",
+  ];
+  console.log(cols.join(" | "));
+  for (const m of GT_MAKE_IDS) {
+    const d = GT_DIMENSIONS[m];
+    const b = GT_BALANCE[m];
+    const p = GT_MAKE_PARAMS[m];
+    console.log(
+      [
+        m,
+        d.engine,
+        d.length,
+        d.wheelbase,
+        (b.topSpeed * KMH).toFixed(1),
+        b.acceleration,
+        b.braking,
+        b.brakeBias,
+        b.lateralGrip,
+        b.downforce,
+        b.downforceFront,
+        b.rearGripBias,
+        p.cgToFront,
+        p.yawInertia.toFixed(3),
+        p.loadTransfer.toFixed(5),
+      ].join(" | "),
+    );
+  }
+  const rows = GT_MAKE_IDS.map((m) => gtMakeBench(m));
+  console.log("\n== G3: measured categories (best marked *)");
+  console.log(["category", ...GT_MAKE_IDS].join(" | "));
+  for (const c of GT_CATEGORIES) {
+    const best = bestIn(rows, c);
+    console.log(
+      [c.label, ...rows.map((r) => `${c.value(r).toFixed(2)}${r.make === best ? "*" : ""}`)].join(
+        " | ",
+      ),
+    );
+  }
+  console.log("\n== G4: character");
+  const g4 = [
+    ["traction at 15 m/s, 80% grip (throttle)", (r) => r.traction.toFixed(3)],
+    ["lift at 90% grip, 40 m/s: yaw gained (°/s)", (r) => r.liftOffYaw.toFixed(1)],
+    ["brake 40% at 70% grip, 40 m/s: rear slip gained (°)", (r) => r.brakingSlip.toFixed(1)],
+    ["lock-to-lock at 25 m/s: s to half the yaw back", (r) => r.directionChange.toFixed(3)],
+  ];
+  console.log(["measure", ...GT_MAKE_IDS].join(" | "));
+  for (const [label, f] of g4) console.log([label, ...rows.map(f)].join(" | "));
+  console.log("\n== G1, G2: best clean lap (s) per GT track");
+  console.log(["track", ...GT_MAKE_IDS, "spread", "best", "stock", "open"].join(" | "));
+  for (const data of [
+    PROVING_OVAL_DATA,
+    BRINECLIFF_SPEEDWAY_DATA,
+    FERNHALLOW_PARK_DATA,
+    PORT_VELLAMY_DATA,
+  ]) {
+    const track = buildTrack(data.def);
+    const laps = GT_MAKE_IDS.map((m) => predictLap(track, GT_MAKE_PARAMS[m]).lapTime ?? Number.NaN);
+    const best = Math.min(...laps);
+    const worst = Math.max(...laps);
+    const stock = data.laps ? predictLap(track, STOCK_CAR).lapTime : undefined;
+    const open = data.openLaps ? predictLap(track, OPEN_CAR).lapTime : undefined;
+    console.log(
+      [
+        data.def.name,
+        ...laps.map((t) => t.toFixed(2)),
+        `${(((worst - best) / best) * 100).toFixed(2)}%`,
+        GT_MAKE_IDS[laps.indexOf(best)],
+        stock?.toFixed(2) ?? "–",
+        open?.toFixed(2) ?? "–",
+      ].join(" | "),
+    );
+  }
   console.log(`(${((performance.now() - started) / 1000).toFixed(1)} s)`);
 }

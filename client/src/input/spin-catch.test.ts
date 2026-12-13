@@ -11,6 +11,8 @@ import {
   type CarState,
   DUSTVALE_BOWL,
   FIXED_DT,
+  GT_MAKE_IDS,
+  GT_MAKE_PARAMS,
   hostsCarClass,
   OPEN_CAR,
   PROVING_OVAL,
@@ -99,10 +101,25 @@ describe("S4: below the point of no return, keyboard and gamepad both catch the 
       s: BRINECLIFF_SPEEDWAY_LAYOUT.turn1Apex,
       params: OPEN_CAR,
     },
+    // Every SRL GT make on the two GT ovals (prompt 17, G5).
+    ...GT_MAKE_IDS.flatMap((m) => [
+      {
+        name: "Proving Oval",
+        t: proving,
+        s: PROVING_OVAL_LAYOUT.turn1Apex,
+        params: GT_MAKE_PARAMS[m],
+      },
+      {
+        name: "Brinecliff",
+        t: brinecliff,
+        s: BRINECLIFF_SPEEDWAY_LAYOUT.turn1Apex,
+        params: GT_MAKE_PARAMS[m],
+      },
+    ]),
   ];
   for (const { name, t, s, params } of cases) {
     for (const speed of [50, 70]) {
-      it(`${name}, ${params.id} car at ${speed} m/s: counter-steer taps catch a 25° slide, the stick a 20° one; 35° spins on both`, () => {
+      it(`${name}, ${params.make ?? params.id} car at ${speed} m/s: counter-steer taps catch a 25° slide, the stick a 20° one; 35° spins on both`, () => {
         // K4 (prompt 13): snap steering catches slides up to about 25° on the keys (28–32°
         // measured, the same as raw input). Caught: the slide is gone (under 2°) within 2 s,
         // without a spin first. The catcher follows no line, so afterwards it may run on
@@ -233,4 +250,42 @@ describe("S7: keyboard alone can drive cleanly", () => {
     expect(caught.spun).toBe(false);
     expect(caught.endSlip).toBeLessThan(2 * DEG);
   });
+});
+
+/** The tracks SRL GT races on (prompt 17). */
+const GT_TRACKS = ["proving-oval", "brinecliff-speedway", "fernhallow-park", "port-vellamy"];
+
+describe("S7 and K4 (SRL GT, prompt 17, G5): keyboard alone drives every make cleanly", () => {
+  const gtTracks = TRACK_LIST.filter((t) => GT_TRACKS.includes(t.def.id));
+  for (const make of GT_MAKE_IDS) {
+    const params = GT_MAKE_PARAMS[make];
+    it.each(gtTracks.map((t) => [t.def.name, t.def] as const))(
+      `%s, ${make}: two clean laps on the keys, no spin, no wall`,
+      (_name, def) => {
+        const track = buildTrack(def);
+        // The GT cars hold every lane of their ovals flat out (S1).
+        const setup = def.road
+          ? s7Setup(track, params)
+          : laneSetup("centre", { kind: "flat" }, track);
+        const run = keyboardLaps(track, setup, params);
+        expect(run.travelled).toBeGreaterThanOrEqual(2 * track.length);
+        expect(run.spun).toBe(false);
+        expect(run.wall).toBe(false);
+        if (!def.road) expect(run.maxSlip).toBeLessThan(3 * DEG);
+      },
+      60_000,
+    );
+    it(`${make}: catches the S2 lift-off slide on Dustvale Bowl with the keys`, () => {
+      const { car, input } = driveToMidTurn(
+        dustvale,
+        laneSetup("inside", { kind: "grip", use: 0.98, decel: 8 }, dustvale),
+        params,
+      );
+      const keys = keyboardCatcher();
+      const lift: CarInput = { steer: input.steer, throttle: 0, brake: 0 };
+      const caught = runScenario(dustvale, car, (c, t) => (t < 0.25 ? lift : keys(c)), 5, params);
+      expect(caught.spun).toBe(false);
+      expect(caught.endSlip).toBeLessThan(2 * DEG);
+    });
+  }
 });

@@ -10,17 +10,19 @@
 | Stock | All-rounder, the "main" class | Medium | Medium | Early levels |
 | Super | Fast, heavier draft effect | High | Medium | Mid levels |
 | Open-wheel (SRL Open, built in prompt 10) | Very fast, light, sharp | Very high | High aero, grip grows with speed | In the game |
+| GT (SRL GT, prompt 17) | Closed-roof GT race cars from four makes, between the stock and open cars | High | Some aero, strong stable brakes | In the game |
 
 Ranked queues are **per class** (or one fixed class per season) so cars in a race are comparable.
 
 ## Series (SRL)
 
-The races belong to a made-up league, the **Simulated Racing League (SRL)**, with two series. Each series is a car class with its own look ([design-language.md](../art-and-audio/design-language.md#the-two-series)). Names are placeholders; SRL is not the game's name.
+The races belong to a made-up league, the **Simulated Racing League (SRL)**, with three series. Each series is a car class with its own look ([design-language.md](../art-and-audio/design-language.md#the-two-series)). Names are placeholders; SRL is not the game's name.
 
 | Series | Car class | Status |
 |---|---|---|
 | **SRL Stock** (SRL Stock Series) | The stock car (`stock` in `shared/`): heavy, wide, drafting and contact matter | In the game |
 | **SRL Open** (SRL Open-Wheel Series) | The open-wheel car (`open` in `shared/`): 5 m long, open cockpit, grip-focused, downforce ([proportions](../../assets/source/models/reference/open-wheel-proportions.md)) | In the game since prompt 10 (Proving Oval, Brinecliff, Larkmoor) |
+| **SRL GT** (SRL GT Series) | The GT class (`gt` in `shared/`): four makes with their own size, layout and stats, balanced ([below](#the-gt-class-srl-gt-prompt-17)) | Physics since prompt 17 part A |
 
 The rookie and super classes above are still ideas; the series and track roster are in the [SRL backlog idea](../../ideas/backlog/2026-12-08-srl-series-and-track-roster.md).
 
@@ -301,6 +303,81 @@ Checked by `shared/src/testing/open-wheel.test.ts`, the open-wheel AI tests (`tr
 | O7 | S1–S5, S7, S8 still hold | ✅ with one note: S2's catch needs `catchAfter(0.25, lift, 0.4)`, and the car is twitchier at other throttles; S5 allows a speed gain up to 1e-3; S7 by keyboard on all three tracks |
 | O8 | A1–A6 hold in open-wheel races on each track | ✅ A2 asked for at least 5 overtakes per SRL Open race in prompt 10; since prompt 12's bolder passing both series ask for 10 again (#48 answered; 10-seed bench minimum 18 on Brinecliff and Larkmoor, 15 on the Proving Oval) |
 
+## The GT class: SRL GT (prompt 17)
+
+`shared/src/car/gt.ts`. Closed-roof GT race cars from **four invented makes**, each built from its own size (the numbers in [gt-proportions.md](../../assets/source/models/reference/gt-proportions.md), nothing else from the reference models), its **engine position** and its own balance-of-performance numbers. The class sits between the stock car and the open-wheel car: some downforce (less than the open car), strong and stable braking, a moderate draft, contact that costs more than in a stock car and less than in an open car. Same two-axle tyre model ([ADR 0010](../decisions/0010-two-axle-tyre-model.md#addendum-prompt-17-makes-within-a-class-and-the-engine-position)); the class id is `gt` for every make, and `CarParams.make` names the make.
+
+### The four makes
+
+| Set | Make (id) | Model | Engine | Length × width, m | Wheelbase, m | Character |
+|---|---|---|---|---|---|---|
+| A | **CFT Racing** (`cft`, the owner's name) | Kelvane | Front | 5.03 × 2.06 | 2.91 | Long and stable: top speed, fast corners, calm under braking |
+| B | **Brennvik** (`brennvik`) | Fjell | Front | 4.74 × 2.08 | 2.63 | Compact and balanced: most mechanical grip, best in medium corners |
+| C | **Ostvald** (`ostvald`) | Tarn | Rear | 4.79 × 2.06 | 2.50 | Best traction and braking, a lively rear that rotates on a lift |
+| D | **Ilvane** (`ilvane`) | Sorrel | Mid | 4.51 × 2.04 | 2.67 | Agile: quickest off the line and quickest to change direction |
+
+The names are made up and were checked against real car, motorsport and tuning brands; "CFT Racing" is one letter from a real team's name, kept as the owner's choice (open question #64). Every body is an original design (part B). Heights, overhangs, wheel positions and tyres: `GT_DIMENSIONS`, recorded in the proportions file.
+
+### Class values (every make)
+
+| Group | Value (stock / open car in brackets) |
+|---|---|
+| Brakes | brake grip 1.5× the cornering grip (1 / 2.2); engine braking 9 m/s² (8 / 10) |
+| Cornering | cornering drag 0.12 (0.15 / 0.1); steering rate 1.7, falloff 48 m/s (1.6 / 45, 1.8 / 52); max steer 30° |
+| Draft | strength 0.26 (0.35 / 0.18), length 24 m (28 / 20), half width 2.3 m, pack bonus 0.045 |
+| Contact | bump loss 0.22 (0.15 / 0.35), rub drag 6 m/s² (4 / 10), contact spin 1.2 (1 / 1.5) |
+| Tyre wear | rate 4e-5 per make (5e-5 / 3e-5), braking and drive share 0.08 (0.1: the GT's ABS-like braking keeps the tyres from locking), left/right transfer 0.007 |
+| Grass | top speed on grass 40 m/s |
+
+### Engine position
+
+Simple, in three places (`gtMakeParams`):
+
+- **Where the weight sits** (`cgToFront`, the rear axle's share of the weight): front-engined 0.49, mid 0.57, rear 0.61. The rear-engined car's rear tyres carry the most load, so they put down the most drive (traction) and its brakes can use more of the rear.
+- **How the car turns** (yaw inertia = a × b, the centre of mass to each axle, × 1.05 front, 0.85 mid, 1.2 rear): CFT Racing 2.22 m², Brennvik 1.82, Ostvald 1.78, Ilvane 1.49. The mid-engined car turns quickest.
+- **How weight moves** (load transfer = 0.019 / wheelbase per m/s²): Ostvald 0.0076 (shortest wheelbase, most), Brennvik 0.0072, Ilvane 0.0071, CFT Racing 0.0065 (least). With the rear-heavy weight it makes Ostvald turn in hardest when the driver lifts.
+
+Each make's brake bias is set from its weight under full braking, so the rear is the last axle to lock (0.70–0.78 front).
+
+### Balance of performance
+
+The one table of the makes' numbers is `GT_BALANCE` in `shared/src/car/gt.ts` (`pnpm bench:handling gt` prints it with every measure below). TODO(open-question #63): adjust after playtests.
+
+| Make | Top speed | Acceleration | Brakes (bias) | Grip | Downforce (front share) | Rear grip bias |
+|---|---|---|---|---|---|---|
+| CFT Racing | 80.6 m/s (290 km/h) | 13.6 m/s² | 33 m/s² (0.76) | 27.2 m/s² | 0.0009 (0.44) | 1.05 |
+| Brennvik | 79.9 m/s (288 km/h) | 13.6 | 33 (0.78) | 28.2 | 0.0006 (0.45) | 1.06 |
+| Ostvald | 79.9 m/s (288 km/h) | 14.0 | 36 (0.70) | 27.9 | 0.0007 (0.36) | 1.06 |
+| Ilvane | 79.8 m/s (287 km/h) | 14.4 | 33.5 (0.71) | 28.0 | 0.00062 (0.42) | 1.06 |
+
+Where each is strongest: **CFT Racing** on the ovals (fastest on the Proving Oval and Brinecliff, and by a hair on Fernhallow Park) and in fast corners; **Brennvik** on the street circuit (Port Vellamy) and in medium corners; **Ostvald** under braking and out of slow corners; **Ilvane** off the line and out of hairpins. No make is fastest everywhere: on every track the four are within 0.9% of each other.
+
+### GT targets (G1–G6)
+
+Checked by `shared/src/testing/gt.test.ts` (G3, G4, the S-targets), `gt-balance-*.test.ts` (G1, G2), `driving-fixes.test.ts`, `cornering.test.ts` and `tyres.test.ts` (each with the four makes), and the client's `handling-tap.test.ts` and `spin-catch.test.ts` (keys and stick).
+
+| # | Target | Result |
+|---|---|---|
+| G1 | Between the classes on Fernhallow Park and Brinecliff | ✅ best clean laps: Fernhallow **stock 68.07 s, GT 63.07–63.45 s, open 61.05 s** (GT 6.8–7.3% faster than stock, 3.3–3.9% slower than open); Brinecliff **stock 32.18 s, GT 29.82–30.03 s, open 27.92 s** (6.7–7.3% / 6.8–7.6%). Proving Oval: 23.63 / 21.80–21.92 / 20.38 s |
+| G2 | On each GT track the four makes' best clean laps within about 1% | ✅ test limit 1.0%: Proving Oval 21.80 / 21.92 / 21.87 / 21.90 s (0.54%), Brinecliff 29.82 / 30.00 / 29.98 / 30.03 s (0.73%), Fernhallow Park 63.07 / 63.22 / 63.45 / 63.45 s (0.61%), Port Vellamy 67.52 / 66.93 / 67.15 / 67.13 s (0.87%) (CFT / Brennvik / Ostvald / Ilvane). The new road course is added in part D |
+| G3 | Each make fastest in at least one measured category | ✅ see the table below |
+| G4 | Character from the layout | ✅ Ostvald has the best traction (0.78 of full throttle at 15 m/s using 80% of the grip, against 0.62–0.71) and turns hardest on a lift (22.2°/s gained within 1 s of lifting at 90% grip and 40 m/s; CFT 17.5, the others 20.5–20.8); CFT Racing is the most stable braking in a turn (rear slip grows 4.3° braking at 40% at 70% grip and 40 m/s; Ilvane 8.8°, Ostvald 11.8°, Brennvik 14.4°); Ilvane changes direction fastest (lock to opposite lock at 25 m/s: half its yaw rate back the other way in 0.134 s; 0.149–0.170 s) |
+| G5 | S1–S8, K1–K4, D-A1–D-A8, C1–C5 and W1–W6 hold for every make, on keyboard and gamepad | ✅ with the restatements below; W3 (lap time lost to wear) comes with the GT lap choices in part C |
+| G6 | The stock and open cars untouched | ✅ their constants and golden hashes did not change |
+
+G3's categories (`shared/src/testing/gt-bench.ts`; best in bold):
+
+| Category | CFT Racing | Brennvik | Ostvald | Ilvane |
+|---|---|---|---|---|
+| Top speed | **290.2 km/h** | 287.6 | 287.6 | 287.3 |
+| 0–200 km/h | 5.42 s | 5.45 | 5.28 | **5.12** |
+| 200–80 km/h | 36.7 m | 36.7 | **33.7** | 36.0 |
+| Fast corner (flat, 150 m radius) | **247.2 km/h** | 245.4 | 246.2 | 245.0 |
+| Medium corner (flat, 70 m radius) | 162.3 km/h | **163.4** | 163.1 | 163.0 |
+| Hairpin exit (25 m hairpin, apex at 70 km/h to 200 m down the straight) | 5.92 s | 5.90 | 5.87 | **5.82** |
+
+**Restated for the GT makes (G5):** S2's catch is a counter-steer after 0.25 s with 20% throttle (no throttle leaves Brennvik and Ilvane still sliding 8–12° after 5 s; the open car's catch uses 40%); W4's part lift is to 0.4 throttle (at 0.6 CFT Racing on worn rears slides to 39° without spinning, 6.5° on fresh ones); D-A7 allows 4.5° of slip where the rear axle is more than 1.45 m behind the centre of mass (CFT Racing's 2.91 m wheelbase: 4.2° of geometric slip in a full-lock turn at 20 m/s, no slide); C2 for the GT makes asks for a loss smaller than the stock car's in every lane (they lose about as much as the open car: 3.1–3.2% on the Proving Oval's inside lane against 3.3%). S5's spins from 60° end below walking pace in 6.6 s (CFT Racing) to 7.8 s (Ilvane); with a rear grip bias over 1.06 CFT Racing and Brennvik caught their own spins and rolled on, so their bias is 1.05 and 1.06. Everything else passes unchanged for every make: S1 (flat out in every lane of the Proving Oval and Brinecliff, under 1.5°), S3, S4 (25° caught, 35° spins at 50 and 75 m/s; keys and stick on both GT ovals), S6 (a rear-quarter hit spins every make, a straight push and a bump-draft tap do not; a 10 m/s push costs a GT pair more than a stock pair and less than an open pair), S7 (two clean laps on the keys on all four GT tracks), S8, K1–K4, D-A1–D-A8 (stopping distances between the two other classes), C1, C3, C4, W1, W2 and W5–W6.
+
 ## 3D model (prompt 04)
 
 The stock car model (`assets/export/models/car_stock_01.glb`, built by `assets/source/models/car_stock_01.py`, see [ADR 0008](../decisions/0008-script-generated-gltf-models.md)) is an original, generic stock-car shape: no real car's body lines, badges or brand. It is exactly **4.6 × 2.0 m** like `STOCK_CAR` in `shared/` (the mirrors reach the full width, the splitter and spoiler the full length); a unit test checks this.
@@ -343,7 +420,7 @@ Paint, liveries, numbers, decals, rims, underglow, exhaust/trail effects, horn. 
 ## Questions this doc must answer
 
 - How many cars at launch? (**Draft:** 1 for M1, 3–6 for web release.)
-- Do cars within a class differ at all, or only visually?
+- Do cars within a class differ at all, or only visually? (**SRL GT, prompt 17:** four makes with their own stats, balanced to within about 1% a lap; the stock and open classes have one car each.)
 - Is there damage? Visual only, or does it affect performance?
 
 ## Open questions

@@ -31,6 +31,7 @@ export type { Contact } from "./car/contact.js";
 export { CONTACT_TOUCH_MARGIN, resolveContacts } from "./car/contact.js";
 export type { DraftState } from "./car/draft.js";
 export { computeDrafts, draftAmount } from "./car/draft.js";
+export * from "./car/gt.js";
 export * from "./car/open.js";
 export type { BrakeForces } from "./car/physics.js";
 export {

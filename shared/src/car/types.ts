@@ -102,7 +102,13 @@ export interface WheelSlip {
 
 /** Stats of a car class. All values are SI units (metres, seconds, radians). */
 export interface CarParams {
+  /** The car class (the series id: "stock", "open", "gt"). */
   readonly id: string;
+  /**
+   * The make within the class (SRL GT, prompt 17: "cft", "brennvik", "ostvald", "ilvane");
+   * left out for a class with one car. Names and tools only: the physics never reads it.
+   */
+  readonly make?: string;
   /** Top speed on the racing surface, m/s. */
   readonly topSpeed: number;
   /** Full-throttle acceleration from standstill, m/s². */

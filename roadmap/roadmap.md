@@ -49,6 +49,11 @@ flowchart LR
 
 ## M2 – Web release
 **Goal:** a polished free web version with offline modes.
+- [ ] SRL GT, a third series with four GT makes, before the first public web release (owner, 2026-12-12; [prompt 17](../prompts/17-srl-gt-series.md), [idea](../ideas/backlog/2026-12-12-srl-gt-series.md))
+  - [x] Part A: the GT class and the four makes' physics, balanced within 0.9% a lap (targets G1–G6, [cars.md](../docs/game-design/cars.md#the-gt-class-srl-gt-prompt-17); balance after playtests is open question #63)
+  - [ ] Part B: the four car models, makes and liveries
+  - [ ] Part C: the series in the game (make choice, AI, tracks, championship)
+  - [ ] Part D: a new road course for SRL GT
 - [ ] Quick race, time trial (local), 3 tracks × day/night, 3+ cars (3 SRL Stock tracks by day built in prompt 08; night, more cars and time trial to do)
 - [ ] Settings, rebinding, graphics presets (Low/High presets on the start screen since prompt 04)
 - [ ] Performance targets met (see [platforms.md](../docs/technical/platforms.md))

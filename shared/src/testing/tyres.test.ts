@@ -1,6 +1,7 @@
 // Tyre wear, targets W1–W6 (prompt 12, docs/game-design/cars.md): tyres wear as they work
 // and slowly lose grip, the foundation for pit stops later.
 import { describe, expect, it } from "vitest";
+import { GT_MAKE_IDS, GT_MAKE_PARAMS } from "../car/gt.js";
 import { OPEN_CAR } from "../car/open.js";
 import { stepCar, trackTyreWear } from "../car/physics.js";
 import { createCarState } from "../car/state.js";
@@ -17,6 +18,8 @@ import {
 import { CAR_CLASSES, DEFAULT_RACE_CONFIG, resolveRaceConfig, TRACK_LIST } from "../race/config.js";
 import { createRace, stepRace } from "../race/race.js";
 import { hashCarState, hashCarStates } from "../sim/hash.js";
+import { BRINECLIFF_SPEEDWAY } from "../track/brinecliff-speedway.js";
+import { FERNHALLOW_PARK } from "../track/fernhallow-park.js";
 import { PROVING_OVAL, PROVING_OVAL_LAYOUT } from "../track/proving-oval.js";
 import { buildTrack } from "../track/track.js";
 import { laneSetup } from "./driver.js";
@@ -271,4 +274,39 @@ describe("W6: deterministic", () => {
     expect(() => resolveRaceConfig({ ...DEFAULT_RACE_CONFIG, tyreWear: 11 })).toThrow();
     expect(() => resolveRaceConfig({ ...DEFAULT_RACE_CONFIG, tyreWear: Number.NaN })).toThrow();
   });
+});
+
+describe("W1, W2 and W4 for the SRL GT makes (prompt 17, G5; W3 is with the GT lap choices)", () => {
+  const brinecliff = buildTrack(BRINECLIFF_SPEEDWAY);
+  const fernhallow = buildTrack(FERNHALLOW_PARK);
+  for (const make of GT_MAKE_IDS) {
+    const params = GT_MAKE_PARAMS[make];
+    it(`${make}, W1: sawing wears clearly more than smooth driving (Fernhallow Park, Brinecliff)`, () => {
+      for (const track of [fernhallow, brinecliff]) {
+        const smooth = tyreRun(track, params, 3, 1, "smooth");
+        const rough = tyreRun(track, params, 3, 1, "rough");
+        expect(meanWear(rough.final.tyreWear), track.def.id).toBeGreaterThan(
+          meanWear(smooth.final.tyreWear) * W1_MIN_RATIO,
+        );
+      }
+    });
+    it(`${make}, W2: the right side wears faster on the ovals`, () => {
+      for (const track of [proving, brinecliff]) {
+        const w = tyreRun(track, params, 5, 1, "smooth").final.tyreWear;
+        expect(w.fr, track.def.id).toBeGreaterThan(w.fl);
+        expect(w.rr, track.def.id).toBeGreaterThan(w.rl);
+      }
+    });
+    // A part lift to 0.4 (the stock car's test lifts to 0.6): at 0.6 the calm CFT Racing car
+    // on worn rears slides to 39° without spinning, against 6.5° on fresh tyres.
+    it(`${make}, W4: worn rears make oversteer easier: a part lift mid-turn spins a worn car only`, () => {
+      const at = driveToMidTurn(proving, laneSetup("centre", { kind: "flat" }), params);
+      const lift = hold({ ...at.input, throttle: 0.4 });
+      const fresh = runScenario(proving, fitFreshTyres(at.car), lift, 2, params);
+      const worn: CarState = { ...at.car, tyreWear: { fl: 0.48, fr: 0.48, rl: 0.8, rr: 0.8 } };
+      expect(fresh.spun).toBe(false);
+      expect(fresh.maxSlip).toBeLessThan(10 * DEG);
+      expect(runScenario(proving, worn, lift, 2, params).spun).toBe(true);
+    });
+  }
 });

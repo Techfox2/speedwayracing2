@@ -64,8 +64,20 @@ After playtest 03 ("When sliding and pressing brakes, the wheels spin backwards.
 
 The new state fields are hashed, so every golden hash changed; old replays no longer match. No new ADR: this refines the longitudinal part of the model. Targets D-A1–D-A8: [cars.md](../game-design/cars.md#driving-fixes-prompt-16-d-a1d-a8).
 
+### Addendum (prompt 17): makes within a class, and the engine position
+
+SRL GT is one class (`id: "gt"`) with **four makes**, each its own `CarParams` set (`GT_MAKE_PARAMS` in `shared/src/car/gt.ts`, with `make` set to the make's id). The model itself is unchanged; what is new is how the parameters are made and where they are used:
+
+- **Parameters from the car.** `gtMakeParams(make, dimensions, balance)` builds a make's set from its size (`GT_DIMENSIONS`, the numbers in `assets/source/models/reference/gt-proportions.md`), its **engine position** and its balance-of-performance numbers (`GT_BALANCE`, the one table of them). The engine position works in three simple ways: it sets the centre of mass (`cgToFront`: front-engined 0.49, mid 0.57, rear 0.61 of the wheelbase back from the front axle, so the rear carries 49–61% of the weight), the yaw inertia (a × b, the centre of mass to each axle, × 1.05 front, 0.85 mid, 1.2 rear: weight hanging beyond an axle turns lazily, weight between the axles turns quickest), and, with the wheelbase, the load transfer (`0.019 / wheelbase` per m/s²: the short rear-engined car moves the most weight). Grip balance, downforce, top speed, acceleration, brakes and bias are each make's own numbers in the table.
+- **What follows from it.** The rear-engined car has the most traction (its rear tyres carry the most weight) and turns quickest when the driver lifts (G4); the long front-engined car is the calmest under braking in a turn; the mid-engined car changes direction fastest. Each make's brake bias is set from its weight under full braking, so the rear is the last axle to lock (D-A3, D-A4).
+- **Per car in a race (part C).** A race used one `CarParams` for every car; a GT race has a make per car (`RaceConfig.makes`, prompt 17 part C), so the physics step, the AI, the draft (each car's own length) and the contact pass (each car's own capsule, spin and losses) take each car's own set. With one set for every car the arithmetic is unchanged, so the stock and open cars' golden hashes did not change (G6).
+- **A class constant, not a make's:** the GT tyres' braking wear share (`tyreWearLongitudinal` 0.08 against 0.1: the class's ABS-like braking keeps them from locking).
+
+Like every physics constant, the make tables are game rules: they live in `shared/` and the server re-checks results with them. No new ADR: this extends the per-class parameters of the prompt 10 addendum. Targets and values: [cars.md](../game-design/cars.md#the-gt-class-srl-gt-prompt-17) (G1–G6).
+
 ## Open questions
 
 - #45: Brinecliff's inside lane now holds at draft speed (T2 asked for a lift).
 - #46: whether assists are allowed in ranked (the keyboard stability assist itself is not built: owner, prompt 12).
 - #49: tyre wear settings in the menu; #50: wear on tracks other than the Proving Oval costs under 1% at 1×.
+- #63: whether the SRL GT balance of performance needs adjusting after playtests.

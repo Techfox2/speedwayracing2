@@ -1,7 +1,9 @@
 // Cornering speed loss, targets C1–C5 (prompt 12, docs/game-design/cars.md): a tyre working
 // sideways drags, so turning costs speed, more the harder the car turns. C1's keyboard tap
 // through the real key ramp is also a client test (client/src/input/handling-tap.test.ts).
+// Since prompt 17 (G5) the SRL GT makes are checked too.
 import { describe, expect, it } from "vitest";
+import { GT_MAKE_IDS, GT_MAKE_PARAMS } from "../car/gt.js";
 import { OPEN_CAR } from "../car/open.js";
 import { STOCK_CAR } from "../car/stock.js";
 import { BRINECLIFF_SPEEDWAY } from "../track/brinecliff-speedway.js";
@@ -35,7 +37,7 @@ const LAP_WINDOW = { "proving-oval": [22, 30], "brinecliff-speedway": [30, 36] }
 const TRACKS = [buildTrack(PROVING_OVAL), buildTrack(BRINECLIFF_SPEEDWAY)];
 const loss = new Map<string, CornerLoss>();
 function lossOf(trackIndex: number, lane: Lane, car = STOCK_CAR): CornerLoss {
-  const key = `${trackIndex} ${lane} ${car.id}`;
+  const key = `${trackIndex} ${lane} ${car.make ?? car.id}`;
   let r = loss.get(key);
   if (r === undefined) {
     r = cornerLoss(TRACKS[trackIndex] as (typeof TRACKS)[number], car, lane);
@@ -100,4 +102,37 @@ describe("C5: the open-wheel car loses a smaller share", () => {
       expect(open.wallSteps).toBe(0);
     });
   });
+});
+
+describe("C1–C5 for the SRL GT makes (prompt 17, G5)", () => {
+  for (const make of GT_MAKE_IDS) {
+    const gt = GT_MAKE_PARAMS[make];
+    it(`${make}, C1: a 0.15 s tap at top speed costs under 0.5 km/h`, () => {
+      const track = TRACKS[0] as (typeof TRACKS)[number];
+      const tap = (t: number) =>
+        t < 0.15 ? Math.min(1, 4 * t) : Math.max(0, 0.6 - 7 * (t - 0.15));
+      const cost = straightInputCost(track, gt, PROVING_OVAL_LAYOUT.backStraightStart, tap);
+      expect(cost).toBeGreaterThanOrEqual(0);
+      expect(cost).toBeLessThan(C1_MAX_COST);
+    });
+    TRACKS.forEach((track, i) => {
+      it(`${make}, ${track.def.name}: C2 the turns cost a share (less than the stock car's: downforce), given back on the straight; C4 inside costs more`, () => {
+        for (const lane of LANES) {
+          const r = lossOf(i, lane, gt);
+          expect(r.lossShare, lane).toBeGreaterThan(0);
+          expect(r.lossShare, lane).toBeLessThan(lossOf(i, lane).lossShare);
+          expect(r.lossShare, lane).toBeLessThanOrEqual(C2_MAX_LOSS);
+          expect(r.entrySpeed, lane).toBeGreaterThan(gt.topSpeed * C2_RECOVERED);
+          expect(r.wallSteps, lane).toBe(0);
+        }
+        expect(lossOf(i, "inside", gt).lossShare).toBeGreaterThan(
+          lossOf(i, "outside", gt).lossShare + C4_MIN_EXTRA,
+        );
+      });
+      it(`${make}, ${track.def.name}: C3 sawing loses clearly more`, () => {
+        const saw = cornerLoss(track, gt, "centre", sawing(track));
+        expect(saw.lossShare).toBeGreaterThan(lossOf(i, "centre", gt).lossShare + C3_MIN_EXTRA);
+      });
+    });
+  }
 });
