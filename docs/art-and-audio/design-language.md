@@ -73,7 +73,7 @@ Natural colours tuned to sit with the palette (`ENV` in the tokens). The sky is 
 
 ### Venue themes (prompt 08)
 
-Each track names one of five **environments** in its data (`venue.environment`); `ENVIRONMENTS` in the tokens holds the colours, each built from a natural colour blended towards the palette by the same rule as above. All five are daytime: same sun, same four-band sky layout, same categories and outlines. Only the colours change.
+Each track names one of six **environments** in its data (`venue.environment`; `woodland` since prompt 17); `ENVIRONMENTS` in the tokens holds the colours, each built from a natural colour blended towards the palette by the same rule as above. All six are daytime: same sun, same four-band sky layout, same categories and outlines. Only the colours change.
 
 | Environment | Track | Ground and infield | Sky and haze | Scenery mix |
 |---|---|---|---|---|
@@ -82,11 +82,12 @@ Each track names one of five **environments** in its data (`venue.environment`);
 | `coastal` | Brinecliff Speedway | lush teal-green grass, a beach and flat sea bands (lighter at the shore) behind the back stretch; no hills over the sea | bright cyan | palms, some broadleaf trees and bushes |
 | `plains` | Larkmoor Superspeedway | yellow-green grass with straw patches | soft | conifers, broadleaf trees, bushes |
 | `parkland` | Fernhallow Park (prompt 14) | as the Proving Oval, with gravel traps `gravel` | as above | clumps of conifers and broadleaf trees, bushes, a few rocks |
+| `woodland` (prompt 17) | Copperbeck Ridge | deep moss-green grass (`#4F8A4C` towards teal), darker greener hills, grey-blue ridges far off | cyan towards periwinkle, a soft green-grey haze | a forest: 2.2× the trees of an open venue of its size (`WOODLAND_DENSITY`), a little closer to the track (10 m against 12), dark pine-green conifers and broadleaf trees, some grey rocks; still within the Low budget (worst view 86 draw calls, 572k triangles) |
 | `city` (prompt 14) | Port Vellamy | warm grey paving (`ground` the warm grey 20% darker), darker kerbside | cyan, a touch cooler and greyer near the horizon | city blocks instead of trees: low, mid and tall boxes (flat roofs, window bands, a shop front at street level), each tinted with one of eight light palette tints (`CITY_TINTS`) so the street reads as a row of separate buildings |
 
 `propColoursFor(env)` gives foliage, trunks, rocks and cactus their environment colours; seats, metal, roofs and accents stay the same everywhere, so every venue reads as the same league. Each venue also lists **six of the made-up sponsors** for its billboards (`venue.sponsors`) and its **grandstand sizes** (front, each turn and back, in 24 m sections; `tall` uses the two-tier stand). Big venues thin the crowd so the seat count stays under the Low budget.
 
-**Street signage (prompt 14).** Each city block's shop front carries one of 16 made-up shop names (`SHOP_NAMES` in `client/src/render/signage.ts`: MOLLO BAKERY, PIER & PAGE BOOKS, FENWICK CYCLES, SALT ROW CAFE, TALLOW LAMPS, QUAYSIDE FLOWERS, BRASSLING HATS, OKRA & ONION, NIMBLE NOODLE, HARBOUR TAILOR, VELLAMY GELATO, TICKWELL REPAIRS, LUMEN OPTICS, TIDEMARK RECORDS, PEBBLE PHARMACY, KITEFOLD TOYS) in display type on a palette plate, drawn into one 16-cell atlas texture. Billboards and the start gantry at an SRL Open venue carry the SRL Open mark. Along every barrier closer than 5 m to the road stands a 3.2 m catch fence (posts always, the mesh only at High).
+**Street signage (prompt 14).** Each city block's shop front carries one of 16 made-up shop names (`SHOP_NAMES` in `client/src/render/signage.ts`: MOLLO BAKERY, PIER & PAGE BOOKS, FENWICK CYCLES, SALT ROW CAFE, TALLOW LAMPS, QUAYSIDE FLOWERS, BRASSLING HATS, OKRA & ONION, NIMBLE NOODLE, HARBOUR TAILOR, VELLAMY GELATO, TICKWELL REPAIRS, LUMEN OPTICS, TIDEMARK RECORDS, PEBBLE PHARMACY, KITEFOLD TOYS) in display type on a palette plate, drawn into one 16-cell atlas texture. Billboards and the start gantry at an SRL Open venue carry the SRL Open mark, and at SRL GT's Copperbeck Ridge the SRL GT mark (prompt 17). Along every barrier closer than 5 m to the road stands a 3.2 m catch fence (posts always, the mesh only at High).
 
 ### Light, sizes and motion
 

@@ -5,7 +5,9 @@
  * top speed (the Proving Oval, the tri-oval, the superspeedway) it stays flat out; where a
  * turn does not (the short oval), it looks ahead and lifts or brakes in time for the speed
  * the turn's grip and the steering allow, with a margin. On a road course it follows the
- * racing line with the shared benches' test driver (prompt 14). Told to stop on a lap
+ * racing line with the shared benches' test driver (prompt 14); in a race, as the benches'
+ * driver in traffic (prompt 17: it lifts behind a car in its path and catches a spin, which
+ * the open car needed on Copperbeck Ridge's first lap). Told to stop on a lap
  * (prompt 15), it heads for the pits before the entry on that lap and drives the lane with
  * the shared pit-stop test driver.
  */
@@ -28,6 +30,7 @@ import {
 } from "@game/shared";
 import {
   benchDriverFor,
+  benchTrafficInput,
   driverInput,
   PIT_DRIVER_APPROACH,
   pitStopDriverInput,
@@ -172,7 +175,13 @@ export function createAutopilot(
         const pit = pitStopInput(at, track(), params(), this.pitLap, this.pitService);
         if (pit !== undefined) return pit;
       }
-      return autopilotInput(state, track(), params(), this.lane);
+      const t = track();
+      if (t.def.road && this.lane === undefined && at !== undefined) {
+        const p = params();
+        const plan = { kind: "grip", use: ROAD_USE, decel: p.braking * ROAD_BRAKE_SHARE } as const;
+        return benchTrafficInput(at.race, at.index, t, racingLineSetup(plan), p);
+      }
+      return autopilotInput(state, t, params(), this.lane);
     },
     consumeActions: () => new Set(),
     releaseAll() {},

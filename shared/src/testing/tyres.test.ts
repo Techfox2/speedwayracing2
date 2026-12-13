@@ -64,6 +64,8 @@ const W3_IN_BAND: ReadonlySet<string> = new Set([
   // push the other classes and Proving's GT cars out of it.
   "proving-oval/gt",
   "fernhallow-park/gt",
+  // Prompt 17 part D: Copperbeck Ridge at 0.8, the GT makes 1.0–1.4% (the open car 0.95%).
+  "copperbeck-ridge/gt",
 ]);
 /** W2 and W3 run every class, SRL GT once per make (prompt 17). */
 const WEAR_CARS = [
@@ -91,9 +93,10 @@ describe("W1: driving style matters", () => {
   for (const data of TRACK_LIST.filter((d) => !lockLimited.has(d.def.id))) {
     it(`${data.def.name}: sawing wears clearly more than smooth driving`, () => {
       const track = buildTrack(data.def);
-      // SRL Stock where it races; the SRL Open car on the street circuit.
-      const params = data.laps ? STOCK_CAR : OPEN_CAR;
-      const laps = longest((data.laps ?? data.openLaps)?.choices ?? [1]);
+      // SRL Stock where it races; on the others the home series' car (the SRL Open car on
+      // the street circuit, the GT reference car on SRL GT's Copperbeck Ridge, prompt 17).
+      const params = data.laps ? STOCK_CAR : data.series === "gt" ? GT_MAKE_PARAMS.cft : OPEN_CAR;
+      const laps = longest(lapsFor(data, params.id)?.choices ?? [1]);
       const smooth = tyreRun(track, params, laps, 1, "smooth");
       const rough = tyreRun(track, params, laps, 1, "rough");
       expect(meanWear(rough.final.tyreWear)).toBeGreaterThan(

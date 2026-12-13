@@ -269,10 +269,41 @@ export const ENVIRONMENTS: Readonly<Record<VenueEnvironmentName, EnvironmentColo
     skyLow: tint(blend(SWATCH.cyan, SWATCH.warmGrey, 0.35), 0.5),
     haze: tint(blend(SWATCH.cyan, SWATCH.warmGrey, 0.5), 0.55),
   },
+  /**
+   * Wooded hills (prompt 17, Copperbeck Ridge): deep moss-green grass, dark pine-green
+   * leaves, grey-blue ridges behind, a cool sky with a soft green-grey haze.
+   */
+  woodland: {
+    ...PARKLAND,
+    ground: blend(0x4f8a4c, SWATCH.teal, 0.25),
+    groundLight: tint(blend(0x5a9655, SWATCH.teal, 0.2), 0.12),
+    groundDry: blend(0x8f8a52, SWATCH.deepRed, 0.12),
+    infield: tint(blend(0x5a9655, SWATCH.teal, 0.2), 0.08),
+    bank: blend(0x4f8a4c, SWATCH.teal, 0.25),
+    hills: blend(0x3f6f4a, SWATCH.teal, 0.35),
+    hillsFar: tint(blend(SWATCH.teal, SWATCH.periwinkle, 0.45), 0.35),
+    leaves: blend(0x2f6a46, SWATCH.teal, 0.3),
+    leavesLight: blend(0x4d8a52, SWATCH.teal, 0.25),
+    bush: blend(0x3d7546, SWATCH.teal, 0.25),
+    bushLight: blend(0x5d8f50, SWATCH.teal, 0.2),
+    trunk: blend(0x5e4632, SWATCH.deepRed, 0.15),
+    rock: shade(blend(SWATCH.warmGrey, SWATCH.periwinkle, 0.15), 0.35),
+    rockDark: shade(blend(SWATCH.warmGrey, SWATCH.periwinkle, 0.15), 0.5),
+    skyTop: blend(SWATCH.cyan, SWATCH.periwinkle, 0.4),
+    skyMid: tint(blend(SWATCH.cyan, SWATCH.periwinkle, 0.2), 0.35),
+    skyLow: tint(blend(SWATCH.cyan, SWATCH.teal, 0.3), 0.45),
+    haze: tint(blend(SWATCH.teal, SWATCH.warmGrey, 0.6), 0.5),
+  },
 };
 
 /** Venue environments (mirrors the shared VenueEnvironment type). */
-export type VenueEnvironmentName = "parkland" | "desert" | "coastal" | "plains" | "city";
+export type VenueEnvironmentName =
+  | "parkland"
+  | "desert"
+  | "coastal"
+  | "plains"
+  | "city"
+  | "woodland";
 
 /** Prop colours for one environment: the foliage and rock follow the venue. */
 export function propColoursFor(env: EnvironmentColours): Readonly<Record<string, Hex>> {

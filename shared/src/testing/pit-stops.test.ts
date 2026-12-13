@@ -29,7 +29,7 @@ import { STEPS_PER_SECOND } from "../sim/timestep.js";
 import { inPitLane } from "../track/pit.js";
 import { buildTrack } from "../track/track.js";
 import { benchDriverFor } from "./ai-bench.js";
-import { driveLaps } from "./driver.js";
+import { driveLaps, racingLineSetup } from "./driver.js";
 import { withoutPitLane } from "./no-pit.js";
 import { aiPitRace, pitRun, pitStopCost } from "./pit-bench.js";
 
@@ -43,8 +43,16 @@ describe("a pit lane changes nothing for a car that does not use it", () => {
         if (!params) throw new Error(carClass);
         const withLane = buildTrack(data.def);
         const without = buildTrack(withoutPitLane(data.def));
-        const a = driveLaps(withLane, params, benchDriverFor(withLane, params), 1);
-        const b = driveLaps(without, params, benchDriverFor(without, params), 1);
+        // TODO(open-question #68): on Copperbeck Ridge the bench driver spins the open car
+        // into Millrace on a solo lap (its 94% plan brakes too late for the 40 m left after
+        // the long straight; in traffic it is held up and gets round). There the check uses
+        // the gentler plan R1 uses for the open car (85% of the grip, 70% braking).
+        const driver = (track: typeof withLane) =>
+          data.def.id === "copperbeck-ridge" && params.id === "open"
+            ? racingLineSetup({ kind: "grip", use: 0.85, decel: params.braking * 0.7 })
+            : benchDriverFor(track, params);
+        const a = driveLaps(withLane, params, driver(withLane), 1);
+        const b = driveLaps(without, params, driver(without), 1);
         expect(a.lapTime, carClass).toBeDefined();
         expect(a.lapTime, carClass).toBe(b.lapTime);
       }

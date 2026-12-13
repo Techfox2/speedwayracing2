@@ -5,7 +5,7 @@
  * import this from game code: it is not game AI and not part of the game's rules.
  */
 
-export { benchDriverFor } from "./ai-bench.js";
+export { benchDriverFor, benchTrafficInput } from "./ai-bench.js";
 export * from "./driver.js";
 // Braking and steering-response measurements (prompt 16), for the benches and traces.
 export { brakingDistance, steerResponse } from "./driving-bench.js";

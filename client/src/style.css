@@ -1349,3 +1349,15 @@ td .make-mark {
   font-size: var(--size-text);
   text-align: left;
 }
+
+/* In a short window with SRL GT's make row showing, the track cards are a little shorter
+   still (smaller maps, less padding), so the screen fits 800 × 600 like the other series. */
+@media (max-height: 700px) {
+  .panel.start:has(> .option-row[data-option="make"]:not([hidden])) .choice.track-card {
+    padding: 3px 6px;
+  }
+
+  .panel.start:has(> .option-row[data-option="make"]:not([hidden])) .track-card .track-map {
+    height: 24px;
+  }
+}

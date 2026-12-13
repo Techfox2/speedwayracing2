@@ -12,6 +12,7 @@ import {
   seasonEntrants,
   seasonStandings,
 } from "../championship/season.js";
+import { TRACK_DATA } from "../race/config.js";
 import { raceSeason } from "./championship-bench.js";
 
 describe("CH2: a whole SRL GT season", () => {
@@ -42,9 +43,7 @@ describe("CH2: a whole SRL GT season", () => {
       // About 6–10 minutes on the road courses; the ovals are shorter, as the tyres last
       // (see `CALENDARS.gt`): at least 5.
       const minutes = (run.results[0]?.totalSeconds ?? 0) / 60;
-      const road =
-        run.setup.config.trackId === "fernhallow-park" ||
-        run.setup.config.trackId === "port-vellamy";
+      const road = TRACK_DATA[run.setup.config.trackId]?.def.road !== undefined;
       expect(minutes, label).toBeGreaterThan(road ? 6 : 5);
       expect(minutes, label).toBeLessThan(10);
     }

@@ -34,6 +34,8 @@ const OPEN_TRACKS = [
   // Prompt 14: the road course and the street circuit.
   { id: "fernhallow-park", laps: [1, 3, 5] },
   { id: "port-vellamy", laps: [1, 3, 5] },
+  // Prompt 17 part D: SRL GT's hill road course also hosts SRL Open.
+  { id: "copperbeck-ridge", laps: [1, 3, 5] },
   { id: "proving-oval", laps: [4, 9, 15] },
 ];
 

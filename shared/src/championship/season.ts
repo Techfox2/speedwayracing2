@@ -72,8 +72,9 @@ export const CALENDARS: Readonly<Record<SeriesId, Calendar>> = {
       { trackId: "proving-oval", laps: 18 },
     ],
   },
-  // SRL GT (prompt 17): mostly road courses, then the tri-oval and the Proving Oval. The
-  // road rounds run about 7–8 minutes at the GT cars' laps (63 and 67 s). The ovals are
+  // SRL GT (prompt 17): mostly road courses (Copperbeck Ridge, part D, its home track), then
+  // the tri-oval and the Proving Oval. The road rounds run about 7–8 minutes at the GT cars'
+  // laps (63, 67 and 67 s). The ovals are
   // shorter (about 6 and 5 minutes): there the GT car's outside front (or, on the mid- and
   // rear-engined makes, its rears) reaches the cliff in about 12–14 laps at Normal wear, so
   // a longer round would need a stop the stock and open rounds do not.
@@ -82,6 +83,7 @@ export const CALENDARS: Readonly<Record<SeriesId, Calendar>> = {
     rounds: [
       { trackId: "fernhallow-park", laps: 7 },
       { trackId: "port-vellamy", laps: 6 },
+      { trackId: "copperbeck-ridge", laps: 7 },
       { trackId: "brinecliff-speedway", laps: 12 },
       { trackId: "proving-oval", laps: 14 },
     ],

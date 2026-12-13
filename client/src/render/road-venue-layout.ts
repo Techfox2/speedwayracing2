@@ -354,9 +354,13 @@ function sequence(seed: number): () => number {
 /** Number of shop-sign cells (signage.ts draws the atlas). */
 export const SHOP_SIGN_COUNT = 16;
 
-/** Gantry prop name for a road course's span (venue_props_01.py builds one per span). */
+/**
+ * Gantry prop name for a road course's span (venue_props_01.py builds one per span). A half
+ * metre is written "p5" (l21p5): three.js drops "." from node names when it loads them.
+ */
 export function roadGantryName(span: { left: number; right: number }): string {
-  return `gantry_road_l${span.left}_r${span.right}`;
+  const m = (v: number) => String(v).replace(".", "p");
+  return `gantry_road_l${m(span.left)}_r${m(span.right)}`;
 }
 
 export function roadVenueLayout(track: Track, data: TrackData): RoadVenueLayout {
@@ -702,8 +706,9 @@ function pickKind(theme: VenueTheme, r: number): SceneryKind {
 /**
  * Trees, rocks and bushes from the theme's mix round the circuit, clear of the track, the
  * props and the car park. `count` is the preset's number for the Proving Oval; a bigger
- * circuit gets more, by the area of its bounding box (up to 4×), in clumps like woods. A
- * street circuit gets a few trees in its squares only (a third as many, scattered).
+ * circuit gets more, by the area of its bounding box (up to 4×), in clumps like woods; a
+ * woodland venue 2.2× as many. A street circuit gets a few trees in its squares only (a third
+ * as many, scattered).
  */
 export function scatterRoadScenery(
   track: Track,
@@ -725,8 +730,10 @@ export function scatterRoadScenery(
   }
   const margin = city ? 40 : 220;
   const area = (x1 - x0 + 2 * margin) * (y1 - y0 + 2 * margin);
+  // Woodland (prompt 17): a denser forest, the trees a little closer to the track.
+  const woods = layout.theme.environment === "woodland" ? WOODLAND_DENSITY : 1;
   const target = Math.round(
-    city ? count / 3 : count * Math.min(4, Math.max(0.6, area / PROVING_SCENERY_AREA)),
+    city ? count / 3 : count * woods * Math.min(4, Math.max(0.6, area / PROVING_SCENERY_AREA)),
   );
   const placed: { x: number; y: number }[] = [
     ...layout.pits,
@@ -751,7 +758,7 @@ export function scatterRoadScenery(
   };
   const out: { kind: SceneryKind; x: number; y: number }[] = [];
   const tryAt = (x: number, y: number) => {
-    if (!clearOfTrack(track, x, y, city ? 6 : 12)) return;
+    if (!clearOfTrack(track, x, y, city ? 6 : woods > 1 ? 10 : 12)) return;
     if (near(x, y, city ? 22 : 30) || inPark(x, y)) return;
     if (out.some((q) => (q.x - x) ** 2 + (q.y - y) ** 2 < 36)) return;
     out.push({ kind: pickKind(layout.theme, rnd()), x, y });
@@ -778,3 +785,5 @@ export function scatterRoadScenery(
 /** About the Proving Oval's scenery area (its bounding box and margin), m², and a clump's radius. */
 const PROVING_SCENERY_AREA = 0.85e6;
 const SCENERY_CLUMP_RADIUS = 38;
+/** A woodland venue's trees, against the same area elsewhere. */
+const WOODLAND_DENSITY = 2.2;

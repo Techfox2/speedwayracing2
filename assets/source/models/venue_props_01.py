@@ -507,7 +507,8 @@ def gantry(mats, width, span=None, legs=None):
     inner leg stands on the pit wall at the line, its footing as wide as the wall (`base`),
     instead of 8 m into the infield, which was inside the pit lane. A road course's gantry
     (`span` = {left, right}, m from the centreline) stands its legs behind the barriers on
-    both sides instead (gantry_road_lL_rR; +Y is the left of travel)."""
+    both sides instead (gantry_road_lL_rR; +Y is the left of travel; a half metre is written
+    "p5", e.g. l21p5, because three.js drops "." from node names when it loads them)."""
     bases = {}
     if span is None:
         root = empty(f"gantry_w{width:g}")
@@ -517,7 +518,9 @@ def gantry(mats, width, span=None, legs=None):
         if legs and legs.get("base") is not None:
             bases[inner_y] = legs["base"]
     else:
-        root = empty(f"gantry_road_l{span['left']:g}_r{span['right']:g}")
+        left = f"{span['left']:g}".replace(".", "p")
+        right = f"{span['right']:g}".replace(".", "p")
+        root = empty(f"gantry_road_l{left}_r{right}")
         hw = width / 2
         inner_y = span["left"]
         outer_y = -span["right"]

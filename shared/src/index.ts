@@ -239,6 +239,11 @@ export {
   CLOSE_TOLERANCE,
   TrackSpecError,
 } from "./track/builder.js";
+export {
+  COPPERBECK_RIDGE,
+  COPPERBECK_RIDGE_DATA,
+  COPPERBECK_RIDGE_LAYOUT,
+} from "./track/copperbeck-ridge.js";
 export { DUSTVALE_BOWL, DUSTVALE_BOWL_DATA, DUSTVALE_BOWL_LAYOUT } from "./track/dustvale-bowl.js";
 export {
   FERNHALLOW_PARK,
@@ -324,6 +329,7 @@ export type {
 } from "./track/spec.js";
 export {
   BRINECLIFF_SPEEDWAY_SPEC,
+  COPPERBECK_RIDGE_SPEC,
   DUSTVALE_BOWL_SPEC,
   FERNHALLOW_PARK_SPEC,
   LARKMOOR_SUPERSPEEDWAY_SPEC,

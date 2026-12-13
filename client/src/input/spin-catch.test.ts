@@ -253,7 +253,13 @@ describe("S7: keyboard alone can drive cleanly", () => {
 });
 
 /** The tracks SRL GT races on (prompt 17). */
-const GT_TRACKS = ["proving-oval", "brinecliff-speedway", "fernhallow-park", "port-vellamy"];
+const GT_TRACKS = [
+  "proving-oval",
+  "brinecliff-speedway",
+  "fernhallow-park",
+  "port-vellamy",
+  "copperbeck-ridge",
+];
 
 describe("S7 and K4 (SRL GT, prompt 17, G5): keyboard alone drives every make cleanly", () => {
   const gtTracks = TRACK_LIST.filter((t) => GT_TRACKS.includes(t.def.id));

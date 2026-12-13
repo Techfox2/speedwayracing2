@@ -193,10 +193,11 @@ export interface TrackSpec {
   readonly name: string;
   readonly type: TrackType;
   /**
-   * The series the track belongs to ("open": SRL Open only, the street circuit), or
-   * "practice" for the practice track. Which classes race here follows the lap choices.
+   * The series the track belongs to (its home series: "open" for the street circuit, "gt"
+   * for the hill road course of prompt 17), or "practice" for the practice track. Which
+   * classes race here follows the lap choices.
    */
-  readonly series: "stock" | "open" | "practice";
+  readonly series: "stock" | "open" | "gt" | "practice";
   /** Racing surface width, m. */
   readonly width: number;
   /** Paved apron inside the racing surface, m. */

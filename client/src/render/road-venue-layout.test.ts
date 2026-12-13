@@ -17,8 +17,12 @@ import { seededRandom } from "./textures.js";
 const ROAD = TRACK_LIST.filter((d) => d.def.road);
 
 describe("road venue layout", () => {
-  it("covers both road layouts", () => {
-    expect(ROAD.map((d) => d.def.id)).toEqual(["fernhallow-park", "port-vellamy"]);
+  it("covers every road layout", () => {
+    expect(ROAD.map((d) => d.def.id)).toEqual([
+      "fernhallow-park",
+      "port-vellamy",
+      "copperbeck-ridge",
+    ]);
   });
 
   it("draws the barrier and its bank as road-mesh.ts does", () => {
@@ -104,7 +108,8 @@ describe.each(ROAD.map((d) => [d.def.name, d] as const))("road venue layout: %s"
 
   it("hangs the gantry over the line, its legs behind both barriers", () => {
     expect(layout.gantry.spot.s).toBe(0);
-    expect(layout.gantry.name).toMatch(/^gantry_road_l\d+(\.5)?_r\d+(\.5)?$/);
+    // No "." in the name (three.js drops it when it loads the model): a half metre is "p5".
+    expect(layout.gantry.name).toMatch(/^gantry_road_l\d+(p5)?_r\d+(p5)?$/);
   });
 
   it("uses billboards of the venue's made-up sponsors", () => {

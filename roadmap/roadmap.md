@@ -53,7 +53,8 @@ flowchart LR
   - [x] Part A: the GT class and the four makes' physics, balanced within 0.9% a lap (targets G1–G6, [cars.md](../docs/game-design/cars.md#the-gt-class-srl-gt-prompt-17); balance after playtests is open question #63)
   - [x] Part B: the four car models (one parametric script, 6.5k triangles near), each make's badge, lamps, mouth and vents in the decal atlas, 12 GT liveries and four works schemes ([design-language.md](../docs/art-and-audio/design-language.md#srl-gt-makes-prompt-17))
   - [x] Part C: SRL GT in the game: the series card and badge, the make row (remembered), mixed-make grids where each car drives its own make, the make mark beside each driver (HUD, results, timing tower, standings), GT lap choices per track, GT AI targets, pit stops, and a GT championship with a makes' table ([game-modes.md](../docs/game-design/game-modes.md#quick-race); open questions #65–#67)
-  - [ ] Part D: a new road course for SRL GT
+  - [x] Part D: Copperbeck Ridge, a 4.28 km road course through wooded hills (SRL GT's home track, also SRL Open), round 3 of the GT championship ([tracks.md](../docs/game-design/tracks.md#copperbeck-ridge-prompt-17-part-d--implemented))
+  - Built in prompt 17; the parent item is ticked (and the changelog written) when SRL GT ships with the first public web release
 - [ ] Quick race, time trial (local), 3 tracks × day/night, 3+ cars (3 SRL Stock tracks by day built in prompt 08; night, more cars and time trial to do)
 - [ ] Settings, rebinding, graphics presets (Low/High presets on the start screen since prompt 04)
 - [ ] Performance targets met (see [platforms.md](../docs/technical/platforms.md))

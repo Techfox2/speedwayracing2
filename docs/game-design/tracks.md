@@ -27,7 +27,7 @@ Ranked uses a **fixed rotation** of tracks and conditions so results are compara
 
 ## Environment themes – Draft
 
-Desert, coastal, city at night, mountain, industrial, winter. Themes change scenery and lighting, not the racing surface, unless the mode says so.
+Desert, coastal, city at night, mountain, industrial, winter. (Built so far: parkland, desert, coastal, plains, city and, since prompt 17, woodland hills.) Themes change scenery and lighting, not the racing surface, unless the mode says so.
 
 ## SRL Stock tracks (prompt 08) – Implemented
 
@@ -70,10 +70,11 @@ Golden hashes per track (solo and 12-car race) are in `shared/src/track/track-go
 | Larkmoor Superspeedway | **2** / 3 / 6 | **2** / 4 / 6 | – |
 | Fernhallow Park (road course, prompt 14) | **1** / 3 / 4 | **1** / 3 / 5 | **1** / 3 / 5 |
 | Port Vellamy (street circuit, prompt 14) | – (SRL Open only) | **1** / 3 / 5 | **1** / 3 / 4 |
+| Copperbeck Ridge (road course, prompt 17) | – | **1** / 3 / 5 | **1** / 3 / 5 |
 
 A track hosts SRL Open when its `TrackData` has `openLaps` (`hostsCarClass(trackId, "open")`); `lapChoices(trackId, carClass)` and `defaultLapCount(trackId, carClass)` read the class's list. The open lap counts aim at the same race lengths (about 1.5, 3 and 5 minutes) with the open car's faster laps: Proving ≈ 19.8 s, Brinecliff ≈ 27.6 s, Larkmoor ≈ 46.2 s. Dustvale Bowl has no SRL Open races: the half-mile bowl suits the stock car, as in the [SRL roster idea](../../ideas/backlog/2026-12-08-srl-series-and-track-roster.md). TODO(open-question #6): race length is still a placeholder.
 
-**SRL GT (prompt 17 part C)** races where `TrackData.gtLaps` is set (`lapsFor(data, carClass)` picks a class's list): mainly the road courses, plus Brinecliff and the Proving Oval. The lap counts aim at the same 1.5 / 3 / 5 minutes with the GT cars' best laps (Proving ≈ 21.8 s, Brinecliff ≈ 29.9 s, Fernhallow ≈ 63.1 s, Port Vellamy ≈ 67.0 s). Not on Dustvale Bowl (a half-mile bowl is no place for a 5 m GT car) or Larkmoor Superspeedway (a superspeedway is drafting at full throttle, which shows none of the makes' differences in corners); both are left to the series they suit, as in the SRL roster idea. Port Vellamy's longest GT race is 4 laps (4.5 min). The tracks' tyre wear factors are unchanged for the GT cars: at 1× their wear costs 1.0–2.0% of a lap by the end of the longest race on the Proving Oval and Fernhallow Park (W3's band) and 0–0.6% on Brinecliff and Port Vellamy (like the open car there: grip to spare on the tri-oval, the street corners set by the walls), never past the cliff ([cars.md](cars.md#the-gt-class-srl-gt-prompt-17), open question #50).
+**SRL GT (prompt 17 part C)** races where `TrackData.gtLaps` is set (`lapsFor(data, carClass)` picks a class's list): mainly the road courses (Fernhallow Park, Port Vellamy and, since part D, its home track [Copperbeck Ridge](#copperbeck-ridge-prompt-17-part-d--implemented), which SRL Open races too), plus Brinecliff and the Proving Oval. The lap counts aim at the same 1.5 / 3 / 5 minutes with the GT cars' best laps (Proving ≈ 21.8 s, Brinecliff ≈ 29.9 s, Fernhallow ≈ 63.1 s, Port Vellamy ≈ 67.0 s). Not on Dustvale Bowl (a half-mile bowl is no place for a 5 m GT car) or Larkmoor Superspeedway (a superspeedway is drafting at full throttle, which shows none of the makes' differences in corners); both are left to the series they suit, as in the SRL roster idea. Port Vellamy's longest GT race is 4 laps (4.5 min). The tracks' tyre wear factors are unchanged for the GT cars: at 1× their wear costs 1.0–2.0% of a lap by the end of the longest race on the Proving Oval and Fernhallow Park (W3's band) and 0–0.6% on Brinecliff and Port Vellamy (like the open car there: grip to spare on the tri-oval, the street corners set by the walls), never past the cliff ([cars.md](cars.md#the-gt-class-srl-gt-prompt-17), open question #50).
 
 ## Track data
 
@@ -225,6 +226,39 @@ Two original courses built with the builder (`shared/src/track/specs/fernhallow-
 **Start screen**: the track cards show both road courses, filtered by series (Port Vellamy only under SRL Open), with the map drawn from the track data and the type ("Road course", "Street circuit") and facts ("11 corners · 9 m climb", "9 corners · flat"). Five cards now share one row and shrink to fit it; in a window under 700 px tall the maps and padding get smaller, so the start screen still fits 800 × 600 without scrolling (hud-slant e2e checks this).
 
 **Track limits in the HUD**: a corner cut shows a yellow banner, "⚠ TRACK LIMITS · WARNING 1/3", for 3 s (`TRACK_LIMIT_BANNER_SECONDS`), or "⚠ TRACK LIMITS · +3 S PENALTY" when the third warning adds the penalty; the HUD's timing panel then shows a "Penalty" row with the seconds added.
+
+## Copperbeck Ridge (prompt 17 part D) – Implemented
+
+SRL GT's home track: an original road course through wooded hills (made-up name; a search found no real circuit of that name), built with the track builder like the others (`shared/src/track/specs/copperbeck-ridge.ts`; spec → `pnpm track check copperbeck-ridge` → adjust). Raced **anticlockwise** (the first anticlockwise road course).
+
+| | Copperbeck Ridge |
+|---|---|
+| Length | **4.28 km** (2.66 mi), 13 m wide, kerbs 1.5 m |
+| Corners | 15 turns in nine named corners (Millrace, Beckside, Ridge Sweepers, Ridge Esses, Quarry Hairpin, Keeper's Twist, Beck Bends, Copper Corner, Valley Bend); the start screen counts 8 corners (it leaves out the flat-out bends) |
+| Elevation | **30 m** from the valley to the ridge; at most a 4.7% grade, no crest tighter than 1500 m |
+| Fast section | the climb through Beckside (about 215 km/h in a stock car's terms) and the **Ridge Sweepers**, three long bends at 240–290 km/h; the **Beck Bends** down the hill are flat out |
+| Slow technical section | **Quarry Hairpin** (22 m, about 85 km/h, the slowest corner) dropping into the old quarry, then **Keeper's Twist**, a tight right-left (50 m, about 130 km/h) |
+| Long straight | the **valley straight**, 650 m, with the pit lane on the inside (left) |
+| Run-off | grass outside the fast bends, gravel outside the braking zones, barriers 4–40 m back (a 4 m verge inside the 22 m hairpin, whose barrier would otherwise stand past the turn's centre) |
+| Pit lane | left side, 580 m: in 110 m before the line, after Valley Bend (an entry 230 m before the line branched off at the bend's apex, where the racing line runs, and changed a passing open car's lap), out at 470 m, 80 km/h, 12 boxes |
+| Tyre wear factor | **0.8** (hill tarmac, between Fernhallow Park's 0.6 and Port Vellamy's 0.7 and the ovals' 1) |
+| Venue | `woodland` environment: moss-green ground, dark pines and copper beeches (1.4× the trees of an open venue, a little closer to the track), grey rock outcrops, grey-blue ridges behind; 6 front grandstand sections and 3 per turn group; six of the made-up decal sponsors (TORQMOSS, MAPLEFLUX, KESTRAFIN, GLIMMERJAR, HALVIK, COBALTINE) |
+
+**Which series:** **SRL GT** (home series, `series: "gt"`) and **SRL Open**, not SRL Stock. The narrow hill road with a slow quarry section suits the lighter cars with downforce; the 1.6-tonne stock car would be by far the slowest there (72.5 s against 66.1–67.6 s) with its soft brakes and lazy direction changes, and it already has Fernhallow Park as its road course.
+
+**Lap choices** (`gtLaps`, `openLaps`): **1** / 3 / 5 for both (about 1.1, 3.4 and 5.6 minutes). **Best clean laps** (handling bench): open **66.10 s**, GT **67.05 (CFT Racing) / 67.38 (Brennvik) / 67.10 (Ostvald) / 67.55 (Ilvane)** (G2: 0.75%), stock 72.48 s (not raced). The quarry section was tuned for the GT balance: a 28 m hairpin and a 38 m twist put the makes 1.6% apart (the rear-heavy makes lost time in the tight direction changes); a 22 m hairpin and a 50 m twist bring them within 0.75%. A wider Millrace (42–44 m, which the bench driver gets the open car round on a solo lap) cost other targets: open question #68.
+
+**Targets on Copperbeck Ridge** (`shared/src/track/copperbeck-ridge.test.ts` for both classes):
+- **R1** braking matters: braking 10 m late for every corner runs off the track; braking timidly (30% for the GT car, 20% for the open car, whose brakes are much stronger) costs over 3 s a lap. The open car's reference plan is 85% of its grip at 70% braking: the plan's 94% / 90% spins it here and at Fernhallow Park (#68; the pit-lane check uses the same gentler plan for the open car here).
+- **R2** at least two slow, medium and fast corners (by the stock car's predicted speed, the yardstick of every road course): slow Millrace (116 km/h) and Quarry Hairpin (84); medium the Esses (197), Keeper's Twist (130) and Valley Bend (183); fast Beckside, the Sweepers, the Beck Bends and Copper Corner. The GT and open cars' advantage is largest in the fast corners.
+- **R3** kerbs are a little faster than no kerbs (restated: under 3.5% here, against Fernhallow Park's 3%; on this 13 m road with 15 kerbed turns the GT car gains 3.0%, the open car 2.2%, whatever the kerb width), cutting Millrace's inside gives a warning, gravel slows a car clearly more than grass.
+- **R4** (street-circuit walls) does not apply.
+- **R5** the AI targets for each class (`tracks-ai-gt-copperbeck.test.ts`, `tracks-ai-open-copperbeck.test.ts`): A1, A3 and A6 hold for both; A2 (passes after lap 1: none among Easy GT cars, 1.75 per race among Easy open cars, 3 asked) and A4 (Medium ahead of Easy in every seed) do not yet, as on the other road courses (#55; #65 for GT). The narrow hill road with few braking zones besides Millrace and the quarry leaves little room to pass.
+- **R6** the classes in order: open fastest, every GT make next, the stock car (not raced) far behind.
+- **W1** with the home series' GT car (the stock car is not raced here), **W3** at 1×: every GT make's 5-lap race costs 1.0–1.4% (in the band), the open car's 0.95% (at most 3%; at a factor of 0.9 the mid- and rear-engined makes lost 1.2% in their last lap, over W3's 1% step).
+- **G1/G2:** every GT make between the open and stock cars, within 0.75% of each other (`gt-balance-copperbeck.test.ts`).
+- **Start gantry:** its span at the line is 21.5 m and 25.5 m (pit lane on the left); three.js drops "." from node names when it loads a model, so a half metre is written `p5` in the gantry's name (`gantry_road_l21p5_r25p5`, `roadGantryName`).
+- **Pit stops:** a four-tyre stop costs 23.0 s (GT) and 23.4 s (open); at High wear the 5-lap GT race runs on one set (a stop after lap 2 costs 17.6 s more).
 
 ## Pit lanes (prompt 15)
 

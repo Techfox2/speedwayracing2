@@ -193,7 +193,7 @@ export type TrackType =
  * Environment of a venue. The client maps each to colours tuned to the palette (design
  * language, "Venue themes"); nothing here is a colour.
  */
-export type VenueEnvironment = "parkland" | "desert" | "coastal" | "plains" | "city";
+export type VenueEnvironment = "parkland" | "desert" | "coastal" | "plains" | "city" | "woodland";
 
 /** Scenery kinds placed around a venue (props in venue_props_01.glb). */
 export type SceneryKind = "conifer" | "broadleaf" | "palm" | "cactus" | "rock" | "bush";
@@ -232,10 +232,11 @@ export interface TrackData {
   readonly def: TrackDef;
   readonly type: TrackType;
   /**
-   * The series the track belongs to ("open": SRL Open only, the street circuit), or
-   * "practice" for the practice track. Which classes race here follows the lap choices.
+   * The series the track belongs to (its home series: "open" for the street circuit, "gt"
+   * for the hill road course of prompt 17), or "practice" for the practice track. Which
+   * classes race here follows the lap choices.
    */
-  readonly series: "stock" | "open" | "practice";
+  readonly series: "stock" | "open" | "gt" | "practice";
   /**
    * SRL Stock lap counts the player can choose from (aimed at about 1.5, 3 and 5 minutes of
    * racing), and the default. A track hosts SRL Stock races only if it has them (Port

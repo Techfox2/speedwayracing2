@@ -12,7 +12,13 @@ import { aiPitRace, pitRun, pitStopCost } from "./pit-bench.js";
 const GT = "gt";
 
 describe("SRL GT P2: what a stop costs", () => {
-  it.each(["proving-oval", "brinecliff-speedway", "fernhallow-park", "port-vellamy"])(
+  it.each([
+    "proving-oval",
+    "brinecliff-speedway",
+    "fernhallow-park",
+    "port-vellamy",
+    "copperbeck-ridge",
+  ])(
     "%s: a four-tyre stop costs 18–26 s; on an oval two tyres cost 4 s less",
     (trackId) => {
       const four = pitStopCost(trackId, GT, "four").seconds;
@@ -43,11 +49,13 @@ describe("SRL GT P3: when a stop pays", () => {
   }, 300_000);
 
   it("the road courses' GT races are short enough to run on one set, even at High wear", () => {
-    // Fernhallow Park 5 laps, Port Vellamy 4: the GT car finishes without a stop, and a stop
-    // costs more than the wear it saves (unlike the stock car's 4 laps at Fernhallow).
+    // Fernhallow Park 5 laps, Port Vellamy 4, Copperbeck Ridge 5: the GT car finishes without
+    // a stop, and a stop costs more than the wear it saves (unlike the stock car's 4 laps at
+    // Fernhallow).
     for (const [trackId, laps] of [
       ["fernhallow-park", 5],
       ["port-vellamy", 4],
+      ["copperbeck-ridge", 5],
     ] as const) {
       const high = tyreWearFor("high", trackId);
       const none = run(trackId, laps, high);

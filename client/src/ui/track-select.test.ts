@@ -1,6 +1,7 @@
 import {
   BRINECLIFF_SPEEDWAY_DATA,
   buildTrack,
+  COPPERBECK_RIDGE_DATA,
   createCarState,
   DEFAULT_PLAYER_MAKE,
   DEFAULT_RACE_CONFIG,
@@ -56,6 +57,11 @@ describe("track facts on the start screen", () => {
     const street = trackFacts(PORT_VELLAMY_DATA, buildTrack(PORT_VELLAMY_DATA.def));
     expect(street.type).toBe("Street circuit");
     expect(street.banking).toBe("9 corners · flat");
+    // Prompt 17: the hill road course, 30 m from the valley to the ridge.
+    const hill = trackFacts(COPPERBECK_RIDGE_DATA, buildTrack(COPPERBECK_RIDGE_DATA.def));
+    expect(hill.type).toBe("Road course");
+    expect(hill.length).toMatch(/^2\.\d\d mi · 4\.\d\d km$/);
+    expect(hill.banking).toMatch(/^\d+ corners · 30 m climb$/);
   });
 
   it("the map fits its box and closes, with the start line across the track", () => {
@@ -65,6 +71,7 @@ describe("track facts on the start screen", () => {
       PROVING_OVAL_DATA,
       FERNHALLOW_PARK_DATA,
       PORT_VELLAMY_DATA,
+      COPPERBECK_RIDGE_DATA,
     ]) {
       const map = trackMap(buildTrack(data.def), 120, 64, 6);
       expect(map.d.startsWith("M")).toBe(true);
@@ -144,8 +151,10 @@ describe("start-screen choices", () => {
   it("default to SRL Stock; SRL Open offers only the tracks with open-wheel races", () => {
     expect(fallback.series).toBe("stock");
     expect(SERIES_CHOICES).toEqual(["stock", "open", "gt"]);
-    // The three ovals, the road course and the practice oval; the street circuit is open only.
+    // The three ovals, the road course and the practice oval; the street circuit and the
+    // hill road course (prompt 17) are not SRL Stock tracks.
     expect(tracksFor("stock")).toHaveLength(5);
+    expect(tracksFor("stock")).not.toContain(COPPERBECK_RIDGE_DATA.def.id);
     expect(tracksFor("stock")).toContain(FERNHALLOW_PARK_DATA.def.id);
     expect(tracksFor("stock")).not.toContain(PORT_VELLAMY_DATA.def.id);
     expect([...tracksFor("open")].sort()).toEqual(
@@ -155,6 +164,7 @@ describe("start-screen choices", () => {
         LARKMOOR_SUPERSPEEDWAY_DATA.def.id,
         FERNHALLOW_PARK_DATA.def.id,
         PORT_VELLAMY_DATA.def.id,
+        COPPERBECK_RIDGE_DATA.def.id,
       ].sort(),
     );
   });
@@ -199,6 +209,7 @@ describe("start-screen choices", () => {
         BRINECLIFF_SPEEDWAY_DATA.def.id,
         FERNHALLOW_PARK_DATA.def.id,
         PORT_VELLAMY_DATA.def.id,
+        COPPERBECK_RIDGE_DATA.def.id,
       ].sort(),
     );
     const gt = withSeries(withTrack(fallback, FERNHALLOW_PARK_DATA.def.id), "gt");

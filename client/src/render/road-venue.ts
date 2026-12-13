@@ -195,7 +195,7 @@ export function buildRoadVenue(
   // (one atlas).
   const gantrySign = gantrySignTexture(track.def.name, style);
   const tower = timingTower(style);
-  const series = data.series === "open" ? "open" : "stock";
+  const series = data.series === "practice" ? "stock" : data.series;
   const atlas = billboardAtlasTexture(style, layout.theme.sponsors, series);
   textures.push(gantrySign, tower.texture, atlas);
   addDecalMesh(

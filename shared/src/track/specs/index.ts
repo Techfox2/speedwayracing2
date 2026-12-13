@@ -4,6 +4,7 @@
  */
 import type { TrackSpec } from "../spec.js";
 import { BRINECLIFF_SPEEDWAY_SPEC } from "./brinecliff-speedway.js";
+import { COPPERBECK_RIDGE_SPEC } from "./copperbeck-ridge.js";
 import { DUSTVALE_BOWL_SPEC } from "./dustvale-bowl.js";
 import { FERNHALLOW_PARK_SPEC } from "./fernhallow-park.js";
 import { LARKMOOR_SUPERSPEEDWAY_SPEC } from "./larkmoor-superspeedway.js";
@@ -16,11 +17,13 @@ export const TRACK_SPECS: readonly TrackSpec[] = [
   LARKMOOR_SUPERSPEEDWAY_SPEC,
   FERNHALLOW_PARK_SPEC,
   PORT_VELLAMY_SPEC,
+  COPPERBECK_RIDGE_SPEC,
   PROVING_OVAL_SPEC,
 ];
 
 export {
   BRINECLIFF_SPEEDWAY_SPEC,
+  COPPERBECK_RIDGE_SPEC,
   DUSTVALE_BOWL_SPEC,
   FERNHALLOW_PARK_SPEC,
   LARKMOOR_SUPERSPEEDWAY_SPEC,

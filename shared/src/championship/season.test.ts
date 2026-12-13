@@ -60,6 +60,7 @@ describe("calendars (prompt 16)", () => {
     expect(CALENDARS.gt.rounds.map((r) => r.trackId)).toEqual([
       "fernhallow-park",
       "port-vellamy",
+      "copperbeck-ridge",
       "brinecliff-speedway",
       "proving-oval",
     ]);

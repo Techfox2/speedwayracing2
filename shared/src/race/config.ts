@@ -13,6 +13,7 @@ import { STOCK_CAR } from "../car/stock.js";
 import type { CarParams } from "../car/types.js";
 import { floor } from "../math/index.js";
 import { BRINECLIFF_SPEEDWAY_DATA } from "../track/brinecliff-speedway.js";
+import { COPPERBECK_RIDGE_DATA } from "../track/copperbeck-ridge.js";
 import { DUSTVALE_BOWL_DATA } from "../track/dustvale-bowl.js";
 import { FERNHALLOW_PARK_DATA } from "../track/fernhallow-park.js";
 import { LARKMOOR_SUPERSPEEDWAY_DATA } from "../track/larkmoor-superspeedway.js";
@@ -23,7 +24,8 @@ import type { Track, TrackData, TrackDef } from "../track/types.js";
 
 /**
  * Every track a race can be held on, in menu order: the SRL Stock ovals, the road course,
- * the street circuit (SRL Open only), then the practice track. Each track's data holds its
+ * the street circuit (SRL Open and GT), the hill road course (SRL GT and Open, prompt 17),
+ * then the practice track. Each track's data holds its
  * geometry, lap choices and venue theme.
  */
 export const TRACK_LIST: readonly TrackData[] = [
@@ -32,6 +34,7 @@ export const TRACK_LIST: readonly TrackData[] = [
   LARKMOOR_SUPERSPEEDWAY_DATA,
   FERNHALLOW_PARK_DATA,
   PORT_VELLAMY_DATA,
+  COPPERBECK_RIDGE_DATA,
   PROVING_OVAL_DATA,
 ];
 

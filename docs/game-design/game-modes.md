@@ -59,7 +59,7 @@ Pick car, track, laps, AI difficulty → race. Default mode for the first sessio
 - **Results:** the classification has a **Stops** column (stops per car).
 
 **Added in prompt 17 (part C): SRL GT and the make choice.**
-- The series row has a third card, **SRL GT** (`SERIES.gt` in `shared/src/league.ts`, badge `assets/export/ui/srl-gt-badge.svg`). Its car class is `gt` ([cars.md](cars.md#the-gt-class-srl-gt-prompt-17)); it races on the Proving Oval, Brinecliff Speedway, Fernhallow Park and Port Vellamy (and the new road course from part D), with its own lap choices per track (`TrackData.gtLaps`, [tracks.md](tracks.md#which-series-each-track-hosts-prompt-10)).
+- The series row has a third card, **SRL GT** (`SERIES.gt` in `shared/src/league.ts`, badge `assets/export/ui/srl-gt-badge.svg`). Its car class is `gt` ([cars.md](cars.md#the-gt-class-srl-gt-prompt-17)); it races on the Proving Oval, Brinecliff Speedway, Fernhallow Park, Port Vellamy and Copperbeck Ridge (part D), with its own lap choices per track (`TrackData.gtLaps`, [tracks.md](tracks.md#which-series-each-track-hosts-prompt-10)).
 - **Make row:** with SRL GT chosen, a row under the series shows the four makes, each a card with its mark, its name and one line on its strengths (`GT_MAKES[make].strengths`, one line each: "Stable at speed", "Fast mid-corner", "Best traction", "Agile and quick"). The row is hidden for the other series (its label sits beside the cards so the start screen still fits 800 × 600). The choice is remembered with the others (`race-choices.v1` gained `make`; old saves and unknown makes read as CFT Racing, `DEFAULT_PLAYER_MAKE`) and kept while another series is chosen. Changing the make starts a new grid behind the start screen.
 - **A GT grid is mixed** (`gtGridMakes` in `shared/src/race/config.ts`, `RaceConfig.makes`): the player's make in the player's slot, and the AI cars spread over all four makes, two cars of a make in a row (so Easy and Medium AI, which alternate, get the same makes), starting from a make the race seed picks. Every car drives its own make's parameters (`carParamsFor`): its own grip, power, brakes, size, draft and contact. In a quick race the first AI car of each make runs that make's works livery ([design-language.md](../art-and-audio/design-language.md#srl-gt-liveries-prompt-17)).
 - **Make marks beside each driver:** in SRL GT the HUD standings, the results table, the championship standings and the venue's timing tower show each car's make mark next to its name or number (`StandingRow.make`, `ClassificationRow.make`, `TowerRows.makes`).
@@ -87,16 +87,17 @@ One season per series against the same eleven AI drivers, offline. The start scr
 
 (Winner times: CH2's season at Medium, seed 2026.) One set of tyres lasts every round at Normal wear, so no round needs a pit stop: the open car at first had 8 laps of Fernhallow and 24 of the Proving Oval, and past the tyre cliff the bench driver lost so much time that it missed the flag in Fernhallow. A stop is still allowed in any round. On the Proving Oval and Brinecliff the stock car's laps still slow by 2–5 s by the end on one set.
 
-**SRL GT** (prompt 17 part C; the new road course joins as a round in part D):
+**SRL GT** (prompt 17 part C; Copperbeck Ridge, its home track, joined as round 3 in part D):
 
 | Round | SRL GT | Laps | Winner (min) | Winner's make |
 |---|---|---|---|---|
 | 1 | Fernhallow Park | 7 | 7.7 | CFT Racing |
 | 2 | Port Vellamy | 6 | 7.0 | CFT Racing |
-| 3 | Brinecliff Speedway | 12 | 6.1 | CFT Racing |
-| 4 | Proving Oval | 14 | 5.3 | Ostvald |
+| 3 | Copperbeck Ridge | 7 | 8.2 | Brennvik |
+| 4 | Brinecliff Speedway | 12 | 6.1 | Ilvane |
+| 5 | Proving Oval | 14 | 5.2 | Ilvane |
 
-(CH2's GT season at Medium, seed 2026, the player in an Ostvald.) The GT ovals are shorter than the other series' rounds: the GT car's outside front (on the mid- and rear-engined makes, its rears) reaches the tyre cliff in about 12–14 laps there at Normal wear, so a longer round would need a stop the other series' rounds do not. Brinecliff's 12 laps are longer than its longest quick race (10); the Proving Oval's 14 laps equal its longest quick race. CFT Racing winning three rounds of four in that season is open question #63 (balance) and #65 (AI in mixed fields).
+(CH2's GT season at Medium, seed 2026, the player in an Ostvald; the makes' table ended CFT Racing 249, Ostvald 189, Brennvik 181, Ilvane 166.) The GT ovals are shorter than the other series' rounds: the GT car's outside front (on the mid- and rear-engined makes, its rears) reaches the tyre cliff in about 12–14 laps there at Normal wear, so a longer round would need a stop the other series' rounds do not. Brinecliff's 12 laps are longer than its longest quick race (10); the Proving Oval's 14 laps equal its longest quick race. Every make but Ostvald won a round; CFT Racing leading the makes' table is open question #63 (balance) and #65 (AI in mixed fields).
 
 **SRL GT seasons.** Before a season starts the hub shows **Your make** under the calendar (the four makes with their marks; the start screen's make is chosen first); the player races that make all season (`Season.playerMake`, saved with the season; a GT save without a valid make is rejected). The eleven GT drivers (`CHAMPIONSHIP_DRIVERS.gt`, made-up names checked against the other series) each race one make all season, at least two per make; the first driver of each make races that make's works livery. Once the season runs, the hub shows a **makes' table** under the calendar (`makeStandings`: points per make, the sum of its drivers' points, the player's included).
 
