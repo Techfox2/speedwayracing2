@@ -32,10 +32,14 @@ export { CONTACT_TOUCH_MARGIN, resolveContacts } from "./car/contact.js";
 export type { DraftState } from "./car/draft.js";
 export { computeDrafts, draftAmount } from "./car/draft.js";
 export * from "./car/open.js";
+export type { BrakeForces } from "./car/physics.js";
 export {
   availableGrip,
   axleSlipAngles,
+  BRAKE_RAMP_TIME,
+  BRAKE_RELEASE_TIME,
   bankedGrip,
+  brakeForces,
   cornerDrag,
   downforceGrip,
   fullLockAngle,
@@ -46,6 +50,8 @@ export {
   limitDecel,
   longitudinalDecel,
   maxTurnDecel,
+  REVERSE_DELAY,
+  STANDSTILL_SPEED,
   steeringLimitSpeed,
   stepCar,
   trackTyreWear,
@@ -54,7 +60,14 @@ export {
 export { plannedSpeed } from "./car/speed-plan.js";
 export { createCarState } from "./car/state.js";
 export { dragForTopSpeed, grassSpeedDragFor, STOCK_CAR } from "./car/stock.js";
-export type { CarInput, CarParams, CarState, PitService, TyreWear } from "./car/types.js";
+export type {
+  CarInput,
+  CarParams,
+  CarState,
+  PitService,
+  TyreWear,
+  WheelSlip,
+} from "./car/types.js";
 export { NEUTRAL_INPUT, Surface } from "./car/types.js";
 export {
   addWear,
@@ -68,6 +81,44 @@ export {
   rightShare,
   wearGripFactor,
 } from "./car/tyres.js";
+export type { RoundEntry, RoundResult, StandingsRow } from "./championship/points.js";
+export {
+  championshipStandings,
+  FASTEST_LAP_BONUS,
+  fastestLapEntrant,
+  POINTS_BY_POSITION,
+  positionPoints,
+  roundPoints,
+} from "./championship/points.js";
+export type {
+  Calendar,
+  CalendarRound,
+  ChampionshipEntrant,
+  RoundSetup,
+  Season,
+  SlotResult,
+} from "./championship/season.js";
+export {
+  CALENDARS,
+  CHAMPIONSHIP_DRIVERS,
+  calendarOf,
+  calendarProblems,
+  createSeason,
+  gridOrder,
+  isSeasonOver,
+  nextRound,
+  PLAYER_CAR_NUMBER,
+  PLAYER_ENTRANT_ID,
+  parseSeason,
+  recordRound,
+  resolveRound,
+  roundSetup,
+  seasonEntrants,
+  seasonKey,
+  seasonStandings,
+  serializeSeason,
+  slotResults,
+} from "./championship/season.js";
 export { GAME_NAME } from "./game-info.js";
 export type { SeriesId, SeriesInfo } from "./league.js";
 export { LEAGUE, SERIES } from "./league.js";
@@ -98,6 +149,7 @@ export {
   TYRE_WEAR_CHOICE_IDS,
   TYRE_WEAR_CHOICES,
   type TyreWearChoice,
+  tyreWearFor,
 } from "./race/config.js";
 export type { LapProgress, LapRecord, TrackPoint } from "./race/laps.js";
 export {
@@ -206,7 +258,10 @@ export type { PitLayout, PitSection } from "./track/pit.js";
 export {
   inPitLane,
   inSpeedLimitZone,
+  OVAL_GANTRY_INFIELD,
+  OVAL_GANTRY_OUTER,
   onPitSurface,
+  ovalGantryLegs,
   PIT_BOX_LEAD,
   PIT_BOX_TRAIL,
   PIT_BOX_WALL_GAP,

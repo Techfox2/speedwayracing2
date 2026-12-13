@@ -109,6 +109,9 @@ function carAt(s: number, lateral: number, headingOffset: number): CarState {
     surface: 0,
     wallContact: false,
     tyreWear: FRESH_TYRES,
+    brake: 0,
+    reverseHold: 0,
+    wheelSlip: { front: 0, rear: 0 },
   } as CarState;
 }
 

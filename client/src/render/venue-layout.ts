@@ -22,6 +22,16 @@ import {
 export const gantryName = (width: number): string => `gantry_w${width}`;
 export const footbridgeName = (width: number): string => `footbridge_w${width}`;
 
+/**
+ * The footbridge's stair towers (venue_props_01.py `footbridge`): 4 m square, their centres
+ * this far past the track's edges (outer, beyond the wall; inner, in the infield), m.
+ */
+export const FOOTBRIDGE_TOWERS = { outer: 8, inner: 14, half: 2 } as const;
+/** The gantry legs' footings (venue_props_01.py `gantry`): 1.5 m along the track, m. */
+export const GANTRY_FOOTING_ALONG = 1.5;
+/** ... and 1.5 m across it, or the pit wall's thickness where the leg stands on the wall. */
+export const GANTRY_FOOTING_ACROSS = 1.5;
+
 /** Grandstand section length and depth behind its front edge (venue_props_01.py), m. */
 export const STAND_LENGTH = 24;
 export const STAND_DEPTH = 14.6;

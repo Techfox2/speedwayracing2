@@ -67,7 +67,8 @@ describe("RaceSession", () => {
     expect(rows[0]?.time).toMatch(/^\d:\d\d\.\d{3}$/);
     expect(rows[7]).toMatchObject({ isPlayer: true, time: "DNF" });
     expect(session.secondsSinceFinish).toBe(0);
-  });
+    // A whole 3-lap race of 7 AI cars: ~3 s alone, more on a busy machine.
+  }, 30_000);
 });
 
 describe("labels", () => {

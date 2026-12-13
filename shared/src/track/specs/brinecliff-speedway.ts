@@ -33,6 +33,10 @@ export const BRINECLIFF_SPEEDWAY_SPEC: TrackSpec = {
   openLaps: { choices: [3, 6, 11], default: 3 },
   ai: { straightCurvature: 1 / 450 },
   tyreWear: 1.8,
+  // High wear (prompt 16, open question #59): 2.5× here, not 3× (5.4× on this surface left
+  // a set dead in about 3 laps, so cars stalled on the banking after one stop); at 4.5× one
+  // stop after lap 5 beats none by about 26 s and the new set lasts the race.
+  highTyreWear: 2.5,
   venue: {
     environment: "coastal",
     scenery: { conifer: 0, broadleaf: 2, palm: 5, cactus: 0, rock: 1, bush: 3 },

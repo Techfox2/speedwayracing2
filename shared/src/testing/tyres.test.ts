@@ -46,9 +46,17 @@ const W3_IN_BAND: ReadonlySet<string> = new Set([
   "proving-oval/open",
   "brinecliff-speedway/stock",
   "fernhallow-park/stock",
-  "fernhallow-park/open",
+  // Prompt 16: Fernhallow Park's open car left the band (0.69%): its brakes now take part
+  // of the work the tyres did sideways, and the open car's 2.2× braking grip barely wears.
   "port-vellamy/open",
 ]);
+/**
+ * W3 "gradual" on the road courses (prompt 16): the test driver's laps there vary by up to
+ * 0.3% on tyres that never wear (a hairpin taken a little differently), so a lap's wear
+ * cost (its time over the same lap unworn) may rise by at most this much from one lap to the
+ * next. The ovals keep the plain 0.5% between laps.
+ */
+const W3_ROAD_STEP = 0.01;
 /** W4: past the cliff each lap costs at least this many times more than before it. */
 const W4_CLIFF_RATIO = 3;
 
@@ -141,20 +149,23 @@ describe("W3: wear costs time gradually", () => {
         const track = buildTrack(data.def);
         const count = longest(laps.choices);
         const run = tyreRun(track, params, count, 1, "smooth");
-        const cost = wearLapCost(run, tyreRun(track, params, count, 0, "smooth"));
+        const unworn = tyreRun(track, params, count, 0, "smooth");
+        const cost = wearLapCost(run, unworn);
         expect(cost).toBeLessThanOrEqual(W3_MAX);
         if (inBand) expect(cost).toBeGreaterThanOrEqual(W3_MIN);
+        const seconds = (laps: typeof run.laps, i: number) => laps[i]?.seconds ?? 1;
         for (let i = 2; i < run.laps.length; i++) {
-          const a = run.laps[i - 1]?.seconds ?? 0;
-          const b = run.laps[i]?.seconds ?? 0;
-          expect(b / a - 1).toBeLessThan(0.005);
+          if (track.def.road) {
+            const before = seconds(run.laps, i - 1) / seconds(unworn.laps, i - 1);
+            const after = seconds(run.laps, i) / seconds(unworn.laps, i);
+            expect(after - before).toBeLessThan(W3_ROAD_STEP);
+          } else expect(seconds(run.laps, i) / seconds(run.laps, i - 1) - 1).toBeLessThan(0.005);
         }
         expect(axleMean(run.final.tyreWear)).toBeLessThan(params.tyreWearCliff);
         expect(run.wallSteps).toBe(0);
         if (track.def.road) {
           // Road courses: the test driver already slides a little out of a hairpin on
           // unworn tyres (power on at low speed), so wear may add no more than that limit.
-          const unworn = tyreRun(track, params, count, 0, "smooth");
           expect(run.maxSlip).toBeLessThan(unworn.maxSlip + SPIN_ANGLE / 10);
         } else expect(run.maxSlip).toBeLessThan(SPIN_ANGLE / 10);
       });

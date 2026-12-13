@@ -38,12 +38,20 @@ export interface AiSkill {
   /** Whether it pulls out alongside a slower car in a turn, on the inside. */
   readonly turnPasses: boolean;
   /**
-   * Consistency between drivers (prompt 12): each driver's grip use and turn commitment
-   * are scaled down by its own pace, rolled from its seed between 0 and this share slower
-   * (never faster than its difficulty allows). Easy drivers differ a little, so an Easy
-   * field does not run as a train nobody can pass; Medium drivers all drive alike.
+   * Pace between drivers on an oval (prompt 12): each driver's grip use and turn commitment
+   * are scaled down by its own pace, rolled from the race seed between 0 and this share
+   * slower (never faster than its difficulty allows, never extra grip, power or speed).
    */
   readonly paceSpread: number;
+  /**
+   * Pace between drivers on a road course (prompt 16, open question #55), as `paceSpread`
+   * (the road-course braking share is scaled too). 5% of grip use is about 1.2 s on a 71 s
+   * Fernhallow Park lap, so neighbours differ by a few tenths a lap and a faster car catches
+   * a slower one after lap 1. The ovals keep the smaller `paceSpread`: there a 12-car pack
+   * runs nose to tail in the draft, and Medium at 2–4% wrecked on the Proving Oval (A1) and
+   * let an Easy driver win on Larkmoor (A4).
+   */
+  readonly roadPaceSpread: number;
   /**
    * Road courses (prompt 14): the share of the car's full braking (`CarParams.braking`) it
    * plans with into a corner. Braking is where a road course is won and lost, so Easy brakes
@@ -82,6 +90,7 @@ export const AI_SKILLS: Readonly<Record<AiDifficulty, AiSkill>> = {
     passCommit: 1,
     turnPasses: true,
     paceSpread: 0.0175,
+    roadPaceSpread: 0.05,
     roadBrakeShare: 0.62,
     brakingPass: 0.3,
     lateBrake: 0.04,
@@ -99,6 +108,7 @@ export const AI_SKILLS: Readonly<Record<AiDifficulty, AiSkill>> = {
     passCommit: 1,
     turnPasses: true,
     paceSpread: 0,
+    roadPaceSpread: 0.02,
     roadBrakeShare: 0.75,
     brakingPass: 0.8,
     lateBrake: 0.1,

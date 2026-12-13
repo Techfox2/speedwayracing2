@@ -23,6 +23,7 @@ import {
   OPEN_REAR_TRACK_HALF,
   OPEN_REAR_TYRE_WIDTH,
   OPEN_TYRE_DIAMETER,
+  ovalGantryLegs,
   PROVING_OVAL,
   STOCK_CAR,
   startGantrySpan,
@@ -56,6 +57,13 @@ const params = {
     widths: [...new Set(TRACK_LIST.filter((d) => !d.def.road).map((d) => d.def.width))].sort(
       (a, b) => a - b,
     ),
+    // One start/finish gantry per oval (prompt 16, open question #60): its inner leg on the
+    // pit wall at the line, clear of the lane (ovalGantryLegs). The ovals' widths differ, so
+    // the gantry keeps its per-width name.
+    ovalGantries: TRACK_LIST.flatMap((d) => {
+      const legs = d.def.road ? undefined : ovalGantryLegs(buildTrack(d.def));
+      return legs ? [{ ...legs, width: d.def.width }] : [];
+    }),
     // Road courses (prompt 14): one start/finish gantry per span, its legs behind the
     // barriers at the line (startGantrySpan).
     roadGantries: TRACK_LIST.flatMap((d) => {

@@ -60,6 +60,11 @@ const SHAKE_DECAY = 7;
 export interface CarLook {
   /** Number on doors, roof and tail (AI cars), or undefined for the player's car. */
   readonly number: number | undefined;
+  /**
+   * The AI livery (index into the series' liveries); by default the next one in grid order.
+   * A championship driver keeps its own all season (prompt 16).
+   */
+  readonly livery?: number;
 }
 
 /** A fixed camera (screenshots, model checks) instead of the chase camera. */
@@ -266,7 +271,8 @@ export class GameRenderer {
       const player = look.number === undefined;
       const livery = player
         ? liveryFor(0, true, undefined, carClass)
-        : liveryFor(ai++, false, String(look.number), carClass);
+        : liveryFor(look.livery ?? ai, false, String(look.number), carClass);
+      if (!player) ai++;
       const car = kit.create(livery, player);
       this.scene.add(car.root);
       return car;
@@ -290,6 +296,11 @@ export class GameRenderer {
   /** World positions of every car (for tests and screenshots, in grid order). */
   carPositions(): { x: number; y: number; z: number }[] {
     return this.cars.map(({ root: { position: p } }) => ({ x: p.x, y: p.y, z: p.z }));
+  }
+
+  /** Wheel tread speeds and brake lights of car `index` as last drawn (for tests). */
+  carWheels(index: number): ReturnType<CarVisual["wheelRolls"]> | undefined {
+    return this.cars[index]?.wheelRolls();
   }
 
   /** The chase camera jumps behind the followed car on the next frame (no smoothing). */

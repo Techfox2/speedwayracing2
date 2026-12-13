@@ -11,6 +11,8 @@ import { BRINECLIFF_SPEEDWAY_SPEC } from "./specs/brinecliff-speedway.js";
  *
  * `ai`: The kink is taken flat out: the AI may draft and pass through it.
  *
+ * `highTyreWear`: High wear is 2.5× here (prompt 16): one well-timed stop in the longest race.
+ *
  * `tyreWear`: Abrasive sea-air tarmac: tyres wear 1.8× as fast as on the Proving Oval (prompt 13), so the stock car's longest race costs about 1.2% lap time to wear (W3).
  */
 const built = buildTrackSpec(BRINECLIFF_SPEEDWAY_SPEC);

@@ -1,14 +1,8 @@
 import type { RaceResult, SeriesId } from "@game/shared";
 import type { ClassificationRow } from "../game/standings.js";
-import { formatLapTime } from "../hud/format.js";
+import { formatLapTime, ordinal } from "../hud/format.js";
 import type { InputAction } from "../input/input-source.js";
 import { el, seriesTag, setVisible } from "./dom.js";
-
-function ordinal(n: number): string {
-  const tens = n % 100;
-  if (tens >= 11 && tens <= 13) return `${n}th`;
-  return `${n}${["th", "st", "nd", "rd"][n % 10] ?? "th"}`;
-}
 
 /**
  * After the race: the full classification (the player's row highlighted, each car's pit

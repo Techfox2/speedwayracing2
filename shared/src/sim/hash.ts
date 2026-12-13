@@ -55,5 +55,9 @@ function mixCarState(start: number, state: CarState): number {
   h = mixFloat64(h, state.tyreWear.fr);
   h = mixFloat64(h, state.tyreWear.rl);
   h = mixFloat64(h, state.tyreWear.rr);
+  h = mixFloat64(h, state.brake);
+  h = mixFloat64(h, state.reverseHold);
+  h = mixFloat64(h, state.wheelSlip.front);
+  h = mixFloat64(h, state.wheelSlip.rear);
   return h;
 }

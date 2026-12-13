@@ -34,6 +34,16 @@ export const OPEN_TOP_SPEED = 86;
 export const OPEN_ACCELERATION = 16;
 /** Full-brake deceleration, m/s² (stock: 25): carbon brakes and downforce. */
 export const OPEN_BRAKING = 50;
+/**
+ * Prompt 16: the brakes are grip-limited. 50 m/s² is more than the tyres' cornering grip
+ * (28 + downforce), so the open car's slicks, downforce and carbon brakes take 2.2 × their
+ * cornering grip lengthways (`brakeGripRatio`). With 76% of the force on the front neither
+ * axle locks on clean tarmac at any speed, and each keeps a little more than half its
+ * sideways grip under full braking (at 0.72 / 2.0 the light rear was nearly locked at low
+ * speed, so full brake with a little steering spun the car).
+ */
+export const OPEN_BRAKE_GRIP_RATIO = 2.2;
+export const OPEN_BRAKE_BIAS = 0.76;
 /** Engine braking at top speed, m/s² (stock: 8). */
 export const OPEN_ENGINE_BRAKING = 10;
 
@@ -93,6 +103,8 @@ export const OPEN_CAR: CarParams = {
   topSpeed: OPEN_TOP_SPEED,
   acceleration: OPEN_ACCELERATION,
   braking: OPEN_BRAKING,
+  brakeBias: OPEN_BRAKE_BIAS,
+  brakeGripRatio: OPEN_BRAKE_GRIP_RATIO,
   engineBraking: OPEN_ENGINE_BRAKING,
   dragCoefficient: OPEN_DRAG,
   lateralGrip: OPEN_LATERAL_GRIP,

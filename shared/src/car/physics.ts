@@ -54,6 +54,7 @@ import {
 } from "../track/road.js";
 import { projectToTrack, surfaceBankAt } from "../track/track.js";
 import type { Track } from "../track/types.js";
+import { ROLLING } from "./state.js";
 import { type CarInput, type CarParams, type CarState, Surface } from "./types.js";
 import { addWear, axleWearGrip, rightShare } from "./tyres.js";
 import { wallBounds } from "./walls.js";
@@ -66,8 +67,40 @@ export const GRAVITY = 9.81;
  */
 const MIN_BANKING_DIVISOR = 0.2;
 
-/** Speeds below this (m/s) count as stopped, so brake switches to reverse. */
+/** Forward speeds below this (m/s) count as not moving along the nose. */
 const STOP_SPEED = 0.05;
+/**
+ * Reverse rule (prompt 16, D-A1): the car is at a standstill when its whole velocity,
+ * forward and sideways, is below this (m/s). Until prompt 16 only the forward speed counted,
+ * so the brake engaged reverse in the middle of a slide or a spin.
+ */
+export const STANDSTILL_SPEED = 0.5;
+/**
+ * Seconds the brake must be held (at least `REVERSE_BRAKE`) at a standstill before it drives
+ * the car backwards. Chosen over "release and press again": it needs no memory of earlier
+ * inputs, works the same for keys, triggers and the AI, and a driver who brakes to a stop
+ * sits still for a moment instead of rolling straight back.
+ */
+export const REVERSE_DELAY = 0.25;
+/** Brake input that counts as holding the brake for reverse. */
+const REVERSE_BRAKE = 0.5;
+/**
+ * Brake pressure build-up (prompt 16, D-A3): full brake reaches full pressure this many
+ * seconds after the pedal goes down (8 steps), and lets off over `BRAKE_RELEASE_TIME`.
+ */
+export const BRAKE_RAMP_TIME = 0.12;
+export const BRAKE_RELEASE_TIME = 0.06;
+/**
+ * A locked axle (brake demand past what its tyres take): its brake force falls from the
+ * peak to `tyreSlideGrip` of it by this much past the limit (as a share of the limit) ...
+ */
+const LOCK_FALLOFF = 0.25;
+/** ... and it keeps at least this share of its sideways grip, times its brake use. */
+const LOCKED_SIDE_GRIP = 0.15;
+/** The wheels start to slow against the ground from this share of an axle's brake grip. */
+const LOCK_SLIP_FROM = 0.5;
+/** The rear wheels start to spin from this share of their grip used by the drive force. */
+const WHEELSPIN_FROM = 0.6;
 /** Avoids dividing by zero speed when computing turn limits, m/s. */
 const MIN_TURN_SPEED = 0.1;
 /**
@@ -383,16 +416,46 @@ export function steeringLimitSpeed(params: CarParams, radius: number): number {
 
 /**
  * Most longitudinal deceleration (m/s², braking plus lifting plus drag) a car can take
- * while it uses `lateralShare` (0..1) of its available grip in a steady turn, before load
- * transfer leaves the rear axle short of grip (lift-off or braking oversteer). In a steady
- * turn the rear axle carries `cgToFront` of the sideways force; braking moves
- * `loadTransfer` of the weight forward per m/s². The AI and the test drivers brake and lift
+ * while it uses `lateralShare` (0..1) of its available grip `grip` (m/s²) in a steady turn,
+ * before the rear axle runs short of grip (lift-off or braking oversteer). In a steady turn
+ * the rear axle carries `cgToFront` of the sideways force; braking moves `loadTransfer` of
+ * the weight forward per m/s², and since prompt 16 the rear's share of the brakes
+ * (`brakeBias`) uses part of what is left (friction circle). With `speed` the drag and
+ * rolling resistance at that speed are not counted as brakes; without it all of the
+ * deceleration is (the braking a plan asks for). The AI and the test drivers brake and lift
  * within it.
  */
-export function maxTurnDecel(params: CarParams, lateralShare: number): number {
+export function maxTurnDecel(
+  params: CarParams,
+  lateralShare: number,
+  speed?: number,
+  grip?: number,
+): number {
   const rearShare = params.cgToFront;
-  const spare = rearShare * (1 - clamp(lateralShare, 0, 1) / params.rearGripBias);
-  return params.loadTransfer > 0 ? spare / params.loadTransfer : Number.POSITIVE_INFINITY;
+  const share = clamp(lateralShare, 0, 1);
+  const spare = rearShare * (1 - share / params.rearGripBias);
+  if (!(params.loadTransfer > 0)) return Number.POSITIVE_INFINITY;
+  const loadLimit = spare / params.loadTransfer;
+  // The rear's sideways need and brake use (shares of its grip) at deceleration d.
+  const g = max(grip ?? params.lateralGrip, MIN_GRIP);
+  const air =
+    speed === undefined ? 0 : params.rollingResistance + params.dragCoefficient * speed * speed;
+  const fits = (d: number) => {
+    const load = max(rearShare - params.loadTransfer * d, MIN_AXLE_LOAD) * params.rearGripBias;
+    const side = (rearShare * share) / load;
+    const brakes = max(0, d - air);
+    const brake = ((1 - params.brakeBias) * brakes) / (params.brakeGripRatio * g * load);
+    return side * side + brake * brake <= 1;
+  };
+  if (fits(loadLimit)) return loadLimit;
+  let lo = 0;
+  let hi = loadLimit;
+  for (let i = 0; i < 24; i++) {
+    const mid = (lo + hi) / 2;
+    if (fits(mid)) lo = mid;
+    else hi = mid;
+  }
+  return lo;
 }
 
 /**
@@ -427,7 +490,8 @@ export function longitudinalDecel(
   dragFactor = 1,
 ): number {
   const v = max(0, speed);
-  const engineBraking = params.engineBraking * min(1, v / params.topSpeed);
+  // Engine braking fades out as the brake goes on (prompt 16), as in `stepCar`.
+  const engineBraking = params.engineBraking * min(1, v / params.topSpeed) * (1 - brake);
   return (
     params.rollingResistance +
     params.dragCoefficient * dragFactor * v * v +
@@ -452,13 +516,119 @@ export function limitDecel(
   let { throttle, brake } = input;
   const at = (t: number, b: number) => longitudinalDecel(params, speed, t, b, dragFactor);
   if (at(throttle, brake) <= maxDecel) return input;
-  // Less brake: decel is linear in the brake.
-  brake = clamp(brake - (at(throttle, brake) - maxDecel) / params.braking, 0, 1);
+  // Less brake: decel is linear in the brake (the brake also takes over the engine braking,
+  // prompt 16, so its slope is less than `braking`).
+  const perBrake = at(throttle, 1) - at(throttle, 0);
+  brake = clamp(brake - (at(throttle, brake) - maxDecel) / max(perBrake, MIN_GRIP), 0, 1);
   if (at(throttle, brake) <= maxDecel) return { throttle, brake };
   // More throttle: decel is linear in the throttle too.
   const perThrottle = at(0, brake) - at(1, brake);
   throttle = clamp(throttle + (at(throttle, brake) - maxDecel) / max(perThrottle, MIN_GRIP), 0, 1);
   return { throttle, brake };
+}
+
+/**
+ * Seconds the brake has been held at a standstill after this step (`CarState.reverseHold`):
+ * reverse engages at `REVERSE_DELAY` and stays engaged until the car moves forward or the
+ * throttle is pressed.
+ */
+function nextReverseHold(state: CarState, throttle: number, brake: number): number {
+  const held = Number.isFinite(state.reverseHold) ? state.reverseHold : 0;
+  if (held >= REVERSE_DELAY) return state.speed > STOP_SPEED || throttle > 0 ? 0 : REVERSE_DELAY;
+  const still = length2d(state.speed, state.lateralSpeed) < STANDSTILL_SPEED;
+  if (!still || brake < REVERSE_BRAKE || throttle > 0) return 0;
+  const next = held + FIXED_DT;
+  return next >= REVERSE_DELAY - 1e-9 ? REVERSE_DELAY : next;
+}
+
+/** The brakes' work in one step (`brakeForces`). */
+export interface BrakeForces {
+  /** Deceleration from each axle's brakes, m/s². */
+  readonly front: number;
+  readonly rear: number;
+  /** Brake demand as a share of what each axle's tyres take (above 1: locked). */
+  readonly frontUse: number;
+  readonly rearUse: number;
+  /** Share of the front axle's sideways grip left beside its braking (friction circle). */
+  readonly frontSide: number;
+}
+
+const NO_BRAKES: BrakeForces = { front: 0, rear: 0, frontUse: 0, rearUse: 0, frontSide: 1 };
+
+/**
+ * Share of an axle's sideways grip left while `drive` and `brake` (shares of its grip, the
+ * brake's may pass 1 when locked) use the rest: the friction circle. A locked axle keeps a
+ * little (`LOCKED_SIDE_GRIP`), so locked fronts push the car wide instead of turning it.
+ */
+function sideShare(drive: number, brake: number): number {
+  const b = min(1, brake);
+  return max(LOCKED_SIDE_GRIP * b, sqrt(max(0, 1 - drive * drive - b * b)));
+}
+
+/** Rear axle's sideways share beside the drive force (`traction`) and its brake use. */
+function rearSideShare(traction: number, brakeUse: number): number {
+  return brakeUse > 0 ? sideShare(traction, brakeUse) : sqrt(1 - traction * traction);
+}
+
+/**
+ * Brake force of each axle (prompt 16) at brake pressure `level` for a car moving at
+ * `speed` (either direction) that already slows by `decel` m/s² from drag and the engine.
+ * Each axle asks for its share (`brakeBias`) of `level × braking` and gets it up to its
+ * tyres' lengthways grip: `brakeGripRatio` × its flat-ground grip (grass, kerbs and gravel
+ * via `onGrass`, wear) on the weight the deceleration puts on it, plus its downforce. Past
+ * that it locks and brakes less (`LOCK_FALLOFF`). The brakes only slow the wheels' rolling:
+ * the caller takes the forces off the speed along the nose, towards zero.
+ */
+export function brakeForces(
+  params: CarParams,
+  level: number,
+  speed: number,
+  decel: number,
+  onGrass: number,
+  aero: number,
+  wearGrip: { readonly front: number; readonly rear: number },
+): BrakeForces {
+  if (!(level > 0)) return NO_BRAKES;
+  const demand = level * params.braking;
+  // The weight on each axle for the deceleration to come (forwards: onto the front).
+  const frontLoad = clamp(
+    1 - params.cgToFront + params.loadTransfer * (decel + demand) * sign(speed),
+    MIN_AXLE_LOAD,
+    1 - MIN_AXLE_LOAD,
+  );
+  const flat = availableGrip(params, 0, 0, onGrass);
+  const capF =
+    params.brakeGripRatio * (flat * frontLoad + aero * params.downforceFront) * wearGrip.front;
+  const capR =
+    params.brakeGripRatio *
+    (flat * (1 - frontLoad) + aero * (1 - params.downforceFront)) *
+    params.rearGripBias *
+    wearGrip.rear;
+  const axle = (want: number, cap: number) => {
+    const use = want / max(cap, MIN_GRIP);
+    const slide = params.tyreSlideGrip;
+    const force = use <= 1 ? want : cap * max(slide, 1 - ((1 - slide) * (use - 1)) / LOCK_FALLOFF);
+    return { use, force };
+  };
+  const f = axle(demand * params.brakeBias, capF);
+  const r = axle(demand * (1 - params.brakeBias), capR);
+  return {
+    front: f.force,
+    rear: r.force,
+    frontUse: f.use,
+    rearUse: r.use,
+    frontSide: sideShare(0, f.use),
+  };
+}
+
+/** Wheel slip under braking (0 rolling .. 1 locked) for an axle's brake use. */
+function lockSlip(use: number): number {
+  return clamp((use - LOCK_SLIP_FROM) / (1 - LOCK_SLIP_FROM), 0, 1);
+}
+
+/** Rear wheelspin (0..1) for the share of the rear grip the drive force uses. */
+function wheelspin(traction: number): number {
+  return clamp((traction - WHEELSPIN_FROM) / (1 - WHEELSPIN_FROM), 0, 1);
 }
 
 /**
@@ -505,19 +675,32 @@ export function stepCar(
   let speed = state.speed;
   const movingForward = speed > STOP_SPEED;
   const movingBackward = speed < -STOP_SPEED;
+  // Brake pressure builds up over BRAKE_RAMP_TIME and lets off over BRAKE_RELEASE_TIME
+  // (prompt 16): a snapped key or trigger gives progressive braking, not a step.
+  const brakeBefore = sanitise(state.brake, 0, 1);
+  const brakeLevel =
+    brake > brakeBefore
+      ? min(brake, brakeBefore + dt / BRAKE_RAMP_TIME)
+      : max(brake, brakeBefore - dt / BRAKE_RELEASE_TIME);
+  // Reverse only from a real stop (prompt 16): the whole velocity, sideways included, below
+  // STANDSTILL_SPEED with the brake held for REVERSE_DELAY. While the car moves in any
+  // direction the brake brakes; a spin sliding backwards is braked, never driven.
+  const reverseHold = nextReverseHold(state, throttle, brake);
+  const reversing = reverseHold >= REVERSE_DELAY;
 
   let drive = 0; // pushes the speed in a direction
   let decel = params.rollingResistance + params.dragCoefficient * dragFactor * speed * speed;
   if (!movingBackward) drive += throttle * params.acceleration;
-  else decel += throttle * params.braking; // throttle while reversing acts as a brake
-  if (movingForward) {
-    // Engine braking grows with speed, so a part-throttle car can always pull away.
-    const engineBraking = params.engineBraking * min(1, speed / params.topSpeed);
-    decel += brake * params.braking + (1 - throttle) * engineBraking;
-  } else if (speed < -params.reverseTopSpeed) {
-    // Sliding backwards out of a spin, faster than reversing: the brake brakes.
-    decel += brake * params.braking;
-  } else drive -= brake * params.reverseAcceleration;
+  else decel += throttle * params.braking; // throttle while rolling backwards acts as a brake
+  // Engine braking grows with speed, so a part-throttle car can always pull away. It fades
+  // out as the brake goes on (the brakes do the work; prompt 16: they no longer stack).
+  const engineDecel = movingForward
+    ? (1 - throttle) * params.engineBraking * min(1, speed / params.topSpeed) * (1 - brakeLevel)
+    : 0;
+  decel += engineDecel;
+  if (reversing) {
+    if (speed > -params.reverseTopSpeed) drive -= brake * params.reverseAcceleration;
+  }
   decel += groundDrag * (params.offTrackDrag + params.offTrackSpeedDrag * abs(speed));
   if (road) {
     // Gravity along the slope (prompt 14): uphill slows the car, downhill speeds it up, by
@@ -525,11 +708,17 @@ export function stepCar(
     const slope = elevationSlopeAt(track, here.s);
     drive -= (GRAVITY * slope * towardsLow) / sqrt(1 + slope * slope);
   }
-  // Braking force on the tyres (for wear; engine braking acts on the rear only).
-  const brakeDecel = movingForward ? brake * params.braking : 0;
-  const engineDecel = movingForward
-    ? (1 - throttle) * params.engineBraking * min(1, speed / params.topSpeed)
-    : 0;
+  // Worn tyres grip less (prompt 12): each axle's grip × the average of its two tyres.
+  const wearGrip = axleWearGrip(params, state.tyreWear);
+  // Downforce (prompt 10): grip that does not move with the load transfer; 0 for the stock car.
+  const aero = downforceGrip(params, speed, onGrass, dragFactor);
+  // The brakes (prompt 16) act on the wheels' rolling, so they slow the car along its nose
+  // towards zero in either direction and never push it anywhere. Each axle brakes with its
+  // share of the pressure, up to what its tyres take (`brakeForces`).
+  const brakes = reversing
+    ? NO_BRAKES
+    : brakeForces(params, brakeLevel, speed, decel, onGrass, aero, wearGrip);
+  decel += brakes.front + brakes.rear;
 
   speed = moveTowards(speed + drive * dt, 0, decel * dt);
   // Top speed is where drag balances the engine; less drag in a draft raises it (exactly
@@ -555,11 +744,9 @@ export function stepCar(
     1 - MIN_AXLE_LOAD,
   );
   const rearLoad = 1 - frontLoad;
-  // Worn tyres grip less (prompt 12): each axle's grip × the average of its two tyres.
-  const wearGrip = axleWearGrip(params, state.tyreWear);
   // Drive force at low speed shares the rear tyres' grip (friction circle).
   const driveForce =
-    speed > 0
+    speed >= 0
       ? (throttle * params.acceleration * params.tractionSpeed) / max(speed, params.tractionSpeed)
       : 0;
   // Speed-sensitive steering (`fullLockAngle`).
@@ -578,8 +765,6 @@ export function stepCar(
       }
     : (forceLeft: number) =>
         availableGrip(params, banking, max(0, sign(forceLeft) * towardsLow), onGrass);
-  // Downforce (prompt 10): grip that does not move with the load transfer; 0 for the stock car.
-  const aero = downforceGrip(params, speed, onGrass, dragFactor);
   // Two wheels on the grass drag one side of the car back: a yaw disturbance.
   const grassYaw =
     -ground.yaw * (params.offTrackDrag + params.offTrackSpeedDrag * abs(speed)) * params.halfWidth;
@@ -591,6 +776,7 @@ export function stepCar(
   const du = (speed - state.speed) / TYRE_SUBSTEPS;
   let frontSlip = 0;
   let rearSlip = 0;
+  let traction = 0;
   // Tyre work this step (prompt 12): each axle's drag and scrub (m/s²), and the sideways
   // acceleration that sets the left/right split.
   let workF = 0;
@@ -609,15 +795,19 @@ export function stepCar(
     const latF = -u * sd + vFront * cd;
     const lonF = u * cd + vFront * sd;
     frontSlip = atan2(latF, abs(lonF));
-    const capF = (gripFor(-latF) * frontLoad + aero * params.downforceFront) * wearGrip.front;
+    const capF =
+      (gripFor(-latF) * frontLoad + aero * params.downforceFront) *
+      wearGrip.front *
+      brakes.frontSide;
     const forceF = axleForce(params, capF, frontSlip, latF, h, 1 + (front * front) / k2);
     rearSlip = atan2(vRear, abs(u));
     const gripR =
       (gripFor(-vRear) * rearLoad + aero * (1 - params.downforceFront)) *
       params.rearGripBias *
       wearGrip.rear;
-    const traction = clamp(driveForce / max(gripR, MIN_GRIP), 0, 1);
-    const capR = gripR * sqrt(1 - traction * traction);
+    traction = clamp(driveForce / max(gripR, MIN_GRIP), 0, 1);
+    // Drive and braking share the rear tyres' grip with cornering (friction circle).
+    const capR = gripR * rearSideShare(traction, brakes.rearUse);
     const forceR = axleForce(params, capR, rearSlip, vRear, h, 1 + (rear * rear) / k2);
     // Forces in the car's frame: the geometric drag a gripping tyre would add is replaced
     // by the cornering drag (prompt 12); a sliding tyre scrubs on top of it.
@@ -668,8 +858,8 @@ export function stepCar(
     wearGrip.rear;
   const longWork = (force: number, cap: number) =>
     params.tyreWearLongitudinal * force * min(1, force / max(cap, MIN_GRIP));
-  const longF = longWork(brakeDecel * frontLoad, capF);
-  const longR = longWork(brakeDecel * rearLoad + engineDecel + driveForce, capR);
+  const longF = longWork(brakes.front, capF);
+  const longR = longWork(brakes.rear + engineDecel + driveForce, capR);
   const perWork = params.tyreWearRate * max(0, wearRate) * trackTyreWear(track) * travel * dt;
   const tyreWear =
     perWork > 0
@@ -747,5 +937,13 @@ export function stepCar(
     surface,
     wallContact,
     tyreWear,
+    brake: reversing ? 0 : brakeLevel,
+    reverseHold,
+    wheelSlip: reversing
+      ? ROLLING
+      : {
+          front: -lockSlip(brakes.frontUse),
+          rear: brakes.rearUse > 0 ? -lockSlip(brakes.rearUse) : wheelspin(traction),
+        },
   };
 }

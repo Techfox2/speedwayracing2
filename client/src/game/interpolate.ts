@@ -12,6 +12,11 @@ export interface CarPose {
   readonly lateralSpeed: number;
   /** Yaw rate, rad/s. */
   readonly yawRate: number;
+  /** Brake pressure 0..1 (brake lights; prompt 16). */
+  readonly brake: number;
+  /** Wheel slip of the front and rear wheels (wheel spin; prompt 16). */
+  readonly wheelSlipFront: number;
+  readonly wheelSlipRear: number;
 }
 
 /** Difference b - a wrapped into [-PI, PI), so turning takes the short way round. */
@@ -31,5 +36,8 @@ export function interpolateCar(prev: CarState, next: CarState, alpha: number): C
     vy: prev.vy + (next.vy - prev.vy) * alpha,
     lateralSpeed: prev.lateralSpeed + (next.lateralSpeed - prev.lateralSpeed) * alpha,
     yawRate: prev.yawRate + (next.yawRate - prev.yawRate) * alpha,
+    brake: prev.brake + (next.brake - prev.brake) * alpha,
+    wheelSlipFront: prev.wheelSlip.front + (next.wheelSlip.front - prev.wheelSlip.front) * alpha,
+    wheelSlipRear: prev.wheelSlip.rear + (next.wheelSlip.rear - prev.wheelSlip.rear) * alpha,
   };
 }

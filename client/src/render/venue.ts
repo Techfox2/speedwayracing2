@@ -345,8 +345,8 @@ export function buildVenue(
   if (paddock.pylon) place("timing_pylon", frame(paddock.pylon));
 
   // Start/finish gantry over the line and a footbridge over the back straight, each built
-  // for this track's width.
-  // TODO(open-question #60): the gantry's inner leg (visual only) now stands in the pit lane.
+  // for this track's width. Since prompt 16 (open question #60) the gantry's inner leg stands
+  // on the pit wall at the line (ovalGantryLegs), not in the pit lane.
   const gantry = gantryName(track.def.width);
   const footbridge = footbridgeName(track.def.width);
   place(gantry, outside(track, 0, 0));

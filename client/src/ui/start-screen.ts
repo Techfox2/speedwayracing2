@@ -12,8 +12,8 @@ import {
   TRACK_LIST,
   type TrackData,
   TYRE_WEAR_CHOICE_IDS,
-  TYRE_WEAR_CHOICES,
   type TyreWearChoice,
+  tyreWearFor,
 } from "@game/shared";
 import type { InputAction } from "../input/input-source.js";
 import { LEAGUE_ART_URLS } from "../render/decals.js";
@@ -35,16 +35,24 @@ const TYRE_WEAR_NAMES: Readonly<Record<TyreWearChoice, string>> = {
   high: "High",
 };
 
-/** A tyre-wear button: the setting's name and its wear multiplier in small type, one line. */
-function fillTyreWear(button: HTMLButtonElement, value: Value): void {
+/**
+ * A tyre-wear button: the setting's name and its wear multiplier on the chosen track in small
+ * type, one line (High differs per track since prompt 16).
+ */
+function fillTyreWear(button: HTMLButtonElement, value: Value, choices: RaceChoices): void {
   const choice = value as TyreWearChoice;
   const factor = document.createElement("small");
   factor.className = "wear-factor";
-  factor.textContent = `${TYRE_WEAR_CHOICES[choice]}×`;
+  factor.textContent = `${tyreWearFor(choice, choices.trackId)}×`;
   button.replaceChildren(`${TYRE_WEAR_NAMES[choice]} `, factor);
 }
 
 type Value = RaceChoices[keyof RaceChoices];
+
+/** What a row's buttons were built from: its values, and the track for a per-track row. */
+function builtKey(option: OptionRow, values: readonly Value[], choices: RaceChoices): string {
+  return values.join("|") + (option.perTrack ? `@${choices.trackId}` : "");
+}
 
 interface OptionRow {
   readonly key: keyof RaceChoices;
@@ -53,7 +61,9 @@ interface OptionRow {
   /** The values on offer, which may depend on the other choices (laps follow the track). */
   readonly values: (choices: RaceChoices) => readonly Value[];
   /** Fills a choice button for one value. */
-  readonly fill: (button: HTMLButtonElement, value: Value) => void;
+  readonly fill: (button: HTMLButtonElement, value: Value, choices: RaceChoices) => void;
+  /** Rebuild the buttons when the track changes (their text depends on it). */
+  readonly perTrack?: boolean;
   /** Card style: "tracks" (map cards) or "series" (badge cards). */
   readonly wide?: "tracks" | "series";
 }
@@ -155,6 +165,7 @@ const ROWS: readonly OptionRow[] = [
     label: label("Tyre wear"),
     values: () => TYRE_WEAR_CHOICE_IDS,
     fill: fillTyreWear,
+    perTrack: true,
   },
   {
     key: "quality",
@@ -184,6 +195,10 @@ export class StartScreen {
   private readonly rows: RowView[];
   private choices: RaceChoices;
   private focusedRow = 0;
+  private modeButtons: HTMLButtonElement[] = [];
+  private modeRow: HTMLElement | undefined;
+  /** The focused button of the mode row (0 = quick race, 1 = championship). */
+  private focusedMode = 0;
 
   constructor(
     container: HTMLElement,
@@ -192,6 +207,8 @@ export class StartScreen {
     private readonly onStart: (choices: RaceChoices) => void,
     /** Called whenever a choice changes (track and graphics preset apply at once). */
     private readonly onChange: (choices: RaceChoices) => void = () => {},
+    /** Opens the championship of the chosen series (prompt 16 part C). */
+    private readonly onChampionship?: (choices: RaceChoices) => void,
   ) {
     this.choices = initial;
     this.root = el("div", "screen start-screen");
@@ -213,16 +230,31 @@ export class StartScreen {
       panel.append(row);
       return { row, group, label, buttons: [], built: "" };
     });
-    const start = el("button", "primary", "Start race");
+    // The two modes (prompt 16 part C): a quick race with the choices above, or the
+    // championship of the chosen series. The buttons form the last focusable row.
+    const start = el("button", "primary", "Quick race");
     start.type = "button";
     start.dataset.action = "start";
     start.addEventListener("click", () => this.onStart(this.choices));
+    this.modeButtons = [start];
+    const modes = el("div", "mode-row");
+    modes.append(start);
+    if (this.onChampionship) {
+      const champ = el("button", "primary champ", "Championship");
+      champ.type = "button";
+      champ.dataset.action = "championship";
+      champ.addEventListener("click", () => this.onChampionship?.(this.choices));
+      this.modeButtons.push(champ);
+      modes.append(champ);
+    }
+    modes.addEventListener("pointerdown", () => this.focus(ROWS.length));
+    this.modeRow = modes;
     const hint = el(
       "p",
       "hint",
       "↑ ↓ ← → choose · Enter / Ⓐ / Start to race · W A S D or arrows to drive",
     );
-    panel.append(start, hint);
+    panel.append(modes, hint);
     this.root.append(panel);
     container.append(this.root);
     this.render();
@@ -246,7 +278,8 @@ export class StartScreen {
   }
 
   private focus(row: number): void {
-    this.focusedRow = Math.max(0, Math.min(ROWS.length - 1, row));
+    // ROWS.length is the mode row (quick race / championship).
+    this.focusedRow = Math.max(0, Math.min(ROWS.length, row));
     this.render();
   }
 
@@ -257,12 +290,12 @@ export class StartScreen {
       b.type = "button";
       b.setAttribute("role", "radio");
       b.dataset.value = String(value);
-      option.fill(b, value);
+      option.fill(b, value, this.choices);
       b.addEventListener("click", () => this.select(option.key, value));
       return b;
     });
     view.group.replaceChildren(...view.buttons);
-    view.built = values.join("|");
+    view.built = builtKey(option, values, this.choices);
   }
 
   private render(): void {
@@ -270,7 +303,7 @@ export class StartScreen {
       const view = this.rows[i];
       if (!view) return;
       const values = option.values(this.choices);
-      if (values.join("|") !== view.built) this.build(option, view, values);
+      if (builtKey(option, values, this.choices) !== view.built) this.build(option, view, values);
       const name = option.label(this.choices);
       if (view.label.textContent !== name) view.label.textContent = name;
       view.group.setAttribute("aria-label", name);
@@ -280,6 +313,11 @@ export class StartScreen {
         b.classList.toggle("selected", on);
         b.setAttribute("aria-checked", String(on));
       }
+    });
+    const onModes = this.focusedRow === ROWS.length;
+    this.modeRow?.classList.toggle("focused", onModes);
+    this.modeButtons.forEach((b, i) => {
+      b.classList.toggle("focused", onModes && i === this.focusedMode);
     });
   }
 
@@ -303,6 +341,18 @@ export class StartScreen {
       if (step !== 0 && next !== undefined && next !== this.choices[option.key]) {
         this.select(option.key, next);
       }
+    }
+    if (this.focusedRow === ROWS.length) {
+      const step = (actions.has("right") ? 1 : 0) - (actions.has("left") ? 1 : 0);
+      if (step !== 0) {
+        this.focusedMode = Math.max(
+          0,
+          Math.min(this.modeButtons.length - 1, this.focusedMode + step),
+        );
+        this.render();
+      }
+      if (actions.has("confirm")) this.modeButtons[this.focusedMode]?.click();
+      return;
     }
     if (actions.has("confirm")) this.onStart(this.choices);
   }

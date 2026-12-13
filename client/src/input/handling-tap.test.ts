@@ -313,7 +313,7 @@ describe("K2: tapping holds the line, holding the key tightens it", () => {
         const want = driverInput(car, track, setup, params);
         car = stepCar(
           car,
-          digitalToCarInput({ left: true, right: false, ...pedals(want) }),
+          digitalToCarInput({ left: true, right: false, ...pedals(want, car.brake) }),
           params,
           track,
         );

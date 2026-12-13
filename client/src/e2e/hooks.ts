@@ -4,6 +4,7 @@
  * so the regular production build drops it entirely.
  */
 import {
+  type CarInput,
   type CarParams,
   type CarState,
   type PitService,
@@ -112,6 +113,29 @@ export interface E2EHost {
   renderStats(): RenderStats & { readonly quality: string };
   /** World positions of the cars as last drawn (Three.js axes), in grid order. */
   carPositions(): readonly { readonly x: number; readonly y: number; readonly z: number }[];
+  /** The player's wheel tread speeds (front, rear, m/s) and brake lights as last drawn. */
+  playerWheels(): PlayerWheels | undefined;
+  /** Replaces fields of the player's car state (prompt 16: start a slide). */
+  patchPlayerCar(patch: Partial<CarState>): void;
+}
+
+/** The player's wheels as drawn (prompt 16): tread speeds (m/s) and brake lights. */
+export interface PlayerWheels {
+  readonly front: number;
+  readonly rear: number;
+  readonly braking: boolean;
+}
+
+/** The player's car state that the brake-in-slide check reads (prompt 16). */
+export interface PlayerCarView {
+  readonly speed: number;
+  readonly lateralSpeed: number;
+  readonly vx: number;
+  readonly vy: number;
+  readonly heading: number;
+  readonly brake: number;
+  readonly reverseHold: number;
+  readonly wheelSlip: { readonly front: number; readonly rear: number };
 }
 
 /**
@@ -153,6 +177,16 @@ declare global {
       trackSummary(): TrackSummary;
       /** The cars of the race under way (empty outside a race). */
       cars(): readonly E2ECar[];
+      /** Drive with this fixed input (with the autopilot on) instead of the autopilot; null: stop. */
+      setManualInput(input: CarInput | null): void;
+      /**
+       * Puts the player's car into a slide: `speed` m/s, the velocity `slipDegrees` off the
+       * nose (positive: moving to the car's right), no yaw.
+       */
+      slidePlayer(speed: number, slipDegrees: number): void;
+      /** The player's car state (physics) and wheels (as drawn). */
+      playerCar(): PlayerCarView | undefined;
+      playerWheels(): PlayerWheels | undefined;
     };
   }
 }
@@ -182,6 +216,35 @@ export function installE2EHooks(host: E2EHost): InputSource {
     player: () => host.player(),
     renderStats: () => host.renderStats(),
     trackSummary: () => summarise(host.track()),
+    setManualInput: (input) => {
+      autopilot.manual = input ?? undefined;
+    },
+    slidePlayer: (speed, slipDegrees) => {
+      const car = host.car();
+      if (!car) return;
+      const slip = (slipDegrees * Math.PI) / 180;
+      const forward = speed * Math.cos(slip);
+      const sideways = speed * Math.sin(slip);
+      // World velocity: forward along the heading, sideways to the car's right.
+      const vx = forward * Math.cos(car.heading) + sideways * Math.sin(car.heading);
+      const vy = forward * Math.sin(car.heading) - sideways * Math.cos(car.heading);
+      host.patchPlayerCar({ speed: forward, lateralSpeed: sideways, vx, vy, yawRate: 0 });
+    },
+    playerCar: () => {
+      const c = host.car();
+      if (!c) return undefined;
+      return {
+        speed: c.speed,
+        lateralSpeed: c.lateralSpeed,
+        vx: c.vx,
+        vy: c.vy,
+        heading: c.heading,
+        brake: c.brake,
+        reverseHold: c.reverseHold,
+        wheelSlip: c.wheelSlip,
+      };
+    },
+    playerWheels: () => host.playerWheels(),
     cars: () => {
       const at = host.race();
       if (!at) return [];

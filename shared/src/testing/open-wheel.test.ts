@@ -5,7 +5,7 @@
 import { describe, expect, it } from "vitest";
 import { draftAmount } from "../car/draft.js";
 import { OPEN_CAR } from "../car/open.js";
-import { availableGrip, stepCar } from "../car/physics.js";
+import { availableGrip } from "../car/physics.js";
 import { createCarState } from "../car/state.js";
 import { STOCK_CAR } from "../car/stock.js";
 import type { CarInput, CarParams, CarState } from "../car/types.js";
@@ -17,6 +17,7 @@ import { buildTrack } from "../track/track.js";
 import type { TrackDef } from "../track/types.js";
 import { C2_MAX_LOSS } from "./corner-bench.js";
 import { driveLaps, laneSetup } from "./driver.js";
+import { brakingDistance } from "./driving-bench.js";
 import {
   catchAfter,
   contactScenario,
@@ -87,26 +88,14 @@ describe("O3 (and S1): flat out at its own top speed holds every lane", () => {
   }
 });
 
-/** Straight-line distance from top speed to half of it, full brake, on the front straight. */
-function brakingDistance(params: CarParams): number {
-  const s0 = PROVING_OVAL_LAYOUT.turn1Start - 400;
-  let car: CarState = createCarState(proving, s0, 0);
-  const v = params.topSpeed;
-  car = { ...car, speed: v, vx: v * Math.cos(car.heading), vy: v * Math.sin(car.heading) };
-  const brake: CarInput = { steer: 0, throttle: 0, brake: 1 };
-  let distance = 0;
-  while (car.speed > v / 2) {
-    const next = stepCar(car, brake, params, proving);
-    distance += Math.hypot(next.x - car.x, next.y - car.y);
-    car = next;
-  }
-  return distance;
-}
-
 describe("O4: harder braking", () => {
   it("top speed to half speed takes clearly less distance than in the stock car", () => {
-    const stock = brakingDistance(STOCK_CAR);
-    const open = brakingDistance(OPEN_CAR);
+    // Prompt 16: measured on the Proving Oval's front straight without its pit lane
+    // (driving-bench). The old helper started 400 m before turn 1, which is still in turn 4's
+    // exit: the stock car ran straight into the wall about 54 m in, so its "54.0 m" was the
+    // wall, not the brakes.
+    const stock = brakingDistance(STOCK_CAR, STOCK_CAR.topSpeed, STOCK_CAR.topSpeed / 2);
+    const open = brakingDistance(OPEN_CAR, OPEN_CAR.topSpeed, OPEN_CAR.topSpeed / 2);
     expect(open).toBeLessThan(stock * 0.85);
   });
 });

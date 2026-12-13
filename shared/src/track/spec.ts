@@ -219,6 +219,8 @@ export interface TrackSpec {
   readonly ai?: TrackAiTuning;
   /** Tyre wear factor of the surface (1 = the Proving Oval's). */
   readonly tyreWear?: number;
+  /** The race's High tyre-wear multiplier here (`TrackData.highTyreWear`, prompt 16). */
+  readonly highTyreWear?: number;
   /** Road-course features (kerbs, run-off, barriers both sides, width, elevation). */
   readonly road?: RoadSpec;
   /** The pit lane (prompt 15); leave out for a track without one. */

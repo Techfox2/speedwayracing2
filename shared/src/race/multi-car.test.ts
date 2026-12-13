@@ -58,8 +58,12 @@ const HUMAN_INPUTS: CarInput[][] = RECORDED_INPUTS.map((input) => [input]);
  * into the Proving Oval's infield, where the new pit lane's walls now stand; the AI cars
  * then race round it differently. Without the pit lane the hash is the old one (9f444cd5):
  * the physics and the AI on the track did not change.
+ *
+ * Changed in prompt 16: the brakes and reverse in the physics (see ../sim/simulate.test.ts),
+ * and `limitDecel` now knows the brake takes over the engine braking, so the AI no longer
+ * adds a little throttle while braking at its limit.
  */
-const GOLDEN_RACE_HASH = "2424388f";
+const GOLDEN_RACE_HASH = "dfcc48c1";
 
 describe("multi-car race config", () => {
   it("offers 5, 7 or 11 opponents, with the default from one constant", () => {

@@ -62,8 +62,18 @@ const MAX_ROLL = 0.05;
 /** Body pitch per m/s² of forward acceleration, rad, and its limit. */
 const PITCH_PER_ACCEL = 0.0016;
 const MAX_PITCH = 0.04;
-/** Deceleration that counts as braking (coasting is about 8 m/s², brakes 25 m/s²). */
+/**
+ * Deceleration that counts as braking when the pose carries no brake pressure (the model
+ * viewer; coasting is about 8 m/s², brakes 22 m/s² and more).
+ */
 const BRAKE_DECELERATION = 12;
+/** Brake pressure (`CarState.brake`) from which the brake lights glow. */
+const BRAKE_LIGHT_PRESSURE = 0.05;
+/**
+ * Extra tread speed of fully spinning rear wheels, m/s (`CarState.wheelSlip.rear` 1): a
+ * short, readable wheelspin when pulling away hard.
+ */
+export const WHEELSPIN_SPEED = 8;
 /** Smoothing rates, 1/s: higher follows the input faster. */
 const YAW_SMOOTHING = 12;
 const ACCEL_SMOOTHING = 8;
@@ -72,8 +82,13 @@ const BODY_SMOOTHING = 6;
 const MAX_FRAME = 0.25;
 
 export interface CarMotion {
-  /** Wheel rotation about the axle, rad (0..2π). */
+  /** Front wheels' rotation about the axle, rad (0..2π). */
   wheelAngle: number;
+  /** Rear wheels' rotation about the axle, rad (0..2π). */
+  rearWheelAngle: number;
+  /** Tread speed of the front and rear wheels at the last frame, m/s (`wheelRollSpeed`). */
+  frontRoll: number;
+  rearRoll: number;
   /** Front-wheel steer angle, rad; positive turns left. */
   steer: number;
   /** Body roll about the forward axis, rad; positive leans the roof to the right. */
@@ -95,6 +110,9 @@ export function createCarMotion(tyreRadius = TYRE_RADIUS): CarMotion {
   return {
     tyreRadius,
     wheelAngle: 0,
+    rearWheelAngle: 0,
+    frontRoll: 0,
+    rearRoll: 0,
     steer: 0,
     roll: 0,
     pitch: 0,
@@ -110,22 +128,50 @@ const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v
 const follow = (current: number, target: number, rate: number, dt: number) =>
   current + (target - current) * (1 - Math.exp(-rate * dt));
 
+/**
+ * Tread speed of an axle's wheels, m/s (prompt 16): the ground speed along the wheel
+ * (`ground`, the car's speed along its nose: negative only when it genuinely rolls
+ * backwards), slowed by braking down to 0 for locked wheels (`slip` −1..0), or sped up by
+ * wheelspin (`slip` above 0, forwards only). Never opposite to the ground speed while
+ * braking or sliding (D-A2).
+ */
+export function wheelRollSpeed(ground: number, slip: number): number {
+  if (!(slip > 0)) return ground * (1 + Math.max(-1, Math.min(0, slip || 0)));
+  return ground + Math.min(1, slip) * WHEELSPIN_SPEED;
+}
+
+/** What the motion reads from a drawn car: the interpolated pose (../game/interpolate.ts). */
+export interface MotionPose {
+  readonly speed: number;
+  readonly heading: number;
+  readonly vx?: number;
+  readonly vy?: number;
+  /** Brake pressure 0..1 (`CarState.brake`); without it the deceleration lights the brakes. */
+  readonly brake?: number;
+  /** Wheel slip of each axle (`CarState.wheelSlip`); without it the wheels roll. */
+  readonly wheelSlipFront?: number;
+  readonly wheelSlipRear?: number;
+}
+
+function turnWheel(angle: number, tread: number, dt: number, radius: number): number {
+  const a = (angle + (tread * dt) / radius) % (2 * Math.PI);
+  return a < 0 ? a + 2 * Math.PI : a;
+}
+
 /** Advances the motion by one rendered frame of `dt` seconds. */
-export function updateCarMotion(
-  m: CarMotion,
-  pose: {
-    readonly speed: number;
-    readonly heading: number;
-    readonly vx?: number;
-    readonly vy?: number;
-  },
-  dt: number,
-): void {
+export function updateCarMotion(m: CarMotion, pose: MotionPose, dt: number): void {
   const moving =
     pose.vx !== undefined && pose.vy !== undefined && Math.hypot(pose.vx, pose.vy) > 0.5;
   const direction = moving ? Math.atan2(pose.vy ?? 0, pose.vx ?? 0) : pose.heading;
-  m.wheelAngle = (m.wheelAngle + (pose.speed * dt) / m.tyreRadius) % (2 * Math.PI);
-  if (m.wheelAngle < 0) m.wheelAngle += 2 * Math.PI;
+  // Each axle's wheels follow the ground along them, slowed by the brakes or spun by the
+  // drive (prompt 16), not the body: a car sliding sideways barely turns its wheels.
+  const front = wheelRollSpeed(pose.speed, pose.wheelSlipFront ?? 0);
+  const rear = wheelRollSpeed(pose.speed, pose.wheelSlipRear ?? 0);
+  m.frontRoll = front;
+  m.rearRoll = rear;
+  m.wheelAngle = turnWheel(m.wheelAngle, front, dt, m.tyreRadius);
+  m.rearWheelAngle = turnWheel(m.rearWheelAngle, rear, dt, m.tyreRadius);
+  if (pose.brake !== undefined) m.braking = pose.brake > BRAKE_LIGHT_PRESSURE;
   if (dt <= 0) return;
   if (m.lastSpeed === undefined || m.lastHeading === undefined || dt > MAX_FRAME) {
     m.lastSpeed = pose.speed;
@@ -160,5 +206,5 @@ export function updateCarMotion(
     BODY_SMOOTHING,
     dt,
   );
-  m.braking = pose.speed > 1 && m.accel < -BRAKE_DECELERATION;
+  if (pose.brake === undefined) m.braking = pose.speed > 1 && m.accel < -BRAKE_DECELERATION;
 }

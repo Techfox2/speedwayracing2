@@ -348,7 +348,7 @@ button {
     margin-bottom: 0;
   }
 
-  .panel.start > .primary {
+  .panel.start > .mode-row {
     grid-column: auto;
     align-self: center;
     justify-self: center;
@@ -1000,4 +1000,216 @@ button {
 .series-tag .series-badge {
   width: 28px;
   height: 28px;
+}
+
+/* --- Championship (prompt 16 part C) ------------------------------------------------ */
+
+/* The mode row (prompt 16 part C): quick race and championship side by side; it is the
+   start screen's last focusable row. */
+.mode-row {
+  display: flex;
+  justify-content: center;
+  gap: 14px;
+  padding: 4px 0;
+}
+
+.panel.start > .mode-row > .primary {
+  padding: 10px 22px;
+}
+
+/* Championship screens (prompt 16 part C, design-language.md "Championship screens"): the
+   series tag and heading on one line, the calendar beside the standings, the buttons below.
+   Fit a 1280 × 720 and an 800 × 600 window whole; smaller ones scroll. */
+.championship-screen {
+  overflow-y: auto;
+  align-items: safe center;
+}
+
+.panel.championship {
+  max-width: 760px;
+  margin: 8px 0;
+  padding: 14px 32px 16px;
+}
+
+.champ-head {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+}
+
+.panel.championship .champ-head .title {
+  margin: 0;
+  font-size: var(--size-text-large);
+}
+
+.panel.championship .subtitle {
+  margin: 4px 0 8px;
+}
+
+.champ-tabs,
+.champ-difficulty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin: 8px 0 4px;
+}
+
+.champ-tabs .secondary,
+.champ-difficulty .secondary {
+  padding: 6px 16px;
+  font-size: var(--size-text);
+}
+
+.champ-tabs .selected,
+.champ-difficulty .selected {
+  background: var(--ui-accent);
+  color: var(--ui-text-on-light);
+}
+
+.panel.championship .champ-difficulty .champ-label {
+  margin: 0;
+}
+
+.champ-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  gap: 20px;
+  text-align: left;
+}
+
+/* The round result: two tables side by side, kept apart so their columns never run together. */
+.panel.championship[data-view="round"] .champ-columns {
+  column-gap: 36px;
+}
+
+.champ-result .classification th:last-child,
+.champ-result .classification td.pts {
+  text-align: right;
+}
+
+.champ-columns.single {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.panel.championship .champ-columns .champ-label {
+  margin: 6px 0 0;
+}
+
+.calendar {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--size-text);
+}
+
+.calendar .round {
+  display: grid;
+  grid-template-columns: 2.4em 1fr auto;
+  column-gap: 8px;
+  padding: 4px 8px;
+  border-top: 1px solid var(--ui-rule);
+}
+
+.calendar .round-no {
+  grid-row: span 2;
+  align-self: center;
+  font-family: var(--font-display);
+}
+
+.calendar .round-laps,
+.calendar .round-status {
+  color: var(--ui-text-muted);
+  font-family: var(--font-text);
+  font-size: var(--size-text-small);
+  font-weight: 700;
+  letter-spacing: 0;
+}
+
+.calendar .round-status {
+  grid-column: 2 / -1;
+}
+
+/* The next round: the accent block, ink text (with "▶ Next", never colour alone). */
+.calendar .round[data-state="next"] {
+  background: var(--ui-accent);
+  color: var(--ui-text-on-light);
+}
+
+.calendar .round[data-state="next"] .round-laps,
+.calendar .round[data-state="next"] .round-status {
+  color: var(--ui-text-on-light);
+}
+
+.champ-columns .classification {
+  margin-top: 8px;
+  font-size: var(--size-text-small);
+}
+
+.panel.championship .champ-columns .classification td {
+  padding: 2px 6px;
+  white-space: nowrap;
+}
+
+.champ-columns .classification td.car {
+  overflow: hidden;
+  max-width: 11em;
+  text-overflow: ellipsis;
+}
+
+/* Points just gained: a teal tag with a plus sign. */
+.classification .gain {
+  color: var(--ui-gain);
+  font-weight: 700;
+}
+
+.classification tr.player .gain {
+  color: var(--ui-text-on-light);
+}
+
+/* The fastest lap of the round: teal block, ink text, with a star. */
+.classification td.fastest {
+  background: var(--ui-gain);
+  color: var(--ui-text-on-light);
+  font-weight: 700;
+}
+
+.classification td.fastest::after {
+  content: " ★";
+}
+
+.panel.championship .buttons {
+  flex-wrap: wrap;
+  align-items: center;
+  margin-top: 12px;
+}
+
+.panel.championship .buttons .primary,
+.panel.championship .buttons .secondary {
+  padding: 10px 20px;
+}
+
+.panel.championship .summary {
+  grid-template-columns: repeat(6, auto);
+  margin: 8px 0;
+  font-size: var(--size-text);
+}
+
+.panel.championship .hint {
+  margin-top: 10px;
+}
+
+@media (max-height: 700px) {
+  .calendar .round {
+    padding: 2px 6px;
+  }
+
+  .panel.championship .champ-columns .classification td {
+    padding: 1px 6px;
+  }
+
+  .panel.championship .buttons {
+    margin-top: 8px;
+  }
 }

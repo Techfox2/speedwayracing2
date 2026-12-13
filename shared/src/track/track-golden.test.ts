@@ -38,11 +38,12 @@ import { buildTrack } from "./track.js";
 // keep the factor 1, so their hashes did not change. All three changed in prompt 15: the
 // recorded inputs drive the car off the inside of the track into the infield, where the new
 // pit lane's walls now stand (without the pit lane every hash is the same as before; the
-// physics did not change).
+// physics did not change). All changed in prompt 16: brakes and reverse (see
+// ../sim/simulate.test.ts and ../race/multi-car.test.ts).
 const GOLDEN: Record<string, { readonly solo: string; readonly race: string }> = {
-  [DUSTVALE_BOWL_DATA.def.id]: { solo: "7c75d6f8", race: "90fc90a5" },
-  [BRINECLIFF_SPEEDWAY_DATA.def.id]: { solo: "b8113f72", race: "2ca77a20" },
-  [LARKMOOR_SUPERSPEEDWAY_DATA.def.id]: { solo: "761af4cd", race: "64ae4d20" },
+  [DUSTVALE_BOWL_DATA.def.id]: { solo: "516136bd", race: "b14e471a" },
+  [BRINECLIFF_SPEEDWAY_DATA.def.id]: { solo: "0cb25493", race: "124beb7a" },
+  [LARKMOOR_SUPERSPEEDWAY_DATA.def.id]: { solo: "37278c94", race: "032658fa" },
 };
 
 const HUMAN_INPUTS: CarInput[][] = RECORDED_INPUTS.map((input) => [input]);

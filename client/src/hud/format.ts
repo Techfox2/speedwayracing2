@@ -8,6 +8,13 @@ export function formatSpeed(metresPerSecond: number): string {
   return `${speedKmh(metresPerSecond)} km/h`;
 }
 
+/** 1st, 2nd, 3rd, 4th, ... 11th, 12th, 13th, 21st. */
+export function ordinal(n: number): string {
+  const tens = n % 100;
+  if (tens >= 11 && tens <= 13) return `${n}th`;
+  return `${n}${["th", "st", "nd", "rd"][n % 10] ?? "th"}`;
+}
+
 /** m:ss.mmm, or a dash when there is no time yet. */
 export function formatLapTime(seconds: number | undefined): string {
   if (seconds === undefined) return "–:––.–––";

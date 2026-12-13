@@ -60,6 +60,12 @@ export interface RaceStats {
   /** Position changes between pairs of cars (sampled once a second, after lap 1 starts). */
   readonly overtakes: number;
   /**
+   * Overtakes after lap 1 (prompt 16, open question #55): the same count, only between two
+   * cars that have both completed a lap. On road courses nearly every pass used to happen
+   * on lap 1, so this is what their A2 asks for.
+   */
+  readonly lateOvertakes: number;
+  /**
    * Contact events per car per lap, counting only contacts of cars still racing: touches
    * while cars coast to a stop after the flag are not racing contact.
    */
@@ -145,7 +151,7 @@ const BENCH_TRAFFIC_GAP = 5;
 const BENCH_TRAFFIC_GAP_PER_SPEED = 0.15;
 const BENCH_TRAFFIC_GAIN = 0.6;
 
-function benchTrafficInput(
+export function benchTrafficInput(
   race: RaceState,
   index: number,
   track: Track,
@@ -197,6 +203,7 @@ export function runRace(setup: RaceSetup): RaceStats {
   let grassLaps = 0;
   let wallLaps = 0;
   let overtakes = 0;
+  let lateOvertakes = 0;
   let contacts = 0;
   let coolDownContacts = 0;
   let last: number[] | undefined;
@@ -237,7 +244,10 @@ export function runRace(setup: RaceSetup): RaceStats {
             const before = (last[i] as number) < (last[j] as number);
             const now = (positions[i] as number) < (positions[j] as number);
             const finished = race.cars[i]?.finished || race.cars[j]?.finished;
-            if (before !== now && !finished) overtakes++;
+            if (before === now || finished) continue;
+            overtakes++;
+            const lapped = (k: number) => (race.cars[k]?.progress.laps.length ?? 0) >= 1;
+            if (lapped(i) && lapped(j)) lateOvertakes++;
           }
         }
       }
@@ -253,6 +263,7 @@ export function runRace(setup: RaceSetup): RaceStats {
     drivers: setup.drivers,
     spreadSeconds: times.length > 0 ? times.reduce(max) - times.reduce(min) : 0,
     overtakes,
+    lateOvertakes,
     // A car's count goes up for every contact it is part of.
     contactsPerCarLap: laps > 0 ? contacts / laps : 0,
     coolDownContacts,
@@ -283,6 +294,8 @@ export interface BenchSummary {
   readonly races: number;
   readonly spreadSeconds: number;
   readonly overtakesPerRace: number;
+  /** Overtakes after lap 1 per race (`RaceStats.lateOvertakes`). */
+  readonly lateOvertakesPerRace: number;
   readonly contactsPerCarLap: number;
   /** Contacts after the flag (cool-down), per race (not in contactsPerCarLap). */
   readonly coolDownContactsPerRace: number;
@@ -318,6 +331,7 @@ export function summarise(name: string, stats: readonly RaceStats[]): BenchSumma
     races: stats.length,
     spreadSeconds: mean((s) => s.spreadSeconds),
     overtakesPerRace: mean((s) => s.overtakes),
+    lateOvertakesPerRace: mean((s) => s.lateOvertakes),
     contactsPerCarLap: mean((s) => s.contactsPerCarLap),
     coolDownContactsPerRace: mean((s) => s.coolDownContacts),
     grassLapShare: stats.reduce((sum, s) => sum + s.grassLaps, 0) / max(1, laps),

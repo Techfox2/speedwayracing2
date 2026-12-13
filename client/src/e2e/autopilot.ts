@@ -154,15 +154,19 @@ export function createAutopilot(
   /** Stop in the pits at the end of this lap (1-based; undefined = never). */
   pitLap: number | undefined;
   pitService: PitService;
+  /** Fixed input that replaces the driving while set (the prompt 16 brake-in-slide test). */
+  manual: CarInput | undefined;
 } {
   return {
     enabled: false,
+    manual: undefined,
     lane: undefined,
     pitLap: undefined,
     pitService: "four",
     sample() {
       const state = car();
       if (!this.enabled || state === undefined) return { steer: 0, throttle: 0, brake: 0 };
+      if (this.manual !== undefined) return this.manual;
       const at = race();
       if (this.pitLap !== undefined && at !== undefined) {
         const pit = pitStopInput(at, track(), params(), this.pitLap, this.pitService);

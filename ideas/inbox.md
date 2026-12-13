@@ -63,3 +63,6 @@ One line per idea: `YYYY-MM-DD – idea – #tags`. Unsorted; anyone can append 
 - 2026-12-12 – A pit-board / radio message from the team: "Box this lap" with the gap the stop would cost, shown on the HUD hint – #ui
 - 2026-12-12 – A little driver-to-driver pace difference in road-course AI fields (Medium drivers all drive alike, and the road grip cap leaves no room for a spread), so a quicker driver catches up after lap 1 and the braking-zone passes get used (#55) – #ai
 - 2026-12-12 – An AI test measure of road-course overtakes after lap 1 (passes made once the field has settled), next to the raw position changes A2 counts (#55) – #ai #tools
+- 2026-12-13 – A "Retire" choice on the pause overlay in a championship round that records a DNF (#61) – #ui #modes
+- 2026-12-13 – Championship rivals with a little personality: a one-line bio and a home track, shown on the hub (no pace change) – #ai #ui
+- 2026-12-13 – A season-recap card after the final round (best round, biggest gain, fastest laps) to share as an image – #ui #social
