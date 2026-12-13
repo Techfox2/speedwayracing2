@@ -2,6 +2,9 @@ import {
   AI_DIFFICULTIES,
   type AiDifficulty,
   buildTrack,
+  GT_MAKE_IDS,
+  GT_MAKES,
+  type GtMakeId,
   hostsCarClass,
   LEAGUE,
   lapChoices,
@@ -16,7 +19,7 @@ import {
   tyreWearFor,
 } from "@game/shared";
 import type { InputAction } from "../input/input-source.js";
-import { LEAGUE_ART_URLS } from "../render/decals.js";
+import { LEAGUE_ART_URLS, MAKE_MARK_URLS } from "../render/decals.js";
 import { QUALITY_CHOICES, QUALITY_LABELS, type Quality } from "../render/quality.js";
 import { el, leagueMark, setVisible } from "./dom.js";
 import { type RaceChoices, SERIES_CHOICES, withSeries, withTrack } from "./race-choices.js";
@@ -124,6 +127,21 @@ function fillSeriesCard(button: HTMLButtonElement, value: Value): void {
   button.setAttribute("aria-label", series.name);
 }
 
+/**
+ * A make card (SRL GT, prompt 17): the make's mark, its name and model, and one short line
+ * on its strengths.
+ */
+function fillMakeCard(button: HTMLButtonElement, value: Value): void {
+  const make = GT_MAKES[value as GtMakeId];
+  const mark = el("img", "series-badge make-badge");
+  mark.src = MAKE_MARK_URLS[make.id];
+  mark.alt = "";
+  const text = el("span", "make-text");
+  text.append(el("span", "series-name", make.name), el("span", "make-strengths", make.strengths));
+  button.replaceChildren(mark, text);
+  button.setAttribute("aria-label", `${make.name} ${make.model}: ${make.strengths}`);
+}
+
 const label = (name: string) => () => name;
 
 const ROWS: readonly OptionRow[] = [
@@ -132,6 +150,14 @@ const ROWS: readonly OptionRow[] = [
     label: label("Series"),
     values: () => SERIES_CHOICES,
     fill: fillSeriesCard,
+    wide: "series",
+  },
+  {
+    // SRL GT only (prompt 17): the player's make; the row is hidden for the other series.
+    key: "make",
+    label: label("Make"),
+    values: (c) => (c.series === "gt" ? GT_MAKE_IDS : []),
+    fill: fillMakeCard,
     wide: "series",
   },
   {
@@ -185,7 +211,8 @@ interface RowView {
 }
 
 /**
- * Title screen: the series (SRL Stock or SRL Open; it picks the car), the track (only that
+ * Title screen: the series (SRL Stock, SRL Open or SRL GT; it picks the car), the make (SRL
+ * GT only, prompt 17), the track (only that
  * series' tracks, SRL Stock tracks first), laps (the selected track's choices), number of
  * AI opponents, their difficulty, tyre wear (prompt 15) and the graphics preset, then start. Mouse, keyboard
  * (↑/↓ row, ←/→ value) or gamepad (D-pad).
@@ -278,8 +305,15 @@ export class StartScreen {
   }
 
   private focus(row: number): void {
-    // ROWS.length is the mode row (quick race / championship).
-    this.focusedRow = Math.max(0, Math.min(ROWS.length, row));
+    // ROWS.length is the mode row (quick race / championship). A row with no choices (the
+    // make row outside SRL GT) is hidden and skipped, in the direction of travel.
+    let next = Math.max(0, Math.min(ROWS.length, row));
+    const step = next >= this.focusedRow ? 1 : -1;
+    while (next < ROWS.length && (ROWS[next]?.values(this.choices).length ?? 1) === 0) {
+      next += step;
+      if (next < 0) next = 0;
+    }
+    this.focusedRow = Math.max(0, Math.min(ROWS.length, next));
     this.render();
   }
 
@@ -307,6 +341,7 @@ export class StartScreen {
       const name = option.label(this.choices);
       if (view.label.textContent !== name) view.label.textContent = name;
       view.group.setAttribute("aria-label", name);
+      setVisible(view.row, values.length > 0);
       view.row.classList.toggle("focused", i === this.focusedRow);
       for (const b of view.buttons) {
         const on = b.dataset.value === String(this.choices[option.key]);

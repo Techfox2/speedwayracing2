@@ -51,7 +51,10 @@ describe("the converted ovals build exactly the old track data", () => {
   it("proving-oval (hand-written pieces, start and gates)", () => {
     const { pit, ...def } = PROVING_OVAL_DATA.def;
     expect(pit).toBeDefined();
-    expect({ ...PROVING_OVAL_DATA, def }).toEqual(LEGACY_PROVING);
+    // SRL GT lap choices came later (prompt 17).
+    const { gtLaps, ...data } = PROVING_OVAL_DATA;
+    expect(gtLaps).toBeDefined();
+    expect({ ...data, def }).toEqual(LEGACY_PROVING);
   });
 });
 

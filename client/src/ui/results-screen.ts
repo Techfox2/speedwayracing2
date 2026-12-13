@@ -2,7 +2,7 @@ import type { RaceResult, SeriesId } from "@game/shared";
 import type { ClassificationRow } from "../game/standings.js";
 import { formatLapTime, ordinal } from "../hud/format.js";
 import type { InputAction } from "../input/input-source.js";
-import { el, seriesTag, setVisible } from "./dom.js";
+import { el, makeMark, seriesTag, setVisible } from "./dom.js";
 
 /**
  * After the race: the full classification (the player's row highlighted, each car's pit
@@ -86,9 +86,12 @@ export class ResultsScreen {
         const tr = el("tr", r.isPlayer ? "player" : "");
         tr.dataset.car = String(r.carId);
         tr.dataset.finished = String(r.finished);
+        const car = el("td", "car", r.label);
+        const mark = makeMark(r.make);
+        if (mark) car.prepend(mark);
         tr.append(
           el("td", "pos", String(r.position)),
-          el("td", "car", r.label),
+          car,
           el("td", "time", r.time),
           el("td", "best", formatLapTime(r.bestLap)),
           el("td", "stops", String(r.stops)),

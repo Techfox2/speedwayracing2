@@ -62,16 +62,18 @@ Golden hashes per track (solo and 12-car race) are in `shared/src/track/track-go
 
 ## Which series each track hosts (prompt 10)
 
-| Track | SRL Stock laps (default first) | SRL Open laps (default first) |
-|---|---|---|
-| Proving Oval (practice) | **3** / 5 / 10 | **4** / 9 / 15 |
-| Dustvale Bowl | **6** / 12 / 20 | – (no SRL Open races) |
-| Brinecliff Speedway | **3** / 6 / 10 | **3** / 6 / 11 |
-| Larkmoor Superspeedway | **2** / 3 / 6 | **2** / 4 / 6 |
-| Fernhallow Park (road course, prompt 14) | **1** / 3 / 4 | **1** / 3 / 5 |
-| Port Vellamy (street circuit, prompt 14) | – (SRL Open only) | **1** / 3 / 5 |
+| Track | SRL Stock laps (default first) | SRL Open laps (default first) | SRL GT laps (default first, prompt 17) |
+|---|---|---|---|
+| Proving Oval (practice) | **3** / 5 / 10 | **4** / 9 / 15 | **4** / 8 / 14 |
+| Dustvale Bowl | **6** / 12 / 20 | – (no SRL Open races) | – |
+| Brinecliff Speedway | **3** / 6 / 10 | **3** / 6 / 11 | **3** / 6 / 10 |
+| Larkmoor Superspeedway | **2** / 3 / 6 | **2** / 4 / 6 | – |
+| Fernhallow Park (road course, prompt 14) | **1** / 3 / 4 | **1** / 3 / 5 | **1** / 3 / 5 |
+| Port Vellamy (street circuit, prompt 14) | – (SRL Open only) | **1** / 3 / 5 | **1** / 3 / 4 |
 
 A track hosts SRL Open when its `TrackData` has `openLaps` (`hostsCarClass(trackId, "open")`); `lapChoices(trackId, carClass)` and `defaultLapCount(trackId, carClass)` read the class's list. The open lap counts aim at the same race lengths (about 1.5, 3 and 5 minutes) with the open car's faster laps: Proving ≈ 19.8 s, Brinecliff ≈ 27.6 s, Larkmoor ≈ 46.2 s. Dustvale Bowl has no SRL Open races: the half-mile bowl suits the stock car, as in the [SRL roster idea](../../ideas/backlog/2026-12-08-srl-series-and-track-roster.md). TODO(open-question #6): race length is still a placeholder.
+
+**SRL GT (prompt 17 part C)** races where `TrackData.gtLaps` is set (`lapsFor(data, carClass)` picks a class's list): mainly the road courses, plus Brinecliff and the Proving Oval. The lap counts aim at the same 1.5 / 3 / 5 minutes with the GT cars' best laps (Proving ≈ 21.8 s, Brinecliff ≈ 29.9 s, Fernhallow ≈ 63.1 s, Port Vellamy ≈ 67.0 s). Not on Dustvale Bowl (a half-mile bowl is no place for a 5 m GT car) or Larkmoor Superspeedway (a superspeedway is drafting at full throttle, which shows none of the makes' differences in corners); both are left to the series they suit, as in the SRL roster idea. Port Vellamy's longest GT race is 4 laps (4.5 min). The tracks' tyre wear factors are unchanged for the GT cars: at 1× their wear costs 1.0–2.0% of a lap by the end of the longest race on the Proving Oval and Fernhallow Park (W3's band) and 0–0.6% on Brinecliff and Port Vellamy (like the open car there: grip to spare on the tri-oval, the street corners set by the walls), never past the cliff ([cars.md](cars.md#the-gt-class-srl-gt-prompt-17), open question #50).
 
 ## Track data
 

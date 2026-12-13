@@ -35,7 +35,7 @@ import { pitLayout, pitU } from "../track/pit.js";
 import { halfWidthAt } from "../track/road.js";
 import { projectToTrack } from "../track/track.js";
 import type { Track } from "../track/types.js";
-import { carCount, playerSlot, type RaceConfig } from "./config.js";
+import { carCount, carParamsFor, playerSlot, type RaceConfig } from "./config.js";
 import {
   createLapProgress,
   isWrongWay,
@@ -341,6 +341,8 @@ export function stepRace(
   params: CarParams,
 ): RaceState {
   const step = race.step + 1;
+  // Each car's own parameters (prompt 17: SRL GT's makes; the class's for every other car).
+  const carParams = race.cars.map((_, i) => carParamsFor(race.config, i, params));
   const countdown = race.phase === "countdown";
   const racing = race.phase === "racing";
   const views = race.cars.map((c) => ({ car: c.car, point: c.point, pitPhase: c.pit.phase }));
@@ -350,19 +352,20 @@ export function stepRace(
   let human = 0;
   const drivers: Driver[] = [];
   const asked: (PitService | undefined)[] = [];
-  const pitPlans = race.cars.map((rc) =>
+  const pitPlans = race.cars.map((rc, i) =>
     racing && rc.driver.kind === "ai" && !rc.finished
-      ? aiPitPlan(race, rc, track, params)
+      ? aiPitPlan(race, rc, track, carParams[i] ?? params)
       : { plan: undefined, mark: rc.pitMark },
   );
   const driverInputs = race.cars.map((rc, i): CarInput => {
     const d = rc.driver;
+    const p = carParams[i] ?? params;
     if (d.kind === "human") {
       const given = humanInputs[human++] ?? NEUTRAL_INPUT;
       drivers.push(d);
       asked.push(given.pitService);
       if (countdown) return NEUTRAL_INPUT; // inputs are ignored until "go"
-      return rc.finished ? coolDown(rc, given.steer, params, track) : given;
+      return rc.finished ? coolDown(rc, given.steer, p, track) : given;
     }
     if (countdown) {
       drivers.push(d);
@@ -375,30 +378,38 @@ export function stepRace(
     const order = track.def.pit
       ? { phase: rc.pit.phase, wanted: service !== undefined }
       : undefined;
-    const ai = aiStep(rc.id, views, d.memory, AI_SKILLS[d.difficulty], track, params, step, order);
+    const ai = aiStep(rc.id, views, d.memory, AI_SKILLS[d.difficulty], track, p, step, order);
     drivers.push({ ...d, memory: ai.memory });
-    return rc.finished ? coolDown(rc, ai.input.steer, params, track) : ai.input;
+    return rc.finished ? coolDown(rc, ai.input.steer, p, track) : ai.input;
   });
   const inputs = race.cars.map((rc, i) =>
-    pitInput(track, params, rc.pit, rc.car, rc.point, rc.id, driverInputs[i] ?? NEUTRAL_INPUT),
+    pitInput(
+      track,
+      carParams[i] ?? params,
+      rc.pit,
+      rc.car,
+      rc.point,
+      rc.id,
+      driverInputs[i] ?? NEUTRAL_INPUT,
+    ),
   );
 
   // 2. Drafts, physics, contact.
   const drafts = computeDrafts(
     race.cars.map((c) => c.car),
-    params,
+    carParams,
   );
   const stepped = race.cars.map((rc, i) =>
     stepCar(
       rc.car,
       inputs[i] ?? NEUTRAL_INPUT,
-      params,
+      carParams[i] ?? params,
       track,
       drafts.dragFactor[i],
       race.config.tyreWear,
     ),
   );
-  const contact = resolveContacts(stepped, params, track);
+  const contact = resolveContacts(stepped, carParams, track);
   const before = new Set(race.contacts.map((c) => pairKey(c.a, c.b)));
   const newContacts = new Array<number>(race.cars.length).fill(0);
   for (const c of contact.contacts) {
@@ -425,7 +436,14 @@ export function stepRace(
     const car = pitted.car;
     const limits =
       racing && !rc.finished
-        ? updateTrackLimits(rc.limits, track, rc.point, point, params.halfWidth, step)
+        ? updateTrackLimits(
+            rc.limits,
+            track,
+            rc.point,
+            point,
+            (carParams[i] ?? params).halfWidth,
+            step,
+          )
         : rc.limits;
     const common = {
       ...rc,

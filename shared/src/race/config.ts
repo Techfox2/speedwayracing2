@@ -1,7 +1,17 @@
+import { deriveSeed } from "../ai/random.js";
 import { AI_DIFFICULTIES, type AiDifficulty } from "../ai/skill.js";
+import {
+  GT_CAR,
+  GT_CLASS_ID,
+  GT_MAKE_IDS,
+  GT_MAKE_PARAMS,
+  type GtMakeId,
+  isGtMake,
+} from "../car/gt.js";
 import { OPEN_CAR } from "../car/open.js";
 import { STOCK_CAR } from "../car/stock.js";
 import type { CarParams } from "../car/types.js";
+import { floor } from "../math/index.js";
 import { BRINECLIFF_SPEEDWAY_DATA } from "../track/brinecliff-speedway.js";
 import { DUSTVALE_BOWL_DATA } from "../track/dustvale-bowl.js";
 import { FERNHALLOW_PARK_DATA } from "../track/fernhallow-park.js";
@@ -38,10 +48,16 @@ export const TRACKS: Readonly<Record<string, TrackDef>> = Object.fromEntries(
 /** A number of laps (one of the track's choices, see `lapChoices`). */
 export type LapCount = number;
 
-/** The lap choices of a track for a car class (each class id is its series' id). */
-function lapsFor(data: TrackData | undefined, carClass: string) {
+/**
+ * The lap choices of a track for a car class (each class id is its series' id): `laps` for
+ * SRL Stock, `openLaps` for SRL Open, `gtLaps` for SRL GT (prompt 17). A track hosts a series
+ * when it has that series' lap choices.
+ */
+export function lapsFor(data: TrackData | undefined, carClass: string) {
   if (data === undefined) return undefined;
-  return carClass === OPEN_CAR.id ? data.openLaps : data.laps;
+  if (carClass === OPEN_CAR.id) return data.openLaps;
+  if (carClass === GT_CLASS_ID) return data.gtLaps;
+  return data.laps;
 }
 
 /** True if track `trackId` hosts races for car class `carClass` (SRL Open: some tracks). */
@@ -130,13 +146,57 @@ export interface RaceConfig {
    * slot undefined) for the pace the race seed gives.
    */
   readonly paceSeeds?: readonly (number | undefined)[];
+  /**
+   * SRL GT (prompt 17): each car's make, by grid slot (`GtMakeId`). Only for the GT class; a
+   * slot left out drives the class's reference car (`GT_CAR`). Build it with `gtGridMakes`.
+   */
+  readonly makes?: readonly (string | undefined)[];
 }
 
 /** Car classes a race can use, by id. */
 export const CAR_CLASSES: Readonly<Record<string, CarParams>> = {
   [STOCK_CAR.id]: STOCK_CAR,
   [OPEN_CAR.id]: OPEN_CAR,
+  // SRL GT (prompt 17): the class's reference car; each car drives its own make
+  // (`RaceConfig.makes`, `carParamsFor`).
+  [GT_CLASS_ID]: GT_CAR,
 };
+
+/**
+ * The parameters car `slot` of a race drives with: its make's (SRL GT, `RaceConfig.makes`),
+ * else the class's `params`.
+ */
+export function carParamsFor(config: RaceConfig, slot: number, params: CarParams): CarParams {
+  const make = config.makes?.[slot];
+  return make !== undefined && isGtMake(make) ? GT_MAKE_PARAMS[make] : params;
+}
+
+/**
+ * The makes of an SRL GT grid (prompt 17): the player's make in its slot, and the AI cars
+ * spread across the four makes, two cars of a make in a row (each make as often as the
+ * field allows), starting from a make the race seed picks, so a grid mixes every make and
+ * the same seed gives the same grid. In pairs, so a field that alternates two kinds of
+ * driver (Easy and Medium) gives each kind the same makes.
+ */
+export function gtGridMakes(
+  cars: number,
+  playerSlot: number,
+  playerMake: GtMakeId,
+  seed: number,
+): GtMakeId[] {
+  const n = GT_MAKE_IDS.length;
+  const offset = deriveSeed(seed, GT_GRID_SEED_OFFSET) % n;
+  let ai = 0;
+  return Array.from({ length: cars }, (_, i) => {
+    if (i === playerSlot) return playerMake;
+    const make = GT_MAKE_IDS[(offset + floor(ai / 2)) % n] ?? playerMake;
+    ai++;
+    return make;
+  });
+}
+
+/** Offset of the seed stream that picks the first AI make of a GT grid. */
+const GT_GRID_SEED_OFFSET = 7000;
 
 export const DEFAULT_RACE_CONFIG: RaceConfig = {
   trackId: PROVING_OVAL.id,
@@ -201,6 +261,13 @@ export function resolveRaceConfig(config: RaceConfig): {
   }
   if (!Number.isInteger(config.seed) || config.seed < 0 || config.seed > 0xffffffff) {
     throw new Error(`Seed must be an unsigned 32-bit integer: ${config.seed}`);
+  }
+  if (config.makes !== undefined) {
+    if (config.carClass !== GT_CLASS_ID) throw new Error("Only SRL GT races have makes");
+    if (config.makes.length > carCount(config)) throw new Error("More makes than cars");
+    for (const make of config.makes) {
+      if (make !== undefined && !isGtMake(make)) throw new Error(`Unknown GT make: ${make}`);
+    }
   }
   return { track: buildTrack(trackDef), params };
 }

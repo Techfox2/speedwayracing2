@@ -1,5 +1,5 @@
-import { SERIES, type SeriesId } from "@game/shared";
-import { LEAGUE_ART_URLS } from "../render/decals.js";
+import { GT_MAKES, type GtMakeId, isGtMake, SERIES, type SeriesId } from "@game/shared";
+import { LEAGUE_ART_URLS, MAKE_MARK_URLS } from "../render/decals.js";
 /** Tiny DOM helpers for the plain HTML/CSS overlays. Text is always set as text, never HTML. */
 export function el<K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -30,6 +30,20 @@ export function seriesTag(series: SeriesId): HTMLElement {
   tag.append(badge, el("span", "series-short", SERIES[series].short));
   tag.setAttribute("aria-label", SERIES[series].name);
   return tag;
+}
+
+/**
+ * SRL GT (prompt 17): a make's mark (our own SVG) as a small image, named for screen
+ * readers; undefined for a car with no make.
+ */
+export function makeMark(make: string | undefined): HTMLImageElement | undefined {
+  if (!isGtMake(make)) return undefined;
+  const img = el("img", "make-mark");
+  img.src = MAKE_MARK_URLS[make as GtMakeId];
+  img.alt = GT_MAKES[make].name;
+  img.title = GT_MAKES[make].name;
+  img.dataset.make = make;
+  return img;
 }
 
 export function setVisible(node: HTMLElement, visible: boolean): void {

@@ -92,6 +92,8 @@ export const FERNHALLOW_PARK_SPEC: TrackSpec = {
   pit: { side: "right", entry: 250, exit: 450, speedLimitKmh: 80, boxes: 12, wallGap: 6 },
   laps: { choices: [1, 3, 4], default: 1 },
   openLaps: { choices: [1, 3, 5], default: 1 },
+  // SRL GT (prompt 17): 63–64 s laps; one lap is the nearest to 1.5 minutes.
+  gtLaps: { choices: [1, 3, 5], default: 1 },
   tyreWear: 0.6,
   venue: {
     environment: "parkland",

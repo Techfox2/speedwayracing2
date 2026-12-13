@@ -9,9 +9,12 @@ import {
   type AiDifficulty,
   DEFAULT_AI_DIFFICULTY,
   DEFAULT_OPPONENT_COUNT,
+  DEFAULT_PLAYER_MAKE,
   DEFAULT_RACE_CONFIG,
   DEFAULT_TYRE_WEAR_CHOICE,
   defaultLapCount,
+  GT_MAKE_IDS,
+  type GtMakeId,
   hostsCarClass,
   isLapCount,
   type LapCount,
@@ -29,6 +32,8 @@ import { QUALITY_CHOICES, type Quality } from "../render/quality.js";
 export interface RaceChoices {
   /** The series (its car class has the same id): picks the car and the tracks on offer. */
   readonly series: SeriesId;
+  /** SRL GT (prompt 17): the player's make (kept while another series is chosen). */
+  readonly make: GtMakeId;
   readonly trackId: string;
   readonly laps: LapCount;
   readonly opponents: OpponentCount;
@@ -48,18 +53,24 @@ export interface ChoiceStore {
 /** Storage key. Neutral on purpose: never the game's working title. */
 export const CHOICES_KEY = "race-choices.v1";
 
-/** Every series, in the order the start screen shows them. */
-export const SERIES_CHOICES = Object.keys(SERIES) as SeriesId[];
-
 /** The tracks that host `series`, in the game's track order. */
 export function tracksFor(series: SeriesId): readonly string[] {
   return TRACK_LIST.map((d) => d.def.id).filter((id) => hostsCarClass(id, series));
 }
 
+/**
+ * Every series with at least one track, in the order the start screen shows them (a series
+ * whose tracks are not in the game yet is not offered).
+ */
+export const SERIES_CHOICES = (Object.keys(SERIES) as SeriesId[]).filter(
+  (s) => tracksFor(s).length > 0,
+);
+
 export function defaultChoices(quality: Quality): RaceChoices {
   const trackId = DEFAULT_RACE_CONFIG.trackId;
   return {
     series: "stock",
+    make: DEFAULT_PLAYER_MAKE,
     trackId,
     laps: defaultLapCount(trackId),
     opponents: DEFAULT_OPPONENT_COUNT,
@@ -118,6 +129,7 @@ export function parseChoices(text: string | null, fallback: RaceChoices): RaceCh
         : defaultLapCount(trackId, series);
   return {
     series,
+    make: oneOf(GT_MAKE_IDS, r.make, fallback.make),
     trackId,
     laps,
     opponents: oneOf(OPPONENT_COUNT_CHOICES, r.opponents, fallback.opponents),

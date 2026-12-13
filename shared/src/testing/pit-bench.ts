@@ -10,23 +10,30 @@ import {
   usesPitPlan,
 } from "../ai/pit-driver.js";
 import { lineOffsetAt } from "../ai/racing-line.js";
+import { GT_CLASS_ID, type GtMakeId } from "../car/gt.js";
 import type { CarInput, CarParams, PitService } from "../car/types.js";
 import { carWearGrip } from "../car/tyres.js";
 import { max, min, wrapPositive } from "../math/index.js";
 import {
   CAR_CLASSES,
+  DEFAULT_RACE_CONFIG,
+  gtGridMakes,
   lapChoices,
   type RaceConfig,
   resolveRaceConfig,
   SOLO_RACE_CONFIG,
 } from "../race/config.js";
 import { createRace, type RaceState, raceResults, stepRace } from "../race/race.js";
+import { hashCarStates } from "../sim/hash.js";
 import { STEPS_PER_SECOND } from "../sim/timestep.js";
-import { pitLayout } from "../track/pit.js";
+import { inPitLane, pitLayout } from "../track/pit.js";
 import type { Track } from "../track/types.js";
 import { benchDriverFor } from "./ai-bench.js";
 import { type DriverSetup, driverInput } from "./driver.js";
 import { isSpinning } from "./spin-bench.js";
+
+/** The make the P5 bench's GT field is spread from (all four race). */
+const DEFAULT_GT_MAKE: GtMakeId = "cft";
 
 /** A driver heading for the pits moves over this far before the entry, m. */
 export const PIT_DRIVER_APPROACH = 300;
@@ -167,5 +174,70 @@ export function pitStopCost(
   return {
     seconds: (stop.seconds ?? Number.NaN) - (base.seconds ?? Number.NaN),
     laneSeconds: stop.laneSeconds,
+  };
+}
+
+export interface AiPitRace {
+  readonly stops: readonly { readonly car: number; readonly lap: number }[];
+  readonly pitContacts: number;
+  readonly finished: number;
+  readonly cars: number;
+  readonly hash: string;
+}
+
+/**
+ * A 12-car Medium AI race (P5), counting stops and contacts in the pit lane. SRL GT races
+ * (prompt 17) spread the field across the four makes as a quick race does.
+ */
+export function aiPitRace(
+  trackId: string,
+  laps: number,
+  tyreWear: number,
+  seed = 1,
+  carClass = "stock",
+): AiPitRace {
+  const base: RaceConfig = {
+    ...DEFAULT_RACE_CONFIG,
+    trackId,
+    carClass,
+    opponents: 11,
+    aiDifficulty: "medium",
+    seed,
+    laps,
+    tyreWear,
+  };
+  const config: RaceConfig =
+    carClass === GT_CLASS_ID
+      ? { ...base, makes: gtGridMakes(12, -1, DEFAULT_GT_MAKE, seed) }
+      : base;
+  const { track, params } = resolveRaceConfig(config);
+  let race = createRace(
+    config,
+    track,
+    Array.from({ length: 12 }, () => "medium" as const),
+  );
+  const stops: { car: number; lap: number }[] = [];
+  let pitContacts = 0;
+  while (race.phase !== "finished" && race.step < 1200 * STEPS_PER_SECOND) {
+    const prev = race;
+    race = stepRace(race, [], track, params);
+    race.cars.forEach((c, i) => {
+      const p = prev.cars[i];
+      if (!p) return;
+      if (c.contacts > p.contacts && inPitLane(track, c.point.s, c.point.lateral)) {
+        pitContacts += c.contacts - p.contacts;
+      }
+      if (c.pit.phase === "service" && p.pit.phase !== "service") {
+        stops.push({ car: i, lap: c.progress.lapsCompleted });
+      }
+    });
+  }
+  const results = raceResults(race, track);
+  return {
+    stops,
+    pitContacts,
+    finished: results.filter((r) => r.finished).length,
+    cars: results.length,
+    hash: hashCarStates(race.cars.map((c) => c.car)),
   };
 }

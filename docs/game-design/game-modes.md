@@ -58,6 +58,13 @@ Pick car, track, laps, AI difficulty → race. Default mode for the first sessio
 - **HUD** ([design-language.md](../art-and-audio/design-language.md#pit-panel-prompt-15)): in the lane a **PIT** panel shows the limiter ("LIMITER"), the chosen service ("4 tyres · R" or "Right side · R" on an oval) and, during the service, a timer bar with the seconds left. The tyre panel refreshes when the tyres are changed. Within 600 m of the pit entry, when the most worn tyre is within 8 points of its cliff (or past it) and at least 2 laps remain, a gentle hint asks **"Box this lap?"** with the service it would get. Nothing else nags.
 - **Results:** the classification has a **Stops** column (stops per car).
 
+**Added in prompt 17 (part C): SRL GT and the make choice.**
+- The series row has a third card, **SRL GT** (`SERIES.gt` in `shared/src/league.ts`, badge `assets/export/ui/srl-gt-badge.svg`). Its car class is `gt` ([cars.md](cars.md#the-gt-class-srl-gt-prompt-17)); it races on the Proving Oval, Brinecliff Speedway, Fernhallow Park and Port Vellamy (and the new road course from part D), with its own lap choices per track (`TrackData.gtLaps`, [tracks.md](tracks.md#which-series-each-track-hosts-prompt-10)).
+- **Make row:** with SRL GT chosen, a row under the series shows the four makes, each a card with its mark, its name and one line on its strengths (`GT_MAKES[make].strengths`, one line each: "Stable at speed", "Fast mid-corner", "Best traction", "Agile and quick"). The row is hidden for the other series (its label sits beside the cards so the start screen still fits 800 × 600). The choice is remembered with the others (`race-choices.v1` gained `make`; old saves and unknown makes read as CFT Racing, `DEFAULT_PLAYER_MAKE`) and kept while another series is chosen. Changing the make starts a new grid behind the start screen.
+- **A GT grid is mixed** (`gtGridMakes` in `shared/src/race/config.ts`, `RaceConfig.makes`): the player's make in the player's slot, and the AI cars spread over all four makes, two cars of a make in a row (so Easy and Medium AI, which alternate, get the same makes), starting from a make the race seed picks. Every car drives its own make's parameters (`carParamsFor`): its own grip, power, brakes, size, draft and contact. In a quick race the first AI car of each make runs that make's works livery ([design-language.md](../art-and-audio/design-language.md#srl-gt-liveries-prompt-17)).
+- **Make marks beside each driver:** in SRL GT the HUD standings, the results table, the championship standings and the venue's timing tower show each car's make mark next to its name or number (`StandingRow.make`, `ClassificationRow.make`, `TowerRows.makes`).
+- Pit lanes work for the GT cars as for the others (P2–P6 for SRL GT in `shared/src/testing/pit-stops-gt.test.ts`): a four-tyre stop costs 22–24 s, the right side 4 s less on an oval. At High wear a stop pays in the Proving Oval's 14-lap race (by about 7 s after lap 6 or 7); the GT road-course races (5 laps at Fernhallow, 4 at Port Vellamy) are short enough to run on one set even at High wear, and at Normal wear no GT race needs a stop.
+
 ## Time trial
 Solo laps against the clock and optional ghost replays. Per-track leaderboards; weekly featured track (see ideas inbox). Lap times are validated on the server (see [anti-cheat.md](../systems/anti-cheat.md)).
 
@@ -80,6 +87,19 @@ One season per series against the same eleven AI drivers, offline. The start scr
 
 (Winner times: CH2's season at Medium, seed 2026.) One set of tyres lasts every round at Normal wear, so no round needs a pit stop: the open car at first had 8 laps of Fernhallow and 24 of the Proving Oval, and past the tyre cliff the bench driver lost so much time that it missed the flag in Fernhallow. A stop is still allowed in any round. On the Proving Oval and Brinecliff the stock car's laps still slow by 2–5 s by the end on one set.
 
+**SRL GT** (prompt 17 part C; the new road course joins as a round in part D):
+
+| Round | SRL GT | Laps | Winner (min) | Winner's make |
+|---|---|---|---|---|
+| 1 | Fernhallow Park | 7 | 7.7 | CFT Racing |
+| 2 | Port Vellamy | 6 | 7.0 | CFT Racing |
+| 3 | Brinecliff Speedway | 12 | 6.1 | CFT Racing |
+| 4 | Proving Oval | 14 | 5.3 | Ostvald |
+
+(CH2's GT season at Medium, seed 2026, the player in an Ostvald.) The GT ovals are shorter than the other series' rounds: the GT car's outside front (on the mid- and rear-engined makes, its rears) reaches the tyre cliff in about 12–14 laps there at Normal wear, so a longer round would need a stop the other series' rounds do not. Brinecliff's 12 laps are longer than its longest quick race (10); the Proving Oval's 14 laps equal its longest quick race. CFT Racing winning three rounds of four in that season is open question #63 (balance) and #65 (AI in mixed fields).
+
+**SRL GT seasons.** Before a season starts the hub shows **Your make** under the calendar (the four makes with their marks; the start screen's make is chosen first); the player races that make all season (`Season.playerMake`, saved with the season; a GT save without a valid make is rejected). The eleven GT drivers (`CHAMPIONSHIP_DRIVERS.gt`, made-up names checked against the other series) each race one make all season, at least two per make; the first driver of each make races that make's works livery. Once the season runs, the hub shows a **makes' table** under the calendar (`makeStandings`: points per make, the sum of its drivers' points, the player's included).
+
 A round's length is the calendar's own, not one of the quick-race lap choices. Tyre wear is Normal (the quick race's default); no qualifying, no damage, no refuelling.
 
 **The field.** The player (car 00, the player's livery) and eleven AI drivers with made-up names and their own car numbers and palette liveries (`CHAMPIONSHIP_DRIVERS`; each name was checked not to be a real racing driver's). Each driver's pace difference (prompt 16 part B: grip-limit closeness and braking lateness, never extra grip, power or speed) comes from the season's seed, so a driver is as quick in round 5 as in round 1. The AI difficulty is chosen when the season starts and holds all season.
@@ -92,7 +112,7 @@ A round's length is the calendar's own, not one of the quick-race lap choices. T
 
 **Flow.** Start screen → Championship → the season hub (series, calendar, standings; the difficulty and **Start season** when there is no season, else **Race round N** and **New season**) → the race → the round result (result with the points each car gained, the fastest lap marked, the standings with the gain) → back to the hub, or after the last round the final standings (the champion, the standings, the player's season: position, points, wins, podiums, best finish, fastest laps). After the player takes the flag the rest of the field races on (fast, behind the HUD) to the flag, because the result needs every position.
 
-**Saving.** One season per series under a neutral key (`championship.stock.v1`, `championship.open.v1`) through the platform's storage, saved after every round (CH3: resume after any round). If the browser forgets (private mode, blocked storage) the season runs for the session and is gone on a reload, never an error; a broken save counts as no season. **New season** asks first when a season exists ("Keep my season" is the default).
+**Saving.** One season per series under a neutral key (`championship.stock.v1`, `championship.open.v1`, `championship.gt.v1`) through the platform's storage, saved after every round (CH3: resume after any round). If the browser forgets (private mode, blocked storage) the season runs for the session and is gone on a reload, never an error; a broken save counts as no season. **New season** asks first when a season exists ("Keep my season" is the default).
 
 Not in the championship (on purpose): XP, levels, rewards, unlocks, ranked, online, qualifying.
 

@@ -23,6 +23,7 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import {
   buildTrackSpec,
+  lapsFor,
   poseAt,
   surfaceHeight,
   TRACK_SPECS,
@@ -177,7 +178,7 @@ for (const spec of specs) {
   say("Driving (best clean lap of the handling bench)");
   const laps = classes.map((params) => predictLap(track, params));
   for (const lap of laps) {
-    const choices = (lap.carClass === "open" ? data.openLaps : data.laps)?.choices ?? [];
+    const choices = lapsFor(data, lap.carClass)?.choices ?? [];
     const race = choices
       .map((n) => (lap.lapTime ? `${n} laps ≈ ${((n * lap.lapTime) / 60).toFixed(1)} min` : ""))
       .join(", ");

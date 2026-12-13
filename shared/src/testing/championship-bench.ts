@@ -12,6 +12,7 @@ import {
   type Season,
   slotResults,
 } from "../championship/season.js";
+import { carParamsFor, playerSlot } from "../race/config.js";
 import {
   createRace,
   type RaceResult,
@@ -41,12 +42,14 @@ export interface RoundRun {
 export function raceRound(season: Season): RoundRun {
   const setup = roundSetup(season);
   const { track, params } = resolveRound(setup);
-  const bench = benchDriverFor(track, params);
+  // SRL GT (prompt 17): the player's own make.
+  const own = carParamsFor(setup.config, playerSlot(setup.config), params);
+  const bench = benchDriverFor(track, own);
   let race: RaceState = createRace(setup.config, track);
   while (race.phase !== "finished" && race.step < MAX_ROUND_SECONDS * STEPS_PER_SECOND) {
     const current = race;
     const human = race.cars.flatMap((c, i) =>
-      c.driver.kind === "human" ? [benchTrafficInput(current, i, track, bench, params)] : [],
+      c.driver.kind === "human" ? [benchTrafficInput(current, i, track, bench, own)] : [],
     );
     race = stepRace(race, human, track, params);
   }

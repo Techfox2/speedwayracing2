@@ -85,8 +85,12 @@ export interface E2EView {
   /** Track and lap count of the race being run. */
   readonly trackId: string;
   readonly laps: number;
-  /** Car class of the race (id = series id: "stock" or "open"). */
+  /** Car class of the race (id = series id: "stock", "open" or "gt"). */
   readonly carClass: string;
+  /** SRL GT (prompt 17): each grid slot's make; undefined in the other series. */
+  readonly makes: readonly (string | undefined)[] | undefined;
+  /** The player's grid slot. */
+  readonly playerIndex: number;
   /** Tyre wear multiplier of the race (prompt 15). */
   readonly tyreWear: number;
   /** The HUD's pit data during a race (prompt 15). */

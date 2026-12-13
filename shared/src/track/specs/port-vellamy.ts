@@ -87,6 +87,8 @@ export const PORT_VELLAMY_SPEC: TrackSpec = {
     laneWidth: 10,
   },
   openLaps: { choices: [1, 3, 5], default: 1 },
+  // SRL GT (prompt 17): 67 s laps; four laps is about 4.5 minutes.
+  gtLaps: { choices: [1, 3, 4], default: 1 },
   tyreWear: 0.7,
   venue: {
     environment: "city",

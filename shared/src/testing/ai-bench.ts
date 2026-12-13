@@ -4,11 +4,13 @@
  * its numbers and `pnpm bench:ai` prints them. Not part of the public API of @game/shared.
  */
 import type { AiDifficulty } from "../ai/skill.js";
+import { GT_CLASS_ID } from "../car/gt.js";
 import { STOCK_CAR } from "../car/stock.js";
 import type { CarInput, CarParams, CarState } from "../car/types.js";
 import { abs, atan2, clamp, max, min, sign, wrapPositive } from "../math/index.js";
 import {
   CAR_CLASSES,
+  gtGridMakes,
   type LapCount,
   lapChoices,
   type RaceConfig,
@@ -98,6 +100,11 @@ export interface RaceSetup {
    * a spec being edited). Its id need not be in the roster.
    */
   readonly track?: Track;
+  /**
+   * SRL GT (prompt 17): each car's make by grid slot. By default a GT field is spread across
+   * the four makes (`gtGridMakes`), the bench driver in CFT Racing's car.
+   */
+  readonly makes?: readonly string[];
 }
 
 /**
@@ -187,6 +194,13 @@ export function runRace(setup: RaceSetup): RaceStats {
     laps: setup.laps,
     opponents: setup.drivers.length - 1,
     seed: setup.seed,
+    ...((setup.carClass ?? SOLO_RACE_CONFIG.carClass) === GT_CLASS_ID
+      ? {
+          makes:
+            setup.makes ??
+            gtGridMakes(setup.drivers.length, setup.drivers.indexOf("human"), "cft", setup.seed),
+        }
+      : {}),
   };
   // The bench may race any number of laps, not only the track's menu choices.
   const { track, params } = setup.track

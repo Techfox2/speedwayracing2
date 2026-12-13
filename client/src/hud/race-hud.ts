@@ -1,7 +1,7 @@
 import type { SeriesId, TyreWear } from "@game/shared";
 import type { PitHudData, RaceHudData } from "../game/session.js";
 import type { StandingRow } from "../game/standings.js";
-import { el, seriesTag, setVisible } from "../ui/dom.js";
+import { el, makeMark, seriesTag, setVisible } from "../ui/dom.js";
 import { formatLapTime, speedKmh } from "./format.js";
 
 /** "GO!" stays on screen this long after the countdown, s. */
@@ -269,11 +269,10 @@ export class RaceHud {
     this.standings.replaceChildren(
       ...rows.map((r) => {
         const li = el("li", r.isPlayer ? "player" : "");
-        li.append(
-          el("span", "pos", String(r.position)),
-          el("span", "car", r.label),
-          el("span", "gap", r.gap),
-        );
+        const car = el("span", "car", r.label);
+        const mark = makeMark(r.make);
+        if (mark) car.prepend(mark);
+        li.append(el("span", "pos", String(r.position)), car, el("span", "gap", r.gap));
         return li;
       }),
     );

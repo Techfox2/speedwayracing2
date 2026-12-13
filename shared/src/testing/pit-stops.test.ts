@@ -25,20 +25,19 @@ import {
   raceResults,
   stepRace,
 } from "../race/race.js";
-import { hashCarStates } from "../sim/hash.js";
 import { STEPS_PER_SECOND } from "../sim/timestep.js";
 import { inPitLane } from "../track/pit.js";
 import { buildTrack } from "../track/track.js";
 import { benchDriverFor } from "./ai-bench.js";
 import { driveLaps } from "./driver.js";
 import { withoutPitLane } from "./no-pit.js";
-import { pitRun, pitStopCost } from "./pit-bench.js";
+import { aiPitRace, pitRun, pitStopCost } from "./pit-bench.js";
 
 describe("a pit lane changes nothing for a car that does not use it", () => {
   it.each(TRACK_LIST.map((d) => [d.def.name, d] as const))(
     "%s: the bench driver's laps are the same to the bit with and without the lane",
     (_, data) => {
-      for (const carClass of ["stock", "open"]) {
+      for (const carClass of Object.keys(CAR_CLASSES)) {
         if (!hostsCarClass(data.def.id, carClass)) continue;
         const params = CAR_CLASSES[carClass];
         if (!params) throw new Error(carClass);
@@ -131,58 +130,6 @@ describe("P3/P4: when a stop pays", () => {
     expect(right).toBeLessThan(four + 1);
   }, 300_000);
 });
-
-interface AiPitRace {
-  readonly stops: readonly { readonly car: number; readonly lap: number }[];
-  readonly pitContacts: number;
-  readonly finished: number;
-  readonly cars: number;
-  readonly hash: string;
-}
-
-/** A 12-car Medium AI race, counting stops and contacts in the pit lane. */
-function aiPitRace(trackId: string, laps: number, tyreWear: number, seed = 1): AiPitRace {
-  const config: RaceConfig = {
-    ...DEFAULT_RACE_CONFIG,
-    trackId,
-    carClass: "stock",
-    opponents: 11,
-    aiDifficulty: "medium",
-    seed,
-    laps,
-    tyreWear,
-  };
-  const { track, params } = resolveRaceConfig(config);
-  let race = createRace(
-    config,
-    track,
-    Array.from({ length: 12 }, () => "medium" as const),
-  );
-  const stops: { car: number; lap: number }[] = [];
-  let pitContacts = 0;
-  while (race.phase !== "finished" && race.step < 1200 * STEPS_PER_SECOND) {
-    const prev = race;
-    race = stepRace(race, [], track, params);
-    race.cars.forEach((c, i) => {
-      const p = prev.cars[i];
-      if (!p) return;
-      if (c.contacts > p.contacts && inPitLane(track, c.point.s, c.point.lateral)) {
-        pitContacts += c.contacts - p.contacts;
-      }
-      if (c.pit.phase === "service" && p.pit.phase !== "service") {
-        stops.push({ car: i, lap: c.progress.lapsCompleted });
-      }
-    });
-  }
-  const results = raceResults(race, track);
-  return {
-    stops,
-    pitContacts,
-    finished: results.filter((r) => r.finished).length,
-    cars: results.length,
-    hash: hashCarStates(race.cars.map((c) => c.car)),
-  };
-}
 
 describe("P5: the AI stops sensibly", () => {
   it("Proving Oval, 10 laps, High wear: most stop once, spread over laps, all finish, little contact in the lane", () => {

@@ -10,6 +10,7 @@
  */
 import { deriveSeed } from "../ai/random.js";
 import { AI_DIFFICULTIES, type AiDifficulty } from "../ai/skill.js";
+import { GT_MAKE_IDS, type GtMakeId, isGtMake } from "../car/gt.js";
 import { SERIES, type SeriesId } from "../league.js";
 import {
   DEFAULT_RACE_CONFIG,
@@ -20,7 +21,12 @@ import {
   TRACK_DATA,
 } from "../race/config.js";
 import type { RaceResult } from "../race/race.js";
-import { championshipStandings, type RoundEntry, type RoundResult } from "./points.js";
+import {
+  championshipStandings,
+  type RoundEntry,
+  type RoundResult,
+  type StandingsRow,
+} from "./points.js";
 
 /** One round of a calendar: a track and a race length of about 6–10 minutes. */
 export interface CalendarRound {
@@ -66,6 +72,20 @@ export const CALENDARS: Readonly<Record<SeriesId, Calendar>> = {
       { trackId: "proving-oval", laps: 18 },
     ],
   },
+  // SRL GT (prompt 17): mostly road courses, then the tri-oval and the Proving Oval. The
+  // road rounds run about 7–8 minutes at the GT cars' laps (63 and 67 s). The ovals are
+  // shorter (about 6 and 5 minutes): there the GT car's outside front (or, on the mid- and
+  // rear-engined makes, its rears) reaches the cliff in about 12–14 laps at Normal wear, so
+  // a longer round would need a stop the stock and open rounds do not.
+  gt: {
+    series: "gt",
+    rounds: [
+      { trackId: "fernhallow-park", laps: 7 },
+      { trackId: "port-vellamy", laps: 6 },
+      { trackId: "brinecliff-speedway", laps: 12 },
+      { trackId: "proving-oval", laps: 14 },
+    ],
+  },
 };
 
 /** A driver in a championship: the player, or one of the season's AI drivers. */
@@ -80,6 +100,10 @@ export interface ChampionshipEntrant {
   readonly livery: number;
   /** The AI driver's pace seed (`RaceConfig.paceSeeds`); undefined for the player. */
   readonly paceSeed: number | undefined;
+  /** SRL GT (prompt 17): the driver's make, the same all season (the player's: chosen). */
+  readonly make?: GtMakeId;
+  /** SRL GT: the make's lead driver, in the make's works livery. */
+  readonly works?: boolean;
 }
 
 export const PLAYER_ENTRANT_ID = "player";
@@ -91,7 +115,10 @@ export const PLAYER_CAR_NUMBER = "00";
  * number and the livery from the palette. The same drivers race every round of a season.
  */
 export const CHAMPIONSHIP_DRIVERS: Readonly<
-  Record<SeriesId, readonly { readonly name: string; readonly number: string }[]>
+  Record<
+    SeriesId,
+    readonly { readonly name: string; readonly number: string; readonly make?: GtMakeId }[]
+  >
 > = {
   stock: [
     { name: "Wren Halloway", number: "4" },
@@ -119,6 +146,22 @@ export const CHAMPIONSHIP_DRIVERS: Readonly<
     { name: "Petra Vasquell", number: "47" },
     { name: "Lucan Ashby-Rhee", number: "64" },
   ],
+  // SRL GT (prompt 17): each driver drives one make all season, the field spread across the
+  // four (three each, two for the fourth so the player's make evens it out); the first driver
+  // of each make is its works driver.
+  gt: [
+    { name: "Corin Waddelow", number: "3", make: "cft" },
+    { name: "Annika Struthers", number: "6", make: "brennvik" },
+    { name: "Pascal Morrelly", number: "9", make: "ostvald" },
+    { name: "Yara Fennimore", number: "10", make: "ilvane" },
+    { name: "Tobias Hartsell", number: "15", make: "cft" },
+    { name: "Liesel Drummand", number: "17", make: "brennvik" },
+    { name: "Okon Ravenhall", number: "22", make: "ostvald" },
+    { name: "Mina Castelow", number: "25", make: "ilvane" },
+    { name: "Hugo Prentisle", number: "28", make: "cft" },
+    { name: "Selma Overby", number: "36", make: "brennvik" },
+    { name: "Dario Tennant-Vale", number: "44", make: "ostvald" },
+  ],
 };
 
 /** A season in progress (or finished): everything that is saved. */
@@ -134,6 +177,8 @@ export interface Season {
   readonly fastestLapRule: boolean;
   /** Results of the rounds raced so far, in calendar order. */
   readonly results: readonly RoundResult[];
+  /** SRL GT (prompt 17): the player's make, chosen when the season starts. */
+  readonly playerMake?: GtMakeId;
 }
 
 export function createSeason(
@@ -141,34 +186,71 @@ export function createSeason(
   difficulty: AiDifficulty,
   seed: number,
   fastestLapRule = true,
+  playerMake?: GtMakeId,
 ): Season {
-  return { version: 1, series, difficulty, seed: seed >>> 0, fastestLapRule, results: [] };
+  const season: Season = {
+    version: 1,
+    series,
+    difficulty,
+    seed: seed >>> 0,
+    fastestLapRule,
+    results: [],
+  };
+  return series === "gt" ? { ...season, playerMake: playerMake ?? DEFAULT_PLAYER_MAKE } : season;
 }
+
+/** The player's make in an SRL GT season when none was chosen (the first make). */
+export const DEFAULT_PLAYER_MAKE: GtMakeId = GT_MAKE_IDS[0] ?? "cft";
 
 /** Offset of the AI drivers' pace seeds in the season seed's stream (apart from rounds). */
 const PACE_SEED_OFFSET = 100;
 
 /** The season's entrants in car-number order: the player first, then the AI drivers. */
 export function seasonEntrants(season: Season): ChampionshipEntrant[] {
-  const ai = CHAMPIONSHIP_DRIVERS[season.series].map(
-    (d, i): ChampionshipEntrant => ({
+  const seen = new Set<GtMakeId>();
+  const ai = CHAMPIONSHIP_DRIVERS[season.series].map((d, i): ChampionshipEntrant => {
+    const entrant: ChampionshipEntrant = {
       id: `ai-${i + 1}`,
       name: d.name,
       number: d.number,
       livery: i,
       paceSeed: deriveSeed(season.seed, PACE_SEED_OFFSET + i),
-    }),
-  );
+    };
+    if (d.make === undefined) return entrant;
+    // SRL GT: the first driver of each make is its works driver.
+    const works = !seen.has(d.make);
+    seen.add(d.make);
+    return { ...entrant, make: d.make, works };
+  });
+  const player: ChampionshipEntrant = {
+    id: PLAYER_ENTRANT_ID,
+    name: "You",
+    number: PLAYER_CAR_NUMBER,
+    livery: -1,
+    paceSeed: undefined,
+  };
   return [
-    {
-      id: PLAYER_ENTRANT_ID,
-      name: "You",
-      number: PLAYER_CAR_NUMBER,
-      livery: -1,
-      paceSeed: undefined,
-    },
+    season.series === "gt" ? { ...player, make: season.playerMake ?? DEFAULT_PLAYER_MAKE } : player,
     ...ai,
   ];
+}
+
+/**
+ * SRL GT (prompt 17): the makes' table, points per make (every driver of the make, the
+ * player included), most points first; ties keep the makes' order.
+ */
+export function makeStandings(
+  season: Season,
+): { readonly make: GtMakeId; readonly points: number }[] {
+  const makeOf = new Map(seasonEntrants(season).map((e) => [e.id, e.make]));
+  const totals = new Map<GtMakeId, number>(GT_MAKE_IDS.map((m) => [m, 0]));
+  for (const row of seasonStandings(season) as StandingsRow[]) {
+    const make = makeOf.get(row.entrant);
+    if (make !== undefined) totals.set(make, (totals.get(make) ?? 0) + row.points);
+  }
+  return GT_MAKE_IDS.map((make) => ({ make, points: totals.get(make) ?? 0 })).sort(
+    (a, b) => b.points - a.points,
+  );
 }
 
 export function calendarOf(season: Season): Calendar {
@@ -236,6 +318,8 @@ export function roundSetup(season: Season, round = nextRound(season)): RoundSetu
     playerGridSlot: playerSlot,
     tyreWear: DEFAULT_RACE_CONFIG.tyreWear,
     paceSeeds: grid.map((e) => e.paceSeed),
+    // SRL GT (prompt 17): every driver in its own make.
+    ...(season.series === "gt" ? { makes: grid.map((e) => e.make) } : {}),
   };
   return { round, config, grid };
 }
@@ -334,7 +418,14 @@ export function parseSeason(text: string | null, series: SeriesId): Season | und
   if (!AI_DIFFICULTIES.includes(r.difficulty as AiDifficulty)) return undefined;
   if (typeof r.seed !== "number" || !Number.isInteger(r.seed) || r.seed < 0) return undefined;
   if (typeof r.fastestLapRule !== "boolean" || !Array.isArray(r.results)) return undefined;
-  const season = createSeason(series, r.difficulty as AiDifficulty, r.seed, r.fastestLapRule);
+  if (series === "gt" && !isGtMake(r.playerMake)) return undefined;
+  const season = createSeason(
+    series,
+    r.difficulty as AiDifficulty,
+    r.seed,
+    r.fastestLapRule,
+    isGtMake(r.playerMake) ? r.playerMake : undefined,
+  );
   const rounds = calendarOf(season).rounds;
   const ids = new Set(seasonEntrants(season).map((e) => e.id));
   const results: RoundResult[] = [];

@@ -216,6 +216,8 @@ export interface TrackSpec {
   readonly laps?: LapChoices;
   /** SRL Open lap choices; a track hosts SRL Open races only if it has them. */
   readonly openLaps?: LapChoices;
+  /** SRL GT lap choices (prompt 17); a track hosts SRL GT races only if it has them. */
+  readonly gtLaps?: LapChoices;
   readonly ai?: TrackAiTuning;
   /** Tyre wear factor of the surface (1 = the Proving Oval's). */
   readonly tyreWear?: number;

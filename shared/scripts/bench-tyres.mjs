@@ -4,25 +4,38 @@
 // the default wear rate (1×) and at 3×, driving smoothly and roughly (sawing in the turns),
 // and the bench prints the lap time and the four tyres' wear after every lap, then a
 // summary. The race's wear rate is multiplied by the track's own factor (prompt 13). The
-// lap cost (W3) compares the last lap with the same lap on tyres that never wear. Optional arguments: a car class (`stock` or `open`) and/or a track id, e.g.
+// lap cost (W3) compares the last lap with the same lap on tyres that never wear. Optional arguments: a car class (`stock`, `open`, `gt`) or SRL GT make (`cft`, `brennvik`, `ostvald`, `ilvane`) and/or a track id, e.g.
 // `pnpm bench:tyres open` or `pnpm bench:tyres stock dustvale-bowl`; `--laps` prints every
 // lap (by default only the summary and a few laps).
-import { buildTrack, CAR_CLASSES, carWearGrip, TRACK_LIST } from "../dist/index.js";
+import {
+  buildTrack,
+  CAR_CLASSES,
+  carWearGrip,
+  GT_MAKE_IDS,
+  GT_MAKE_PARAMS,
+  lapsFor,
+  TRACK_LIST,
+} from "../dist/index.js";
 import { lapTwoCost, tyreRun, wearLapCost } from "../dist/testing/tyre-bench.js";
 
 const args = process.argv.slice(2);
 const allLaps = args.includes("--laps");
 const rest = args.filter((a) => a !== "--laps");
-const classes = rest.filter((a) => CAR_CLASSES[a] !== undefined);
-const tracks = rest.filter((a) => CAR_CLASSES[a] === undefined);
+// The car classes and, for SRL GT, each make by name (prompt 17).
+const CARS = {
+  ...CAR_CLASSES,
+  ...Object.fromEntries(GT_MAKE_IDS.map((m) => [m, GT_MAKE_PARAMS[m]])),
+};
+const classes = rest.filter((a) => CARS[a] !== undefined);
+const tracks = rest.filter((a) => CARS[a] === undefined);
 const pct = (w) => `${(w * 100).toFixed(1)}%`;
 const summary = [];
 
 for (const id of classes.length > 0 ? classes : Object.keys(CAR_CLASSES)) {
-  const params = CAR_CLASSES[id];
+  const params = CARS[id];
   for (const data of TRACK_LIST) {
     if (tracks.length > 0 && !tracks.includes(data.def.id)) continue;
-    const laps = id === "open" ? data.openLaps : data.laps;
+    const laps = lapsFor(data, params.id);
     if (laps === undefined) continue;
     const track = buildTrack(data.def);
     const count = laps.choices[laps.choices.length - 1];

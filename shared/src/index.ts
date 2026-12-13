@@ -28,7 +28,7 @@ export { deriveSeed, nextRandom, Random } from "./ai/random.js";
 export type { AiDifficulty, AiSkill } from "./ai/skill.js";
 export { AI_DIFFICULTIES, AI_SKILLS } from "./ai/skill.js";
 export type { Contact } from "./car/contact.js";
-export { CONTACT_TOUCH_MARGIN, resolveContacts } from "./car/contact.js";
+export { CONTACT_TOUCH_MARGIN, paramsOf, resolveContacts } from "./car/contact.js";
 export type { DraftState } from "./car/draft.js";
 export { computeDrafts, draftAmount } from "./car/draft.js";
 export * from "./car/gt.js";
@@ -105,8 +105,10 @@ export {
   calendarOf,
   calendarProblems,
   createSeason,
+  DEFAULT_PLAYER_MAKE,
   gridOrder,
   isSeasonOver,
+  makeStandings,
   nextRound,
   PLAYER_CAR_NUMBER,
   PLAYER_ENTRANT_ID,
@@ -127,6 +129,7 @@ export type { LapCount, OpponentCount, RaceConfig } from "./race/config.js";
 export {
   CAR_CLASSES,
   carCount,
+  carParamsFor,
   DEFAULT_AI_DIFFICULTY,
   DEFAULT_LAP_COUNT,
   DEFAULT_OPPONENT_COUNT,
@@ -135,10 +138,12 @@ export {
   DEFAULT_TYRE_WEAR,
   DEFAULT_TYRE_WEAR_CHOICE,
   defaultLapCount,
+  gtGridMakes,
   hostsCarClass,
   isLapCount,
   isOpponentCount,
   lapChoices,
+  lapsFor,
   MAX_TYRE_WEAR,
   OPPONENT_COUNT_CHOICES,
   playerSlot,

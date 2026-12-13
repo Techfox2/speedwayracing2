@@ -31,6 +31,8 @@ export const BRINECLIFF_SPEEDWAY_SPEC: TrackSpec = {
   },
   laps: { choices: [3, 6, 10], default: 3 },
   openLaps: { choices: [3, 6, 11], default: 3 },
+  // SRL GT (prompt 17): about 1.5, 3 and 5 minutes at the GT cars' 29.8–30.0 s laps.
+  gtLaps: { choices: [3, 6, 10], default: 3 },
   ai: { straightCurvature: 1 / 450 },
   tyreWear: 1.8,
   // High wear (prompt 16, open question #59): 2.5× here, not 3× (5.4× on this surface left

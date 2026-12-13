@@ -389,7 +389,8 @@ button {
 }
 
 /* The four small rows: label beside the choices, two rows to a line. */
-.panel.start > .option-row:not([data-option="track"], [data-option="series"]) {
+.panel.start
+  > .option-row:not([data-option="track"], [data-option="series"], [data-option="make"]) {
   display: flex;
   grid-column: auto;
   align-items: center;
@@ -398,7 +399,9 @@ button {
   padding: 4px 8px;
 }
 
-.panel.start > .option-row:not([data-option="track"], [data-option="series"]) .label {
+.panel.start
+  > .option-row:not([data-option="track"], [data-option="series"], [data-option="make"])
+  .label {
   flex: none;
   width: 7.6em;
   margin: 0;
@@ -406,7 +409,9 @@ button {
   text-align: left;
 }
 
-.panel.start > .option-row:not([data-option="track"], [data-option="series"]) .choices {
+.panel.start
+  > .option-row:not([data-option="track"], [data-option="series"], [data-option="make"])
+  .choices {
   flex: 1;
   justify-content: flex-start;
   gap: 8px;
@@ -973,7 +978,9 @@ button {
 
 /* The start screen's small rows use smaller choices (here, after the focus rules, so they
    keep their own specificity order). */
-.panel.start > .option-row:not([data-option="track"], [data-option="series"]) .choice {
+.panel.start
+  > .option-row:not([data-option="track"], [data-option="series"], [data-option="make"])
+  .choice {
   min-width: 48px;
   padding: 6px 10px;
 }
@@ -1212,4 +1219,133 @@ button {
   .panel.championship .buttons {
     margin-top: 8px;
   }
+}
+
+/* --- SRL GT makes (prompt 17) ------------------------------------------------------- */
+
+/* A make's mark beside a driver: HUD standings, results, championship tables. */
+.make-mark {
+  width: 1.2em;
+  height: 1.2em;
+  margin-right: 0.35em;
+  vertical-align: -0.25em;
+}
+
+/* In tables the mark keeps to the text's height, so a row is no taller than without it. */
+td .make-mark {
+  width: 1em;
+  height: 1em;
+  vertical-align: -0.12em;
+}
+
+.make-text {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: flex-start;
+  line-height: 1.1;
+}
+
+.choice.series-card .make-strengths {
+  max-width: 100%;
+  letter-spacing: 0;
+  overflow: hidden;
+  font-size: var(--size-text-small);
+  font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: 0.85;
+}
+
+/* The start screen's make row: its label beside the cards, like the small rows, so the
+   screen still fits 800 × 600; the four cards share the row, each its mark beside its name
+   over its one-line strengths. While it shows, the series row puts its label beside its
+   cards too (the extra row's height comes from there). */
+.panel.start > .option-row[data-option="make"]:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 2px;
+  padding: 2px 8px;
+}
+
+.panel.start > .option-row[data-option="make"] .label {
+  flex: none;
+  width: 7.6em;
+  margin: 0;
+  white-space: nowrap;
+  text-align: left;
+}
+
+.panel.start > .option-row[data-option="make"] .choices {
+  flex: 1;
+  flex-wrap: nowrap;
+  justify-content: flex-start;
+  gap: 8px;
+  margin: 0;
+}
+
+.panel.start > .option-row[data-option="make"] .choice.series-card {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 200px;
+  gap: 6px;
+  padding: 3px 6px 3px 4px;
+  text-align: left;
+}
+
+.panel.start > .option-row[data-option="make"] .series-card .series-badge {
+  width: 24px;
+  height: 24px;
+}
+
+.panel.start:has(> .option-row[data-option="make"]:not([hidden]))
+  > .option-row[data-option="series"] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+}
+
+.panel.start:has(> .option-row[data-option="make"]:not([hidden]))
+  > .option-row[data-option="series"]
+  .label {
+  flex: none;
+  width: 7.6em;
+  margin: 0;
+  text-align: left;
+}
+
+.panel.start:has(> .option-row[data-option="make"]:not([hidden]))
+  > .option-row[data-option="series"]
+  .choices {
+  flex: 1;
+  justify-content: flex-start;
+  margin: 0;
+}
+
+/* SRL GT championship: before a season the four makes as a list under the calendar, once
+   it runs the makes' table there. */
+.champ-make {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 3px;
+  margin-top: 4px;
+}
+
+.champ-left .champ-makes {
+  margin-top: 6px;
+}
+
+.champ-make .make-mark {
+  margin-right: 0.4em;
+}
+
+.panel.championship .champ-make > button.choice[data-action] {
+  min-height: 0;
+  justify-content: flex-start;
+  padding: 2px 10px;
+  font-size: var(--size-text);
+  text-align: left;
 }

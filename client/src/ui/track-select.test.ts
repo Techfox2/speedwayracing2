@@ -2,10 +2,12 @@ import {
   BRINECLIFF_SPEEDWAY_DATA,
   buildTrack,
   createCarState,
+  DEFAULT_PLAYER_MAKE,
   DEFAULT_RACE_CONFIG,
   DUSTVALE_BOWL_DATA,
   DUSTVALE_BOWL_LAYOUT,
   FERNHALLOW_PARK_DATA,
+  GT_MAKE_IDS,
   LARKMOOR_SUPERSPEEDWAY_DATA,
   lapChoices,
   PORT_VELLAMY_DATA,
@@ -141,7 +143,7 @@ describe("start-screen choices", () => {
 
   it("default to SRL Stock; SRL Open offers only the tracks with open-wheel races", () => {
     expect(fallback.series).toBe("stock");
-    expect(SERIES_CHOICES).toEqual(["stock", "open"]);
+    expect(SERIES_CHOICES).toEqual(["stock", "open", "gt"]);
     // The three ovals, the road course and the practice oval; the street circuit is open only.
     expect(tracksFor("stock")).toHaveLength(5);
     expect(tracksFor("stock")).toContain(FERNHALLOW_PARK_DATA.def.id);
@@ -188,6 +190,35 @@ describe("start-screen choices", () => {
       parseChoices(JSON.stringify({ series: "open", trackId: "dustvale-bowl", laps: 3 }), fallback),
     ).toEqual(withSeries(fallback, "open"));
     expect(parseChoices(JSON.stringify({ series: "rally" }), fallback)).toEqual(fallback);
+  });
+
+  it("SRL GT (prompt 17): its tracks, its laps, and the make remembered", () => {
+    expect([...tracksFor("gt")].sort()).toEqual(
+      [
+        PROVING_OVAL_DATA.def.id,
+        BRINECLIFF_SPEEDWAY_DATA.def.id,
+        FERNHALLOW_PARK_DATA.def.id,
+        PORT_VELLAMY_DATA.def.id,
+      ].sort(),
+    );
+    const gt = withSeries(withTrack(fallback, FERNHALLOW_PARK_DATA.def.id), "gt");
+    expect(gt.trackId).toBe(FERNHALLOW_PARK_DATA.def.id);
+    expect(gt.laps).toBe(FERNHALLOW_PARK_DATA.gtLaps?.default);
+    expect(lapChoices(gt.trackId, "gt")).toContain(gt.laps);
+    // The default make, then the chosen one kept through storage and a series change.
+    expect(fallback.make).toBe(DEFAULT_PLAYER_MAKE);
+    const store = memoryStore();
+    const chosen = { ...gt, make: "ostvald" as const };
+    saveChoices(store, chosen);
+    expect(loadChoices(store, fallback)).toEqual(chosen);
+    expect(withSeries(chosen, "stock").make).toBe("ostvald");
+    // A make that is not one of the four reads as the default.
+    expect(parseChoices(JSON.stringify({ make: "rocket" }), fallback).make).toBe(
+      DEFAULT_PLAYER_MAKE,
+    );
+    for (const make of GT_MAKE_IDS) {
+      expect(parseChoices(JSON.stringify({ make }), fallback).make).toBe(make);
+    }
   });
 
   it("a store that throws is no problem", () => {

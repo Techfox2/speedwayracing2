@@ -6,6 +6,7 @@
  * drafting cars is faster than a car alone (D3).
  */
 import { abs, clamp, cos, max, sin } from "../math/index.js";
+import { paramsOf } from "./contact.js";
 import type { CarParams, CarState } from "./types.js";
 
 /** Cars slower than this make no useful wake, m/s. */
@@ -16,21 +17,29 @@ function smooth(t: number): number {
   return x * x * (3 - 2 * x);
 }
 
-/** How much `behind` is in the draft of `ahead`, 0..1. */
-export function draftAmount(behind: CarState, ahead: CarState, params: CarParams): number {
+/**
+ * How much `behind` is in the draft of `ahead`, 0..1. `aheadParams` (prompt 17: SRL GT's makes
+ * differ in length) is the lead car's: its length and its wake; by default the same as the
+ * trailing car's.
+ */
+export function draftAmount(
+  behind: CarState,
+  ahead: CarState,
+  params: CarParams,
+  aheadParams: CarParams = params,
+): number {
   if (ahead.speed < MIN_DRAFT_SPEED || behind.speed < MIN_DRAFT_SPEED) return 0;
   const fx = cos(ahead.heading);
   const fy = sin(ahead.heading);
   const dx = behind.x - ahead.x;
   const dy = behind.y - ahead.y;
   // Gap from the lead car's rear to the trailing car's front, and sideways offset.
-  const gap = -(dx * fx + dy * fy) - 2 * params.halfLength;
+  const gap = -(dx * fx + dy * fy) - (params.halfLength + aheadParams.halfLength);
   const side = dx * fy - dy * fx;
-  if (gap < 0 || gap > params.draftLength) return 0;
+  const length = aheadParams.draftLength;
+  if (gap < 0 || gap > length) return 0;
   const inLine = max(0, cos(behind.heading - ahead.heading));
-  return (
-    smooth(1 - gap / params.draftLength) * smooth(1 - abs(side) / params.draftHalfWidth) * inLine
-  );
+  return smooth(1 - gap / length) * smooth(1 - abs(side) / aheadParams.draftHalfWidth) * inLine;
 }
 
 export interface DraftState {
@@ -52,7 +61,7 @@ export interface DraftState {
  */
 export function computeDrafts(
   cars: readonly CarState[],
-  params: CarParams,
+  params: CarParams | readonly CarParams[],
   active: readonly boolean[] = cars.map(() => true),
 ): DraftState {
   const n = cars.length;
@@ -67,7 +76,7 @@ export function computeDrafts(
     for (let j = 0; j < n; j++) {
       const front = cars[j] as CarState;
       if (i === j || !active[j]) continue;
-      const a = draftAmount(back, front, params);
+      const a = draftAmount(back, front, paramsOf(params, i), paramsOf(params, j));
       if (a > (trailing[i] ?? 0)) {
         trailing[i] = a;
         ahead[i] = j;
@@ -93,13 +102,14 @@ export function computeDrafts(
     return total;
   };
   const dragFactor = trailing.map((t, i) => {
-    const lead = (leading[i] ?? 0) * params.draftLeadShare;
+    const p = paramsOf(params, i);
+    const lead = (leading[i] ?? 0) * p.draftLeadShare;
     const lineLength =
       1 +
       chain(i, ahead, (from) => trailing[from] ?? 0) +
       chain(i, behind, (from) => leading[from] ?? 0);
-    const pack = params.draftPackStrength * max(0, 1 - 2 / lineLength);
-    return 1 - params.draftStrength * clamp(t + lead, 0, 1) - pack;
+    const pack = p.draftPackStrength * max(0, 1 - 2 / lineLength);
+    return 1 - p.draftStrength * clamp(t + lead, 0, 1) - pack;
   });
   return { amount: trailing, dragFactor };
 }

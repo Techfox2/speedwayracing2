@@ -23,13 +23,14 @@ import {
 } from "../dist/testing/ai-bench.js";
 
 const args = process.argv.slice(2);
-const CAR_CLASS = args[0] === "open" || args[0] === "stock" ? args.shift() : "stock";
+const CAR_CLASS = ["open", "stock", "gt"].includes(args[0]) ? args.shift() : "stock";
 const SEED_COUNT = Number(args[0] ?? 20);
 const ONLY = args[1];
 const list = seeds(SEED_COUNT);
 /** The Proving Oval's AI targets are measured over 10 laps; other tracks use the middle choice. */
 const lapsFor = (data) => {
   if (CAR_CLASS === "open") return data.openLaps?.choices[1];
+  if (CAR_CLASS === "gt") return data.gtLaps?.choices[1];
   // Open-only tracks (Port Vellamy) have no stock laps and are skipped.
   return data.def.id === "proving-oval" ? 10 : data.laps?.choices[1];
 };

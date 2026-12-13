@@ -1,7 +1,8 @@
 // Championship seasons (prompt 16 part C): calendars, the field, the grid rule and CH3 (save
 // and resume). CH2 and CH4 race whole rounds: ../testing/championship-*.test.ts.
 import { describe, expect, it } from "vitest";
-import { CAR_CLASSES, lapChoices } from "../race/config.js";
+import { GT_MAKE_IDS } from "../car/gt.js";
+import { CAR_CLASSES, lapChoices, TRACK_DATA } from "../race/config.js";
 import type { RoundResult } from "./points.js";
 import {
   CALENDARS,
@@ -40,7 +41,7 @@ function fakeRound(season: Season): Season {
 }
 
 describe("calendars (prompt 16)", () => {
-  it("SRL Stock races the four ovals and Fernhallow Park; SRL Open its five tracks", () => {
+  it("SRL Stock races the four ovals and Fernhallow Park; SRL Open and SRL GT their tracks", () => {
     expect(CALENDARS.stock.rounds.map((r) => r.trackId)).toEqual([
       "proving-oval",
       "dustvale-bowl",
@@ -55,6 +56,13 @@ describe("calendars (prompt 16)", () => {
       "port-vellamy",
       "proving-oval",
     ]);
+    // SRL GT (prompt 17): the road courses first, then the tri-oval and the Proving Oval.
+    expect(CALENDARS.gt.rounds.map((r) => r.trackId)).toEqual([
+      "fernhallow-park",
+      "port-vellamy",
+      "brinecliff-speedway",
+      "proving-oval",
+    ]);
     for (const c of Object.values(CALENDARS)) expect(calendarProblems(c)).toEqual([]);
   });
 
@@ -62,7 +70,11 @@ describe("calendars (prompt 16)", () => {
     for (const c of Object.values(CALENDARS)) {
       for (const r of c.rounds) {
         const longest = Math.max(...lapChoices(r.trackId, c.series));
-        expect(r.laps, r.trackId).toBeGreaterThan(longest);
+        // SRL GT's ovals (prompt 17): as long as the longest quick race, which is as long
+        // as a set of GT tyres lasts there at Normal wear (`CALENDARS.gt`).
+        const gtOval = c.series === "gt" && !TRACK_DATA[r.trackId]?.def.road;
+        if (gtOval) expect(r.laps, r.trackId).toBeGreaterThanOrEqual(longest);
+        else expect(r.laps, r.trackId).toBeGreaterThan(longest);
         expect(r.laps, r.trackId).toBeLessThan(longest * 2.1);
       }
     }
@@ -71,7 +83,7 @@ describe("calendars (prompt 16)", () => {
 
 describe("the season's field", () => {
   it("has the player and eleven named AI drivers with their own numbers and liveries", () => {
-    for (const series of ["stock", "open"] as const) {
+    for (const series of ["stock", "open", "gt"] as const) {
       const entrants = seasonEntrants(createSeason(series, "easy", 7));
       expect(entrants).toHaveLength(12);
       expect(entrants[0]?.id).toBe(PLAYER_ENTRANT_ID);
@@ -84,9 +96,36 @@ describe("the season's field", () => {
     }
   });
 
-  it("uses different names in the two series", () => {
+  it("uses different names in each series", () => {
     const stock = new Set(CHAMPIONSHIP_DRIVERS.stock.map((d) => d.name));
+    const open = new Set(CHAMPIONSHIP_DRIVERS.open.map((d) => d.name));
     for (const d of CHAMPIONSHIP_DRIVERS.open) expect(stock.has(d.name)).toBe(false);
+    for (const d of CHAMPIONSHIP_DRIVERS.gt) {
+      expect(stock.has(d.name)).toBe(false);
+      expect(open.has(d.name)).toBe(false);
+    }
+  });
+
+  it("SRL GT (prompt 17): every make on the grid, one works car each, the player's make chosen", () => {
+    const season = createSeason("gt", "easy", 7, true, "ilvane");
+    const entrants = seasonEntrants(season);
+    expect(entrants[0]?.make).toBe("ilvane");
+    for (const make of GT_MAKE_IDS) {
+      expect(
+        entrants.filter((e) => e.id !== PLAYER_ENTRANT_ID && e.make === make).length,
+      ).toBeGreaterThanOrEqual(2);
+      expect(entrants.filter((e) => e.make === make && e.works)).toHaveLength(1);
+    }
+    // Each grid slot races its driver's make; the other series have none.
+    const setup = roundSetup(season);
+    setup.grid.forEach((e, slot) => {
+      expect(setup.config.makes?.[slot]).toBe(e.make);
+    });
+    expect(roundSetup(createSeason("stock", "easy", 7)).config.makes).toBeUndefined();
+    // The make survives a save; a GT save without a valid make is rejected.
+    expect(parseSeason(serializeSeason(season), "gt")?.playerMake).toBe("ilvane");
+    const raw = JSON.parse(serializeSeason(season)) as Record<string, unknown>;
+    expect(parseSeason(JSON.stringify({ ...raw, playerMake: "rocket" }), "gt")).toBeUndefined();
   });
 
   it("keeps each AI driver's pace seed from round to round, wherever it starts", () => {

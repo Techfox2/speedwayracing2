@@ -301,6 +301,33 @@ The targets are not met, so A2 on all three and A4 for the open car stay to-dos 
 
 **Pit-lane queueing (open question #58).** A new test tells the six leaders after lap 1 to stop at the end of lap 2, so they reach the pit entry together, on the Proving Oval, Dustvale and Brinecliff: all six stop and nobody touches in the lane (the follow gap and the wait-in-the-box rule already queue them). The touches #58 counted came from Brinecliff's High-wear race, where cars on dead tyres stalled in the lane and its exit; with Brinecliff's own High factor (2.5×, [tracks.md](tracks.md#pit-lanes-prompt-15)) none are left. A rule that also watched cars where the driver is (not only where it aims) was tried and dropped: a car pulling out of its box then stopped behind the car in the next box (30 touches).
 
+### SRL GT (prompt 17 part C)
+
+The same AI drives the four GT makes; nothing in it is per make except what it reads from each car's own `CarParams` (`carParamsFor`: grip, power, brakes, size, draft, contact). A GT grid spreads the AI over the four makes two by two (`gtGridMakes`), so Easy and Medium drivers, which alternate on the grid, get the same makes. In a championship each driver keeps one make all season (`CHAMPIONSHIP_DRIVERS.gt`). Race code now takes each car's own parameters everywhere (contact pairs use both cars' sizes and restitution, the draft the leading car's), and with one parameter set it gives exactly the old results (every golden hash unchanged).
+
+**Targets** (`shared/src/testing/tracks-ai-gt-*.test.ts`, mixed makes, A1–A4 and A6 as for the other series): A1, A3 and A6 hold on all four GT tracks; A2 asks for 10 overtakes per race on the ovals and 3 after lap 1 on the road courses. Still open: A2 on Fernhallow Park and Port Vellamy (few passes after lap 1, as for the other classes, #55) and A4 (Medium ahead of Easy) in seed 3 of the four test seeds, where an Easy car starts ahead in every row (#65); both are to-dos naming the question.
+
+**Pit strategy:** a rear-heavy car (the mid-engined Ilvane, the rear-engined Ostvald) counts rears worn below its fronts twice in the lap time it expects to lose to wear: a loose car costs more than its grip says. Without it those two left their stop too late at Brinecliff's High wear and wore out their rears. The stock, open and front-engined GT cars are not affected (`REAR_HEAVY_CG` in `shared/src/ai/pit-strategy.ts`). Open: one car in twelve still stops too late in the Proving Oval's 14-lap GT race at High wear (#67).
+
+`pnpm bench:ai gt 6` (6 seeds per row, 12 cars, mixed makes, the GT lap counts' middle choice):
+
+| Track | Row | Finish spread (s) | Overtakes/race (after lap 1) | Contacts/car/lap | Wall laps | DNFs / invalid laps | Spins/car/race |
+|---|---|---|---|---|---|---|---|
+| Brinecliff (6 laps) | Easy | 6.7 | 45.3 (27.5) | 0.069 | 3.2 % | 0 / 0 | 0.13 |
+| | Medium | 5.7 | 34.8 (19.0) | 0.000 | 0.2 % | 0 / 0 | 0.00 |
+| | Mixed | 11.4 | 51.2 (29.7) | 0.056 | 0.7 % | 0 / 0 | 0.00 |
+| Fernhallow Park (3 laps) | Easy | 10.5 | 14.8 (0.7) | 0.000 | 0 % | 0 / 0 | 0.00 |
+| | Medium | 9.0 | 16.0 (0.3) | 0.000 | 0 % | 0 / 0 | 0.00 |
+| | Mixed | 15.0 | 17.3 (2.7) | 0.009 | 0 % | 0 / 0 | 0.00 |
+| Port Vellamy (3 laps) | Easy | 18.2 | 10.7 (0.0) | 0.000 | 0 % | 0 / 0 | 0.00 |
+| | Medium | 17.2 | 11.3 (0.0) | 0.009 | 0 % | 0 / 0 | 0.00 |
+| | Mixed | 20.6 | 8.7 (0.0) | 0.000 | 0 % | 0 / 0 | 0.00 |
+| Proving Oval (8 laps) | Easy | 6.9 | 39.8 (17.7) | 0.007 | 4.0 % | 0 / 0 | 0.00 |
+| | Medium | 6.2 | 31.3 (13.5) | 0.010 | 1.4 % | 0 / 0 | 0.00 |
+| | Mixed | 8.5 | 47.0 (27.3) | 0.010 | 2.3 % | 0 / 0 | 0.00 |
+
+In mixed races Medium finishes ahead on average everywhere (mean position 3.8 vs 9.2 on Brinecliff, 5.1 vs 7.9 on the Proving Oval; 6.0 vs 7.0 at Fernhallow and 6.1 vs 6.9 at Port Vellamy, where few cars pass after lap 1). The bench driver beats eleven Easy cars on the ovals in every seed and finishes 2nd–8th against Medium. Step time with 12 GT cars: 111–324 µs on Node 26.14.0 (under 2% of a 60 Hz frame).
+
 ## Questions this doc must answer
 
 - How does AI fill empty grid slots online in casual mode?

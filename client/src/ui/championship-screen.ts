@@ -14,8 +14,13 @@ import {
   type AiDifficulty,
   CALENDARS,
   createSeason,
+  DEFAULT_PLAYER_MAKE,
   fastestLapEntrant,
+  GT_MAKE_IDS,
+  GT_MAKES,
+  type GtMakeId,
   isSeasonOver,
+  makeStandings,
   nextRound,
   PLAYER_ENTRANT_ID,
   parseSeason,
@@ -34,7 +39,7 @@ import {
 import { formatLapTime, ordinal } from "../hud/format.js";
 import type { InputAction } from "../input/input-source.js";
 import type { KeyValueStore } from "../platform/platform.js";
-import { el, seriesTag, setVisible } from "./dom.js";
+import { el, makeMark, seriesTag, setVisible } from "./dom.js";
 import { SERIES_CHOICES } from "./race-choices.js";
 
 type View = "hub" | "confirm" | "round" | "final";
@@ -58,6 +63,8 @@ export class ChampionshipScreen {
   private view: View = "hub";
   private series: SeriesId = "stock";
   private difficulty: AiDifficulty = "easy";
+  /** SRL GT (prompt 17): the make the player races a new season in. */
+  private make: GtMakeId = DEFAULT_PLAYER_MAKE;
   private buttons: HTMLButtonElement[] = [];
   private focused = 0;
   /** The round just raced, for the round-result view. */
@@ -81,8 +88,9 @@ export class ChampionshipScreen {
   }
 
   /** The season hub of a series. */
-  showHub(series: SeriesId = this.series): void {
+  showHub(series: SeriesId = this.series, make?: GtMakeId): void {
     this.series = series;
+    if (make !== undefined) this.make = make;
     this.view = "hub";
     this.render();
     setVisible(this.root, true);
@@ -187,7 +195,7 @@ export class ChampionshipScreen {
       "p",
       "subtitle",
       season === undefined
-        ? "Five rounds, the same eleven rivals all season. Points for every place."
+        ? `${CALENDARS[this.series].rounds.length} rounds, the same eleven rivals all season. Points for every place.`
         : over
           ? `Season complete · ${DIFFICULTY_NAMES[season.difficulty]}`
           : `Round ${nextRound(season) + 1} of ${CALENDARS[this.series].rounds.length} · ${DIFFICULTY_NAMES[season.difficulty]}`,
@@ -196,10 +204,15 @@ export class ChampionshipScreen {
     this.panel.append(sub);
 
     const columns = el("div", "champ-columns");
-    columns.append(
-      this.calendar(season),
-      this.standingsTable(season ?? createSeason(this.series, this.difficulty, 0)),
-    );
+    const shown = season ?? createSeason(this.series, this.difficulty, 0, true, this.make);
+    // SRL GT: under the calendar, beside the (taller) drivers' standings, the make choice
+    // before a season and the makes' table once it runs.
+    const left = this.calendar(season);
+    if (this.series === "gt") {
+      const column = el("div", "champ-left");
+      column.append(left, season === undefined ? this.makeChoice() : this.makesTable(shown));
+      columns.append(column, this.standingsTable(shown));
+    } else columns.append(left, this.standingsTable(shown));
     this.panel.append(columns);
 
     const row = el("div", "buttons");
@@ -292,9 +305,12 @@ export class ChampionshipScreen {
       const pts = el("td", "pts", String(row.points));
       const add = gained?.get(row.entrant);
       if (add !== undefined && add > 0) pts.append(el("span", "gain", ` +${add}`));
+      const driver = el("td", "car", e?.name ?? row.entrant);
+      const mark = makeMark(e?.make);
+      if (mark) driver.prepend(mark);
       tr.append(
         el("td", "pos", String(row.rank)),
-        el("td", "car", e?.name ?? row.entrant),
+        driver,
         el("td", "num", e?.number ?? ""),
         pts,
         el("td", "wins", String(row.wins)),
@@ -337,6 +353,7 @@ export class ChampionshipScreen {
       diff.append(b);
     }
     this.panel.append(diff);
+    if (this.series === "gt") this.panel.append(this.makeChoice());
     const row = el("div", "buttons");
     row.append(
       this.button("Keep my season", "keep", () => this.showHub()),
@@ -346,8 +363,53 @@ export class ChampionshipScreen {
     this.panel.append(el("p", "hint", "Esc / Ⓑ keep my season"));
   }
 
+  /** SRL GT (prompt 17): the player's make for a new season, each with its mark. */
+  private makeChoice(): HTMLElement {
+    const row = el("div", "champ-make");
+    row.append(el("p", "label champ-label", "Your make"));
+    for (const m of GT_MAKE_IDS) {
+      const b = this.button(GT_MAKES[m].name, `make-${m}`, () => {
+        this.make = m;
+        this.render();
+        this.focus(this.buttons.findIndex((x) => x.dataset.action === `make-${m}`));
+      });
+      b.classList.add("choice");
+      const mark = makeMark(m);
+      if (mark) b.prepend(mark);
+      if (m === this.make) b.classList.add("selected");
+      b.setAttribute("aria-pressed", String(m === this.make));
+      row.append(b);
+    }
+    return row;
+  }
+
+  /** SRL GT (prompt 17): the makes' table, points per make. */
+  private makesTable(season: Season): HTMLElement {
+    const box = el("div", "champ-standings champ-makes");
+    box.append(el("p", "label champ-label", "Makes"));
+    const table = el("table", "classification standings-table");
+    table.dataset.field = "makes";
+    const head = el("tr");
+    for (const t of ["Pos", "Make", "Pts"]) head.append(el("th", "", t));
+    const thead = el("thead");
+    thead.append(head);
+    const body = el("tbody");
+    makeStandings(season).forEach((row, i) => {
+      const tr = el("tr");
+      tr.dataset.make = row.make;
+      const name = el("td", "car", GT_MAKES[row.make].name);
+      const mark = makeMark(row.make);
+      if (mark) name.prepend(mark);
+      tr.append(el("td", "pos", String(i + 1)), name, el("td", "pts", String(row.points)));
+      body.append(tr);
+    });
+    table.append(thead, body);
+    box.append(table);
+    return box;
+  }
+
   private startNew(): void {
-    const season = createSeason(this.series, this.difficulty, this.newSeed());
+    const season = createSeason(this.series, this.difficulty, this.newSeed(), true, this.make);
     saveSeason(this.store, season);
     this.showHub(this.series);
   }

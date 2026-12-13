@@ -386,6 +386,7 @@ export function buildTrackSpec(spec: TrackSpec): BuiltTrackSpec {
     series: spec.series,
     ...(spec.laps ? { laps: spec.laps } : {}),
     ...(spec.openLaps ? { openLaps: spec.openLaps } : {}),
+    ...(spec.gtLaps ? { gtLaps: spec.gtLaps } : {}),
     ...(spec.highTyreWear !== undefined ? { highTyreWear: spec.highTyreWear } : {}),
     venue: spec.venue,
   };

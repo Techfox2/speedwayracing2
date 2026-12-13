@@ -8,6 +8,11 @@
  * so a hit on a rear quarter can spin a car while a straight push from behind (through the
  * centre line) does not. No damage. The outer wall is applied again afterwards, so a push
  * never puts a car through it.
+ *
+ * Since prompt 17 each car may have its own `CarParams` (SRL GT's makes differ in size, spin
+ * and losses): a pair's capsules, touch distance and bounce use both cars' values, each car's
+ * yaw kick, bump loss and rub drag its own. With one set for every car the arithmetic is the
+ * same as before, bit for bit.
  */
 import { abs, clamp, cos, max, sin, sqrt } from "../math/index.js";
 import { FIXED_DT } from "../sim/timestep.js";
@@ -75,6 +80,18 @@ function closestParams(
   return { s, t };
 }
 
+/** Car `i`'s parameters: one set for every car, or a set per car. */
+export function paramsOf(params: CarParams | readonly CarParams[], i: number): CarParams {
+  if (!isList(params)) return params;
+  const p = params[i] ?? params[0];
+  if (p === undefined) throw new Error("no car parameters");
+  return p;
+}
+
+function isList(params: CarParams | readonly CarParams[]): params is readonly CarParams[] {
+  return Array.isArray(params);
+}
+
 function capsule(body: Body, params: CarParams) {
   const half = params.halfLength - params.halfWidth;
   const fx = cos(body.heading) * half;
@@ -83,9 +100,9 @@ function capsule(body: Body, params: CarParams) {
 }
 
 /** Distance between two cars' capsule cores and the unit normal pointing from b to a. */
-function separation(a: Body, b: Body, params: CarParams) {
-  const ca = capsule(a, params);
-  const cb = capsule(b, params);
+function separation(a: Body, b: Body, pa: CarParams, pb: CarParams) {
+  const ca = capsule(a, pa);
+  const cb = capsule(b, pb);
   const { s, t } = closestParams(ca.px, ca.py, ca.dx, ca.dy, cb.px, cb.py, cb.dx, cb.dy);
   let nx = ca.px + ca.dx * s - (cb.px + cb.dx * t);
   let ny = ca.py + ca.dy * s - (cb.py + cb.dy * t);
@@ -147,7 +164,7 @@ function scaleSpeed(body: Body, loss: number): void {
  */
 export function resolveContacts(
   cars: readonly CarState[],
-  params: CarParams,
+  params: CarParams | readonly CarParams[],
   track: Track,
   active: readonly boolean[] = cars.map(() => true),
 ): { readonly cars: CarState[]; readonly contacts: Contact[] } {
@@ -162,8 +179,6 @@ export function resolveContacts(
     x0: c.x,
     y0: c.y,
   }));
-  const touchDistance = 2 * params.halfWidth;
-  const reach = 2 * params.halfLength + CONTACT_TOUCH_MARGIN;
   const contacts: Contact[] = [];
   const moved = new Array<boolean>(cars.length).fill(false);
 
@@ -172,32 +187,37 @@ export function resolveContacts(
     for (let i = 0; i < bodies.length; i++) {
       const a = bodies[i] as Body;
       if (!active[i]) continue;
+      const pa = paramsOf(params, i);
       for (let j = i + 1; j < bodies.length; j++) {
         const b = bodies[j] as Body;
         if (!active[j]) continue;
-        // Cheap reject: centres further apart than two car lengths.
+        const pb = paramsOf(params, j);
+        // Cheap reject: centres further apart than the two cars' lengths.
+        const reach = pa.halfLength + pb.halfLength + CONTACT_TOUCH_MARGIN;
         if (abs(a.x - b.x) > reach || abs(a.y - b.y) > reach) continue;
-        const { d, nx, ny, ax, ay, bx, by } = separation(a, b, params);
-        const overlap = touchDistance - d;
+        const { d, nx, ny, ax, ay, bx, by } = separation(a, b, pa, pb);
+        const overlap = pa.halfWidth + pb.halfWidth - d;
         if (overlap <= -CONTACT_TOUCH_MARGIN) continue;
         if (pass === 0) {
           // Velocity effects once per pair and step.
           const closing = -((a.vx - b.vx) * nx + (a.vy - b.vy) * ny);
           if (closing > 0) {
-            const impulse = ((1 + params.contactRestitution) * closing) / 2;
+            const restitution = (pa.contactRestitution + pb.contactRestitution) / 2;
+            const impulse = ((1 + restitution) * closing) / 2;
             a.vx += impulse * nx;
             a.vy += impulse * ny;
             b.vx -= impulse * nx;
             b.vy -= impulse * ny;
-            // Yaw kick: lever arm × impulse (per unit mass) / yaw inertia.
-            const spin = (params.contactSpin * impulse) / params.yawInertia;
-            a.yaw += spin * (ax * ny - ay * nx);
-            b.yaw -= spin * (bx * ny - by * nx);
-            scaleSpeed(a, params.contactBumpLoss * closing);
-            scaleSpeed(b, params.contactBumpLoss * closing);
+            // Yaw kick: lever arm × impulse (per unit mass) / yaw inertia, each car its own.
+            const spinA = (pa.contactSpin * impulse) / pa.yawInertia;
+            const spinB = (pb.contactSpin * impulse) / pb.yawInertia;
+            a.yaw += spinA * (ax * ny - ay * nx);
+            b.yaw -= spinB * (bx * ny - by * nx);
+            scaleSpeed(a, pa.contactBumpLoss * closing);
+            scaleSpeed(b, pb.contactBumpLoss * closing);
           }
-          scaleSpeed(a, params.contactRubDrag * FIXED_DT);
-          scaleSpeed(b, params.contactRubDrag * FIXED_DT);
+          scaleSpeed(a, pa.contactRubDrag * FIXED_DT);
+          scaleSpeed(b, pb.contactRubDrag * FIXED_DT);
           contacts.push({ a: i, b: j, closingSpeed: max(0, closing) });
         }
         if (overlap > 0) {
@@ -212,7 +232,7 @@ export function resolveContacts(
       }
     }
     for (let i = 0; i < bodies.length; i++) {
-      if (moved[i]) keepInsideWall(bodies[i] as Body, params, track);
+      if (moved[i]) keepInsideWall(bodies[i] as Body, paramsOf(params, i), track);
     }
     if (!any) break;
   }

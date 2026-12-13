@@ -12,7 +12,7 @@ import { lineLateral, lineOverrun } from "../ai/racing-line.js";
 import { availableGrip, gripTurnSpeed, steeringLimitSpeed } from "../car/physics.js";
 import type { CarParams } from "../car/types.js";
 import { abs, ceil, cos, floor, max, min, PI, sin, wrapPositive } from "../math/index.js";
-import { CAR_CLASSES } from "../race/config.js";
+import { CAR_CLASSES, lapsFor } from "../race/config.js";
 import { GRID_DISTANCE_AFTER_LINE, GRID_ROW_SPACING } from "../race/race.js";
 import type { BuiltGeometry } from "../track/builder.js";
 import { type PitLayout, pitBox, pitLayout, pitProblems, pitS, pitSection } from "../track/pit.js";
@@ -488,13 +488,9 @@ export function predictedCornerSpeed(params: CarParams, radius: number, banking:
 
 /** The car classes that race on a track: each one it has lap choices for. */
 export function classesFor(data: TrackData): CarParams[] {
-  const list: CarParams[] = [];
-  const stock = CAR_CLASSES.stock;
-  const open = CAR_CLASSES.open;
-  // A track hosts SRL Stock if it has stock lap choices (the street circuit has none).
-  if (stock && data.laps) list.push(stock);
-  if (open && data.openLaps) list.push(open);
-  return list;
+  // A track hosts a series if it has that series' lap choices (the street circuit has no
+  // stock ones). SRL GT (prompt 17) is checked with its reference car (CFT Racing's).
+  return Object.values(CAR_CLASSES).filter((c) => lapsFor(data, c.id) !== undefined);
 }
 
 /** The numbered corner list from the built pieces. A kink split by the line is listed once. */
@@ -623,7 +619,7 @@ export interface AiSummary {
 
 /** One AI race per class: 8 cars, Easy and Medium alternating, the shortest lap choice. */
 export function aiSummary(data: TrackData, params: CarParams, seed = 1, track?: Track): AiSummary {
-  const laps = (params.id === "open" ? data.openLaps : data.laps)?.choices[0] ?? 1;
+  const laps = lapsFor(data, params.id)?.choices[0] ?? 1;
   const stats = runRace({
     seed,
     laps,
@@ -785,7 +781,7 @@ export function generalTargets(
 ): TargetResult[] {
   const out: TargetResult[] = [];
   for (const lap of laps) {
-    const choices = (lap.carClass === "open" ? data.openLaps : data.laps)?.choices ?? [];
+    const choices = lapsFor(data, lap.carClass)?.choices ?? [];
     if (lap.lapTime === undefined) {
       out.push({ id: `clean lap (${lap.carClass})`, text: "no clean lap found", ok: false });
       continue;

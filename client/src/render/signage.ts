@@ -1,4 +1,4 @@
-import { LEAGUE, SERIES, type SeriesId } from "@game/shared";
+import { type GtMakeId, LEAGUE, SERIES, type SeriesId } from "@game/shared";
 import { CanvasTexture, ClampToEdgeWrapping, SRGBColorSpace } from "three";
 import { css } from "../theme/colour.js";
 import { SWATCH, shade, tint } from "../theme/tokens.js";
@@ -92,6 +92,8 @@ export interface TowerInfo {
   readonly order: readonly string[];
   /** The race's series: its badge sits beside the league wordmark (SRL Stock if unset). */
   readonly series?: SeriesId;
+  /** SRL GT: each row's make (prompt 17), its mark drawn between position and number. */
+  readonly makes?: readonly (GtMakeId | undefined)[];
 }
 
 /** Rows the tower has room for. */
@@ -142,11 +144,15 @@ export function drawTimingTower(
     }
     ctx.textAlign = "left";
     ctx.fillStyle = css(SWATCH.yellow);
-    fitText(ctx, String(row + 1), 10, y, 40, 30, font);
+    fitText(ctx, String(row + 1), 10, y, info.makes ? 30 : 40, 30, font);
+    const make = info.makes?.[row];
+    if (make !== undefined) {
+      drawImageIn(ctx, style.art.makes?.[make], { x: 42, y: y - 13, w: 26, h: 26 });
+    }
     ctx.textAlign = "right";
     // The player's number in the accent colour, everyone else in light text.
     ctx.fillStyle = number === "00" ? css(SWATCH.yellow) : LIGHT;
-    fitText(ctx, number, w - 12, y, 60, 30, font);
+    fitText(ctx, number, w - 12, y, info.makes ? 44 : 60, 30, font);
   }
 }
 
@@ -167,7 +173,8 @@ export function timingTower(style: SignageStyle): TimingTower {
   return {
     texture,
     update(info) {
-      const key = `${info.series ?? ""}|${info.heading}|${info.order.slice(0, TOWER_ROWS).join(",")}`;
+      const makes = info.makes?.slice(0, TOWER_ROWS).join(",") ?? "";
+      const key = `${info.series ?? ""}|${info.heading}|${info.order.slice(0, TOWER_ROWS).join(",")}|${makes}`;
       if (key === last || ctxRef === null) return false;
       last = key;
       drawTimingTower(ctxRef, style, 128, 512, info);

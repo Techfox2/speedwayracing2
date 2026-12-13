@@ -1,4 +1,6 @@
 import {
+  type GtMakeId,
+  isGtMake,
   lapDistance,
   type RaceCar,
   type RaceResult,
@@ -63,6 +65,14 @@ export interface StandingRow {
   readonly isPlayer: boolean;
   /** Gap to the car one place ahead: "" for the leader, "+0.8", "+1 lap", "DNF". */
   readonly gap: string;
+  /** SRL GT make of the car (prompt 17); undefined in single-make series. */
+  readonly make?: GtMakeId | undefined;
+}
+
+/** The GT make a car races, from the race config (prompt 17). */
+export function carMake(race: RaceState, carId: number): GtMakeId | undefined {
+  const make = race.config.makes?.[carId];
+  return make !== undefined && isGtMake(make) ? make : undefined;
 }
 
 export function lapsText(laps: number): string {
@@ -85,6 +95,7 @@ export function standings(race: RaceState, track: Track, names?: CarNames): Stan
       label: carLabel(car, names),
       isPlayer: car.driver.kind === "human",
       gap: ahead === undefined ? "" : gapText(track, car, ahead),
+      make: carMake(race, r.carId),
     };
   });
 }
@@ -116,6 +127,8 @@ export interface ClassificationRow {
   readonly finished: boolean;
   /** Pit stops made (prompt 15). */
   readonly stops: number;
+  /** SRL GT make of the car (prompt 17). */
+  readonly make?: GtMakeId | undefined;
 }
 
 /** Full race classification for the results screen. */
@@ -142,6 +155,7 @@ export function classification(
       bestLap: r.bestLapSeconds,
       finished: r.finished || r.dnf,
       stops: r.pitStops,
+      make: carMake(race, r.carId),
     };
   });
 }
@@ -150,6 +164,8 @@ export function classification(
 export interface TowerRows {
   readonly heading: string;
   readonly order: readonly string[];
+  /** Each row's GT make, in the same order (prompt 17); absent in single-make series. */
+  readonly makes?: readonly (GtMakeId | undefined)[];
 }
 
 /**
@@ -167,9 +183,10 @@ export function towerRows(
   const order = rows.map((r) =>
     r.isPlayer ? playerNumber : (names?.[r.carId]?.number ?? String(carNumber(r.carId))),
   );
-  if (race.phase === "countdown") return { heading: "GRID", order };
-  if (race.flagStep !== undefined) return { heading: "FINISH", order };
+  const makes = race.config.makes ? { makes: rows.map((r) => r.make) } : {};
+  if (race.phase === "countdown") return { heading: "GRID", order, ...makes };
+  if (race.flagStep !== undefined) return { heading: "FINISH", order, ...makes };
   const leader = rows[0] ? (race.cars[rows[0].carId] as RaceCar) : undefined;
   const lap = Math.min((leader?.progress.lapsCompleted ?? 0) + 1, race.config.laps);
-  return { heading: `LAP ${lap}/${race.config.laps}`, order };
+  return { heading: `LAP ${lap}/${race.config.laps}`, order, ...makes };
 }

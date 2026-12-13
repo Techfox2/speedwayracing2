@@ -51,21 +51,21 @@ export const GT_MAKES: Readonly<Record<GtMakeId, GtMakeInfo>> = {
     name: "Brennvik",
     model: "Fjell",
     badge: "BRV",
-    strengths: "Best in medium corners",
+    strengths: "Fast mid-corner",
   },
   ostvald: {
     id: "ostvald",
     name: "Ostvald",
     model: "Tarn",
     badge: "OST",
-    strengths: "Best traction and braking",
+    strengths: "Best traction",
   },
   ilvane: {
     id: "ilvane",
     name: "Ilvane",
     model: "Sorrel",
     badge: "ILV",
-    strengths: "Agile, quick off the line",
+    strengths: "Agile and quick",
   },
 };
 

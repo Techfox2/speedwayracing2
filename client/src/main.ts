@@ -1,10 +1,13 @@
 import {
   axleSlipAngles,
   axleWearGrip,
+  carCount,
   DEFAULT_RACE_CONFIG,
   distanceAlongTrack,
   FIXED_DT,
   GAME_NAME,
+  gtGridMakes,
+  playerSlot,
   type RoundSetup,
   raceSeconds,
   recordRound,
@@ -126,9 +129,10 @@ function newSeed(): number {
 function newSession(): RaceSession {
   round = undefined;
   const seed = newSeed();
-  const config = {
+  const base = {
     ...DEFAULT_RACE_CONFIG,
-    // The series' car class has the series' id (SRL Stock: "stock", SRL Open: "open").
+    // The series' car class has the series' id (SRL Stock: "stock", SRL Open: "open", SRL GT:
+    // "gt").
     carClass: choices.series,
     trackId: choices.trackId,
     laps: choices.laps,
@@ -137,6 +141,14 @@ function newSession(): RaceSession {
     tyreWear: tyreWearFor(choices.tyreWear, choices.trackId),
     seed,
   };
+  // SRL GT (prompt 17): the player in the chosen make, the AI spread across the makes.
+  const config =
+    choices.series === "gt"
+      ? {
+          ...base,
+          makes: gtGridMakes(carCount(base), playerSlot(base), choices.make, seed),
+        }
+      : base;
   const next = new RaceSession(config, track, params);
   renderer.setCars(carLooks(next), next.config.carClass);
   return next;
@@ -144,12 +156,26 @@ function newSession(): RaceSession {
 
 function carLooks(race: RaceSession) {
   const grid = round?.setup.grid;
+  const makes = race.config.makes;
+  // SRL GT quick races (prompt 17): the first AI car of each make wears its works livery.
+  const worksSeen = new Set<string>();
   return race.race.cars.map((c, i) => {
     const entrant = grid?.[i];
-    if (c.driver.kind === "human") return { number: undefined };
-    // Championship: each rival keeps its number and livery all season.
-    if (entrant) return { number: Number(entrant.number), livery: entrant.livery };
-    return { number: carNumber(c.id) };
+    const make = makes?.[i];
+    const withMake = make === undefined ? {} : { make };
+    if (c.driver.kind === "human") return { number: undefined, ...withMake };
+    // Championship: each rival keeps its number, livery and make all season.
+    if (entrant) {
+      return {
+        number: Number(entrant.number),
+        livery: entrant.livery,
+        ...withMake,
+        ...(entrant.works ? { works: true } : {}),
+      };
+    }
+    const works = make !== undefined && !worksSeen.has(make);
+    if (make !== undefined) worksSeen.add(make);
+    return { number: carNumber(c.id), ...withMake, ...(works ? { works: true } : {}) };
   });
 }
 
@@ -161,13 +187,15 @@ function carLooks(race: RaceSession) {
 function applyChoices(chosen: RaceChoices): void {
   const trackChanged = chosen.trackId !== track.def.id;
   const seriesChanged = chosen.series !== choices.series;
+  // SRL GT: another make puts a new grid on the track (the player's car changes).
+  const makeChanged = chosen.make !== choices.make && chosen.series === "gt";
   choices = chosen;
   saveChoices(platform.storage, chosen);
   if (trackChanged || seriesChanged) {
     ({ track, params } = resolveChoices(chosen));
   }
   if (trackChanged || renderer.quality !== chosen.quality) rebuildRenderer(chosen.quality);
-  if (trackChanged || seriesChanged) session = newSession();
+  if (trackChanged || seriesChanged || makeChanged) session = newSession();
 }
 
 function rebuildRenderer(quality: Quality): void {
@@ -206,7 +234,7 @@ if (import.meta.env.MODE === "e2e") {
   sources.push(
     installE2EHooks({
       track: () => track,
-      params: () => params,
+      params: () => session.playerParams,
       car: () => (screen === "race" ? session.current : undefined),
       race: () =>
         screen === "race" ? { race: session.race, index: session.playerIndex } : undefined,
@@ -223,6 +251,8 @@ if (import.meta.env.MODE === "e2e") {
         trackId: session.config.trackId,
         laps: session.config.laps,
         carClass: session.config.carClass,
+        makes: session.config.makes,
+        playerIndex: session.playerIndex,
         tyreWear: session.config.tyreWear,
         pit: screen === "race" ? session.hud().pit : undefined,
         stepMicroseconds,
@@ -301,7 +331,7 @@ function showChampionship(chosen: RaceChoices): void {
   applyChoices(chosen);
   setPaused(false);
   setScreen("championship");
-  championshipScreen.showHub(chosen.series);
+  championshipScreen.showHub(chosen.series, chosen.make);
 }
 
 /** Races the season's next round: its track, grid, rivals and seed come from the season. */
@@ -461,7 +491,7 @@ function frame(): void {
   debugHud.update({
     speed: pose.speed,
     lateralSpeed: session.current.lateralSpeed,
-    slip: axleSlipAngles(session.current, session.params, lastSteer),
+    slip: axleSlipAngles(session.current, session.playerParams, lastSteer),
     stepsPerSecond: stepsPerSecond.rate,
     framesPerSecond: fps.rate,
     offTrack: session.current.surface !== Surface.Track && session.current.surface !== Surface.Kerb,

@@ -54,7 +54,7 @@ const MIN_GAP = 12;
 /** The design language's smallest text size, CSS px. */
 const MIN_TEXT_PX = 14;
 /** The two series on the start screen. */
-const SERIES = ["stock", "open"];
+const SERIES = ["stock", "open", "gt"];
 /** The slanted HUD blocks and the text cells measured inside each. */
 const BLOCKS = [
   { block: ".standings", cells: ".standings li > *" },
@@ -196,6 +196,8 @@ function measureStart(minText) {
       `panel leaves the window (${p.left.toFixed(0)},${p.top.toFixed(0)}–${p.right.toFixed(0)},${p.bottom.toFixed(0)})`,
     );
   for (const el of panel.querySelectorAll(".choice, .primary, .hint, .label, .title")) {
+    // Not drawn (a hidden row, such as SRL GT's make row in the other series).
+    if (el.getClientRects().length === 0) continue;
     const r = el.getBoundingClientRect();
     if (
       r.left < p.left - 1 ||
@@ -209,7 +211,7 @@ function measureStart(minText) {
   for (const row of panel.querySelectorAll(".option-row")) {
     const label = row.querySelector(".label");
     const first = row.querySelector(".choice");
-    if (!label || !first) continue;
+    if (!label || !first || row.hidden) continue;
     const range = document.createRange();
     range.selectNodeContents(label);
     const text = range.getBoundingClientRect();
@@ -220,6 +222,7 @@ function measureStart(minText) {
       out.push(`label "${label.textContent.trim()}" runs into its choices`);
   }
   for (const el of panel.querySelectorAll("*")) {
+    if (el.getClientRects().length === 0) continue;
     const own = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
     const size = Number.parseFloat(getComputedStyle(el).fontSize);
     if (own && size < minText) out.push(`"${el.textContent.trim().slice(0, 24)}" at ${size} px`);

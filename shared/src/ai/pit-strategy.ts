@@ -14,15 +14,22 @@
  * Lap time lost to wear: the car's grip share g (`carWearGrip`) costs about
  * `WEAR_LAP_COST × (1 − g)²` of a lap, fitted to Medium AI lap times on the Proving Oval at
  * 3× (about 14% of a lap at 61% grip, 30% at 45%). The wear per lap is measured over the
- * last lap, not the whole stint: worn tyres slide more and wear faster.
+ * last lap, not the whole stint: worn tyres slide more and wear faster. A rear-heavy car
+ * (the mid- and rear-engined GT makes) counts rears worn below its fronts twice (prompt 17).
  */
 
 import type { CarParams, PitService, TyreWear } from "../car/types.js";
-import { carWearGrip } from "../car/tyres.js";
+import { axleWearGrip, carWearGrip } from "../car/tyres.js";
 import { floor, max, min } from "../math/index.js";
 
 /** Share of a lap a car loses at grip share g: `WEAR_LAP_COST × (1 − g)²`. */
 export const WEAR_LAP_COST = 1.0;
+/**
+ * Cars with more of their weight than this on the rear (`cgToFront`) count worn rears as
+ * loose in `lapCost`: the mid- and rear-engined GT makes (0.57, 0.61); not the stock (0.5),
+ * open (0.54) or front-engined GT (0.49) cars.
+ */
+const REAR_HEAVY_CG = 0.55;
 /** A stop must save at least this much (s) over not stopping. */
 export const PIT_MIN_GAIN = 1;
 
@@ -47,7 +54,11 @@ export interface PitDecisionInput {
 }
 
 function lapCost(params: CarParams, wear: TyreWear, lapSeconds: number): number {
-  const g = carWearGrip(params, wear);
+  // A rear-heavy car (prompt 17: the mid- and rear-engined GT makes) on rears worn below
+  // its fronts is loose, which costs more than the grip alone: the gap counts twice.
+  const axles = axleWearGrip(params, wear);
+  const loose = params.cgToFront > REAR_HEAVY_CG ? max(0, axles.front - axles.rear) : 0;
+  const g = carWearGrip(params, wear) - loose;
   return lapSeconds * WEAR_LAP_COST * (1 - g) * (1 - g);
 }
 

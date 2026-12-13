@@ -48,6 +48,8 @@ export const PROVING_OVAL_SPEC: TrackSpec = {
   pit: { side: "left", entry: 230, exit: 210, speedLimitKmh: 120, boxes: 12, wallGap: 6 },
   laps: { choices: [3, 5, 10], default: 3 },
   openLaps: { choices: [4, 9, 15], default: 4 },
+  // SRL GT (prompt 17): about 1.5, 3 and 5 minutes at the GT cars' 21.8–21.9 s laps.
+  gtLaps: { choices: [4, 8, 14], default: 4 },
   tyreWear: 1,
   venue: {
     environment: "parkland",

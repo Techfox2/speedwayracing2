@@ -2,6 +2,7 @@ import {
   type CarInput,
   type CarParams,
   type CarState,
+  carParamsFor,
   carWrongWay,
   countdownValue,
   createRace,
@@ -121,6 +122,11 @@ export class RaceSession {
     this.playerIndex = playerSlot(config);
     this.cars = this.race.cars.map((c) => c.car);
     this.prevCars = this.cars;
+  }
+
+  /** The player's car's parameters: its make's in SRL GT (prompt 17), else the class's. */
+  get playerParams(): CarParams {
+    return carParamsFor(this.config, this.playerIndex, this.params);
   }
 
   get player(): RaceCar {

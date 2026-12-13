@@ -7,6 +7,7 @@
  * they run in parallel.
  */
 import { describe, expect, it } from "vitest";
+import { lapsFor } from "../../race/config.js";
 import type { TrackData } from "../../track/types.js";
 import {
   field,
@@ -31,7 +32,7 @@ const A6_MAX_SPINS = { medium: 0.05, easy: 0.25 } as const;
  * every bench race (18 on Brinecliff and Larkmoor), so both series ask for 10 again (open
  * question #48 answered). The average stays at 20.
  */
-const A2_MIN_PER_RACE: Readonly<Record<string, number>> = { stock: 10, open: 10 };
+const A2_MIN_PER_RACE: Readonly<Record<string, number>> = { stock: 10, open: 10, gt: 10 };
 /**
  * A2 on road courses (prompt 16, open question #55): road racing has fewer passes than an
  * oval, and lap 1's shuffle says little about racing, so a road course asks for passes after
@@ -40,11 +41,16 @@ const A2_MIN_PER_RACE: Readonly<Record<string, number>> = { stock: 10, open: 10 
  * About one pass a lap for a 12-car field: a faster car stuck behind a slower one gets by
  * within a lap or two.
  */
-export const A2_ROAD_LATE_PER_RACE: Readonly<Record<string, number>> = { stock: 4, open: 3 };
+export const A2_ROAD_LATE_PER_RACE: Readonly<Record<string, number>> = {
+  stock: 4,
+  open: 3,
+  // SRL GT (prompt 17): as SRL Open (strong brakes, short braking zones).
+  gt: 3,
+};
 
 /** The middle of a track's three lap choices for a car class. */
 const middleLaps = (data: TrackData, carClass: string): number => {
-  const laps = carClass === "open" ? data.openLaps : data.laps;
+  const laps = lapsFor(data, carClass);
   if (laps === undefined) throw new Error(`no ${carClass} races on ${data.def.id}`);
   return laps.choices[1] ?? laps.default;
 };
@@ -62,7 +68,9 @@ export function describeTrackAiTargets(
   carClass = "stock",
   pending: PendingTargets = {},
 ): void {
-  const label = carClass === "stock" ? "T5" : `O8 (${carClass})`;
+  // SRL GT (prompt 17): the same targets with a field spread across the four makes.
+  const label =
+    carClass === "stock" ? "T5" : carClass === "gt" ? "GT AI (mixed makes)" : `O8 (${carClass})`;
   describe(`${label} on ${data.def.name}`, () => {
     const trackId = data.def.id;
     const laps = middleLaps(data, carClass);

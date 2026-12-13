@@ -12,7 +12,7 @@ export const LEAGUE = {
   name: "Simulated Racing League",
 } as const;
 
-export type SeriesId = "stock" | "open";
+export type SeriesId = "stock" | "open" | "gt";
 
 export interface SeriesInfo {
   readonly id: SeriesId;
@@ -25,8 +25,8 @@ export interface SeriesInfo {
 }
 
 /**
- * The league's two series. Placeholder names proposed in prompt 07; the open-wheel series is
- * planned, not built (docs/game-design/cars.md).
+ * The league's series. Placeholder names proposed in prompt 07 (stock, open) and prompt 17
+ * (GT); docs/game-design/cars.md.
  */
 export const SERIES: Readonly<Record<SeriesId, SeriesInfo>> = {
   stock: {
@@ -40,5 +40,11 @@ export const SERIES: Readonly<Record<SeriesId, SeriesInfo>> = {
     short: `${LEAGUE.short} Open`,
     name: `${LEAGUE.short} Open-Wheel Series`,
     badgeWord: "OPEN",
+  },
+  gt: {
+    id: "gt",
+    short: `${LEAGUE.short} GT`,
+    name: `${LEAGUE.short} GT Series`,
+    badgeWord: "GT",
   },
 };

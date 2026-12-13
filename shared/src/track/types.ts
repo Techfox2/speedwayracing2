@@ -250,6 +250,11 @@ export interface TrackData {
    */
   readonly openLaps?: { readonly choices: readonly number[]; readonly default: number };
   /**
+   * SRL GT lap choices (prompt 17), aimed at the same race lengths. A track hosts SRL GT races
+   * only if it has them. TODO(open-question #6): final numbers come from playtests.
+   */
+  readonly gtLaps?: { readonly choices: readonly number[]; readonly default: number };
+  /**
    * The race's tyre wear multiplier at the High setting on this track (prompt 16, open
    * question #59), in place of `TYRE_WEAR_CHOICES.high`: High should mean a stop worth
    * considering in the track's longest race, and the tracks' surfaces wear differently

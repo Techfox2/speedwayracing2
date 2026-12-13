@@ -518,6 +518,7 @@ function frame(title: string, background: HTMLCanvasElement): HTMLElement {
       GAME_NAME,
       {
         series: "stock",
+        make: "cft",
         trackId: track.def.id,
         laps: 3,
         opponents,
