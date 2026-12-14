@@ -84,7 +84,10 @@ try {
 
   // Graphics quality: both presets build and draw; Low is clearly cheaper than High.
   const statsFor = async (quality) => {
-    await page.click(`[data-option="quality"] [data-value="${quality}"]`);
+    // The graphics preset is on the settings screen since prompt 18 part C.
+    await page.click('[data-screen="start"] [data-action="settings"]');
+    await page.click(`[data-screen="settings"] [data-option="quality"] [data-value="${quality}"]`);
+    await page.click('[data-screen="settings"] [data-action="close"]');
     await page.waitForFunction(
       (q) => document.querySelector("canvas")?.dataset.quality === q,
       quality,

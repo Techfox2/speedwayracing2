@@ -1,5 +1,5 @@
 /**
- * The player's settings (prompt 18): volumes and mute, saved between visits
+ * The player's settings (prompt 18): volumes, mute and first-race hints, saved between visits
  * through the platform's storage. Like the start-screen choices, every value is checked on
  * load and anything missing or invalid falls back to its default on its own; if the browser
  * keeps nothing, the settings last for the session.
@@ -13,6 +13,8 @@ export interface GameSettings {
   readonly effectsVolume: number;
   readonly musicVolume: number;
   readonly muted: boolean;
+  /** Show the hints during the player's first race (prompt 18 part C). */
+  readonly hints: boolean;
 }
 
 export const DEFAULT_SETTINGS: GameSettings = {
@@ -21,13 +23,14 @@ export const DEFAULT_SETTINGS: GameSettings = {
   effectsVolume: 0.8,
   musicVolume: 0.5,
   muted: false,
+  hints: true,
 };
 
 /** Storage key. Neutral on purpose: never the game's name. */
 export const SETTINGS_KEY = "settings.v1";
 
 const VOLUMES = ["masterVolume", "engineVolume", "effectsVolume", "musicVolume"] as const;
-const FLAGS = ["muted"] as const;
+const FLAGS = ["muted", "hints"] as const;
 
 export function loadSettings(store: KeyValueStore): GameSettings {
   let saved: Record<string, unknown> = {};

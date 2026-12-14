@@ -19,6 +19,7 @@ import {
   type RaceResult,
   type RaceState,
   raceResults,
+  retireCar,
   rightSideServiceAllowed,
   STEPS_PER_SECOND,
   serviceSecondsLeft,
@@ -150,6 +151,16 @@ export class RaceSession {
     this.pitService = this.pitService === "four" ? "right" : "four";
   }
 
+  /**
+   * Retire the player from the race (prompt 18 part C, #61): classified as not finished, the
+   * car parked in its pit box (shared `retireCar`). The other cars race on.
+   */
+  retire(): void {
+    this.race = retireCar(this.race, this.track, this.playerIndex);
+    this.cars = this.race.cars.map((c) => c.car);
+    this.prevCars = this.cars;
+  }
+
   step(input: CarInput): void {
     this.prevCars = this.cars;
     const given = { ...input, pitService: input.pitService ?? this.pitService };
@@ -224,13 +235,15 @@ export class RaceSession {
       toEntry < BOX_HINT_DISTANCE &&
       lapsLeft >= BOX_HINT_MIN_LAPS_LEFT &&
       worst >= this.params.tyreWearCliff - BOX_HINT_WEAR_MARGIN;
+    // A retired car (prompt 18 part C) sits in its box for good: no service to count down.
+    const retired = car.dnf;
     return {
       available: layout !== undefined,
-      phase: car.pit.phase,
-      limiter: limiterActive(this.track, car.pit, car.point),
+      phase: retired ? "out" : car.pit.phase,
+      limiter: !retired && limiterActive(this.track, car.pit, car.point),
       service,
       rightAllowed,
-      serviceLeft: serviceSecondsLeft(car.pit, this.race.step),
+      serviceLeft: retired ? 0 : serviceSecondsLeft(car.pit, this.race.step),
       serviceTotal: PIT_SERVICE_SECONDS[service],
       stops: car.pit.stops,
       boxHint,

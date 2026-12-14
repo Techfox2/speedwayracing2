@@ -40,13 +40,17 @@ import { type GameModels, loadGameModels } from "./render/models.js";
 import { defaultQuality, type Quality } from "./render/quality.js";
 import { GameRenderer, type LookAssets } from "./render/scene.js";
 import { PLAYER_NUMBER } from "./theme/tokens.js";
+import { AboutScreen } from "./ui/about-screen.js";
 import { ChampionshipScreen, saveSeason } from "./ui/championship-screen.js";
+import { FirstRaceHints, HintToast, loadSeenHints, saveSeenHints } from "./ui/first-race-hints.js";
+import { HowToPlayScreen } from "./ui/how-to-play.js";
 import { LoadingOverlay } from "./ui/loading-overlay.js";
 import { PauseOverlay } from "./ui/pause-overlay.js";
 import { defaultChoices, loadChoices, type RaceChoices, saveChoices } from "./ui/race-choices.js";
 import { ResultsScreen } from "./ui/results-screen.js";
 import { type GameSettings, loadSettings, saveSettings } from "./ui/settings.js";
-import { StartScreen } from "./ui/start-screen.js";
+import { SettingsScreen, type SettingsValues } from "./ui/settings-screen.js";
+import { type StartLink, StartScreen } from "./ui/start-screen.js";
 import "./style.css";
 
 /** The results screen appears this long after the player crosses the line, s. */
@@ -99,6 +103,7 @@ function applySettings(next: GameSettings): void {
   settings = next;
   saveSettings(platform.storage, next);
   audio.setSettings(next);
+  if (settingsScreen?.open) settingsScreen.update(settingsValues());
 }
 
 // The start-screen choices from the last visit, if the browser kept them (else defaults).
@@ -121,7 +126,12 @@ let { track, params } = resolveChoices(choices);
 let renderer = new GameRenderer(track, platform.root, models, choices.quality, look);
 const raceHud = new RaceHud(platform.root);
 const debugHud = new DebugHud(platform.root);
-const pauseOverlay = new PauseOverlay(platform.root);
+const pauseOverlay = new PauseOverlay(platform.root, {
+  resume: () => setPaused(false),
+  howToPlay: () => openMenu("howToPlay"),
+  settings: () => openMenu("settings"),
+  retire: retireFromRound,
+});
 const fps = new RateMeter();
 const stepsPerSecond = new RateMeter();
 
@@ -199,10 +209,12 @@ function carLooks(race: RaceSession) {
 
 /**
  * Applies new start-screen choices: another track rebuilds the venue and puts a new grid on
- * it; another graphics preset rebuilds the renderer (anti-aliasing needs a new canvas).
- * The choices are remembered for the next visit.
+ * it. The choices are remembered for the next visit. The graphics preset is not the start
+ * screen's any more (the settings screen sets it since prompt 18 part C, `setQuality`), so the
+ * one in force is kept: the start screen's copy of the choices may hold an older one.
  */
-function applyChoices(chosen: RaceChoices): void {
+function applyChoices(fromScreen: RaceChoices): void {
+  const chosen: RaceChoices = { ...fromScreen, quality: choices.quality };
   const trackChanged = chosen.trackId !== track.def.id;
   const seriesChanged = chosen.series !== choices.series;
   // SRL GT: another make puts a new grid on the track (the player's car changes).
@@ -212,7 +224,7 @@ function applyChoices(chosen: RaceChoices): void {
   if (trackChanged || seriesChanged) {
     ({ track, params } = resolveChoices(chosen));
   }
-  if (trackChanged || renderer.quality !== chosen.quality) rebuildRenderer(chosen.quality);
+  if (trackChanged) rebuildRenderer(chosen.quality);
   if (trackChanged || seriesChanged || makeChanged) session = newSession();
 }
 
@@ -224,6 +236,17 @@ function rebuildRenderer(quality: Quality): void {
   towerTimer = 0;
 }
 
+/**
+ * The graphics preset from the settings screen (prompt 18 part C): saved with the race
+ * choices, applied at once (also mid-race, from the pause menu: the race is untouched).
+ */
+function setQuality(quality: Quality): void {
+  if (quality === choices.quality) return;
+  choices = { ...choices, quality };
+  saveChoices(platform.storage, choices);
+  if (renderer.quality !== quality) rebuildRenderer(quality);
+}
+
 const startScreen = new StartScreen(
   platform.root,
   GAME_NAME,
@@ -231,7 +254,47 @@ const startScreen = new StartScreen(
   startRace,
   applyChoices,
   showChampionship,
+  (link) => openMenu(link),
 );
+
+// How to play, settings and about (prompt 18 part C): opened from the start screen or the
+// pause menu, over it; while one is open it takes the menu input.
+const howToPlay = new HowToPlayScreen(platform.root);
+const settingsScreen = new SettingsScreen(platform.root, settingsValues(), (values) => {
+  applySettings(values.settings);
+  setQuality(values.quality);
+});
+const aboutScreen = new AboutScreen(platform.root);
+/** The menu screen open now, if any. */
+let menu: HowToPlayScreen | SettingsScreen | AboutScreen | undefined;
+
+function settingsValues(): SettingsValues {
+  return { settings, quality: choices.quality };
+}
+
+function openMenu(link: StartLink): void {
+  const close = () => {
+    menu = undefined;
+    // Back to the pause menu, as it was.
+    if (screen === "race" && paused) pauseOverlay.reveal();
+  };
+  if (screen === "race") pauseOverlay.hide();
+  if (link === "howToPlay") {
+    howToPlay.openScreen(close);
+    menu = howToPlay;
+  } else if (link === "settings") {
+    settingsScreen.openScreen(settingsValues(), close);
+    menu = settingsScreen;
+  } else {
+    aboutScreen.openScreen(close);
+    menu = aboutScreen;
+  }
+}
+
+// First-race hints (prompt 18 part C): each shows once, remembered in the browser.
+const hints = new FirstRaceHints(loadSeenHints(platform.storage));
+const hintToast = new HintToast(platform.root);
+let hintShown: string | undefined;
 
 const championshipScreen = new ChampionshipScreen(
   platform.root,
@@ -322,7 +385,8 @@ function setPaused(value: boolean, reason?: string): void {
   paused = value;
   input.releaseAll();
   accumulator = 0;
-  if (value) pauseOverlay.show(reason);
+  // Retire (prompt 18 part C, #61): only in a championship round the player still races.
+  if (value) pauseOverlay.show(reason, { retire: round !== undefined && !session.player.finished });
   else pauseOverlay.hide();
 }
 
@@ -331,6 +395,7 @@ function startRace(chosen: RaceChoices): void {
   session = newSession();
   playerContacts = 0;
   playerOnWall = false;
+  hints.reset();
   setPaused(false);
   setScreen("race");
 }
@@ -366,8 +431,20 @@ function raceRound(season: Season): void {
   else renderer.setCars(carLooks(session), session.config.carClass);
   playerContacts = 0;
   playerOnWall = false;
+  hints.reset();
   setPaused(false);
   setScreen("race");
+}
+
+/**
+ * Retire from a championship round (prompt 18 part C, #61): the player is classified as not
+ * finished (no points; the shared rules park the car in its pit box) and the field races on
+ * to the flag as after a finish.
+ */
+function retireFromRound(): void {
+  if (!round || session.player.finished) return;
+  session.retire();
+  setPaused(false);
 }
 
 /**
@@ -499,12 +576,14 @@ function frame(): void {
   if (actions.has("pitService") && screen === "race") session.togglePitService();
   if (actions.has("toggleMute")) applySettings({ ...settings, muted: !settings.muted });
   const pauseKey = actions.has("pause") || actions.has("forcePause");
-  if (screen === "race" && pauseKey) audio.ui("toggle");
-  else if (screen !== "race") menuSounds(actions);
+  if (screen === "race" && !menu && pauseKey) audio.ui("toggle");
+  else if (screen !== "race" || menu || paused) menuSounds(actions);
 
   let alpha = 1;
   let steps = 0;
-  if (screen === "start") {
+  if (menu) {
+    menu.handle(actions);
+  } else if (screen === "start") {
     startScreen.handle(actions);
   } else if (screen === "championship") {
     championshipScreen.handle(actions);
@@ -524,6 +603,7 @@ function frame(): void {
   } else {
     if (actions.has("forcePause")) setPaused(true, "Controller disconnected");
     else if (actions.has("pause")) setPaused(!paused);
+    else if (paused) pauseOverlay.handle(actions);
     if (!paused) {
       const clock = advanceClock(accumulator, frameSeconds * timeScale);
       accumulator = clock.accumulator;
@@ -562,7 +642,29 @@ function frame(): void {
   renderer.render(poses, session.playerIndex, Math.min(frameSeconds, CAMERA_MAX_FRAME_SECONDS));
   updateAudio(frameSeconds);
   if (screen === "race") {
-    raceHud.update(session.hud(), pose.speed, raceSeconds(session.race), session.standings());
+    const hud = session.hud();
+    raceHud.update(hud, pose.speed, raceSeconds(session.race), session.standings());
+    if (!paused && !round?.finishing) {
+      const started = hints.update(
+        {
+          raceSeconds: raceSeconds(session.race),
+          countdown: hud.countdown,
+          finished: hud.finished,
+          speed: session.current.speed,
+          draft: hud.draft,
+          boxHint: hud.pit.boxHint,
+        },
+        Math.min(frameSeconds, CAMERA_MAX_FRAME_SECONDS),
+        settings.hints,
+      );
+      if (started) saveSeenHints(platform.storage, hints.seen);
+    }
+  }
+  const racingNow = screen === "race" && !paused && !round?.finishing;
+  const hint = racingNow ? hints.current : undefined;
+  if (hint !== hintShown) {
+    hintShown = hint;
+    hintToast.show(hint);
   }
   debugHud.update({
     speed: pose.speed,

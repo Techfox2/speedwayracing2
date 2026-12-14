@@ -27,7 +27,7 @@ Both builds come from the **same client code**; platform differences sit behind 
 
 ## Graphics quality presets
 
-Chosen on the start screen ("Graphics: Low / High"); there is no other graphics menu yet. The default is **Low** on clearly weak machines (software rendering, 4 or fewer CPU cores, or 4 GB or less memory as the browser reports it) and **High** otherwise, including integrated GPUs (`client/src/render/quality.ts`). The presets are visual only; the physics always runs 60 steps per second.
+Chosen on the settings screen ("Graphics: Low / High"; on the start screen until prompt 18 part C moved it there, reached from the start screen and the pause menu) and saved in the browser; there is no other graphics menu yet. Changing it mid-race rebuilds the renderer and keeps the race. The default is **Low** on clearly weak machines (software rendering, 4 or fewer CPU cores, or 4 GB or less memory as the browser reports it) and **High** otherwise, including integrated GPUs (`client/src/render/quality.ts`). The presets are visual only; the physics always runs 60 steps per second.
 
 | Setting | Low | High |
 |---|---|---|

@@ -115,6 +115,12 @@ A round's length is the calendar's own, not one of the quick-race lap choices. T
 
 **Saving.** One season per series under a neutral key (`championship.stock.v1`, `championship.open.v1`, `championship.gt.v1`) through the platform's storage, saved after every round (CH3: resume after any round). If the browser forgets (private mode, blocked storage) the season runs for the session and is gone on a reload, never an error; a broken save counts as no season. **New season** asks first when a season exists ("Keep my season" is the default).
 
+### Retiring from a round (prompt 18 part C)
+
+Open question #61 (a round could only be raced to the flag) is answered with **Retire**: in a championship round the pause menu has a Retire item while the player is still racing, behind one question ("Retire from this round? You score no points.", Keep racing is the default). Retiring is a **DNF**: no points (not the fastest-lap point either), last in the round's result, and in the tie-breaks a DNF ranks behind every finisher, as for a car still running when the grace time ran out. The car leaves the track at once and is parked at rest in its own pit box for the rest of the round (`retireCar` in `shared/src/race/race.ts`: its pit service never ends), so the field never meets it; then the rest of the field races on (fast) to the flag as after a finish, and the round is recorded and saved like any other.
+
+Why a DNF rather than "restart the round": a restart would let a player retry a bad round until it went well, which the season's fixed seed and its straight grid try not to reward; a DNF keeps every round counting. A restart is not needed to get unstuck either: reverse gets a stuck car going again, and Retire is the way out of a round the player does not want to finish. A quick race has no Retire (it records nothing; a reload leaves it).
+
 Not in the championship (on purpose): XP, levels, rewards, unlocks, ranked, online, qualifying.
 
 ## Casual online

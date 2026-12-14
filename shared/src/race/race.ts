@@ -20,7 +20,7 @@ import { AI_SKILLS, type AiDifficulty } from "../ai/skill.js";
 import { type Contact, resolveContacts } from "../car/contact.js";
 import { computeDrafts } from "../car/draft.js";
 import { availableGrip, limitDecel, maxTurnDecel, stepCar } from "../car/physics.js";
-import { createCarState } from "../car/state.js";
+import { createCarState, ROLLING } from "../car/state.js";
 import {
   type CarInput,
   type CarParams,
@@ -29,11 +29,11 @@ import {
   type PitService,
   type TyreWear,
 } from "../car/types.js";
-import { abs, ceil, max, min, wrapPositive } from "../math/index.js";
+import { abs, ceil, cos, max, min, sin, wrapPositive } from "../math/index.js";
 import { STEPS_PER_SECOND } from "../sim/timestep.js";
-import { pitLayout, pitU } from "../track/pit.js";
+import { pitBox, pitLayout, pitU } from "../track/pit.js";
 import { halfWidthAt } from "../track/road.js";
-import { projectToTrack } from "../track/track.js";
+import { poseAt, projectToTrack } from "../track/track.js";
 import type { Track } from "../track/types.js";
 import { carCount, carParamsFor, playerSlot, type RaceConfig } from "./config.js";
 import {
@@ -474,6 +474,59 @@ export function stepRace(
   if (phase === "countdown" && step >= COUNTDOWN_STEPS) phase = "racing";
   else if (phase === "racing" && cars.every((c) => c.finished)) phase = "finished";
   return { config: race.config, phase, step, cars, flagStep, contacts: contact.contacts };
+}
+
+/** A retired car's service never ends: it stays parked in its box (`retireCar`). */
+const RETIRED_SERVICE_END = Number.MAX_SAFE_INTEGER;
+
+/**
+ * A driver retires (prompt 18 part C, open question #61): the car is out of the race,
+ * classified as not finished (DNF: no points), and parked at rest in its own pit box, held
+ * there by a service that never ends, so the cars still racing never meet it on track. (Every
+ * track has 12 boxes, one per grid slot; a bigger grid would share boxes, see `pitBox`.) On a
+ * track without a pit lane (only test tracks) it stops where it is and coasts out like any
+ * finished car. A car that has already finished keeps its result; the others race on.
+ */
+export function retireCar(race: RaceState, track: Track, slot: number): RaceState {
+  const rc = race.cars[slot];
+  if (!rc || rc.finished) return race;
+  let car: CarState = {
+    ...rc.car,
+    speed: 0,
+    lateralSpeed: 0,
+    vx: 0,
+    vy: 0,
+    yawRate: 0,
+    brake: 0,
+    reverseHold: 0,
+    wheelSlip: ROLLING,
+  };
+  let pit = rc.pit;
+  const box = pitBox(track, slot);
+  if (box) {
+    const pose = poseAt(track, box.s);
+    // Lateral offsets are to the right of the track's direction: (sin h, -cos h).
+    car = {
+      ...car,
+      x: pose.x + box.lateral * sin(pose.heading),
+      y: pose.y - box.lateral * cos(pose.heading),
+      heading: pose.heading,
+    };
+    pit = { ...rc.pit, phase: "service", serviceEndStep: RETIRED_SERVICE_END };
+  }
+  const retired: RaceCar = {
+    ...rc,
+    car,
+    pit,
+    point: trackPoint(track, car),
+    finished: true,
+    dnf: true,
+    finishStep: undefined,
+  };
+  const cars = race.cars.map((c, i) => (i === slot ? retired : c));
+  const phase: RacePhase =
+    race.phase === "racing" && cars.every((c) => c.finished) ? "finished" : race.phase;
+  return { ...race, cars, phase };
 }
 
 /** Number to show during the countdown (3, 2, 1), or 0 once the race has started. */

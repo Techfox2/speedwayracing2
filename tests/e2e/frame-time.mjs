@@ -81,7 +81,10 @@ try {
     await page.click(`[data-option="series"] [data-value="${args.series}"]`);
     await page.click(`[data-option="track"] [data-value="${trackId}"]`);
     await page.click(`[data-option="opponents"] [data-value="${OPPONENTS}"]`);
-    await page.click(`[data-option="quality"] [data-value="${quality}"]`);
+    // The graphics preset is on the settings screen since prompt 18 part C.
+    await page.click('[data-screen="start"] [data-action="settings"]');
+    await page.click(`[data-screen="settings"] [data-option="quality"] [data-value="${quality}"]`);
+    await page.click('[data-screen="settings"] [data-action="close"]');
     await page.click('[data-action="start"]');
     await page.locator('[data-screen="start"]').waitFor({ state: "hidden" });
     await page.evaluate(() => {

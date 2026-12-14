@@ -5,7 +5,7 @@ import { DEFAULT_SETTINGS, loadSettings, SETTINGS_KEY, saveSettings } from "./se
 describe("settings (prompt 18)", () => {
   it("round-trips through the store", () => {
     const store = memoryStore();
-    const changed = { ...DEFAULT_SETTINGS, masterVolume: 0.3, muted: true };
+    const changed = { ...DEFAULT_SETTINGS, masterVolume: 0.3, muted: true, hints: false };
     saveSettings(store, changed);
     expect(loadSettings(store)).toEqual(changed);
   });

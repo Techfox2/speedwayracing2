@@ -7,7 +7,7 @@ The code lives in [`client/src/audio/`](../../client/src/audio/): `profiles.ts` 
 ## When there is sound
 
 - **Nothing before the first key press or click.** Browsers only let a page start audio after a user gesture, so the AudioContext is made on the first key press, click or touch (the platform layer's `onUserGesture`). A gamepad button does not count as a gesture in browsers: a player who only uses a pad hears the game after their first key or click.
-- **Mute** with the **M** key: the master gain drops to 0 and the AudioContext is **suspended**, so muted audio costs no CPU at all. Mute is saved in this browser with the other audio settings.
+- **Mute** with the **M** key (or on the settings screen): the master gain drops to 0 and the AudioContext is **suspended**, so muted audio costs no CPU at all. Mute is saved with the settings.
 - **A hidden tab** (another tab, minimised window) suspends the AudioContext too; showing the tab again resumes it (unless muted). A race also pauses then, as before.
 - **A paused race** silences the race sounds (the game bus fades to 0 in 50 ms); menu clicks still sound.
 - **Menus** play the menu music (if its volume is above 0) and the UI clicks; the race sounds exist only during a race and are thrown away on the menus.
@@ -21,7 +21,7 @@ master (master volume; a gentle limiter after it) ─┬─ game ─┬─ engin
                                                    └─ music  (music volume × 0.6)
 ```
 
-Every volume maps to gain as volume², which feels even to the ear. The limiter (a compressor at −10 dB, ratio 8) keeps a pile-up of sounds from clipping. Defaults: master, engines and effects 80%, music 50%.
+Every volume slider maps to gain as volume², which feels even to the ear. The limiter (a compressor at −10 dB, ratio 8) keeps a pile-up of sounds from clipping. Defaults: master, engines and effects 80%, music 50%.
 
 **Player first.** The player's engine is centred and full level. **AI engines** sit at 0.42 of that, are panned by where the car is relative to the listener (6 m behind the player's car, like the chase camera), fade as 8 m / distance beyond 8 m, are silent beyond 160 m, and get a small Doppler shift (at most ±12%). **Voice cap:** only the **4 nearest** AI cars get an engine voice; a car keeps its voice until another car is clearly (20%) nearer, so voices do not flicker between two cars side by side.
 

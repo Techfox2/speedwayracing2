@@ -5,3 +5,9 @@
  * storage keys and file names stay neutral (`@game/`).
  */
 export const GAME_NAME = "CFT Academy";
+
+/**
+ * The game's version (prompt 18): the ONLY place it is written. The about screen shows it.
+ * Bump it for every release, with an entry in roadmap/changelog.md.
+ */
+export const GAME_VERSION = "0.1.0";

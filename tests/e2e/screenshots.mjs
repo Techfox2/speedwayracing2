@@ -142,7 +142,14 @@ try {
   await page.click(`[data-option="opponents"] [data-value="${OPPONENTS}"]`);
   // The shortest race the track offers.
   await page.locator('[data-option="laps"] button').first().click();
-  if (args.quality) await page.click(`[data-option="quality"] [data-value="${args.quality}"]`);
+  if (args.quality) {
+    // The graphics preset is on the settings screen since prompt 18 part C.
+    await page.click('[data-screen="start"] [data-action="settings"]');
+    await page.click(
+      `[data-screen="settings"] [data-option="quality"] [data-value="${args.quality}"]`,
+    );
+    await page.click('[data-screen="settings"] [data-action="close"]');
+  }
   await page.waitForTimeout(800);
   await page.screenshot({ path: join(outDir, "0-start-screen.png") });
   console.log("  0-start-screen.png");

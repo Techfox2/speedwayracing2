@@ -56,8 +56,9 @@ flowchart LR
   - [x] Part D: Copperbeck Ridge, a 4.28 km road course through wooded hills (SRL GT's home track, also SRL Open), round 3 of the GT championship ([tracks.md](../docs/game-design/tracks.md#copperbeck-ridge-prompt-17-part-d--implemented))
   - Built in prompt 17; the parent item is ticked (and the changelog written) when SRL GT ships with the first public web release
 - [x] The game's name, **CFT Academy** (owner, 2026-12-14), its wordmark, favicons and app icons, and the title screen with the framing line ([prompt 18](../prompts/18-cft-academy-web-release.md) part A, [design-language.md](../docs/art-and-audio/design-language.md#game-logo-and-title-screen-prompt-18))
+- [x] How to play (controls on keyboard and gamepad, drafting, tyres and pits, track limits, points), a settings screen, an about screen with credits and the privacy note, first-race hints, and **Retire** in championship rounds ([prompt 18](../prompts/18-cft-academy-web-release.md) part C)
 - [ ] Quick race, time trial (local), 3 tracks × day/night, 3+ cars (3 SRL Stock tracks by day built in prompt 08; night, more cars and time trial to do)
-- [ ] Settings, rebinding, graphics presets (Low/High presets on the start screen since prompt 04)
+- [ ] Settings, rebinding, graphics presets (Low/High presets on the start screen since prompt 04; since prompt 18 part C a settings screen with the volumes, mute, graphics and hints; rebinding still to do)
 - [ ] Performance targets met (see [platforms.md](../docs/technical/platforms.md))
 - [ ] Hosting + deploy pipeline
 - [ ] First changelog entry

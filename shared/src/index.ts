@@ -122,7 +122,7 @@ export {
   serializeSeason,
   slotResults,
 } from "./championship/season.js";
-export { GAME_NAME } from "./game-info.js";
+export { GAME_NAME, GAME_VERSION } from "./game-info.js";
 export type { SeriesId, SeriesInfo } from "./league.js";
 export { LEAGUE, SERIES } from "./league.js";
 export type { LapCount, OpponentCount, RaceConfig } from "./race/config.js";
@@ -205,6 +205,7 @@ export {
   racePositions,
   raceResults,
   raceSeconds,
+  retireCar,
   stepRace,
 } from "./race/race.js";
 export { simulateRace } from "./race/simulate-race.js";

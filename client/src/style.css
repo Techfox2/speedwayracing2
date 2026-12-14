@@ -1021,11 +1021,6 @@ button {
   justify-self: center;
 }
 
-/* Last, so it beats the display rules above (same specificity, later wins). */
-[hidden] {
-  display: none;
-}
-
 /* Series tag (badge and short name) on the HUD panel and the results screen. */
 .series-tag {
   display: inline-flex;
@@ -1388,4 +1383,305 @@ td .make-mark {
   .panel.start:has(> .option-row[data-option="make"]:not([hidden])) .track-card .track-map {
     height: 24px;
   }
+}
+
+/* --- Menus: how to play, settings, about, pause (prompt 18 part C) -------------------- */
+
+/* The start screen's small buttons under the modes. */
+.link-row {
+  display: flex;
+  grid-column: 1 / -1;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 10px;
+}
+
+/* In a short window (800 × 600) the links share the modes' line: the modes on the left, the
+   links on the right, and the panel's padding is a little tighter, so the start screen still
+   fits whole with the SRL GT make row. */
+@media (max-height: 700px) {
+  .panel.start {
+    padding-top: 10px;
+    padding-bottom: 10px;
+  }
+
+  .panel.start > .mode-row {
+    justify-self: start;
+  }
+
+  .panel.start > .link-row {
+    grid-column: auto;
+    align-self: center;
+    justify-self: end;
+    gap: 8px;
+    margin-top: 0;
+  }
+
+  .panel.start > .link-row .small {
+    padding: 5px 12px;
+  }
+}
+
+.primary.small,
+.secondary.small {
+  padding: 5px 16px;
+  font-size: var(--size-text);
+}
+
+/* Menu screens sit over the start screen or the pause menu; they scroll in a window too
+   small for them rather than cut the panel. */
+.menu-screen {
+  overflow-y: auto;
+  align-items: safe center;
+}
+
+.panel.menu {
+  width: min(600px, calc(100vw - 48px));
+  box-sizing: border-box;
+  margin: 8px 0;
+  padding: 18px 32px 16px;
+}
+
+.panel.menu .buttons {
+  margin-top: 12px;
+}
+
+.panel.menu .hint {
+  margin-top: 10px;
+}
+
+.tabs {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.choice.tab {
+  min-width: 0;
+  padding: 5px 12px;
+  font-size: var(--size-text);
+}
+
+.help-page {
+  text-align: left;
+}
+
+.controls-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--size-text-small);
+}
+
+.controls-table .ct-head {
+  padding: 0 8px 4px;
+  color: var(--ui-text-muted);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-align: left;
+  text-transform: uppercase;
+}
+
+.controls-table .ct-cell {
+  padding: 4px 8px;
+  border-top: 1px solid var(--ui-panel-raised);
+}
+
+.controls-table .ct-cell.action {
+  color: var(--ui-accent);
+  font-weight: 700;
+}
+
+.help-text .help-heading {
+  margin: 10px 0 2px;
+  color: var(--ui-accent);
+  font-family: var(--font-display);
+  font-size: var(--size-text-large);
+  font-weight: var(--font-display-weight);
+  letter-spacing: var(--font-display-tracking);
+}
+
+.help-text .help-heading:first-child {
+  margin-top: 0;
+}
+
+.help-text p {
+  margin: 0;
+  line-height: 1.35;
+}
+
+/* Short windows (800 × 600): tighter spacing, so every page fits without scrolling. */
+@media (max-height: 640px) {
+  .panel.menu {
+    padding: 12px 28px 12px;
+  }
+
+  .panel.menu .buttons {
+    margin-top: 8px;
+  }
+
+  .panel.menu .hint {
+    margin-top: 6px;
+  }
+
+  .tabs {
+    margin-bottom: 8px;
+  }
+
+  .help-text .help-heading {
+    margin-top: 6px;
+  }
+}
+
+/* Settings: label, then the choices or the volume blocks, then the value. */
+.option-row.setting {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 -16px 4px;
+  padding: 5px 16px;
+}
+
+.setting .setting-label {
+  flex: none;
+  width: 9.5em;
+  margin: 0;
+  text-align: left;
+}
+
+.setting .setting-choices {
+  justify-content: flex-start;
+  margin: 0;
+}
+
+.setting .setting-choice {
+  padding: 4px 14px;
+  font-size: var(--size-text);
+}
+
+.volume-bar {
+  display: flex;
+  flex: 1;
+  gap: 4px;
+}
+
+.volume-step {
+  flex: 1;
+  height: 20px;
+  padding: 0;
+  border: var(--outline) solid var(--ui-panel);
+  border-radius: var(--size-radius);
+  background: var(--ui-panel-raised);
+  transform: skewX(var(--size-slant));
+}
+
+.volume-step.on {
+  background: var(--ui-accent);
+}
+
+.volume-value {
+  flex: none;
+  width: 3.2em;
+  font-family: var(--font-display);
+  font-weight: var(--font-display-weight);
+  text-align: right;
+}
+
+/* About. */
+.panel.about .title.logo .wordmark {
+  height: 48px;
+}
+
+.panel.about .version {
+  margin: 4px 0 12px;
+}
+
+.credits {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 14px;
+  margin: 0 0 12px;
+  font-size: var(--size-text-small);
+  text-align: left;
+}
+
+.credits dt {
+  font-weight: 700;
+}
+
+.credits dd {
+  margin: 0;
+  color: var(--ui-text-muted);
+}
+
+.panel.about .note {
+  margin: 0 0 8px;
+  font-size: var(--size-text-small);
+  line-height: 1.35;
+  text-align: left;
+}
+
+/* The pause menu: the items stacked, the retire question in their place. */
+.panel.pause .menu-list {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  margin: 8px auto 0;
+  width: 240px;
+}
+
+.panel.pause .menu-list .primary,
+.panel.pause .menu-list .secondary {
+  padding: 8px 20px;
+}
+
+.retire-question p {
+  max-width: 340px;
+  margin: 8px auto 14px;
+  line-height: 1.35;
+}
+
+/* First-race hints: a slanted tip block under the warnings' place, the tag in the accent. */
+.first-race-hint {
+  position: absolute;
+  top: 27%;
+  left: 50%;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  max-width: min(620px, calc(100vw - 80px));
+  padding: 8px 18px;
+  font-weight: 700;
+  transform: translateX(-50%);
+  isolation: isolate;
+}
+
+.first-race-hint::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border: var(--outline) solid var(--ui-panel);
+  border-radius: var(--size-radius);
+  background: var(--ui-panel);
+  box-shadow: var(--size-shadow-offset) var(--size-shadow-offset) 0 var(--ui-secondary);
+  transform: skewX(var(--size-slant));
+}
+
+.first-race-hint .hint-tag {
+  flex: none;
+  padding: 0 8px;
+  border-radius: var(--size-radius);
+  background: var(--ui-accent);
+  color: var(--ui-text-on-light);
+  font-family: var(--font-display);
+  font-weight: var(--font-display-weight);
+  text-transform: uppercase;
+}
+
+/* Keep this rule last in the file, so it beats every display rule above (same
+   specificity, later wins): new styles go above it. */
+[hidden] {
+  display: none;
 }

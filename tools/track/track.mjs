@@ -346,12 +346,19 @@ async function renderViews(list) {
       await page.click(`[data-option="series"] [data-value="${series}"]`);
       await page.click(`[data-option="track"] [data-value="${r.spec.id}"]`);
       await page.click('[data-option="opponents"] [data-value="11"]');
-      await page.click(`[data-option="quality"] [data-value="${args.quality}"]`);
+      // The graphics preset is on the settings screen since prompt 18 part C.
+      await page.click('[data-screen="start"] [data-action="settings"]');
+      await page.click(
+        `[data-screen="settings"] [data-option="quality"] [data-value="${args.quality}"]`,
+      );
+      await page.click('[data-screen="settings"] [data-action="close"]');
       await page.evaluate(() => window.__gameE2E.setTimeScale(0));
       await page.click('[data-action="start"]');
       await page.locator('[data-screen="start"]').waitFor({ state: "hidden" });
+      // The views show the track only: no HUD, and no tip block (first-race hints and the
+      // "running slowly" tip, prompt 18 parts C and D).
       await page.addStyleTag({
-        content: ".hud, .race-hud, .debug-hud { display: none !important; }",
+        content: ".hud, .race-hud, .debug-hud, .first-race-hint { display: none !important; }",
       });
       const stats = {};
       for (const [name, camera] of Object.entries(cameras(r.track, r.corners))) {

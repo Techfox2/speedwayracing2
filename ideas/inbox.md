@@ -63,7 +63,7 @@ One line per idea: `YYYY-MM-DD – idea – #tags`. Unsorted; anyone can append 
 - 2026-12-12 – A pit-board / radio message from the team: "Box this lap" with the gap the stop would cost, shown on the HUD hint – #ui
 - 2026-12-12 – A little driver-to-driver pace difference in road-course AI fields (Medium drivers all drive alike, and the road grip cap leaves no room for a spread), so a quicker driver catches up after lap 1 and the braking-zone passes get used (#55) – #ai
 - 2026-12-12 – An AI test measure of road-course overtakes after lap 1 (passes made once the field has settled), next to the raw position changes A2 counts (#55) – #ai #tools
-- 2026-12-13 – A "Retire" choice on the pause overlay in a championship round that records a DNF (#61) – #ui #modes
+- ~~2026-12-13 – A "Retire" choice on the pause overlay in a championship round that records a DNF (#61) – #ui #modes~~ — **shipped in 0.1.0 (prompt 18 part C)** ([game-modes.md](../docs/game-design/game-modes.md#retiring-from-a-round-prompt-18-part-c))
 - 2026-12-13 – Championship rivals with a little personality: a one-line bio and a home track, shown on the hub (no pace change) – #ai #ui
 - 2026-12-13 – A season-recap card after the final round (best round, biggest gain, fastest laps) to share as an image – #ui #social
 - ~~2026-12-13 – Each GT make's own engine note (front-engined V8 burble, mid-engined howl, rear-engined flat warble) when audio comes – #audio #cars~~ — **shipped in 0.1.0 (prompt 18 part B)**: one synthesised engine profile per make ([audio-guide.md](../docs/art-and-audio/audio-guide.md))
@@ -73,3 +73,5 @@ One line per idea: `YYYY-MM-DD – idea – #tags`. Unsorted; anyone can append 
 - 2026-12-14 – A gamepad binding for mute (the left bumper is free), since a pad button cannot start browser audio but could mute it – #controls #audio
 - 2026-12-14 – A last-lap bell and position gained/lost cues (short synthesised tones) – #audio #ui
 - 2026-12-14 – Race music (a quieter, code-made loop under the engines) as an option, off by default – #audio
+- 2026-12-14 – "Restart race" and "Back to the title screen" in a quick race's pause menu (today leaving is a page reload) – #ui #modes
+- 2026-12-14 – A short guided practice lap for new players: the first-race hints in order on an empty Proving Oval, then straight into a race – #ui

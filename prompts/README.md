@@ -32,5 +32,5 @@ Each prompt should say: goal, what to read first (always [`CLAUDE.md`](../CLAUDE
 | 15 | [Pit lanes and pit stops, and road-course AI racecraft](15-pit-stops-road-course-ai.md) | Done: part A (pit lanes and pit stops, P1–P6; open #57–#60) and part B (road-course AI racecraft; A1 holds, A2 and A4 on road courses still open, #55) |
 | 16 | [Driving fixes, AI pace, small fixes, and a championship mode](16-driving-fixes-ai-pace-championship.md) | Done (2026-12-13; parts A, B and C) |
 | 17 | [SRL GT, a third series with four GT makes](17-srl-gt-series.md) | Done: parts A (GT class and four makes, G1–G6), B (models, makes and liveries), C (SRL GT in the game) and D (Copperbeck Ridge) |
-| 18 | [CFT Academy: name, audio, how to play, and the first web release](18-cft-academy-web-release.md) | In progress: parts A (the name, wordmark, icons and title screen) and B (audio) done |
+| 18 | [CFT Academy: name, audio, how to play, and the first web release](18-cft-academy-web-release.md) | In progress: parts A (the name, wordmark, icons and title screen), B (audio) and C (how to play, settings, about, hints, retire) done |
 | 19 | *(to write: release playtest fixes; then the PC version)* | Not written |

@@ -20,7 +20,6 @@ import {
 } from "@game/shared";
 import type { InputAction } from "../input/input-source.js";
 import { LEAGUE_ART_URLS, MAKE_MARK_URLS } from "../render/decals.js";
-import { QUALITY_CHOICES, QUALITY_LABELS, type Quality } from "../render/quality.js";
 import { el, leagueMark, setVisible } from "./dom.js";
 import { framingLine, gameLogo } from "./logo.js";
 import { type RaceChoices, SERIES_CHOICES, withSeries, withTrack } from "./race-choices.js";
@@ -194,12 +193,7 @@ const ROWS: readonly OptionRow[] = [
     fill: fillTyreWear,
     perTrack: true,
   },
-  {
-    key: "quality",
-    label: label("Graphics"),
-    values: () => QUALITY_CHOICES,
-    fill: text((v) => QUALITY_LABELS[v as Quality]),
-  },
+  // The graphics preset moved to the settings screen in prompt 18 part C.
 ];
 
 interface RowView {
@@ -211,12 +205,22 @@ interface RowView {
   built: string;
 }
 
+/** The small buttons under the modes (prompt 18 part C). */
+export type StartLink = "howToPlay" | "settings" | "about";
+
+const LINKS: readonly (readonly [StartLink, string])[] = [
+  ["howToPlay", "How to play"],
+  ["settings", "Settings"],
+  ["about", "About"],
+];
+
 /**
  * Title screen: the series (SRL Stock, SRL Open or SRL GT; it picks the car), the make (SRL
- * GT only, prompt 17), the track (only that
- * series' tracks, SRL Stock tracks first), laps (the selected track's choices), number of
- * AI opponents, their difficulty, tyre wear (prompt 15) and the graphics preset, then start. Mouse, keyboard
- * (↑/↓ row, ←/→ value) or gamepad (D-pad).
+ * GT only, prompt 17), the track (only that series' tracks, SRL Stock tracks first), laps
+ * (the selected track's choices), number of AI opponents, their difficulty and tyre wear
+ * (prompt 15), then a quick race or the championship; under them how to play, settings (the
+ * graphics preset lives there since prompt 18) and about. Mouse, keyboard (↑/↓ row, ←/→
+ * value) or gamepad (D-pad).
  */
 export class StartScreen {
   private readonly root: HTMLElement;
@@ -227,6 +231,9 @@ export class StartScreen {
   private modeRow: HTMLElement | undefined;
   /** The focused button of the mode row (0 = quick race, 1 = championship). */
   private focusedMode = 0;
+  private linkButtons: HTMLButtonElement[] = [];
+  private linkRow: HTMLElement | undefined;
+  private focusedLink = 0;
 
   constructor(
     container: HTMLElement,
@@ -237,6 +244,8 @@ export class StartScreen {
     private readonly onChange: (choices: RaceChoices) => void = () => {},
     /** Opens the championship of the chosen series (prompt 16 part C). */
     private readonly onChampionship?: (choices: RaceChoices) => void,
+    /** Opens how to play, settings or about (prompt 18 part C). */
+    private readonly onLink?: (link: StartLink) => void,
   ) {
     this.choices = initial;
     this.root = el("div", "screen start-screen");
@@ -281,12 +290,24 @@ export class StartScreen {
     }
     modes.addEventListener("pointerdown", () => this.focus(ROWS.length));
     this.modeRow = modes;
+    // How to play, settings and about: the last focusable row.
+    const links = el("div", "link-row");
+    this.linkButtons = LINKS.map(([link, text]) => {
+      const b = el("button", "secondary small", text);
+      b.type = "button";
+      b.dataset.action = link;
+      b.addEventListener("click", () => this.onLink?.(link));
+      return b;
+    });
+    links.append(...this.linkButtons);
+    links.addEventListener("pointerdown", () => this.focus(ROWS.length + 1));
+    this.linkRow = links;
     const hint = el(
       "p",
       "hint",
       "↑ ↓ ← → choose · Enter / Ⓐ / Start to race · W A S D or arrows to drive",
     );
-    panel.append(modes, hint);
+    panel.append(modes, links, hint);
     this.root.append(panel);
     container.append(this.root);
     this.render();
@@ -310,15 +331,17 @@ export class StartScreen {
   }
 
   private focus(row: number): void {
-    // ROWS.length is the mode row (quick race / championship). A row with no choices (the
-    // make row outside SRL GT) is hidden and skipped, in the direction of travel.
-    let next = Math.max(0, Math.min(ROWS.length, row));
+    // ROWS.length is the mode row (quick race / championship), ROWS.length + 1 the links
+    // (how to play, settings, about). A row with no choices (the make row outside SRL GT) is
+    // hidden and skipped, in the direction of travel.
+    const last = this.onLink ? ROWS.length + 1 : ROWS.length;
+    let next = Math.max(0, Math.min(last, row));
     const step = next >= this.focusedRow ? 1 : -1;
     while (next < ROWS.length && (ROWS[next]?.values(this.choices).length ?? 1) === 0) {
       next += step;
       if (next < 0) next = 0;
     }
-    this.focusedRow = Math.max(0, Math.min(ROWS.length, next));
+    this.focusedRow = Math.max(0, Math.min(last, next));
     this.render();
   }
 
@@ -359,6 +382,11 @@ export class StartScreen {
     this.modeButtons.forEach((b, i) => {
       b.classList.toggle("focused", onModes && i === this.focusedMode);
     });
+    const onLinks = this.focusedRow === ROWS.length + 1;
+    this.linkRow?.classList.toggle("focused", onLinks);
+    this.linkButtons.forEach((b, i) => {
+      b.classList.toggle("focused", onLinks && i === this.focusedLink);
+    });
   }
 
   show(): void {
@@ -381,6 +409,18 @@ export class StartScreen {
       if (step !== 0 && next !== undefined && next !== this.choices[option.key]) {
         this.select(option.key, next);
       }
+    }
+    if (this.focusedRow === ROWS.length + 1) {
+      const step = (actions.has("right") ? 1 : 0) - (actions.has("left") ? 1 : 0);
+      if (step !== 0) {
+        this.focusedLink = Math.max(
+          0,
+          Math.min(this.linkButtons.length - 1, this.focusedLink + step),
+        );
+        this.render();
+      }
+      if (actions.has("confirm")) this.linkButtons[this.focusedLink]?.click();
+      return;
     }
     if (this.focusedRow === ROWS.length) {
       const step = (actions.has("right") ? 1 : 0) - (actions.has("left") ? 1 : 0);
