@@ -32,7 +32,7 @@ Use **pnpm workspaces** without Turborepo for now. Add Turborepo (or similar) la
 - When code starts, add a root `package.json`, a `pnpm-workspace.yaml` and a pinned pnpm version (the `packageManager` field, via Corepack), plus a pinned Node version.
 - Workspace packages refer to each other with the `workspace:` protocol (e.g. client depends on shared).
 - Commit the lockfile (`pnpm-lock.yaml`).
-- Package names use a neutral scope, never the working title (see the working-title rule in [CLAUDE.md](../../CLAUDE.md)).
+- Package names use a neutral scope, never the game's name (see the name rule in [CLAUDE.md](../../CLAUDE.md); the name, CFT Academy, became final in prompt 18 and package names stayed `@game/`).
 
 ## Implementation status (prompt 01)
 

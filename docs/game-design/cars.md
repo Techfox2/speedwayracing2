@@ -316,7 +316,7 @@ Checked by `shared/src/testing/open-wheel.test.ts`, the open-wheel AI tests (`tr
 | C | **Ostvald** (`ostvald`) | Tarn | Rear | 4.79 × 2.06 | 2.50 | Best traction and braking, a lively rear that rotates on a lift |
 | D | **Ilvane** (`ilvane`) | Sorrel | Mid | 4.51 × 2.04 | 2.67 | Agile: quickest off the line and quickest to change direction |
 
-The names are made up and were checked against real car, motorsport and tuning brands; "CFT Racing" is one letter from a real team's name, kept as the owner's choice (open question #64). Every body is an original design (part B). Heights, overhangs, wheel positions and tyres: `GT_DIMENSIONS`, recorded in the proportions file.
+The names are made up and were checked against real car, motorsport and tuning brands; "CFT Racing" is one letter from a real team's name, kept as the owner's choice (open question #64, closed 2026-12-14: the name stays). Every body is an original design (part B). Heights, overhangs, wheel positions and tyres: `GT_DIMENSIONS`, recorded in the proportions file.
 
 ### Class values (every make)
 

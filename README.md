@@ -1,8 +1,12 @@
-# Project Speedway
+# CFT Academy
 
-> **Working title.** "Project Speedway" is a placeholder. This file is the **one place** where the name is defined. Every other document says "the game". When a final name is picked (see [roadmap/open-questions.md](roadmap/open-questions.md)), change it here and in the single code constant `GAME_NAME` in [`shared/src/game-info.ts`](shared/src/game-info.ts).
+![The CFT Academy wordmark](assets/source/ui/game-wordmark.svg)
+
+> **The game's name is CFT Academy** (the owner's decision, 2026-12-14). In code the name is written in **one place only**, the constant `GAME_NAME` in [`shared/src/game-info.ts`](shared/src/game-info.ts); the page title, the start screen, the about screen and the logo all read it from there. Package names (`@game/…`), storage keys and file names stay neutral. A formal trademark check before the paid PC and iPhone versions is still to do ([open question #69](roadmap/open-questions.md)).
 
 An original arcade **oval / speedway racing game** for the **web browser** and **PC** (Windows first, then macOS and Linux). Short, readable races on ovals and short tracks, with ongoing content updates, a **player leveling system** (rewards time played) and a separate **ranked system** (measures skill).
+
+You are a driver from the **CFT Academy**, racing in the made-up **SRL** (Simulated Racing League) and its three series: SRL Stock, SRL Open and SRL GT.
 
 The game is inspired by the feel of simple browser speedway racers but is an original game: no names, logos, car designs, track layouts, art, audio or UI from any existing game.
 

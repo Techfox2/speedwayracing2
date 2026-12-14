@@ -33,7 +33,7 @@ What the numbers say about each car's character (useful for its physics and its 
 
 ## Final makes and dimensions (prompt 17)
 
-The game's makes, one per set, each an invented name checked against real car, motorsport and tuning brands (web searches on 2026-12-13 found no car, team or tuner of these names; "Harwick", one letter from a real NASCAR team, was dropped, and so was "Quillon", which clashed with an SRL Open driver's name already in the game). The owner's **CFT Racing** is one letter from a real French racing team, "TFT Racing": kept as the owner's choice and listed as open question #64.
+The game's makes, one per set, each an invented name checked against real car, motorsport and tuning brands (web searches on 2026-12-13 found no car, team or tuner of these names; "Harwick", one letter from a real NASCAR team, was dropped, and so was "Quillon", which clashed with an SRL Open driver's name already in the game). The owner's **CFT Racing** is one letter from a real French racing team, "TFT Racing": kept as the owner's choice (open question #64, closed 2026-12-14: the name stays).
 
 | | Set A | Set B | Set C | Set D |
 |---|---|---|---|---|

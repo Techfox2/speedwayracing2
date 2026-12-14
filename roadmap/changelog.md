@@ -10,6 +10,8 @@ Write entries for players, not developers ("Added night races on all ovals", not
 
 ### Added
 
+- The game has its name, CFT Academy: a new logo on the title screen, in the browser tab and as the app icon.
+
 ### Changed
 
 ### Fixed

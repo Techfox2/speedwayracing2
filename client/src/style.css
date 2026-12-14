@@ -237,16 +237,43 @@ button {
   align-items: center;
   justify-content: center;
   gap: 16px;
-  margin-bottom: 6px;
+  margin-bottom: 2px;
 }
 
 .panel.start .start-head .league {
-  width: 96px;
+  flex: none;
+  width: 88px;
   margin: 0;
 }
 
 .panel.start .start-head .title {
+  flex: none;
   margin: 0;
+}
+
+/* The game's wordmark (prompt 18): an image heading, named for screen readers. */
+.panel .title.logo {
+  line-height: 0;
+}
+
+.title.logo .wordmark {
+  display: block;
+  height: 64px;
+  margin: 0 auto;
+}
+
+.panel.start .title.logo .wordmark {
+  height: 44px;
+}
+
+/* The game's world in one line, beside the wordmark (prompt 18). */
+.panel.start .start-head .intro {
+  max-width: 250px;
+  margin: 0;
+  color: var(--ui-text-muted);
+  font-size: var(--size-text-small);
+  line-height: 1.25;
+  text-align: left;
 }
 
 .panel.start .label {
@@ -352,6 +379,10 @@ button {
     grid-column: auto;
     align-self: center;
     justify-self: center;
+  }
+
+  .panel.start .hint {
+    margin-top: 4px;
   }
 }
 
@@ -1259,8 +1290,8 @@ td .make-mark {
 
 /* The start screen's make row: its label beside the cards, like the small rows, so the
    screen still fits 800 × 600; the four cards share the row, each its mark beside its name
-   over its one-line strengths. While it shows, the series row puts its label beside its
-   cards too (the extra row's height comes from there). */
+   over its one-line strengths. The series row puts its label beside its cards as well
+   (below). */
 .panel.start > .option-row[data-option="make"]:not([hidden]) {
   display: flex;
   align-items: center;
@@ -1299,26 +1330,23 @@ td .make-mark {
   height: 24px;
 }
 
-.panel.start:has(> .option-row[data-option="make"]:not([hidden]))
-  > .option-row[data-option="series"] {
+/* The series row puts its label beside its cards too, in every series (prompt 18: the
+   wordmark made the head line taller; this keeps the screen inside 800 × 600). */
+.panel.start > .option-row[data-option="series"] {
   display: flex;
   align-items: center;
   gap: 8px;
   padding: 4px 8px;
 }
 
-.panel.start:has(> .option-row[data-option="make"]:not([hidden]))
-  > .option-row[data-option="series"]
-  .label {
+.panel.start > .option-row[data-option="series"] .label {
   flex: none;
   width: 7.6em;
   margin: 0;
   text-align: left;
 }
 
-.panel.start:has(> .option-row[data-option="make"]:not([hidden]))
-  > .option-row[data-option="series"]
-  .choices {
+.panel.start > .option-row[data-option="series"] .choices {
   flex: 1;
   justify-content: flex-start;
   margin: 0;

@@ -7,7 +7,7 @@
 - **Cel-shaded toon look** (decided 2026-12-09, prompt 07): three hard tone bands, 2 px ink outlines, the owner's nine-colour palette, flat colour and crisp decals. Earlier decision: stylised low-poly (2026-12-08); the toon look builds on it.
 - **Readable at speed:** strong silhouettes, real proportions, slender parts, and the player's car always the yellow one.
 - **Consistent per category:** every car, prop and building is shaded and outlined the same way; a test checks it ([ADR 0009](../decisions/0009-cel-shaded-rendering-and-outlines.md)).
-- **A world to brand:** races belong to a made-up league, the Simulated Racing League (SRL), with the SRL Stock series now and SRL Open later. SRL is not the game's name.
+- **A world to brand:** races belong to a made-up league, the Simulated Racing League (SRL), with the SRL Stock series now and SRL Open later. SRL is not the game's name: the game is CFT Academy, and the player is a driver from the CFT Academy racing in the SRL (prompt 18).
 - Motion sells speed (ideas for later): speed lines, camera shake on contact, light streaks at night.
 
 ## UI tone

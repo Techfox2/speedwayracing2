@@ -35,7 +35,7 @@ export interface GtMakeInfo {
 /**
  * The four makes. This is the ONLY place their names appear in code: the menus, HUD, results
  * and decals read them from here, so a rename is one change. Set A's make is the owner's
- * (CFT Racing; open question #64 is its name check); the others were made up in prompt 17.
+ * (CFT Racing; kept after its name check, open question #64, closed 2026-12-14); the others were made up in prompt 17.
  * Never say which real car a set of proportions came from.
  */
 export const GT_MAKES: Readonly<Record<GtMakeId, GtMakeInfo>> = {

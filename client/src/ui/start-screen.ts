@@ -22,6 +22,7 @@ import type { InputAction } from "../input/input-source.js";
 import { LEAGUE_ART_URLS, MAKE_MARK_URLS } from "../render/decals.js";
 import { QUALITY_CHOICES, QUALITY_LABELS, type Quality } from "../render/quality.js";
 import { el, leagueMark, setVisible } from "./dom.js";
+import { framingLine, gameLogo } from "./logo.js";
 import { type RaceChoices, SERIES_CHOICES, withSeries, withTrack } from "./race-choices.js";
 import { trackFacts, trackMap } from "./track-info.js";
 
@@ -241,10 +242,14 @@ export class StartScreen {
     this.root = el("div", "screen start-screen");
     this.root.dataset.screen = "start";
     const panel = el("div", "panel start");
-    // League mark and title share one line, so the whole screen fits a 720 px (and a
-    // 600 px) tall window (prompt 12).
+    // The game's wordmark, the one-line framing and the league mark share one line, so the
+    // whole screen fits a 720 px (and a 600 px) tall window (prompts 12 and 18).
     const head = el("div", "start-head");
-    head.append(leagueMark(LEAGUE_ART_URLS.wordmark, LEAGUE.name), el("h1", "title", gameName));
+    head.append(
+      gameLogo(gameName),
+      el("p", "intro", framingLine(gameName)),
+      leagueMark(LEAGUE_ART_URLS.wordmark, LEAGUE.name),
+    );
     panel.append(head);
     this.rows = ROWS.map((option, rowIndex) => {
       const row = el("div", "option-row");

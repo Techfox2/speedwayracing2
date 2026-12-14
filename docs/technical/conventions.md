@@ -20,7 +20,7 @@ The game's name is never hard-coded; read it from the name constant in `shared/`
 ## Package management
 
 - **pnpm workspaces** ([ADR 0004](../decisions/0004-monorepo-pnpm-workspaces.md)); pnpm and Node versions pinned; lockfile committed.
-- Internal packages depend on each other with `workspace:*` and use the neutral scope **`@game/`** (`@game/shared`, `@game/client`) — never the working title.
+- Internal packages depend on each other with `workspace:*` and use the neutral scope **`@game/`** (`@game/shared`, `@game/client`) — never the game's name.
 - Node is pinned in `.nvmrc` and `engines` (26.14.0, Active LTS); pnpm in `packageManager` (Corepack).
 - Root commands: `pnpm dev`, `pnpm build`, `pnpm test`, `pnpm lint`, `pnpm format`, `pnpm typecheck`. All of lint, typecheck, test and build must pass before a commit.
 

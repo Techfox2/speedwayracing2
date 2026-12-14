@@ -4,7 +4,7 @@
 
 ## What exists (M1)
 
-- `GAME_NAME` – the working title. The **only** place the name appears in code.
+- `GAME_NAME` – the game's name (final since prompt 18). The **only** place the name is written in code; the client, the page title and the logo tool read it.
 - `STEPS_PER_SECOND` (60) and `FIXED_DT` – the fixed physics timestep.
 - **Car:** `CarInput`, `CarState`, `CarParams` types; the placeholder `STOCK_CAR` class with every stat as a named constant; `createCarState`; `stepCar(state, input, params, track)`, the pure arcade physics step ([ADR 0003](../docs/decisions/0003-custom-physics-in-shared.md)).
 - **Track:** `TrackDef` (start pose, straight/arc segments, width, banking), `buildTrack`, `poseAt`, `projectToTrack` (distance along the track and lateral offset), `distanceAlongTrack`, `isOnTrack`, `bankingAt`, `surfaceHeight`, `startLineCrossing`, and the placeholder `PROVING_OVAL`.

@@ -46,7 +46,7 @@ pnpm --filter @game/client preview
 
 ```
 client/
-├── index.html            # entry; the title is set at runtime from GAME_NAME
+├── index.html            # entry; the title comes from GAME_NAME (at build time and at runtime), favicons
 ├── viewer.html           # dev-only model viewer
 ├── styleboard.html       # dev-only style board
 ├── vite.config.ts        # resolves @game/shared to source; Vitest config

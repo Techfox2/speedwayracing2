@@ -2,9 +2,9 @@
 
 ## Project summary
 
-An original arcade oval/speedway racing game for the web browser and PC (Windows first, then macOS and Linux). It has ongoing content updates, a **player leveling system** (time played) and a separate **ranked system** (skill). One TypeScript codebase for web and PC (pnpm workspace: `@game/shared`, `@game/client`; Three.js, Vite, Vitest, Biome), with a backend still to be chosen — see [ADR 0001](docs/decisions/0001-tech-stack.md) and ADRs 0002–0005.
+**CFT Academy**: an original arcade oval/speedway racing game for the web browser and PC (Windows first, then macOS and Linux). It has ongoing content updates, a **player leveling system** (time played) and a separate **ranked system** (skill). One TypeScript codebase for web and PC (pnpm workspace: `@game/shared`, `@game/client`; Three.js, Vite, Vitest, Biome), with a backend still to be chosen — see [ADR 0001](docs/decisions/0001-tech-stack.md) and ADRs 0002–0005.
 
-**Working-title rule:** the name "Project Speedway" is a placeholder defined only in the root [`README.md`](README.md). In documents, write "the game". In code, read the name from one constant in `shared/` — never hard-code it in UI strings, file names, package names or URLs.
+**Name rule:** the game is called **CFT Academy** (final, 2026-12-14; a formal trademark check before the paid releases is open question #69). In documents, write "CFT Academy" or "the game". In code, read the name from the one constant `GAME_NAME` in `shared/src/game-info.ts` — never hard-code it in UI strings, file names, package names, storage keys or URLs (packages stay `@game/…`; `client/src/ui/logo.test.ts` fails if the name turns up anywhere else in code). The player is a driver from the CFT Academy; the SRL stays the league, and CFT Racing stays one of the SRL GT makes.
 
 ## Where things live
 

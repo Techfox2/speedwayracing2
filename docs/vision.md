@@ -6,9 +6,11 @@
 
 **Draft:** A fast, readable arcade oval racer you can start in a browser tab in seconds. Pack racing at high speed, drafting to slingshot past rivals, and a last-lap battle every race. Play a 3-minute race for fun, climb levels by playing, and prove your skill in ranked seasons — on the web or on PC, with the same account.
 
-## The world: the SRL
+## The name and the world: CFT Academy and the SRL
 
-The races belong to a made-up league, the **Simulated Racing League (SRL)**: the brand on the cars, signs and menus. It runs two series: **SRL Stock**, heavy stock cars pack-racing on ovals (in the game now), and **SRL Open**, light open-wheel cars (planned). The league is the game's world, **not its name** (the name is still open). Look and identity: [design-language.md](art-and-audio/design-language.md); series and tracks: [the SRL backlog idea](../ideas/backlog/2026-12-08-srl-series-and-track-roster.md).
+The game is called **CFT Academy** (owner, 2026-12-14). **You are a driver from the CFT Academy**, a racing school that puts its drivers into the SRL's series, and you race to show what the academy taught you. That is all the story there is: it frames the start screen and the about screen in a line, and there is no story mode.
+
+The races belong to a made-up league, the **Simulated Racing League (SRL)**: the brand on the cars, signs and menus. It runs three series: **SRL Stock** (heavy stock cars pack-racing on ovals), **SRL Open** (light open-wheel cars) and **SRL GT** (four GT makes, one of them **CFT Racing**, a make in the league, not the academy). The league is the game's world, not its name. Look and identity: [design-language.md](art-and-audio/design-language.md); series and tracks: [the SRL backlog idea](../ideas/backlog/2026-12-08-srl-series-and-track-roster.md).
 
 ## Target players
 
@@ -23,8 +25,9 @@ The races belong to a made-up league, the **Simulated Racing League (SRL)**: the
 
 ## Platforms
 
-- **Web browser** (desktop first; mobile browser as a stretch goal) — the main entry point.
-- **PC:** Windows first, then macOS and Linux, from the same codebase (see [ADR 0001](decisions/0001-tech-stack.md)).
+- **Web browser** (desktop browsers only at launch, decided 2026-12-14, #8) — the main entry point, **free**, with no ads, purchases or accounts in the first release.
+- **PC:** a proper paid PC version after the web release, Windows first, then macOS and Linux, from the same codebase (see [ADR 0001](decisions/0001-tech-stack.md)).
+- **iPhone:** a version after the PC one (approach open, see [platforms.md](technical/platforms.md)).
 - Same account and progress on both (see [accounts-and-saves.md](systems/accounts-and-saves.md)).
 
 ## What makes it fun
@@ -54,7 +57,7 @@ Every feature should support at least one pillar and hurt none. Idea files rate 
 
 ## Open questions
 
-- Pick a final name (tracked in [open-questions.md](../roadmap/open-questions.md)).
-- Is mobile browser (touch) a launch target or post-launch?
-- Free-to-play with cosmetics, paid on PC, or both? (affects [economy.md](game-design/economy.md))
+- ~~Pick a final name~~ → **CFT Academy** (2026-12-14, #1); a formal trademark check before the paid releases is #69.
+- ~~Is mobile browser (touch) a launch target or post-launch?~~ → desktop browsers only at launch (2026-12-14, #8); touch comes with the iPhone version.
+- ~~Free-to-play with cosmetics, paid on PC, or both?~~ → free on the web first, then a paid PC version and an iPhone version (2026-12-14, #7); what the paid versions add over the web is still open (affects [economy.md](game-design/economy.md)).
 - ~~Art direction~~ → decided: stylised low-poly (2026-12-08), then a cel-shaded toon look with the owner's palette (2026-12-09; see [design-language.md](art-and-audio/design-language.md)).

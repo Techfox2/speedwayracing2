@@ -392,7 +392,7 @@ export function recordRound(
   return { ...season, results: [...season.results, { round: setup.round, trackId, entries }] };
 }
 
-/** Storage key of a series' saved season. Neutral on purpose: never the game's working title. */
+/** Storage key of a series' saved season. Neutral on purpose: never the game's name. */
 export function seasonKey(series: SeriesId): string {
   return `championship.${series}.v1`;
 }

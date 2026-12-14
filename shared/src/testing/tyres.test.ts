@@ -197,7 +197,9 @@ describe("W3: wear costs time gradually", () => {
           const extra = engine === "mid" || engine === "rear" ? SPIN_ANGLE / 3 : SPIN_ANGLE / 10;
           expect(run.maxSlip).toBeLessThan(unworn.maxSlip + extra);
         } else expect(run.maxSlip).toBeLessThan(SPIN_ANGLE / 10);
-      });
+        // Two full races per case take 3–4 s on an idle machine: past Vitest's 5 s default
+        // when the suite shares the CPU with a build (prompt 18), so give them room.
+      }, 60_000);
     }
   }
 });

@@ -50,7 +50,7 @@ export interface ChoiceStore {
   set(key: string, value: string): void;
 }
 
-/** Storage key. Neutral on purpose: never the game's working title. */
+/** Storage key. Neutral on purpose: never the game's name. */
 export const CHOICES_KEY = "race-choices.v1";
 
 /** The tracks that host `series`, in the game's track order. */
