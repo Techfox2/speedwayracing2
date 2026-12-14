@@ -33,4 +33,5 @@ Each prompt should say: goal, what to read first (always [`CLAUDE.md`](../CLAUDE
 | 16 | [Driving fixes, AI pace, small fixes, and a championship mode](16-driving-fixes-ai-pace-championship.md) | Done (2026-12-13; parts A, B and C) |
 | 17 | [SRL GT, a third series with four GT makes](17-srl-gt-series.md) | Done: parts A (GT class and four makes, G1–G6), B (models, makes and liveries), C (SRL GT in the game) and D (Copperbeck Ridge) |
 | 18 | [CFT Academy: name, audio, how to play, and the first web release](18-cft-academy-web-release.md) | Done (parts A–E: the name, audio, how to play and settings, the 0.1.0 web release and deployment, the PC and iPhone plans) |
-| 19 | *(to write: release playtest fixes; then the PC version)* | Not written |
+| 19 | [Close the see-through gaps at kerbs and track edges](19-watertight-track-surfaces.md) | Ready to run |
+| 20 | *(to write: release playtest fixes; then the PC version)* | Not written |
