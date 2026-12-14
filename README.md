@@ -36,7 +36,7 @@ corepack enable
 pnpm install
 ```
 
-4. Start the game in a browser (drive with W/A/S/D, the arrow keys or a gamepad; Esc/P/Start to pause):
+4. Start the game in a browser (drive with W/A/S/D, the arrow keys or a gamepad; Esc/P/Start to pause; M mutes):
 
 ```bash
 pnpm dev

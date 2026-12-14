@@ -6,6 +6,9 @@
 //
 // Part A: the title screen shows the game's name (GAME_NAME, read from the one constant in
 // shared/src/game-info.ts) as the wordmark and the page title; the favicons are served.
+// Part B: no audio before the first key press; then the menu music; race sounds in a race,
+// silenced when paused; M mutes (the AudioContext suspends) and unmutes; a hidden tab
+// suspends it. Prints the audio's CPU cost (an offline render of a busy race mix).
 import { spawn } from "node:child_process";
 import { mkdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -119,6 +122,82 @@ try {
     if (SHOTS) await page.screenshot({ path: join(outDir, "title.png") });
     if (errors.length) fail(`console errors on the title screen: ${errors.join(" | ")}`);
     passed(`title screen shows "${GAME_NAME}" (wordmark, framing line, page title, favicons)`);
+    await context.close();
+  }
+
+  // --- Part B: audio -------------------------------------------------------------------
+  {
+    const { context, page, errors } = await openGame(browser);
+    await waitForStart(page);
+    const audio = () => page.evaluate(() => window.__gameE2E.audio());
+    await page.waitForTimeout(500);
+    let a = await audio();
+    if (a.context !== "none") fail(`audio started before any input: ${JSON.stringify(a)}`);
+    // The first key press (↓ moves the start-screen focus; nothing else happens).
+    await page.keyboard.press("ArrowDown");
+    await page.waitForFunction(() => window.__gameE2E.audio().context === "running", null, {
+      timeout: 10_000,
+    });
+    a = await audio();
+    if (a.mode !== "menu" || !a.music || a.race) fail(`menu audio: ${JSON.stringify(a)}`);
+    passed("audio starts only after the first key press (menu music then)");
+
+    await page.keyboard.press("KeyM");
+    await page.waitForFunction(() => window.__gameE2E.audio().context === "suspended", null, {
+      timeout: 10_000,
+    });
+    a = await audio();
+    if (!a.muted || a.master !== 0) fail(`muted audio: ${JSON.stringify(a)}`);
+    const saved = await page.evaluate(() => localStorage.getItem("settings.v1"));
+    if (!saved?.includes('"muted":true')) fail(`mute not saved: ${saved}`);
+    await page.keyboard.press("KeyM");
+    await page.waitForFunction(() => window.__gameE2E.audio().context === "running", null, {
+      timeout: 10_000,
+    });
+    passed("M mutes (context suspended, master gain 0, saved) and unmutes");
+
+    // A quick race: the race sounds and the engine voices (the grid is all close by).
+    await page.locator('[data-screen="start"] button.primary').first().click();
+    await page.waitForFunction(() => window.__gameE2E.view().screen === "race", null, {
+      timeout: 30_000,
+    });
+    await page.waitForFunction(() => window.__gameE2E.audio().voices > 1, null, {
+      timeout: 10_000,
+    });
+    await page.evaluate(() => window.__gameE2E.setAutopilot(true));
+    await page.waitForTimeout(6000);
+    a = await audio();
+    if (a.mode !== "race" || !a.race || a.music) fail(`race audio: ${JSON.stringify(a)}`);
+    console.log(
+      `  race audio: ${a.voices} engine voices, ${a.updateMicroseconds.toFixed(0)} µs per frame on the main thread`,
+    );
+    await page.keyboard.press("Escape");
+    await page.waitForFunction(() => window.__gameE2E.audio().mode === "paused", null, {
+      timeout: 5000,
+    });
+    await page.keyboard.press("Escape");
+    await page.waitForFunction(() => window.__gameE2E.audio().mode === "race", null, {
+      timeout: 5000,
+    });
+    passed("race sounds in a race (engine voices), silenced while paused");
+
+    // A hidden tab suspends the audio (and pauses the race).
+    await page.evaluate(() => {
+      Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true });
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    await page.waitForFunction(() => window.__gameE2E.audio().context === "suspended", null, {
+      timeout: 5000,
+    });
+    passed("a hidden tab suspends the audio");
+
+    // CPU: a 10 s busy race mix rendered offline.
+    const bench = await page.evaluate(() => window.__gameE2E.audioBenchmark(10, 12));
+    const share = bench.renderMs / 1000 / bench.audioSeconds;
+    console.log(
+      `  audio CPU: ${bench.audioSeconds} s of a busy race mix (${bench.voices} engine voices) rendered in ${bench.renderMs.toFixed(0)} ms = ${(share * 100).toFixed(1)}% of one core; RaceSounds.update ${bench.updateMicroseconds.toFixed(0)} µs`,
+    );
+    if (errors.length) fail(`console errors with audio: ${errors.join(" | ")}`);
     await context.close();
   }
 

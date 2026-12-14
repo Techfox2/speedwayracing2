@@ -44,7 +44,7 @@ One line per idea: `YYYY-MM-DD – idea – #tags`. Unsorted; anyone can append 
 - 2026-12-09 – Visible damage from spins and hard hits (dents, a loose bumper), cosmetic first; a performance effect only after the damage question is decided – #cars
 - 2026-12-09 – A "reset car" key for a car stuck facing the wall after a spin (puts it back on the track at walking pace, costs time) – #cars #ui
 - 2026-12-09 – Optional keyboard stability assist that damps a sliding car's rotation (see open question #46) – #cars #controls *(not for now: owner, prompt 12)*
-- 2026-12-09 – Tyre squeal that rises with the rear slip angle, and a scrub sound on the grass (pairs with the smoke and skid marks) – #audio
+- ~~2026-12-09 – Tyre squeal that rises with the rear slip angle, and a scrub sound on the grass (pairs with the smoke and skid marks) – #audio~~ — **shipped in 0.1.0 (prompt 18 part B)**: the squeal follows the larger axle slip angle; the grass and gravel have their own rumble and crunch ([audio-guide.md](../docs/art-and-audio/audio-guide.md))
 - 2026-12-09 – Skid marks that fade over a few laps instead of only being reused when the pool is full – #ui
 - 2026-12-10 – SRL Open on the Dustvale Bowl as a "short-track special" (very short races, open-wheel cars on a half-mile bowl) – #tracks #cars
 - 2026-12-10 – Rain light on the open-wheel car that blinks when a car is slow or spinning ahead (a warning for the cars behind) – #cars #ui
@@ -55,18 +55,21 @@ One line per idea: `YYYY-MM-DD – idea – #tags`. Unsorted; anyone can append 
 - 2026-12-10 – Optional "smooth keyboard steering" for players who prefer the old ramp (prompt 05's 4/s in, 7/s back) to prompt 13's snap steering, as a control setting – #controls
 - 2026-12-10 – "Last key wins" for the steering keys as a keyboard option: pressing the other key while one is held steers that way instead of going straight (prompt 13 keeps both held = straight) – #controls
 - 2026-12-10 – Lap-time-optimal AI racing line (speed profile in the optimisation, not only curvature): the prompt 14 line can stay on the inside between two turns the same way instead of swinging out – #ai #tracks
-- 2026-12-10 – Kerb rumble through gamepad vibration and a kerb sound, alongside the camera rumble – #controls #audio
+- 2026-12-10 – Kerb rumble through gamepad vibration and a kerb sound, alongside the camera rumble – #controls #audio — **kerb sound built in prompt 18 (0.1.0)**; vibration still to do
 - 2026-12-11 – Finished cars pull off the racing line (or to the pit lane once it exists) after the flag instead of coasting to a stop on it: on road courses they now roll on through turn 1 (#36) – #race #ai
 - 2026-12-11 – A "traffic-aware" bench driver for the AI tests (brakes for and steers round cars ahead) so the human stand-in does not ram the lap-1 pack (#55; prompt 15 part B made it lift and brake for a car in its path, steering round is still to do) – #ai #tools
 - 2026-12-12 – A pit-lane speeding penalty mode (no limiter: the player keeps to the limit, a drive-through or time penalty if not) as an option for experienced players or ranked (#57) – #cars #ranked
-- 2026-12-12 – Pit crews on the box (animated crew figures, a jack and wheel guns) and a tyre-change sound, for the stop's 6–10 s – #art #audio
+- 2026-12-12 – Pit crews on the box (animated crew figures, a jack and wheel guns) and a tyre-change sound, for the stop's 6–10 s – #art #audio — **air-gun sound built in prompt 18 (0.1.0)**; crews still to do
 - 2026-12-12 – A pit-board / radio message from the team: "Box this lap" with the gap the stop would cost, shown on the HUD hint – #ui
 - 2026-12-12 – A little driver-to-driver pace difference in road-course AI fields (Medium drivers all drive alike, and the road grip cap leaves no room for a spread), so a quicker driver catches up after lap 1 and the braking-zone passes get used (#55) – #ai
 - 2026-12-12 – An AI test measure of road-course overtakes after lap 1 (passes made once the field has settled), next to the raw position changes A2 counts (#55) – #ai #tools
 - 2026-12-13 – A "Retire" choice on the pause overlay in a championship round that records a DNF (#61) – #ui #modes
 - 2026-12-13 – Championship rivals with a little personality: a one-line bio and a home track, shown on the hub (no pace change) – #ai #ui
 - 2026-12-13 – A season-recap card after the final round (best round, biggest gain, fastest laps) to share as an image – #ui #social
-- 2026-12-13 – Each GT make's own engine note (front-engined V8 burble, mid-engined howl, rear-engined flat warble) when audio comes – #audio #cars
+- ~~2026-12-13 – Each GT make's own engine note (front-engined V8 burble, mid-engined howl, rear-engined flat warble) when audio comes – #audio #cars~~ — **shipped in 0.1.0 (prompt 18 part B)**: one synthesised engine profile per make ([audio-guide.md](../docs/art-and-audio/audio-guide.md))
 - 2026-12-13 – A make spotlight on the GT start screen: the selected make's car turning on the stand behind the menu, with its stats as bars – #ui #cars
 - 2026-12-13 – Copperbeck Ridge at dusk: low sun through the trees on the ridge (needs a second light setting) – #tracks #art
 - 2026-12-13 – A GT endurance round (two drivers' worth of laps with a compulsory stop) once pit strategy is solid (#67) – #modes
+- 2026-12-14 – A gamepad binding for mute (the left bumper is free), since a pad button cannot start browser audio but could mute it – #controls #audio
+- 2026-12-14 – A last-lap bell and position gained/lost cues (short synthesised tones) – #audio #ui
+- 2026-12-14 – Race music (a quieter, code-made loop under the engines) as an option, off by default – #audio

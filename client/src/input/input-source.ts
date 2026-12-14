@@ -16,6 +16,8 @@ export type InputAction =
   | "toggleTyres"
   /** Switch the pit service between four tyres and right side only (ovals, prompt 15). */
   | "pitService"
+  /** Mute or unmute all sound (prompt 18; the M key). */
+  | "toggleMute"
   /** The active gamepad was disconnected: the game must pause (not toggle). */
   | "forcePause";
 

@@ -12,6 +12,7 @@ A Vite + Three.js (0.187.0, WebGL 2) web app with a race against AI opponents on
 - **Graphics presets:** Low and High on the start screen (`render/quality.ts`); default Low on weak hardware, High otherwise. See [platforms.md](../docs/technical/platforms.md#graphics-quality-presets).
 - **Model viewer (dev only):** `pnpm dev`, then open `/viewer.html` to look at each model with its triangle count, on Low or High. Not part of the production build.
 - **Style board (dev only):** `pnpm dev`, then open `/styleboard.html`: the toon look on a car, a venue corner and the grid, the palette with contrast numbers, liveries, type, UI mock-ups, decals, signs and the live outline consistency check (`?quality=low` for the Low preset). Not part of the production build.
+- **Audio (prompt 18 part B):** every sound and the menu music synthesised with Web Audio (`src/audio/`, no sound files): engines per class and GT make, tyres, surfaces, wind, contact, crowd, pit, countdown and UI. Starts on the first key or click (the browser's rule), suspends when muted (M) or the tab is hidden. See the [audio guide](../docs/art-and-audio/audio-guide.md).
 - **Chase camera** with light smoothing.
 - **Input:** keyboard (speed-sensitive steering ramp) and gamepad (standard mapping; stick unsmoothed), combined so the stronger input wins. Pauses if the active pad disconnects. Bindings: [controls.md](../docs/game-design/controls.md).
 - **Debug overlay (F3 / pad Back):** speed, slide, steps/s, FPS, surface, next checkpoint gate, race seed, average time of one race step.
@@ -53,6 +54,7 @@ client/
 └── src/
     ├── main.ts           # wires platform, input, session, renderer and HUD; runs the loop
     ├── platform/         # the ONLY place touching window/document/performance
+    ├── audio/            # synthesised sound and music (Web Audio), the mix (+ tests)
     ├── input/            # keyboard, gamepad, combined input, steering smoothing (+ tests)
     ├── game/             # fixed-step clock, interpolation, race session, standings, rate meter (+ tests)
     ├── render/           # Three.js scene, toon materials and outlines, model loading, car model and motion, decals and signage, track mesh, venue, sky, quality presets (+ tests)

@@ -67,6 +67,7 @@ Undecided questions that block or shape work. Each has options and who/what deci
 | 19 | PC wrapper | Tauri / Electron | Owner, via ADR (after OS tests) | M6 |
 | 20 | Stores | Steam / itch.io / both | Owner | M6 |
 | 69 | Formal trademark check of the name "CFT Academy" (prompt 18) | The owner picked the name on 2026-12-14; a web search that day found no game of that name. Before the **paid** PC and iPhone versions, a formal check: trademark registers (EUIPO, USPTO, WIPO Global Brand Database, others where it will sell) in the classes for games and software (9, 41), the app stores and Steam, and the domain. If it clashes: keep / add a word / rename (the name is one constant, `GAME_NAME`, and the logo is rebuilt from it with `pnpm logo:build`; file and package names are neutral). The free web release goes out under the name before this check (owner's decision) | Owner (search; a lawyer or a trademark service for the filing) | Before the paid PC and iPhone releases (M6, M7) |
+| 70 | Music (prompt 18 part B) | The game has one short menu loop, synthesised in code (`client/src/audio/music.ts`); races have no music (the engines carry them). Options: keep the code-made loop and add more in the same way / commission original music for the PC and iPhone versions / use CC0 tracks (credited in `assets/CREDITS.md`); and whether races get optional music (idea in the inbox) | Owner, a human listen | M6 |
 
 ## Answered
 

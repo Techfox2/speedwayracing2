@@ -21,6 +21,9 @@ import {
   slotResults,
   tyreWearFor,
 } from "@game/shared";
+import { GameAudio } from "./audio/audio.js";
+import { raceAudioFrame } from "./audio/race-frame.js";
+import type { UiSound } from "./audio/synth.js";
 import { advanceClock } from "./game/fixed-step.js";
 import { interpolateCar } from "./game/interpolate.js";
 import { RateMeter } from "./game/rate-meter.js";
@@ -29,7 +32,7 @@ import { carNumber, entrantNames, towerRows } from "./game/standings.js";
 import { DebugHud } from "./hud/debug-hud.js";
 import { RaceHud } from "./hud/race-hud.js";
 import { createGamepadInput } from "./input/gamepad.js";
-import { combineInputs, type InputSource } from "./input/input-source.js";
+import { combineInputs, type InputAction, type InputSource } from "./input/input-source.js";
 import { createKeyboardInput } from "./input/keyboard.js";
 import { createBrowserPlatform } from "./platform/platform.js";
 import { prepareLook } from "./render/look-assets.js";
@@ -42,6 +45,7 @@ import { LoadingOverlay } from "./ui/loading-overlay.js";
 import { PauseOverlay } from "./ui/pause-overlay.js";
 import { defaultChoices, loadChoices, type RaceChoices, saveChoices } from "./ui/race-choices.js";
 import { ResultsScreen } from "./ui/results-screen.js";
+import { type GameSettings, loadSettings, saveSettings } from "./ui/settings.js";
 import { StartScreen } from "./ui/start-screen.js";
 import "./style.css";
 
@@ -82,6 +86,20 @@ try {
   throw error;
 }
 loading.hide();
+
+// Sound (prompt 18 part B): every sound is synthesised, so nothing loads. The AudioContext is
+// made on the first key press or click (browsers start audio only after a gesture).
+let settings: GameSettings = loadSettings(platform.storage);
+const audio = new GameAudio(() => platform.createAudioContext(), settings);
+platform.onUserGesture(() => audio.unlock());
+/** Average main-thread time of the race sounds' update per frame, µs (debug, e2e). */
+let audioMicroseconds = 0;
+
+function applySettings(next: GameSettings): void {
+  settings = next;
+  saveSettings(platform.storage, next);
+  audio.setSettings(next);
+}
 
 // The start-screen choices from the last visit, if the browser kept them (else defaults).
 let choices: RaceChoices = loadChoices(
@@ -214,6 +232,7 @@ const startScreen = new StartScreen(
   applyChoices,
   showChampionship,
 );
+
 const championshipScreen = new ChampionshipScreen(
   platform.root,
   platform.storage,
@@ -274,6 +293,7 @@ if (import.meta.env.MODE === "e2e") {
         s: distanceAlongTrack(track, session.current.x, session.current.y),
       }),
       renderStats: () => ({ ...renderer.stats(), quality: renderer.quality }),
+      audio: () => ({ ...audio.state(), updateMicroseconds: audioMicroseconds }),
     }),
   );
 }
@@ -375,6 +395,7 @@ renderer.resize(platform.viewport());
 platform.onResize(() => renderer.resize(platform.viewport()));
 platform.onVisibilityChange((hidden) => {
   if (hidden && screen === "race") setPaused(true);
+  audio.setHidden(hidden);
 });
 platform.onBlur(() => input.releaseAll());
 
@@ -402,18 +423,68 @@ function shakeOnContact(): void {
 
 /** The player's steering of the last step, for the slip angles on the debug overlay. */
 let lastSteer = 0;
+/** The player's throttle of the last step, for the engine sound. */
+let lastThrottle = 0;
 
 /** One race step with the player's input, timed for the debug overlay. */
 function timedStep(): void {
   const started = platform.now();
   const sampled = input.sample(FIXED_DT, { speed: session.current.speed });
   lastSteer = sampled.steer;
+  lastThrottle = sampled.throttle;
   session.step(sampled);
   const micros = (platform.now() - started) * 1000;
   stepMicroseconds =
     stepMicroseconds === 0
       ? micros
       : stepMicroseconds + (micros - stepMicroseconds) * STEP_TIME_SMOOTHING;
+}
+
+/** Menu sounds: a tick for moving between options, a click for confirm and back. */
+const MENU_SOUNDS: readonly (readonly [InputAction, UiSound])[] = [
+  ["up", "move"],
+  ["down", "move"],
+  ["left", "move"],
+  ["right", "move"],
+  ["confirm", "confirm"],
+  ["back", "back"],
+];
+
+function menuSounds(actions: ReadonlySet<InputAction>): void {
+  const sound = MENU_SOUNDS.find(([action]) => actions.has(action));
+  if (sound) audio.ui(sound[1]);
+}
+
+// Mouse clicks on menu buttons click too (option cards toggle, other buttons confirm).
+platform.root.addEventListener("click", (event) => {
+  const button = (event.target as Element | null)?.closest?.("button");
+  if (button) audio.ui(button.classList.contains("choice") ? "toggle" : "confirm");
+});
+
+/** The session the race sounds belong to (a new one starts them from the grid). */
+let audioSession: RaceSession | undefined;
+
+/**
+ * Race sounds while a race runs (the paused race and the fast finish of a championship round
+ * are silent), the menu music elsewhere; then one frame of race sound.
+ */
+function updateAudio(frameSeconds: number): void {
+  const racing = screen === "race" && !paused && round?.finishing !== true;
+  audio.setMode(racing ? "race" : screen === "race" ? "paused" : "menu");
+  if (screen === "race" && session !== audioSession) {
+    audioSession = session;
+    audio.newRace();
+  }
+  if (audio.racing) {
+    const started = platform.now();
+    audio.updateRace(
+      raceAudioFrame(session, { steer: lastSteer, throttle: lastThrottle }),
+      Math.min(frameSeconds, CAMERA_MAX_FRAME_SECONDS),
+    );
+    const micros = (platform.now() - started) * 1000;
+    audioMicroseconds += (micros - audioMicroseconds) * (audioMicroseconds === 0 ? 1 : 0.05);
+  }
+  audio.tick();
 }
 
 function frame(): void {
@@ -426,6 +497,10 @@ function frame(): void {
   if (actions.has("toggleStandings")) raceHud.toggleStandings();
   if (actions.has("toggleTyres")) raceHud.toggleTyres();
   if (actions.has("pitService") && screen === "race") session.togglePitService();
+  if (actions.has("toggleMute")) applySettings({ ...settings, muted: !settings.muted });
+  const pauseKey = actions.has("pause") || actions.has("forcePause");
+  if (screen === "race" && pauseKey) audio.ui("toggle");
+  else if (screen !== "race") menuSounds(actions);
 
   let alpha = 1;
   let steps = 0;
@@ -485,6 +560,7 @@ function frame(): void {
     });
   }
   renderer.render(poses, session.playerIndex, Math.min(frameSeconds, CAMERA_MAX_FRAME_SECONDS));
+  updateAudio(frameSeconds);
   if (screen === "race") {
     raceHud.update(session.hud(), pose.speed, raceSeconds(session.race), session.standings());
   }

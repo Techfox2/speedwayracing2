@@ -32,6 +32,14 @@ describe("keyboard input", () => {
     kb.dispose();
   });
 
+  it("M mutes and unmutes (prompt 18)", () => {
+    const target = new EventTarget();
+    const kb = createKeyboardInput(target);
+    target.dispatchEvent(key("keydown", "KeyM"));
+    expect([...kb.consumeActions()]).toEqual(["toggleMute"]);
+    kb.dispose();
+  });
+
   it("forgets held keys and steering on releaseAll", () => {
     const target = new EventTarget();
     const kb = createKeyboardInput(target);

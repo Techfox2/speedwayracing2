@@ -12,12 +12,14 @@ import {
   type RaceResult,
   type Track,
 } from "@game/shared";
+import type { AudioState } from "../audio/audio.js";
 import type { PitHudData } from "../game/session.js";
 import type { ClassificationRow } from "../game/standings.js";
 import type { InputSource } from "../input/input-source.js";
 import { roadCorners } from "../render/road-venue-layout.js";
 import type { CameraView, RenderStats } from "../render/scene.js";
 import { majorTurns } from "../render/venue-layout.js";
+import { type AudioBenchmark, audioBenchmark } from "./audio-bench.js";
 import { type AutopilotRace, createAutopilot } from "./autopilot.js";
 
 /** Where things are on the current track, for placing screenshot cameras. */
@@ -121,6 +123,14 @@ export interface E2EHost {
   playerWheels(): PlayerWheels | undefined;
   /** Replaces fields of the player's car state (prompt 16: start a slide). */
   patchPlayerCar(patch: Partial<CarState>): void;
+  /** The audio graph's state, and the main-thread time of the race sounds' update (µs). */
+  audio(): E2EAudio;
+}
+
+/** What the e2e tests can see of the audio (prompt 18): its state, never its sound. */
+export interface E2EAudio extends AudioState {
+  /** Average main-thread time of one frame's race-sound update, µs (0 outside a race). */
+  readonly updateMicroseconds: number;
 }
 
 /** The player's wheels as drawn (prompt 16): tread speeds (m/s) and brake lights. */
@@ -191,6 +201,10 @@ declare global {
       /** The player's car state (physics) and wheels (as drawn). */
       playerCar(): PlayerCarView | undefined;
       playerWheels(): PlayerWheels | undefined;
+      /** The audio graph's state (prompt 18). */
+      audio(): E2EAudio;
+      /** Renders a busy race mix offline and times it (prompt 18: the audio's CPU cost). */
+      audioBenchmark(seconds: number, cars?: number): Promise<AudioBenchmark>;
     };
   }
 }
@@ -219,6 +233,8 @@ export function installE2EHooks(host: E2EHost): InputSource {
     setCamera: (view) => host.setCamera(view),
     player: () => host.player(),
     renderStats: () => host.renderStats(),
+    audio: () => host.audio(),
+    audioBenchmark: (seconds, cars) => audioBenchmark(seconds, cars),
     trackSummary: () => summarise(host.track()),
     setManualInput: (input) => {
       autopilot.manual = input ?? undefined;

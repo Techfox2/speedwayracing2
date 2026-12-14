@@ -83,8 +83,18 @@ export interface Platform {
   hardware(): HardwareHints;
   /** Reloads the page (after a loading error). */
   reload(): void;
-  /** Settings storage (start-screen choices). */
+  /** Settings storage (start-screen choices, settings, championship saves). */
   readonly storage: KeyValueStore;
+  /**
+   * A new AudioContext, or undefined if the browser has no Web Audio. Browsers only let it
+   * run after a user gesture, so call it from `onUserGesture` (prompt 18).
+   */
+  createAudioContext(): AudioContext | undefined;
+  /**
+   * Calls back on every key press, click or touch, while the browser still counts it as a
+   * user gesture (gamepad buttons do not count). Returns an unsubscribe function.
+   */
+  onUserGesture(callback: () => void): () => void;
 }
 
 /** Reads the GPU's name from a throwaway WebGL context (undefined if unavailable). */
@@ -138,5 +148,20 @@ export function createBrowserPlatform(rootSelector: string): Platform {
     }),
     reload: () => window.location.reload(),
     storage: browserStore(),
+    createAudioContext: () => {
+      const Ctor =
+        window.AudioContext ??
+        (window as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      return Ctor === undefined ? undefined : new Ctor({ latencyHint: "interactive" });
+    },
+    onUserGesture: (callback) => {
+      // Capture phase: the callback runs before any handler can stop the event.
+      const options = { capture: true };
+      const types = ["keydown", "pointerdown", "touchend"] as const;
+      for (const type of types) window.addEventListener(type, callback, options);
+      return () => {
+        for (const type of types) window.removeEventListener(type, callback, options);
+      };
+    },
   };
 }
