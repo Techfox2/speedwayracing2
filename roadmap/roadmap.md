@@ -4,8 +4,10 @@
 
 ```mermaid
 flowchart LR
-    M0[M0 Setup] --> M1[M1 Playable prototype] --> M2[M2 Web release] --> M3[M3 Leveling] --> M4[M4 Accounts and online] --> M5[M5 Ranked season 1] --> M6[M6 PC release]
+    M0[M0 Setup] --> M1[M1 Playable prototype] --> M2[M2 Web release] --> M6[M6 PC release] --> M7[M7 iPhone version] --> M3[M3 Leveling] --> M4[M4 Accounts and online] --> M5[M5 Ranked season 1]
 ```
+
+**Order (owner, 2026-12-14, prompt 18):** free on the web first (M2), then a proper PC version (M6), then an iPhone version (M7). The milestone numbers stay as they were, so links and older prompts keep working; the chart shows the order. Leveling, online and ranked (M3–M5) follow the PC and iPhone versions in the chart; whether leveling (offline, local saves) should come before the PC release instead is open question #72.
 
 ## M0 – Setup *(done)*
 **Goal:** repository structure, planning docs, tech-stack proposal.
@@ -93,13 +95,25 @@ flowchart LR
 **Exit:** season 1 runs end-to-end, including rewards and soft reset.
 
 ## M6 – PC release
-**Goal:** Windows build, then macOS and Linux.
-- [ ] PC wrapper ADR (Tauri vs Electron) and packaging in `desktop/`
-- [ ] Higher graphics presets, vibration, PC settings
-- [ ] Store page (Steam and/or itch.io), achievements, cloud saves
+**Goal:** a proper PC version of the same game: Windows first, then macOS and Linux. Plan: [platforms.md](../docs/technical/platforms.md#pc-version-plan-prompt-18-part-e).
+- [ ] PC wrapper: [ADR 0012](../docs/decisions/0012-pc-wrapper.md) (Proposed: Electron recommended over Tauri; the owner decides after a minimal build of each on Windows, macOS and Ubuntu, #19), then packaging in `desktop/`
+- [ ] Saves as files (settings and championships, the same formats as the web storage), fullscreen and windowed play, resolution and render scale, vibration
+- [ ] Higher graphics presets, PC settings, minimum specs measured on real hardware (#32)
+- [ ] Store page (Steam and/or itch.io, #20), achievements, cloud saves; the trademark check of the name before the paid release (#69); the price (#7)
 - [ ] Code signing; macOS notarisation; Linux build
+- Already in place from 0.1.0 (prompt 18): the platform layer, relative-path builds, synthesised audio, the settings screen, local saves, offline play
 
-**Exit:** PC build on sale/available with cross-progression and cross-play.
+**Exit:** the PC build on sale or available, playing offline like the web version; cross-progression and cross-play once accounts and online exist (M4).
 
-## After M6 (unordered)
+## M7 – iPhone version
+**Goal:** the game on iPhone, after the PC version (owner, 2026-12-14). Plan: [platforms.md](../docs/technical/platforms.md#iphone-version-plan-prompt-18-part-e).
+- [ ] Choose the approach (#71): the web game in a native shell, a native rebuild, or a hybrid, after measuring the web build on real iPhones
+- [ ] Touch controls (design draft in [controls.md](../docs/game-design/controls.md#touch-controls-draft-prompt-18-part-e)), tested with new players
+- [ ] A phone graphics preset and 60 fps on a recent iPhone (30 fps on older ones), within heat and battery
+- [ ] Saves on the device (and iCloud), the phone HUD and menus in landscape with safe areas
+- [ ] App Store: developer account, privacy label ("Data Not Collected"), age rating, review rules (4.2 for web-based apps), the trademark check (#69)
+
+**Exit:** the iPhone version in the App Store.
+
+## After M7 (unordered)
 Content updates on a seasonal cadence; ideas from [`ideas/planned/`](../ideas/planned/).

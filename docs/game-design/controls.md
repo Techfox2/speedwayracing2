@@ -56,6 +56,41 @@
 - **Keyboard snap angle by speed (prompt 16, tried and kept at full lock).** Prompt 16 tried a keyboard snap angle that dips to 85% of lock between 15 and 44 m/s (to soften mid-speed taps, #34). It made the SRL Open car run wide and spin in the road courses' 25–32 m/s hairpins on the keys (S7 failed on Fernhallow Park and Port Vellamy), because those hairpins need more than 85% of lock. The snap angle stays at full lock at every speed; mid-speed predictability now comes from the physics (progressive brakes, the brake's share of the rear grip, D-A6 and D-A7).
 - **Catching slides (prompt 09; keys since prompt 13):** since the rear can step out, counter-steering matters. With snap steering full counter-lock is there the step the key goes down: counter-steer taps catch a 25° slide within 2 s for both classes (the stick curve, unchanged, a 20° one), and a keyboard-only driver laps every track clean (targets S4, S7 and K4 in [cars.md](cars.md), `client/src/input/spin-catch.test.ts`). **No keyboard stability assist for now** (the owner's decision after playtest 02: "Catching spins feels good on keyboard"; #46's assist part is closed). Whether assists are allowed in ranked at all stays open (#46).
 
+## Touch controls – Draft (prompt 18 part E)
+
+<a id="touch-controls-draft-prompt-18-part-e"></a>*A design for the planned iPhone version (M7; [platforms.md](../technical/platforms.md#iphone-version-plan-prompt-18-part-e)). Nothing is built: the web version shows phones and tablets the "desktop browsers only" screen (#8).* Touch becomes a third input source next to the keyboard and the gamepad, merged the same way (the stronger input wins), so the shared physics and the four-input principle stay as they are.
+
+Landscape only, held in both hands, thumbs on the screen:
+
+```
+┌──────────────────────────────────────────────────────────────┐
+│ ❚❚                     [standings]          [position · lap] │
+│                                                              │
+│                         (race view)                          │
+│                                                     [PIT R]  │  ← only in the pit lane, on an oval
+│  ┌────────┬────────┐                          ┌───────────┐  │
+│  │   ◀    │    ▶   │   [tyres]   [speed]      │   BRAKE   │  │
+│  │ steer  │  steer │                          │ (reverse) │  │
+│  └────────┴────────┘                          └───────────┘  │
+└──────────────────────────────────────────────────────────────┘
+```
+
+| Action | Default | Option |
+|---|---|---|
+| Steer | **Thumb zones** under the left thumb: the left half steers left, the right half right, and both straight. It is digital and snaps like the keys (tap to steer), so the feel and the handling targets (K1–K4 in [cars.md](cars.md)) carry over unchanged. Sliding the thumb across moves straight to the other side | **Tilt**: the phone's tilt steers in proportion (analogue, like the stick: a dead zone, the same response curve), centred at the start of each race, sensitivity in the settings |
+| Accelerate | **Auto-accelerate**: full throttle whenever the brake is not held, so the right thumb only brakes (on the road courses the brake does the slowing; whether that is enough there is a test below) | A **throttle button** under the right thumb, above the brake, for players who want to lift |
+| Brake / reverse | A large **brake** zone under the right thumb; held at a stop it reverses (the same 0.25 s rule as the keys) | — |
+| Pit service | A small **PIT** button that shows only in the pit lane on an oval: four tyres or right side only | — |
+| Pause | The **❚❚** icon at the top left, inside the safe area; the race also pauses when the app goes to the background | — |
+| Standings, tyre panel | Tap the panel to hide or show it | — |
+| Menus | Plain taps; every target at least 44 × 44 pt (Apple's minimum), text at least 14 px | — |
+
+- **Feedback:** a light haptic tap on a kerb, a stronger one on contact; the steering zones glow while pressed, so a player sees which side is held.
+- **Layout:** the HUD and the zones stay inside the safe areas (the notch or Dynamic Island, the home indicator); the race view is not covered by the thumbs' zones in the middle of the screen; a left-handed swap of the zones in the settings.
+- **First-race hints for touch:** "Tap the left zones to steer", "Hold BRAKE at a stop to reverse".
+- **To test before building it for real:** with the thumb zones, a new player keeps a lane on the Proving Oval and finishes a 3-lap race (like K4 for keys); with tilt, the car can be held in a lane through Brinecliff's dogleg without wobbling; auto-accelerate does not make the road courses undrivable.
+- **Open:** tilt or thumb zones as the default; whether auto-accelerate is allowed in ranked (the Assists table below); a phone's ranked and online questions wait for M4–M5.
+
 ## Assists – Draft
 
 | Assist | Effect | Allowed in ranked? |
@@ -81,7 +116,7 @@
 
 ## Open questions
 
-- ~~Is touch a launch target?~~ No: desktop browsers only at launch (#8, prompt 18 part D); touch comes with the planned iPhone version.
+- ~~Is touch a launch target?~~ No: desktop browsers only at launch (#8); touch comes with the iPhone version (M7, the draft above, approach #71).
 - Are assists allowed in ranked, and if so do we show them on the leaderboard?
-- Tilt steering on mobile: yes/no?
+- Tilt steering on mobile: yes/no? (an option in the touch draft above; the default is open)
 - Steering wheel support on PC: later or never?

@@ -28,7 +28,7 @@ Accepted ADRs are not edited for substance; a change of mind is a new ADR that s
 
 | ADR | Title | Status |
 |---|---|---|
-| [0001](0001-tech-stack.md) | Tech stack for client, PC packaging and backend | Proposed (TypeScript accepted; PC wrapper and backend open) |
+| [0001](0001-tech-stack.md) | Tech stack for client, PC packaging and backend | Proposed (TypeScript accepted; the backend open; the PC wrapper moved to 0012) |
 | [0002](0002-renderer-threejs.md) | Client renderer: Three.js | Accepted |
 | [0003](0003-custom-physics-in-shared.md) | Custom arcade car physics in `shared/` | Accepted |
 | [0004](0004-monorepo-pnpm-workspaces.md) | Monorepo tooling: pnpm workspaces (no Turborepo yet) | Accepted |
@@ -39,3 +39,4 @@ Accepted ADRs are not edited for substance; a change of mind is a new ADR that s
 | [0009](0009-cel-shaded-rendering-and-outlines.md) | Cel-shaded rendering and outlines | Accepted |
 | [0010](0010-two-axle-tyre-model.md) | Two-axle tyre model with oversteer | Accepted |
 | [0011](0011-track-specs-builder-track-check.md) | Track specs, builder and `track check` | Accepted |
+| [0012](0012-pc-wrapper.md) | PC wrapper for the PC version (Electron recommended over Tauri) | Proposed |

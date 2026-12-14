@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-12-10
 - **Deciders:** project owner (prompt 14), Claude
-- **Related:** [tracks.md](../game-design/tracks.md#how-to-add-a-track), [ideas/backlog/2026-12-10-track-builder.md](../../ideas/backlog/2026-12-10-track-builder.md), [ADR 0003](0003-custom-physics-in-shared.md), [ADR 0007](0007-ai-in-shared.md), [tools/README.md](../../tools/README.md)
+- **Related:** [tracks.md](../game-design/tracks.md#how-to-add-a-track-prompt-14), [ideas/backlog/2026-12-10-track-builder.md](../../ideas/backlog/2026-12-10-track-builder.md), [ADR 0003](0003-custom-physics-in-shared.md), [ADR 0007](0007-ai-in-shared.md), [tools/README.md](../../tools/README.md)
 
 ## Context
 
@@ -41,7 +41,7 @@ The existing ovals were converted: Dustvale, Brinecliff and Larkmoor use the ova
 
 ## Consequences
 
-- Adding a track is: copy a template, edit the spec, run `pnpm track check`, read the numbers and look at the pictures, adjust, repeat (documented in [tracks.md](../game-design/tracks.md#how-to-add-a-track)).
+- Adding a track is: copy a template, edit the spec, run `pnpm track check`, read the numbers and look at the pictures, adjust, repeat (documented in [tracks.md](../game-design/tracks.md#how-to-add-a-track-prompt-14)).
 - New track features (right turns with banking, kerbs, run-off, elevation, pit lanes) become new optional fields on pieces or on the spec; tracks without them must keep producing identical data.
 - The editor (prompt 14 part 3) reads and writes the same specs.
 - Floating-point rounding is part of the contract: the builder's closing is exact only to ~1e-9 m, so the oval template keeps the old helper's own formulas for its back straight to stay bit-identical.

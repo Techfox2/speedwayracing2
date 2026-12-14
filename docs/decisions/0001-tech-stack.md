@@ -4,6 +4,7 @@
 - **Date:** 2026-12-08
 - **Deciders:** Project owner
 - **Update 2026-12-08:** renderer, physics and monorepo tooling are decided in [ADR 0002](0002-renderer-threejs.md), [ADR 0003](0003-custom-physics-in-shared.md) and [ADR 0004](0004-monorepo-pnpm-workspaces.md) (all Accepted). TypeScript was confirmed on 2026-12-08 (prompt 01) and tooling is in [ADR 0005](0005-build-test-lint-tooling.md). This ADR stays **Proposed** only for the remaining choices: the **PC wrapper** and the **backend**.
+- **Update 2026-12-14 (prompt 18):** the **PC wrapper** choice moved to its own ADR, [0012](0012-pc-wrapper.md) (Proposed: Electron recommended, the owner decides after OS tests). Web hosting is answered: the owner's own server over SSH (#9, [platforms.md](../technical/platforms.md#web-hosting-prompt-18-part-d)). The owner's order is web, then PC, then iPhone (#7); the iPhone version's approach is open (#71). What the PC version needs and what 0.1.0 already provides: [platforms.md](../technical/platforms.md#pc-version-plan-prompt-18-part-e). This ADR stays Proposed for the **backend** only.
 - **Related:** [architecture.md](../technical/architecture.md), [platforms.md](../technical/platforms.md), [multiplayer.md](../systems/multiplayer.md), [anti-cheat.md](../systems/anti-cheat.md)
 
 ## Context
@@ -18,7 +19,7 @@ When this ADR was written no packages were installed. Since prompt 01 the repo h
 |---|---|---|
 | Language | **TypeScript** everywhere (client, server, shared) | **Accepted** (2026-12-08, prompt 01) |
 | Client renderer | **Three.js** | **Accepted** – [ADR 0002](0002-renderer-threejs.md) |
-| PC packaging | **Tauri** or **Electron** wrapping the web client | **Open** |
+| PC packaging | **Tauri** or **Electron** wrapping the web client | **Proposed in [ADR 0012](0012-pc-wrapper.md)**: Electron recommended, not decided (#19) |
 | Backend | **Node.js/TypeScript + PostgreSQL**, or a hosted service such as **Supabase** | **Open** |
 | Shared package | `shared/` (`@game/shared`): types and pure game rules (XP curve, rank tiers, rating maths, physics constants, lap validation) used by client and server | **Accepted** – exists since prompt 01 |
 | Build / test / lint | Vite, Vitest, Biome | **Accepted** – [ADR 0005](0005-build-test-lint-tooling.md) |
@@ -40,7 +41,7 @@ When this ADR was written no packages were installed. Since prompt 01 the repo h
 
 Note: physics for an arcade oval racer is simple enough that a custom, deterministic-friendly physics step in `shared/` may be better than an engine physics plugin, because the server must run the same rules.
 
-### PC packaging: Tauri vs Electron
+### PC packaging: Tauri vs Electron *(continued in [ADR 0012](0012-pc-wrapper.md), 2026-12-14)*
 
 | | Tauri | Electron |
 |---|---|---|
@@ -73,8 +74,8 @@ Either way, the **real-time race server** is likely a separate Node/TypeScript s
 
 1. ~~Three.js or Babylon.js?~~ → Three.js ([ADR 0002](0002-renderer-threejs.md)).
 2. ~~Custom physics in `shared/` or an engine/physics library?~~ → custom physics ([ADR 0003](0003-custom-physics-in-shared.md)); the floating-point approach for replays is still open there.
-3. Tauri or Electron? (decide before M6; test WebGL and gamepad on all three OSes)
+3. Tauri or Electron? (decide before M6; test WebGL and gamepad on all three OSes) → [ADR 0012](0012-pc-wrapper.md), Proposed: Electron recommended after the OS tests it lists.
 4. Node + Postgres or Supabase (or both: Supabase for auth/data, Node for race servers)? (decide before M4)
 5. ~~Package manager and monorepo tool?~~ → pnpm workspaces, no Turborepo yet ([ADR 0004](0004-monorepo-pnpm-workspaces.md)).
-7. ~~Confirm TypeScript~~ → confirmed 2026-12-08. Remaining before this ADR can be Accepted: questions 3 and 4 (PC wrapper, backend).
-6. Hosting for web client and game servers.
+7. ~~Confirm TypeScript~~ → confirmed 2026-12-08. Remaining before this ADR can be Accepted: question 4 (backend); question 3 (PC wrapper) is ADR 0012's.
+6. Hosting for web client and game servers. → Web client: the owner's own server over SSH, a static site (#9, prompt 18). Game servers: still open (with the backend, M4).

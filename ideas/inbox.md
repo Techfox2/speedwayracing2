@@ -75,3 +75,5 @@ One line per idea: `YYYY-MM-DD – idea – #tags`. Unsorted; anyone can append 
 - 2026-12-14 – Race music (a quieter, code-made loop under the engines) as an option, off by default – #audio
 - 2026-12-14 – "Restart race" and "Back to the title screen" in a quick race's pause menu (today leaving is a page reload) – #ui #modes
 - 2026-12-14 – A short guided practice lap for new players: the first-race hints in order on an empty Proving Oval, then straight into a race – #ui
+- 2026-12-14 – Export and import a season as a file, so a championship can move between the web, PC and iPhone versions before accounts exist – #tech #modes
+- 2026-12-14 – Steam Deck support for the PC version (gamepad-only menus already work; check the 1280 × 800 screen and the Deck's verification rules) – #pc #controls

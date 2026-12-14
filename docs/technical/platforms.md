@@ -4,17 +4,17 @@
 
 ## Builds
 
-| | Web | PC |
-|---|---|---|
-| Delivery | Static website on the owner's own server, deployed over SSH (`pnpm deploy:web`, [below](#web-hosting-prompt-18-part-d)); maybe portals like itch.io later | Installer/download: Steam, itch.io |
-| Wrapper | None | Tauri or Electron (see [ADR 0001](../decisions/0001-tech-stack.md)) |
-| Order | First (M2, 0.1.0) | Windows first (M6), then macOS, Linux |
-| Input | Keyboard, gamepad (Gamepad API); desktop browsers only at launch (#8) | Keyboard, gamepad, vibration |
-| Saves | Local storage in the browser (settings, seasons); cloud saves only with accounts (M4) | Local files + cloud |
-| Updates | Instant on deploy (one atomic switch; the page is never cached, its hashed files are) | Auto-update via store/wrapper |
-| Graphics | Low / High presets | Higher presets available |
+| | Web | PC | iPhone (planned, M7) |
+|---|---|---|---|
+| Delivery | Static website on the owner's own server, deployed over SSH (`pnpm deploy:web`, [below](#web-hosting-prompt-18-part-d)); maybe portals like itch.io later | Installer/download: Steam, itch.io | App Store |
+| Wrapper | None | Electron recommended, not decided ([ADR 0012](../decisions/0012-pc-wrapper.md), #19) | Open (#71): the web game in a native shell, or a native rebuild |
+| Order | First (M2, 0.1.0) | Second: Windows first (M6), then macOS, Linux | Third (M7) |
+| Input | Keyboard, gamepad (Gamepad API); desktop browsers only at launch (#8) | Keyboard, gamepad, vibration | Touch ([draft](../game-design/controls.md#touch-controls-draft-prompt-18-part-e)), MFi / Xbox / PlayStation pads |
+| Saves | Local storage in the browser (settings, seasons); cloud saves only with accounts (M4) | Local files (+ Steam Cloud) | On the device (+ iCloud) |
+| Updates | Instant on deploy (one atomic switch; the page is never cached, its hashed files are) | Auto-update via store/wrapper | App Store review for every update |
+| Graphics | Low / High presets | Low / High, a render scale; higher presets later | A phone preset below Low |
 
-Both builds come from the **same client code**; platform differences sit behind a small platform layer (`client/src/platform/platform.ts`).
+All builds come from the **same client code**; platform differences sit behind a small platform layer (`client/src/platform/platform.ts`).
 
 ## Performance targets – Draft
 
@@ -121,7 +121,45 @@ The first public release is **0.1.0**, free in desktop browsers, with no ads, pu
 
 - **`pnpm deploy:web`** (`tools/deploy/deploy-web.mjs`, only Node, `ssh` and `rsync`): settings from environment variables or a git-ignored `deploy.env` at the repo root (`DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_PATH` required; `DEPLOY_PORT` 22, `DEPLOY_KEEP` 5 and `DEPLOY_SSH_KEY` optional; `deploy.env.example` shows the format with placeholders; see the [README](../../README.md#deploying-the-web-version)). Values are checked strictly before they reach a remote command. A deploy refuses a working tree with uncommitted changes, runs `pnpm build`, uploads `client/dist` with rsync into a new folder `DEPLOY_PATH/releases/<version>-<commit>/` (files unchanged since the live release are hard-linked to it, not uploaded again), then points `DEPLOY_PATH/current` at it with one rename (a new symlink moved over the old one), so a visitor gets either the old release or the new one, never half of each. It appends the release to `DEPLOY_PATH/.deploy-history` and deletes the releases beyond the newest `DEPLOY_KEEP` (never the live one). `--rollback` points `current` back at the release that was live before (again: one further back). `--dry-run` prints every command and connects to nothing. The switch uses GNU `mv -T` (any Linux server); a BSD or macOS server needs `mv -h` instead.
 - **Server configuration:** [`deploy/nginx.conf.example`](../../deploy/nginx.conf.example) and [`deploy/apache.htaccess.example`](../../deploy/apache.htaccess.example): serve `DEPLOY_PATH/current`; HTTP only for the Let's Encrypt challenge and a redirect to HTTPS (certbot, `--webroot`); MIME types for `.glb` (`model/gltf-binary`) and `.ttf`; the `.br` / `.gz` copies sent as they are, with `Vary: Accept-Encoding`; hashed `assets/` cached for a year (`immutable`), the page and icons `no-cache`; security headers on every response: a Content-Security-Policy that allows only the site's own files (images also from `data:` and `blob:`), HSTS, `nosniff`, `Referrer-Policy: no-referrer`, a Permissions-Policy that turns off camera, microphone, location, payment and USB, and `Cross-Origin-Opener-Policy: same-origin`. The game loads no external script, font or image and makes no request to another site, so it passes this CSP.
-- **Tested in this session (prompt 18 part D):** the deploy script against a local OpenSSH server in the container (a throwaway user with a key, `DEPLOY_PATH` a local folder, port 2222): a first deploy; four more releases from a scratch clone (hard links: an unchanged file had one inode across the three kept releases; the oldest releases pruned at `DEPLOY_KEEP=3`); two rollbacks stepping back release by release and a third refused with a clear message; a deploy after a rollback (pruning the release rolled back from); a refusal on a dirty tree; refusals of missing or unsafe settings; the dry run. Then the example nginx config, unchanged except for the domain, certificate, root and ports (a self-signed certificate, nginx 1.24 with the Brotli module), served the deployed `current`: Brotli and gzip copies by `Accept-Encoding`, the MIME types, cache and security headers, the redirect and HTTP/2, all checked with curl; and [`tests/e2e/deploy-smoke.mjs`](../../tests/e2e/deploy-smoke.mjs) against it in Chromium: no CSP violation, no console error, no failed request, audio on the first key, About shows the version, a race runs. **Not tested here:** a real server and domain, a real Let's Encrypt certificate, the Apache example (no Apache in the container; written to match the nginx one), the Brotli module missing (then the `.gz` copies serve), a BSD server, and a real network's speed.
+- **Tested in this session (prompt 18 part D):** the deploy script against a local OpenSSH server in the container (a throwaway user with a key, `DEPLOY_PATH` a local folder, port 2222): a first deploy; four more releases from a scratch clone (hard links: an unchanged file had one inode across the three kept releases; the oldest releases pruned at `DEPLOY_KEEP=3`); two rollbacks stepping back release by release and a third refused with a clear message; a deploy after a rollback (pruning the release rolled back from); a refusal on a dirty tree; refusals of missing or unsafe settings; the dry run; and, once part D was pushed, a fresh clone of the branch (install, build, deploy, smoke test), which confirms that everything the build needs is committed (the compression plugin had first been put in a folder the repo's `.gitignore` hides; it lives in `client/src/bundle/`). Then the example nginx config, unchanged except for the domain, certificate, root and ports (a self-signed certificate, nginx 1.24 with the Brotli module), served the deployed `current`: Brotli and gzip copies by `Accept-Encoding`, the MIME types, cache and security headers, the redirect and HTTP/2, all checked with curl; and [`tests/e2e/deploy-smoke.mjs`](../../tests/e2e/deploy-smoke.mjs) against it in Chromium: no CSP violation, no console error, no failed request, audio on the first key, About shows the version, a race runs. **Not tested here:** a real server and domain, a real Let's Encrypt certificate, the Apache example (no Apache in the container; written to match the nginx one), the Brotli module missing (then the `.gz` copies serve), a BSD server, and a real network's speed.
+
+## PC version plan (prompt 18 part E)
+
+<a id="pc-version-plan-prompt-18-part-e"></a>The owner's order (2026-12-14): the free web version first, **then a proper PC version**, then the iPhone version (#7). The PC version is the same game in a desktop wrapper, Windows first, then macOS and Linux (milestone M6). Nothing is built yet; this is what it needs.
+
+| Need | Plan | Status |
+|---|---|---|
+| **Wrapper** (#19) | Electron (the same Chromium on every OS, mature Steam bindings) or Tauri (small, but a different web engine per OS) | [ADR 0012](../decisions/0012-pc-wrapper.md), Proposed: Electron recommended; the owner decides after a minimal build of each on Windows, macOS and Ubuntu |
+| **Store** (#20) | Steam, itch.io, or both. Steam brings achievements, cloud saves, the overlay and Steam Input, and needs a Steamworks account | Open |
+| **Name** (#69) | A formal trademark check of "CFT Academy" before the paid release | Open |
+| **Saves** | Settings and championships as JSON files in the user's app-data folder (a desktop `KeyValueStore` in the platform layer; the same keys as the web storage, so the formats match), so Steam Cloud or a manual backup can carry them | Planned; the save format (one file per key or one file) is an open point in ADR 0012 |
+| **Gamepad** | The Gamepad API as today (standard mapping, hot-plug, pause on disconnect); vibration on contact and kerbs; Steam Input if on Steam | Works in Chromium today (e2e with a faked pad); vibration is an inbox idea |
+| **Window and resolution** | Fullscreen and windowed (F11 and Alt+Enter), the window remembered; the render resolution follows the window, with a render scale (50–100%) for slower machines; the Low / High presets, and a higher preset later | Planned for M6 |
+| **Offline play** | Everything ships inside the app and the game needs no server: quick races and championships work with no network, as on the web | Already true of the client: no request leaves the page (the smoke test under the strict CSP in `deploy/` found none blocked) |
+| **Audio** | Web Audio synthesis as on the web; in a wrapper sound can start at launch (no browser gesture rule) | Built (prompt 18 part B): the same code |
+| **Signing and installers** | Windows code signing, macOS notarisation, a Linux AppImage or Steam's runtime | Planned for M6 |
+
+**What 0.1.0 already provides for the PC version:** the platform layer is the only place that touches browser globals (storage, audio context, device checks, visibility), so a desktop platform swaps in file saves and fullscreen without touching the game; the build uses relative paths, so the built folder runs inside a wrapper (served through the wrapper's own protocol: Chromium refuses ES modules from `file://`); the synthesised audio needs no files; the settings screen (volumes, mute, graphics, hints) and the local saves exist; How to play and About exist; the game sends nothing anywhere. **Still to build:** the `desktop/` package and its wrapper, file saves, fullscreen and window options, a render scale, vibration, store integration, signing, a PC e2e smoke test, and the minimum-spec measurements (#32).
+
+## iPhone version plan (prompt 18 part E)
+
+<a id="iphone-version-plan-prompt-18-part-e"></a>After the PC version, an **iPhone version** (milestone M7; the owner's order, #7). Today the web version shows phones the "desktop browsers only" screen (#8). Nothing is built yet.
+
+**The approach is open (#71):**
+
+| Option | How | For | Against |
+|---|---|---|---|
+| A. The web game in a native shell | A thin native app (Capacitor, or a WKWebView in a small Swift app) that loads the built game from inside the app | One codebase with web and PC; the shared physics, AI and audio unchanged | WKWebView's WebGL2 and Web Audio performance on older iPhones; App Store rule 4.2 ("minimum functionality") asks for an app that feels native, not a website in a frame |
+| B. A native rebuild | Swift with Metal or SceneKit, or a game engine | Best performance, battery and feel | A second codebase; the shared TypeScript rules (physics, AI, championship) would have to be ported and kept in step, against ADR 0001's one-codebase rule |
+| C. A hybrid | The game in the native shell (A), with native menus, haptics, Game Center and saves | Native feel where Apple checks for it; game code shared | Two UI stacks to keep in step |
+
+**What it needs, whichever the approach:**
+
+- **Touch controls** (none today): a first design is drafted in [controls.md](../game-design/controls.md#touch-controls-draft-prompt-18-part-e): steer by tilting or with thumb zones, auto-throttle, a brake zone. The input layer already merges sources (keyboard and gamepad), so touch becomes a third source.
+- **Performance on phones:** 60 fps on a recent iPhone and 30 fps on older ones, within the phone's heat and battery: a phone preset below Low (fewer crowd and trees, no outlines on distant meshes, a lower render scale), smaller download (models and textures), and a measurement on real devices before choosing A or B.
+- **App Store rules:** a developer account; review of every update; the privacy "nutrition label" (the game collects nothing, so "Data Not Collected"); age rating; if paid, Apple's payment rules (no other payment links); rule 4.2 for web-based apps (above); the trademark check (#69) before submitting.
+- **Saves:** on the device (the app's storage), with iCloud as an option; moving a season between web, PC and iPhone needs accounts (M4) or an export file.
+- **Screen and layout:** the HUD and menus for a phone screen in landscape (safe areas around the notch and home bar, larger touch targets, text at least 14 px).
 
 ## Minimum specs – Draft (to be validated by testing)
 
@@ -144,5 +182,6 @@ The first public release is **0.1.0**, free in desktop browsers, with no ads, pu
 
 - WebGL2 only, or WebGPU with WebGL2 fallback?
 - ~~Mobile browser: supported, or "desktop browser only" at launch?~~ Desktop browsers only at launch (#8, prompt 18 part D).
-- Steam release timing and price/business model (#7, #20).
+- Steam release timing and price/business model (#7, #20; the PC plan above).
+- The iPhone version's approach (#71; the iPhone plan above).
 - Which web portals, if any?

@@ -12,7 +12,7 @@ The game is inspired by the feel of simple browser speedway racers but is an ori
 
 ## Status
 
-**Version 0.1.0, the first web release (milestone M2).** Three series (SRL Stock, SRL Open and SRL GT with four makes), seven original tracks (ovals, road courses and a street circuit), AI fields of up to 12 cars, quick races and five-round championships, tyre wear and pit stops, synthesised sound, in desktop browsers with keyboard or gamepad. Free, with no ads, purchases, accounts or analytics: the game keeps your settings and seasons in your browser and sends nothing anywhere. Server, leveling, ranked and the PC version come later ([roadmap](roadmap/roadmap.md)); what changed for players is in the [changelog](roadmap/changelog.md). Decisions so far: [ADRs](docs/decisions/README.md).
+**Version 0.1.0, the first web release (milestone M2).** Three series (SRL Stock, SRL Open and SRL GT with four makes), seven original tracks (ovals, road courses and a street circuit), AI fields of up to 12 cars, quick races and five-round championships, tyre wear and pit stops, synthesised sound, in desktop browsers with keyboard or gamepad. Free, with no ads, purchases, accounts or analytics: the game keeps your settings and seasons in your browser and sends nothing anywhere. Server, leveling, ranked, the PC version and an iPhone version come later ([roadmap](roadmap/roadmap.md)); what changed for players is in the [changelog](roadmap/changelog.md). Decisions so far: [ADRs](docs/decisions/README.md).
 
 ## Getting started
 
