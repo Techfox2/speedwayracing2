@@ -7,9 +7,15 @@
 # DEPLOY_PATH/current at it; this site serves `current`, so a deploy or a rollback goes live at
 # once and never half-way.
 #
-# HTTPS: get a free certificate from Let's Encrypt with certbot (https://certbot.eff.org/):
-#   sudo certbot certonly --webroot -w /var/www/letsencrypt -d game.example.org
-# then reload nginx; certbot renews it on its own (check with `certbot renew --dry-run`).
+# HTTPS: get a free certificate from Let's Encrypt with certbot (https://certbot.eff.org/).
+# The first time, the certificate files do not exist yet and nginx refuses to load the HTTPS
+# server below without them, while certbot needs the plain HTTP server to answer its check:
+#   1. sudo mkdir -p /var/www/letsencrypt
+#   2. enable this site with the second `server` block (listen 443) commented out, then
+#      `nginx -t && systemctl reload nginx`
+#   3. sudo certbot certonly --webroot -w /var/www/letsencrypt -d game.example.org
+#   4. uncomment the HTTPS block, `nginx -t && systemctl reload nginx` again
+# certbot renews the certificate on its own (check with `certbot renew --dry-run`).
 #
 # Pre-compressed files: the build writes a .br (Brotli) and a .gz (gzip) copy next to every
 # text file and model; nginx sends them as they are (no compression work per request).
