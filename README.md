@@ -12,7 +12,7 @@ The game is inspired by the feel of simple browser speedway racers but is an ori
 
 ## Status
 
-**Milestone M1 – playable prototype (in progress).** A pnpm workspace with `@game/shared` (pure car physics and track geometry) and `@game/client` (Three.js web client) lets you drive one placeholder car around one placeholder oval. Server, desktop wrapper and tools are not started. Decisions so far: [ADRs 0001–0005](docs/decisions/README.md).
+**Version 0.1.0, the first web release (milestone M2).** Three series (SRL Stock, SRL Open and SRL GT with four makes), seven original tracks (ovals, road courses and a street circuit), AI fields of up to 12 cars, quick races and five-round championships, tyre wear and pit stops, synthesised sound, in desktop browsers with keyboard or gamepad. Free, with no ads, purchases, accounts or analytics: the game keeps your settings and seasons in your browser and sends nothing anywhere. Server, leveling, ranked and the PC version come later ([roadmap](roadmap/roadmap.md)); what changed for players is in the [changelog](roadmap/changelog.md). Decisions so far: [ADRs](docs/decisions/README.md).
 
 ## Getting started
 
@@ -60,7 +60,38 @@ pnpm test
 pnpm build
 ```
 
-`pnpm format` fixes formatting. Package details: [`shared/README.md`](shared/README.md), [`client/README.md`](client/README.md).
+`pnpm format` fixes formatting. The end-to-end tests (`pnpm e2e`, Playwright with Chromium) and the asset checks are in [`tests/README.md`](tests/README.md). Package details: [`shared/README.md`](shared/README.md), [`client/README.md`](client/README.md).
+
+## Deploying the web version
+
+The web version is a static site on your own server, reached over SSH (open question #9). `pnpm deploy:web` builds the game, uploads it with `rsync` into a new release folder and switches the live site to it in one step, keeping the last few releases for a rollback. Follow the [release checklist](docs/technical/release-checklist.md) for a release; how it works and what was tested is in [platforms.md](docs/technical/platforms.md#web-hosting-prompt-18-part-d).
+
+It needs `ssh` and `rsync` on your computer, and on the server an SSH login (with a key) that can write to the deploy folder, `rsync`, and a web server serving `<DEPLOY_PATH>/current` (examples: [`deploy/nginx.conf.example`](deploy/nginx.conf.example), [`deploy/apache.htaccess.example`](deploy/apache.htaccess.example)).
+
+Settings come from environment variables, or from a file `deploy.env` at the repo root (copy [`deploy.env.example`](deploy.env.example); `deploy.env` is git-ignored). **Never commit your server's address, user name or keys.**
+
+| Variable | Required | What it is |
+|---|---|---|
+| `DEPLOY_HOST` | yes | Server name or IP address |
+| `DEPLOY_USER` | yes | SSH user that owns `DEPLOY_PATH` |
+| `DEPLOY_PATH` | yes | Absolute folder on the server, e.g. `/var/www/game`; the web server serves `DEPLOY_PATH/current` |
+| `DEPLOY_PORT` | no (22) | SSH port |
+| `DEPLOY_KEEP` | no (5) | Releases to keep for rollback (at least 2) |
+| `DEPLOY_SSH_KEY` | no | Private key file for `ssh -i`; otherwise your SSH config and agent are used |
+
+```bash
+pnpm deploy:web --dry-run
+```
+
+```bash
+pnpm deploy:web
+```
+
+```bash
+pnpm deploy:web --rollback
+```
+
+`--dry-run` prints every command and connects to nothing; `--rollback` points the site back at the release before the live one. A deploy refuses uncommitted changes (`--allow-dirty` overrides). After a deploy, `node tests/e2e/deploy-smoke.mjs https://your-domain/` checks the live site in a browser.
 
 ## How the repository is organised
 
@@ -74,8 +105,9 @@ pnpm build
 | [`server/`](server/README.md) | Backend: accounts, ranked, leaderboards, progression (empty for now) |
 | [`shared/`](shared/README.md) | Types and game rules shared by client and server (`@game/shared`: physics, tracks) |
 | [`desktop/`](desktop/README.md) | PC packaging wrapper, Tauri or Electron (empty for now) |
-| [`tools/`](tools/README.md) | Dev tools: track editor, balancing sheets, scripts (empty for now) |
-| [`tests/`](tests/README.md) | Cross-package and end-to-end tests (empty for now) |
+| [`tools/`](tools/README.md) | Dev tools: track editor and checks, model and logo builders, the web deploy script |
+| [`tests/`](tests/README.md) | Cross-package and end-to-end tests (Playwright) |
+| `deploy/` | Example web server configs for the web version (nginx, Apache) |
 | [`assets/`](assets/README.md) | Source and exported art/audio, plus [`CREDITS.md`](assets/CREDITS.md) |
 
 AI coding sessions should read [`CLAUDE.md`](CLAUDE.md) first.

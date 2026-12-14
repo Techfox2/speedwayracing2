@@ -1,6 +1,6 @@
 # Reference: GT car proportions
 
-Measurements for the four cars of the planned **SRL GT** series (see `ideas/backlog/2026-12-12-srl-gt-series.md`). Taken on 2026-12-12 with Blender from four reference models the owner downloaded.
+Measurements for the four cars of the planned **SRL GT** series (see `ideas/shipped/2026-12-12-srl-gt-series.md`). Taken on 2026-12-12 with Blender from four reference models the owner downloaded.
 
 ## Rules for using these numbers
 

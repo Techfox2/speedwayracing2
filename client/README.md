@@ -14,6 +14,7 @@ A Vite + Three.js (0.187.0, WebGL 2) web app with a race against AI opponents on
 - **Style board (dev only):** `pnpm dev`, then open `/styleboard.html`: the toon look on a car, a venue corner and the grid, the palette with contrast numbers, liveries, type, UI mock-ups, decals, signs and the live outline consistency check (`?quality=low` for the Low preset). Not part of the production build.
 - **Audio (prompt 18 part B):** every sound and the menu music synthesised with Web Audio (`src/audio/`, no sound files): engines per class and GT make, tyres, surfaces, wind, contact, crowd, pit, countdown and UI. Starts on the first key or click (the browser's rule), suspends when muted (M) or the tab is hidden. See the [audio guide](../docs/art-and-audio/audio-guide.md).
 - **Menus (prompt 18 part C):** how to play, settings (volumes, mute, graphics, hints; saved through the platform's storage), about, the pause menu (with Retire in a championship round) and the first-race hints (`src/ui/`).
+- **Release build (prompt 18 part D):** relative paths, Three.js in its own chunk and Brotli/gzip copies of the files (`src/bundle/precompress.mjs`); without WebGL2 or on a phone or tablet the unsupported-device screen shows instead of the game (`src/ui/unsupported-screen.ts`). See [platforms.md](../docs/technical/platforms.md#web-release-prompt-18-part-d).
 - **Chase camera** with light smoothing.
 - **Input:** keyboard (speed-sensitive steering ramp) and gamepad (standard mapping; stick unsmoothed), combined so the stronger input wins. Pauses if the active pad disconnects. Bindings: [controls.md](../docs/game-design/controls.md).
 - **Debug overlay (F3 / pad Back):** speed, slide, steps/s, FPS, surface, next checkpoint gate, race seed, average time of one race step.
@@ -56,6 +57,7 @@ client/
     ├── main.ts           # wires platform, input, session, renderer and HUD; runs the loop
     ├── platform/         # the ONLY place touching window/document/performance
     ├── audio/            # synthesised sound and music (Web Audio), the mix (+ tests)
+    ├── build/            # the build's pre-compression plugin (Node; not game code)
     ├── input/            # keyboard, gamepad, combined input, steering smoothing (+ tests)
     ├── game/             # fixed-step clock, interpolation, race session, standings, rate meter (+ tests)
     ├── render/           # Three.js scene, toon materials and outlines, model loading, car model and motion, decals and signage, track mesh, venue, sky, quality presets (+ tests)

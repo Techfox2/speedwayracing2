@@ -10,19 +10,28 @@ Write entries for players, not developers ("Added night races on all ovals", not
 
 ### Added
 
-- The game has its name, CFT Academy: a new logo on the title screen, in the browser tab and as the app icon.
-- **Sound:** every car has its own engine note with gear changes; you hear the cars around you pass left and right, the tyres squeal when you slide, kerbs rumble, gravel crunches, the wind rushes (and quiets in a draft), the crowd cheers by the main grandstand, the pit limiter beeps and the air guns rattle at your stop, with countdown beeps, a finish fanfare, menu music and menu clicks.
-- Press M to mute or unmute the sound anywhere; the choice is remembered.
-- **How to play:** every control for keyboard and gamepad, and short pages on driving, drafting, track limits, tyres and pit stops, and championship points, from the title screen or the pause menu.
-- **Settings:** master, engine, effects and music volume, mute, graphics (Low or High) and first-race hints. Changes apply at once and are remembered.
-- **First-race hints:** a few short tips during your first races (steering by tapping, drafting, worn tyres, reversing out of trouble), each shown once.
-- **About:** the version, the credits and what the game keeps on your computer.
-- **Retire** from a championship round in the pause menu if it goes wrong: no points for that round, and the season carries on.
-
 ### Changed
-
-- The graphics choice (Low or High) moved from the start screen to Settings.
 
 ### Fixed
 
 ### Removed
+
+## [0.1.0] – 2026-12-14
+
+The first release of **CFT Academy**: free to play in a desktop browser, with no ads, purchases, accounts or cookies. Your settings and championships stay on your computer.
+
+### Added
+
+- **Three series to race in the SRL:** SRL Stock (heavy stock cars that love to draft), SRL Open (light open-wheel cars with downforce and sharp brakes) and SRL GT, with four GT makes (CFT Racing, Brennvik, Ostvald and Ilvane), each with its own strengths and engine note.
+- **Seven tracks:** the Proving Oval, Dustvale Bowl, Brinecliff Speedway and Larkmoor Superspeedway on the ovals; Fernhallow Park and Copperbeck Ridge on the road courses; and the Port Vellamy street circuit. Each venue has its own look.
+- **Quick races** against up to 11 AI drivers at Easy or Medium, with your choice of laps, field size and tyre wear.
+- **Championships:** a five-round season for each series against the same eleven rivals, with points, a bonus for the fastest lap, standings after every round and a champion at the end. Your season is saved after every round. If a round goes wrong you can retire from it in the pause menu: no points for that round, and the season carries on.
+- **Racing that rewards skill:** drafting on the straights, tyres that wear and lose grip, pit stops (four tyres, or only the right side on an oval), track limits on the road courses, and reverse to get out of trouble.
+- **Sound:** every car has its own engine note with gear changes; you hear the cars around you pass left and right, the tyres squeal when you slide, kerbs rumble, gravel crunches, the wind rushes (and quiets in a draft), the crowd cheers by the main grandstand, the pit limiter beeps and the air guns rattle at your stop, with countdown beeps, a finish fanfare, menu music and menu clicks. Press M to mute or unmute the sound anywhere.
+- **Keyboard and gamepad** controls, both at once if you like; tap the steering keys to steer.
+- **How to play:** every control for keyboard and gamepad, and short pages on driving, drafting, track limits, tyres and pit stops, and championship points, from the title screen or the pause menu.
+- **Settings:** master, engine, effects and music volume, mute, graphics (Low or High) and first-race hints. Changes apply at once and are remembered.
+- **First-race hints:** a few short tips during your first races (steering by tapping, drafting, worn tyres, reversing out of trouble), each shown once.
+- **About:** the version, the credits and what the game keeps on your computer.
+- If the game runs slowly on High graphics, it suggests switching to Low.
+- On a phone or tablet, or in a browser without 3D graphics (WebGL2), a page explains that the game runs in a desktop browser for now and that an iPhone version is planned.

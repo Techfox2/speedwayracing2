@@ -9,7 +9,15 @@ import type { LookAssets } from "./scene.js";
  * bands and outlines come from `TOON` in the theme tokens (render/toon.ts).
  */
 export async function prepareLook(): Promise<LookAssets> {
-  if (typeof document !== "undefined") applyTheme(document.documentElement);
-  const [, art] = await Promise.all([loadFonts(), loadLeagueArt()]);
+  const [, art] = await Promise.all([prepareTheme(), loadLeagueArt()]);
   return { atlas: decalAtlasTexture(art), signage: { art } };
+}
+
+/**
+ * The CSS custom properties and the fonts only: what a screen without the 3D scene needs
+ * (the unsupported-device screen, prompt 18 part D).
+ */
+export async function prepareTheme(): Promise<void> {
+  if (typeof document !== "undefined") applyTheme(document.documentElement);
+  await loadFonts();
 }

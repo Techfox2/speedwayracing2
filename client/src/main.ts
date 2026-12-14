@@ -35,7 +35,7 @@ import { createGamepadInput } from "./input/gamepad.js";
 import { combineInputs, type InputAction, type InputSource } from "./input/input-source.js";
 import { createKeyboardInput } from "./input/keyboard.js";
 import { createBrowserPlatform } from "./platform/platform.js";
-import { prepareLook } from "./render/look-assets.js";
+import { prepareLook, prepareTheme } from "./render/look-assets.js";
 import { type GameModels, loadGameModels } from "./render/models.js";
 import { defaultQuality, type Quality } from "./render/quality.js";
 import { GameRenderer, type LookAssets } from "./render/scene.js";
@@ -51,6 +51,7 @@ import { ResultsScreen } from "./ui/results-screen.js";
 import { type GameSettings, loadSettings, saveSettings } from "./ui/settings.js";
 import { SettingsScreen, type SettingsValues } from "./ui/settings-screen.js";
 import { type StartLink, StartScreen } from "./ui/start-screen.js";
+import { showUnsupported } from "./ui/unsupported-screen.js";
 import "./style.css";
 
 /** The results screen appears this long after the player crosses the line, s. */
@@ -74,6 +75,15 @@ type Screen = "start" | "race" | "results" | "championship";
 
 const platform = createBrowserPlatform("#app");
 platform.setTitle(GAME_NAME);
+
+// Desktop browsers with WebGL2 only (prompt 18 part D, open question #8): a phone, a tablet
+// or a browser without WebGL2 gets a message instead of the game, and nothing else loads.
+const device = platform.device();
+if (device.mobile || !device.webgl2) {
+  await prepareTheme();
+  showUnsupported(platform.root, GAME_NAME, device.mobile ? "mobile" : "webgl2");
+  await new Promise<never>(() => {});
+}
 
 // The 3D models load first, behind a loading indicator; a missing or broken file shows an
 // error message instead of a blank screen.
@@ -295,6 +305,35 @@ function openMenu(link: StartLink): void {
 const hints = new FirstRaceHints(loadSeenHints(platform.storage));
 const hintToast = new HintToast(platform.root);
 let hintShown: string | undefined;
+
+/**
+ * Running slowly on High (prompt 18 part D): after `SLOW_SECONDS` of racing under `SLOW_FPS`
+ * frames per second, suggest the Low preset once per visit, for `SLOW_NOTICE_SECONDS`.
+ */
+const SLOW_FPS = 40;
+const SLOW_SECONDS = 10;
+const SLOW_NOTICE_SECONDS = 8;
+const SLOW_NOTICE =
+  "Running slowly? Graphics: Low is much lighter (Settings, in the pause menu or on the start screen)";
+const slowNotice = new HintToast(platform.root, "performance-hint");
+let slowFor = 0;
+let slowLeft = 0;
+let slowSuggested = false;
+
+function suggestLowGraphics(racing: boolean, frameSeconds: number): void {
+  if (racing && !slowSuggested && renderer.quality === "high") {
+    slowFor = fps.rate > 0 && fps.rate < SLOW_FPS ? slowFor + frameSeconds : 0;
+    if (slowFor >= SLOW_SECONDS) {
+      slowSuggested = true;
+      slowLeft = SLOW_NOTICE_SECONDS;
+      slowNotice.message("low-fps", SLOW_NOTICE);
+    }
+  }
+  if (slowLeft > 0) {
+    slowLeft = racing ? slowLeft - frameSeconds : 0;
+    if (slowLeft <= 0) slowNotice.message(undefined);
+  }
+}
 
 const championshipScreen = new ChampionshipScreen(
   platform.root,
@@ -661,6 +700,7 @@ function frame(): void {
     }
   }
   const racingNow = screen === "race" && !paused && !round?.finishing;
+  suggestLowGraphics(racingNow && session.race.phase === "racing", frameSeconds);
   const hint = racingNow ? hints.current : undefined;
   if (hint !== hintShown) {
     hintShown = hint;

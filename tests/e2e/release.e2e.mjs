@@ -13,7 +13,9 @@
 // (faked) gamepad, and fit 1280 × 720 and 800 × 600 windows; the first-race hints show once
 // (remembered) and not when switched off; Retire in a championship round records a DNF; the
 // graphics chosen in Settings hold into a race.
-import { spawn } from "node:child_process";
+// Part D: without WebGL2 and on a phone the unsupported-device screen shows; running slowly
+// on High suggests Low; the deploy script's dry run works (it connects to nothing).
+import { spawn, spawnSync } from "node:child_process";
 import { mkdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
@@ -21,8 +23,9 @@ import { fileURLToPath } from "node:url";
 
 const require = createRequire(import.meta.url);
 let chromium;
+let devices;
 try {
-  ({ chromium } = require("playwright"));
+  ({ chromium, devices } = require("playwright"));
 } catch {
   console.error("Playwright is not installed on this machine; see tests/README.md.");
   process.exit(1);
@@ -473,6 +476,98 @@ try {
     if (errors.length) fail(`console errors with High graphics: ${errors.join(" | ")}`);
     await context.close();
     passed("the graphics chosen in Settings hold into a race and after a reload");
+  }
+
+  // --- Part D: unsupported devices, the low-fps suggestion, the deploy dry run ----------
+  {
+    // No WebGL2: the unsupported screen instead of the game (#8).
+    const { context, page, errors } = await openGame(browser, {
+      init: () => {
+        const real = HTMLCanvasElement.prototype.getContext;
+        HTMLCanvasElement.prototype.getContext = function (type, ...rest) {
+          return type === "webgl2" ? null : real.call(this, type, ...rest);
+        };
+      },
+    });
+    const screen = page.locator('[data-screen="unsupported"][data-reason="webgl2"]');
+    await screen.waitFor({ state: "visible", timeout: 30_000 });
+    const text = (await screen.textContent()) ?? "";
+    for (const want of [
+      `${GAME_NAME} runs in a desktop browser for now`,
+      "an iPhone version is planned",
+    ])
+      if (!text.includes(want)) fail(`unsupported screen (no WebGL2) lacks "${want}": ${text}`);
+    if (await page.locator('[data-screen="start"]').isVisible())
+      fail("the start screen shows without WebGL2");
+    const problems = await page.evaluate(measureMenu, ['[data-screen="unsupported"]', MIN_TEXT_PX]);
+    if (problems.length) fail(`unsupported screen: ${problems.join("; ")}`);
+    if (SHOTS) await page.screenshot({ path: join(outDir, "unsupported.png") });
+    if (errors.length) fail(`console errors without WebGL2: ${errors.join(" | ")}`);
+    await context.close();
+    passed("without WebGL2 the unsupported-device screen shows instead of the game");
+  }
+  {
+    // A phone (Playwright's iPhone 13: touch, mobile user agent): the same screen.
+    const context = await browser.newContext({ ...devices["iPhone 13"] });
+    const page = await context.newPage();
+    const errors = [];
+    page.on("pageerror", (err) => errors.push(String(err)));
+    await page.goto(URL);
+    const screen = page.locator('[data-screen="unsupported"][data-reason="mobile"]');
+    await screen.waitFor({ state: "visible", timeout: 30_000 });
+    const text = (await screen.textContent()) ?? "";
+    if (!text.includes("an iPhone version is planned"))
+      fail(`unsupported screen (phone) lacks the iPhone note: ${text}`);
+    if (SHOTS) await page.screenshot({ path: join(outDir, "unsupported-phone.png") });
+    if (errors.length) fail(`page errors on a phone: ${errors.join(" | ")}`);
+    await context.close();
+    passed("on a phone the unsupported-device screen shows");
+  }
+  {
+    // Running slowly on High: after 10 s under 40 fps, the suggestion to try Low shows.
+    const { context, page, errors } = await openGame(browser);
+    await waitForStart(page);
+    await page.click('[data-screen="start"] [data-action="settings"]');
+    await page.click('[data-screen="settings"] [data-option="quality"] [data-value="high"]');
+    await page.click('[data-screen="settings"] [data-action="close"]');
+    await page.click('[data-screen="start"] [data-action="start"]');
+    await page.waitForFunction(() => window.__gameE2E.view().screen === "race");
+    // Make sure the frame rate is low, whatever this machine manages (software rendering).
+    const cdp = await context.newCDPSession(page);
+    await cdp.send("Emulation.setCPUThrottlingRate", { rate: 6 });
+    const notice = page.locator('[data-field="performance-hint"]');
+    await notice.waitFor({ state: "visible", timeout: 90_000 });
+    const text = (await notice.textContent()) ?? "";
+    if (!text.includes("Graphics: Low")) fail(`the low-fps notice does not name Low: ${text}`);
+    await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
+    if (errors.length) fail(`console errors running slowly: ${errors.join(" | ")}`);
+    await context.close();
+    passed(`running slowly on High suggests Low ("${text.trim()}")`);
+  }
+  {
+    // The deploy script's dry run: placeholder settings, connects to nothing.
+    const env = {
+      ...process.env,
+      DEPLOY_HOST: "game.example.org",
+      DEPLOY_USER: "deploy",
+      DEPLOY_PATH: "/var/www/game",
+      DEPLOY_PORT: "22",
+    };
+    const dry = spawnSync("node", ["tools/deploy/deploy-web.mjs", "--dry-run"], {
+      cwd: root,
+      env,
+      encoding: "utf8",
+    });
+    if (dry.status !== 0) fail(`deploy dry run failed: ${dry.stderr}`);
+    for (const want of ["would run: rsync", "/var/www/game/releases/", "mv -Tf"])
+      if (!dry.stdout.includes(want)) fail(`deploy dry run output lacks "${want}"`);
+    const missing = spawnSync("node", ["tools/deploy/deploy-web.mjs", "--dry-run"], {
+      cwd: root,
+      env: { ...env, DEPLOY_HOST: "" },
+      encoding: "utf8",
+    });
+    if (missing.status === 0) fail("the deploy script ran without DEPLOY_HOST");
+    passed("the deploy dry run prints its plan and refuses missing settings");
   }
 
   console.log(`release e2e: ${checks.length} checks passed`);

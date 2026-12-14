@@ -1,7 +1,7 @@
 # SRL GT: a third series with GT race cars
 
 - **Date:** 2026-12-12
-- **Status:** Planned (before the first public web release, owner 2026-12-12)
+- **Status:** Shipped (v0.1.0) — built in prompt 17, released in 0.1.0 (2026-12-14)
 - **Tags:** #cars #tracks #ui
 
 ## Problem or opportunity

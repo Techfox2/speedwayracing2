@@ -1,0 +1,82 @@
+# Apache (2.4) settings for the web version (prompt 18 part D). An example: put the rules in
+# your site's <VirtualHost> (best) or save this file as `.htaccess` in DEPLOY_PATH/current's
+# parent and point the DocumentRoot at DEPLOY_PATH/current (with `Options +FollowSymLinks` and
+# `AllowOverride All` for that folder). Needs mod_headers, mod_rewrite, mod_mime and
+# mod_expires: `a2enmod headers rewrite mime expires`. Replace nothing here with real server
+# details in the repo.
+#
+# pnpm deploy:web uploads each release to DEPLOY_PATH/releases/<version>-<commit>/ and points
+# DEPLOY_PATH/current at it; serving `current` makes a deploy or a rollback atomic.
+#
+# HTTPS: get a free Let's Encrypt certificate with certbot's Apache plugin
+# (https://certbot.eff.org/): `sudo certbot --apache -d game.example.org`. It renews itself.
+
+# File types the game serves.
+AddType model/gltf-binary .glb
+AddType model/gltf+json .gltf
+AddType application/wasm .wasm
+AddType font/ttf .ttf
+AddType font/woff2 .woff2
+AddType image/svg+xml .svg
+
+# Pre-compressed copies: the build writes name.br and name.gz next to each text file and model.
+# Send the .br copy to browsers that accept Brotli, else the .gz copy, with the original type.
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteCond %{HTTP:Accept-Encoding} br
+    RewriteCond %{REQUEST_FILENAME}.br -f
+    RewriteRule ^(.+)$ $1.br [L]
+    RewriteCond %{HTTP:Accept-Encoding} gzip
+    RewriteCond %{REQUEST_FILENAME}.gz -f
+    RewriteRule ^(.+)$ $1.gz [L]
+</IfModule>
+<FilesMatch "\.br$">
+    Header set Content-Encoding br
+    Header append Vary Accept-Encoding
+    # Keep mod_deflate from compressing the file again.
+    SetEnv no-gzip 1
+</FilesMatch>
+<FilesMatch "\.gz$">
+    Header set Content-Encoding gzip
+    Header append Vary Accept-Encoding
+    SetEnv no-gzip 1
+</FilesMatch>
+<FilesMatch "\.js\.(br|gz)$">
+    ForceType text/javascript
+</FilesMatch>
+<FilesMatch "\.css\.(br|gz)$">
+    ForceType text/css
+</FilesMatch>
+<FilesMatch "\.html\.(br|gz)$">
+    ForceType text/html
+</FilesMatch>
+<FilesMatch "\.svg\.(br|gz)$">
+    ForceType image/svg+xml
+</FilesMatch>
+<FilesMatch "\.glb\.(br|gz)$">
+    ForceType model/gltf-binary
+</FilesMatch>
+<FilesMatch "\.json\.(br|gz)$">
+    ForceType application/json
+</FilesMatch>
+<FilesMatch "\.ttf\.(br|gz)$">
+    ForceType font/ttf
+</FilesMatch>
+
+# Security headers (see deploy/nginx.conf.example for what the CSP allows and why).
+<IfModule mod_headers.c>
+    Header always set Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' data: blob:; media-src 'self' blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'"
+    Header always set Strict-Transport-Security "max-age=31536000"
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set Referrer-Policy "no-referrer"
+    Header always set Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+    Header always set Cross-Origin-Opener-Policy "same-origin"
+
+    # Hashed files (assets/…-<hash>.*) never change: a year. The page and icons: always check.
+    <If "%{REQUEST_URI} =~ m#^/assets/#">
+        Header always set Cache-Control "public, max-age=31536000, immutable"
+    </If>
+    <Else>
+        Header always set Cache-Control "no-cache"
+    </Else>
+</IfModule>

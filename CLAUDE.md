@@ -16,7 +16,8 @@
 - `server/` – backend: accounts, matchmaking, ranked, leaderboards, XP, result validation.
 - `shared/` – types, constants and pure game rules used by both client and server.
 - `desktop/` – PC packaging wrapper around the client (Tauri or Electron).
-- `tools/` – dev tools: track editor, balancing sheets, scripts.
+- `tools/` – dev tools: track editor, balancing sheets, scripts (`tools/deploy/`: `pnpm deploy:web`).
+- `deploy/` – example web-server configs for the web release (nginx, Apache); the owner's steps are in `docs/technical/release-checklist.md`.
 - `tests/` – cross-package and end-to-end tests (unit tests live next to their code).
 - `assets/` – `source/` editable files, `export/` game-ready files, `CREDITS.md`.
 

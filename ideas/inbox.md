@@ -7,7 +7,7 @@ One line per idea: `YYYY-MM-DD – idea – #tags`. Unsorted; anyone can append 
 - 2026-12-08 – *(example)* Car livery editor: layers, shapes, decals, share liveries with friends – #cars #ui #social
 - 2026-12-08 – *(example)* Weekly time-trial leaderboard on a featured track with a cosmetic reward for the top 10% – #tracks #leveling
 - 2026-12-08 – *(example)* Drafting/slipstream mechanic with a visible "draft meter" and slingshot pass – #cars #tech — **partly built in prompt 03:** drafting physics and a HUD draft meter exist; no special slingshot effect beyond the draft itself
-- 2026-12-08 – *(example)* Pit stops in longer races (tyre wear + quick pit-lane mini-game) – #tracks #cars — **tyre wear built in prompt 12**; pit stops thought through in [backlog/2026-12-10-pit-stops.md](backlog/2026-12-10-pit-stops.md)
+- 2026-12-08 – *(example)* Pit stops in longer races (tyre wear + quick pit-lane mini-game) – #tracks #cars — **tyre wear built in prompt 12**; pit stops thought through in [shipped/2026-12-10-pit-stops.md](shipped/2026-12-10-pit-stops.md)
 - 2026-12-08 – *(example)* Weather: rain races with lower grip and spray that hides cars ahead – #tracks #tech
 - 2026-12-08 – *(example)* Ranked seasons with exclusive season cosmetics by peak tier – #ranked #monetisation
 - 2026-12-08 – *(example)* Daily challenges (3 per day, one free reroll) – #leveling

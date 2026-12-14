@@ -81,6 +81,11 @@ export interface Platform {
   onBlur(callback: () => void): () => void;
   /** GPU name, CPU cores and memory, for choosing the default graphics preset. */
   hardware(): HardwareHints;
+  /**
+   * What the web version needs (prompt 18 part D, #8): WebGL2, and a desktop rather than a
+   * phone or tablet.
+   */
+  device(): DeviceSupport;
   /** Reloads the page (after a loading error). */
   reload(): void;
   /** Settings storage (start-screen choices, settings, championship saves). */
@@ -95,6 +100,39 @@ export interface Platform {
    * user gesture (gamepad buttons do not count). Returns an unsubscribe function.
    */
   onUserGesture(callback: () => void): () => void;
+}
+
+export interface DeviceSupport {
+  readonly webgl2: boolean;
+  /** A phone or tablet (touch only, or a mobile browser). */
+  readonly mobile: boolean;
+}
+
+/** True if the browser can make a WebGL2 context. */
+function hasWebGL2(): boolean {
+  try {
+    const gl = document.createElement("canvas").getContext("webgl2");
+    if (!gl) return false;
+    gl.getExtension("WEBGL_lose_context")?.loseContext();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * A phone or tablet: the browser says it is mobile, or a phone/tablet user agent, or an iPad
+ * that reports a Mac (touch points on "Macintosh"), or only a coarse pointer (touch) and no
+ * mouse or touchpad. A touch-screen laptop has a fine pointer too, so it counts as a desktop.
+ */
+function isMobileDevice(): boolean {
+  const nav = navigator as Navigator & { userAgentData?: { mobile?: boolean } };
+  const ua = navigator.userAgent;
+  if (nav.userAgentData?.mobile === true) return true;
+  if (/Android|iPhone|iPad|iPod|Mobile/i.test(ua)) return true;
+  if (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) return true;
+  const media = (q: string) => typeof matchMedia === "function" && matchMedia(q).matches;
+  return media("(pointer: coarse)") && !media("(any-pointer: fine)");
 }
 
 /** Reads the GPU's name from a throwaway WebGL context (undefined if unavailable). */
@@ -146,6 +184,7 @@ export function createBrowserPlatform(rootSelector: string): Platform {
       cores: navigator.hardwareConcurrency || undefined,
       memoryGb: (navigator as { deviceMemory?: number }).deviceMemory,
     }),
+    device: () => ({ webgl2: hasWebGL2(), mobile: isMobileDevice() }),
     reload: () => window.location.reload(),
     storage: browserStore(),
     createAudioContext: () => {

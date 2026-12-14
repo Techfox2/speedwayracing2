@@ -2,6 +2,7 @@ import { GAME_NAME, GAME_VERSION, POINTS_BY_POSITION } from "@game/shared";
 import { describe, expect, it } from "vitest";
 import { ABOUT_CREDITS, aboutNotes } from "./about-screen.js";
 import { CONTROL_ROWS, TEXT_PAGES } from "./how-to-play.js";
+import { unsupportedMessage } from "./unsupported-screen.js";
 
 describe("how to play (prompt 18 part C)", () => {
   it("lists every control the prompt asks for, on keyboard and gamepad", () => {
@@ -48,5 +49,15 @@ describe("about (prompt 18 part C)", () => {
     expect(notes.privacy).toContain(GAME_NAME);
     expect(notes.privacy).toContain("sends nothing");
     expect(GAME_VERSION).toMatch(/^\d+\.\d+\.\d+$/);
+  });
+});
+
+describe("unsupported devices (prompt 18 part D, #8)", () => {
+  it("says the game is for desktop browsers for now and an iPhone version is planned", () => {
+    for (const reason of ["mobile", "webgl2"] as const) {
+      const m = unsupportedMessage(GAME_NAME, reason);
+      expect(m.text).toContain(`${GAME_NAME} runs in a desktop browser for now`);
+      expect(m.text).toContain("an iPhone version is planned");
+    }
   });
 });

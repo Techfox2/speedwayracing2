@@ -43,6 +43,8 @@ release/
 .env
 .env.*
 !.env.example
+# Deploy settings (pnpm deploy:web): your server's details stay on your computer.
+deploy.env
 *.pem
 *.key
 

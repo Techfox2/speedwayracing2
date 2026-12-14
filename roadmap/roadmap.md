@@ -19,7 +19,7 @@ flowchart LR
 
 **Exit:** stack for M1 agreed; next prompt in [`prompts/`](../prompts/README.md) ready.
 
-## M1 – Playable prototype *(current)*
+## M1 – Playable prototype *(built; its exit is judged in playtests)*
 **Goal:** one car, one oval, AI opponents — prove the driving is fun.
 - [x] Client project scaffold (web), `shared/` package scaffold ([prompt 01](../prompts/01-scaffold-monorepo-physics-client.md), [ADR 0005](../docs/decisions/0005-build-test-lint-tooling.md))
 - [x] One car with arcade physics (constants in `shared/`), tuned against handling targets H1–H8 ([prompt 02](../prompts/02-handling-race-gamepad.md))
@@ -32,7 +32,7 @@ flowchart LR
   - [x] Audio: every sound synthesised in the browser (engines per class and GT make with gears, AI engines in stereo, tyres, surfaces, wind and draft, contact, crowd, pit limiter and air guns, countdown and finish, UI) and a code-made menu music loop; mute with M ([prompt 18](../prompts/18-cft-academy-web-release.md) part B, [audio guide](../docs/art-and-audio/audio-guide.md))
 - [x] SRL Stock tracks: Dustvale Bowl (short oval), Brinecliff Speedway (tri-oval), Larkmoor Superspeedway, each with its own venue theme and lap choices, and a track select on the start screen ([prompt 08](../prompts/08-srl-stock-tracks.md); targets T1–T5, see [tracks.md](../docs/game-design/tracks.md); T1's lap time is short of target, open question #43)
 - [x] SRL Open: the open-wheel car class (downforce, lighter, sharper, harder braking, smaller draft, costly contact), its original model and 12 liveries, SRL Open races on the Proving Oval, Brinecliff and Larkmoor, and a series choice on the start screen ([prompt 10](../prompts/10-srl-open-car.md); targets O1–O8, see [cars.md](../docs/game-design/cars.md#the-open-wheel-class-srl-open-prompt-10); A2 restated per class, open question #48)
-- [x] Cornering speed loss and tyre wear (the foundation for pit stops), bolder AI passing, start screen and wrong-way fit in small windows, after playtest 02 ([prompt 12](../prompts/12-cornering-scrub-overtakes.md); targets C1–C5 and W1–W6, see [cars.md](../docs/game-design/cars.md#cornering-drag-prompt-12-c1c5); pit stops next: [ideas/backlog/2026-12-10-pit-stops.md](../ideas/backlog/2026-12-10-pit-stops.md))
+- [x] Cornering speed loss and tyre wear (the foundation for pit stops), bolder AI passing, start screen and wrong-way fit in small windows, after playtest 02 ([prompt 12](../prompts/12-cornering-scrub-overtakes.md); targets C1–C5 and W1–W6, see [cars.md](../docs/game-design/cars.md#cornering-drag-prompt-12-c1c5); pit stops next: [ideas/shipped/2026-12-10-pit-stops.md](../ideas/shipped/2026-12-10-pit-stops.md))
 - [x] Snap keyboard steering (tap to steer) and a tyre wear factor per track, after the owner played the prompt 12 build ([prompt 13](../prompts/13-snap-steering-track-wear.md); targets K1–K4 and W3, see [cars.md](../docs/game-design/cars.md#keyboard-steering-targets-prompts-05-and-13); W3 is still short on Larkmoor, Dustvale and for the open car on Brinecliff, open question #50)
 - [x] Track builder, road courses, pit lanes and pit stops ([prompt 14](../prompts/14-track-builder-road-courses-pit-stops.md), five parts; part 5 carried out in [prompt 15](../prompts/15-pit-stops-road-course-ai.md))
   - [x] Part 1: track specs, builder with automatic closing, templates for every roster type, `pnpm track check` ([ADR 0011](../docs/decisions/0011-track-specs-builder-track-check.md), [How to add a track](../docs/game-design/tracks.md#how-to-add-a-track-prompt-14))
@@ -47,23 +47,23 @@ flowchart LR
 
 **Exit:** a 3–5 minute race against AI that playtesters want to replay.
 
-## M2 – Web release
+## M2 – Web release *(current: 0.1.0 is built and ready to deploy)*
 **Goal:** a polished free web version with offline modes.
-- [ ] SRL GT, a third series with four GT makes, before the first public web release (owner, 2026-12-12; [prompt 17](../prompts/17-srl-gt-series.md), [idea](../ideas/backlog/2026-12-12-srl-gt-series.md))
+- [x] SRL GT, a third series with four GT makes, before the first public web release (owner, 2026-12-12; [prompt 17](../prompts/17-srl-gt-series.md), [idea](../ideas/shipped/2026-12-12-srl-gt-series.md))
   - [x] Part A: the GT class and the four makes' physics, balanced within 0.9% a lap (targets G1–G6, [cars.md](../docs/game-design/cars.md#the-gt-class-srl-gt-prompt-17); balance after playtests is open question #63)
   - [x] Part B: the four car models (one parametric script, 6.5k triangles near), each make's badge, lamps, mouth and vents in the decal atlas, 12 GT liveries and four works schemes ([design-language.md](../docs/art-and-audio/design-language.md#srl-gt-makes-prompt-17))
   - [x] Part C: SRL GT in the game: the series card and badge, the make row (remembered), mixed-make grids where each car drives its own make, the make mark beside each driver (HUD, results, timing tower, standings), GT lap choices per track, GT AI targets, pit stops, and a GT championship with a makes' table ([game-modes.md](../docs/game-design/game-modes.md#quick-race); open questions #65–#67)
   - [x] Part D: Copperbeck Ridge, a 4.28 km road course through wooded hills (SRL GT's home track, also SRL Open), round 3 of the GT championship ([tracks.md](../docs/game-design/tracks.md#copperbeck-ridge-prompt-17-part-d--implemented))
-  - Built in prompt 17; the parent item is ticked (and the changelog written) when SRL GT ships with the first public web release
+  - Built in prompt 17; ships in 0.1.0, the first public web release (prompt 18)
 - [x] The game's name, **CFT Academy** (owner, 2026-12-14), its wordmark, favicons and app icons, and the title screen with the framing line ([prompt 18](../prompts/18-cft-academy-web-release.md) part A, [design-language.md](../docs/art-and-audio/design-language.md#game-logo-and-title-screen-prompt-18))
 - [x] How to play (controls on keyboard and gamepad, drafting, tyres and pits, track limits, points), a settings screen, an about screen with credits and the privacy note, first-race hints, and **Retire** in championship rounds ([prompt 18](../prompts/18-cft-academy-web-release.md) part C)
 - [ ] Quick race, time trial (local), 3 tracks × day/night, 3+ cars (3 SRL Stock tracks by day built in prompt 08; night, more cars and time trial to do)
 - [ ] Settings, rebinding, graphics presets (Low/High presets on the start screen since prompt 04; since prompt 18 part C a settings screen with the volumes, mute, graphics and hints; rebinding still to do)
-- [ ] Performance targets met (see [platforms.md](../docs/technical/platforms.md))
-- [ ] Hosting + deploy pipeline
-- [ ] First changelog entry
+- [ ] Performance targets met (see [platforms.md](../docs/technical/platforms.md)): the download is 0.6 MB compressed; frame rate on a real GPU is still unmeasured (#32), so since prompt 18 part D the game suggests Graphics: Low when High runs slowly
+- [x] Hosting + deploy pipeline: the owner's own server over SSH; `pnpm deploy:web` (atomic releases, rollback, dry run), example nginx and Apache configs, a release build with pre-compressed files, the unsupported-device screen, the [release checklist](../docs/technical/release-checklist.md) ([prompt 18](../prompts/18-cft-academy-web-release.md) part D, [platforms.md](../docs/technical/platforms.md#web-hosting-prompt-18-part-d))
+- [x] First changelog entry: [0.1.0](changelog.md)
 
-**Exit:** public web build live; basic analytics on retention.
+**Exit:** public web build live on the owner's server (the owner deploys 0.1.0 with the [release checklist](../docs/technical/release-checklist.md)). *Was "basic analytics on retention": the owner decided on 2026-12-14 that the web version has no analytics (it sends nothing anywhere), so retention comes from playtests and player feedback instead.*
 
 ## M3 – Leveling
 **Goal:** reasons to keep playing.

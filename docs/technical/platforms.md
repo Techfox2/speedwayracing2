@@ -6,15 +6,15 @@
 
 | | Web | PC |
 |---|---|---|
-| Delivery | Website (static hosting + CDN); maybe portals like itch.io | Installer/download: Steam, itch.io |
+| Delivery | Static website on the owner's own server, deployed over SSH (`pnpm deploy:web`, [below](#web-hosting-prompt-18-part-d)); maybe portals like itch.io later | Installer/download: Steam, itch.io |
 | Wrapper | None | Tauri or Electron (see [ADR 0001](../decisions/0001-tech-stack.md)) |
-| Order | First (M2) | Windows first (M6), then macOS, Linux |
-| Input | Keyboard, gamepad (Gamepad API), touch (stretch) | Keyboard, gamepad, vibration |
-| Saves | Local storage + cloud | Local files + cloud |
-| Updates | Instant on deploy | Auto-update via store/wrapper |
-| Graphics | Scaled down defaults | Higher presets available |
+| Order | First (M2, 0.1.0) | Windows first (M6), then macOS, Linux |
+| Input | Keyboard, gamepad (Gamepad API); desktop browsers only at launch (#8) | Keyboard, gamepad, vibration |
+| Saves | Local storage in the browser (settings, seasons); cloud saves only with accounts (M4) | Local files + cloud |
+| Updates | Instant on deploy (one atomic switch; the page is never cached, its hashed files are) | Auto-update via store/wrapper |
+| Graphics | Low / High presets | Higher presets available |
 
-Both builds come from the **same client code**; platform differences sit behind a small platform layer.
+Both builds come from the **same client code**; platform differences sit behind a small platform layer (`client/src/platform/platform.ts`).
 
 ## Performance targets – Draft
 
@@ -106,6 +106,23 @@ Download: the venue model grows to 1.06 MB (new props, and a gantry and footbrid
 
 Frame rate has not been measured on a real GPU yet: the test machine has none, and software rendering (SwiftShader, 1280×720, pixel ratio 1) gives 26 fps before, 17 fps on Low and 6 fps on High, which shows Low is clearly cheaper but says little about an integrated GPU. TODO(open-question #32): measure on a mid-range laptop and adjust High if it misses 60 fps.
 
+## Web release (prompt 18 part D)
+
+The first public release is **0.1.0**, free in desktop browsers, with no ads, purchases, accounts, analytics or cookies: the game keeps the player's settings and seasons in the browser's storage and sends nothing anywhere.
+
+- **Version:** `GAME_VERSION` in `shared/src/game-info.ts`, the only place it is written. The about screen shows it, the built page carries it in `<meta name="version">`, and every deploy names its release after it.
+- **Release build** (`pnpm build`): relative paths (`base: "./"`), so the build runs from any folder of a server (and later inside the PC wrapper); hashed file names under `assets/`; Three.js in a chunk of its own (`three-<hash>.js`), which changes far less often than the game, so a returning player's browser keeps it across releases; and a **Brotli (`.br`) and gzip (`.gz`) copy** of every text file and model over 1 kB beside it, at the strongest settings (`client/src/bundle/precompress.mjs`, only `node:zlib`). Measured for 0.1.0: 17 files, **3.7 MB as built, 0.59 MB with Brotli** (0.84 MB with gzip) — the venue props 1.37 MB → 73 kB, Three.js 611 → 124 kB, the game 277 → 86 kB, each car 175–243 → 26–40 kB. Well inside the 15–20 MB budget above.
+- <a id="unsupported-devices-prompt-18-part-d"></a>**Unsupported devices (#8: desktop browsers only at launch).** Before anything loads, the platform layer checks for WebGL2 and for a phone or tablet (the browser's own "mobile" hint; a phone or tablet user agent; an iPad that calls itself a Mac but has a touch screen; or a touch-only screen with no mouse). Either way the game shows one panel in the design language instead of the start screen: "CFT Academy runs in a desktop browser for now; an iPhone version is planned", with a line on why (no WebGL2: try an up-to-date Chrome, Edge, Firefox or Safari, or turn on hardware acceleration). A touch laptop with a mouse or trackpad counts as a desktop. `client/src/ui/unsupported-screen.ts`, `platform.device()`.
+- **Running slowly on High:** if the frame rate stays under 40 fps for 10 s of racing on High, a tip suggests Graphics: Low (Settings, in the pause menu or on the start screen), once per visit, for 8 s. It never switches by itself. Real-GPU numbers are still open (#32); this protects players until then.
+
+### Web hosting (prompt 18 part D)
+
+<a id="web-hosting-prompt-18-part-d"></a>Open question #9 is answered: **the owner's own server, reached over SSH** (owner, 2026-12-14). The game is a static site, so any web server works; the examples are for nginx and Apache. The steps the owner follows are in the [release checklist](release-checklist.md).
+
+- **`pnpm deploy:web`** (`tools/deploy/deploy-web.mjs`, only Node, `ssh` and `rsync`): settings from environment variables or a git-ignored `deploy.env` at the repo root (`DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_PATH` required; `DEPLOY_PORT` 22, `DEPLOY_KEEP` 5 and `DEPLOY_SSH_KEY` optional; `deploy.env.example` shows the format with placeholders; see the [README](../../README.md#deploying-the-web-version)). Values are checked strictly before they reach a remote command. A deploy refuses a working tree with uncommitted changes, runs `pnpm build`, uploads `client/dist` with rsync into a new folder `DEPLOY_PATH/releases/<version>-<commit>/` (files unchanged since the live release are hard-linked to it, not uploaded again), then points `DEPLOY_PATH/current` at it with one rename (a new symlink moved over the old one), so a visitor gets either the old release or the new one, never half of each. It appends the release to `DEPLOY_PATH/.deploy-history` and deletes the releases beyond the newest `DEPLOY_KEEP` (never the live one). `--rollback` points `current` back at the release that was live before (again: one further back). `--dry-run` prints every command and connects to nothing. The switch uses GNU `mv -T` (any Linux server); a BSD or macOS server needs `mv -h` instead.
+- **Server configuration:** [`deploy/nginx.conf.example`](../../deploy/nginx.conf.example) and [`deploy/apache.htaccess.example`](../../deploy/apache.htaccess.example): serve `DEPLOY_PATH/current`; HTTP only for the Let's Encrypt challenge and a redirect to HTTPS (certbot, `--webroot`); MIME types for `.glb` (`model/gltf-binary`) and `.ttf`; the `.br` / `.gz` copies sent as they are, with `Vary: Accept-Encoding`; hashed `assets/` cached for a year (`immutable`), the page and icons `no-cache`; security headers on every response: a Content-Security-Policy that allows only the site's own files (images also from `data:` and `blob:`), HSTS, `nosniff`, `Referrer-Policy: no-referrer`, a Permissions-Policy that turns off camera, microphone, location, payment and USB, and `Cross-Origin-Opener-Policy: same-origin`. The game loads no external script, font or image and makes no request to another site, so it passes this CSP.
+- **Tested in this session (prompt 18 part D):** the deploy script against a local OpenSSH server in the container (a throwaway user with a key, `DEPLOY_PATH` a local folder, port 2222): a first deploy; four more releases from a scratch clone (hard links: an unchanged file had one inode across the three kept releases; the oldest releases pruned at `DEPLOY_KEEP=3`); two rollbacks stepping back release by release and a third refused with a clear message; a deploy after a rollback (pruning the release rolled back from); a refusal on a dirty tree; refusals of missing or unsafe settings; the dry run. Then the example nginx config, unchanged except for the domain, certificate, root and ports (a self-signed certificate, nginx 1.24 with the Brotli module), served the deployed `current`: Brotli and gzip copies by `Accept-Encoding`, the MIME types, cache and security headers, the redirect and HTTP/2, all checked with curl; and [`tests/e2e/deploy-smoke.mjs`](../../tests/e2e/deploy-smoke.mjs) against it in Chromium: no CSP violation, no console error, no failed request, audio on the first key, About shows the version, a race runs. **Not tested here:** a real server and domain, a real Let's Encrypt certificate, the Apache example (no Apache in the container; written to match the nginx one), the Brotli module missing (then the `.gz` copies serve), a BSD server, and a real network's speed.
+
 ## Minimum specs – Draft (to be validated by testing)
 
 | | Minimum | Recommended |
@@ -126,6 +143,6 @@ Frame rate has not been measured on a real GPU yet: the test machine has none, a
 ## Open questions
 
 - WebGL2 only, or WebGPU with WebGL2 fallback?
-- Mobile browser: supported, or "desktop browser only" at launch?
-- Steam release timing and price/business model.
+- ~~Mobile browser: supported, or "desktop browser only" at launch?~~ Desktop browsers only at launch (#8, prompt 18 part D).
+- Steam release timing and price/business model (#7, #20).
 - Which web portals, if any?

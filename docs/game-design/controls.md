@@ -81,7 +81,7 @@
 
 ## Open questions
 
-- Is touch a launch target? (see [vision.md](../vision.md))
+- ~~Is touch a launch target?~~ No: desktop browsers only at launch (#8, prompt 18 part D); touch comes with the planned iPhone version.
 - Are assists allowed in ranked, and if so do we show them on the leaderboard?
 - Tilt steering on mobile: yes/no?
 - Steering wheel support on PC: later or never?

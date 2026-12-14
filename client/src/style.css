@@ -1680,6 +1680,30 @@ td .make-mark {
   text-transform: uppercase;
 }
 
+/* The "running slowly" suggestion (prompt 18 part D): the tip block, a little lower. */
+.first-race-hint[data-field="performance-hint"] {
+  top: 36%;
+}
+
+/* The unsupported-device screen (prompt 18 part D). */
+.unsupported-screen .panel {
+  max-width: 440px;
+}
+
+.panel .unsupported-title {
+  margin: 10px 0 8px;
+  color: var(--ui-accent);
+  font-family: var(--font-display);
+  font-size: var(--size-text-large);
+  font-weight: var(--font-display-weight);
+  text-transform: uppercase;
+}
+
+.panel .unsupported-text {
+  margin: 0;
+  line-height: 1.4;
+}
+
 /* Keep this rule last in the file, so it beats every display rule above (same
    specificity, later wins): new styles go above it. */
 [hidden] {

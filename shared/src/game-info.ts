@@ -7,7 +7,9 @@
 export const GAME_NAME = "CFT Academy";
 
 /**
- * The game's version (prompt 18): the ONLY place it is written. The about screen shows it.
- * Bump it for every release, with an entry in roadmap/changelog.md.
+ * The game's version (prompt 18): the ONLY place it is written. The about screen shows it,
+ * the built page carries it in `<meta name="version">`, and the deploy script names each
+ * release after it (tools/deploy/deploy-web.mjs). Bump it for every release, with an entry
+ * in roadmap/changelog.md (see docs/technical/release-checklist.md).
  */
 export const GAME_VERSION = "0.1.0";
