@@ -35,8 +35,11 @@ export const PIT_MESH = {
   /** A box's painted outline: its length and width (a car is about 5 × 2 m). */
   boxLength: 7,
   boxWidth: 3.4,
-  /** Lift of painted lines above the lane surface. */
+  /** Lift of the paved lane above the ground under it, and of its painted lines. */
+  laneLift: 0.008,
   lift: 0.012,
+  /** The lane's edges turn down this far below the ground under it, m. */
+  lipDepth: 0.04,
 } as const;
 
 /** The u ranges (along the lane) where the pit wall stands, as one run. */
@@ -101,10 +104,22 @@ export function buildPitMeshes(
   const all = stations(track, PIT_MESH.spacing, sAt(0), sAt(layout.length));
 
   // The paved lane: from the track edge in the open entry and exit, from the pit wall behind it.
+  // It lies a little above the ground under it, so both edges turn down past that ground in a
+  // lip (prompt 19: no slit along its edges). Each lip's top point is doubled: the zero-width
+  // strip between keeps the lane's shading flat to its edges.
   add(
     sweep(all, (st) => {
       const sec = section(st);
-      return ordered([point(st, sec.pavedIn, 0.008), point(st, sec.laneOut, 0.008)]);
+      const top = PIT_MESH.laneLift;
+      const lip = -PIT_MESH.lipDepth;
+      return ordered([
+        point(st, sec.pavedIn, lip),
+        point(st, sec.pavedIn, top),
+        point(st, sec.pavedIn, top),
+        point(st, sec.laneOut, top),
+        point(st, sec.laneOut, top),
+        point(st, sec.laneOut, lip),
+      ]);
     }),
     toonMaterial({ color: ENV.pitRoad }),
   );

@@ -160,7 +160,7 @@ The four existing ovals were converted to specs without changing a single number
 - `kerbs`: `none`, `inside`, `outside` or `both` (default `both` on turns, `none` on straights).
 - `runoff`: per side (`left`/`right`) or per turn side (`inside`/`outside`, which wins): `grass`, `gravel` or `paved`, and its width, which is where the barrier stands.
 
-**Across the road** (`roadSurfaceAt`): racing surface → kerb (`kerbWidth`, e.g. 1.5 m) → run-off → barrier. The whole cross-section is one plane at the road's banking and elevation (`surfaceHeight`), so the physics, the mesh and the car's pose agree. Barrier distances ease over `barrierBlend` (default 40 m) where they change.
+**Across the road** (`roadSurfaceAt`): racing surface → kerb (`kerbWidth`, e.g. 1.5 m) → run-off → barrier. The whole cross-section is one plane at the road's banking and elevation (`surfaceHeight`), so the physics, the mesh and the car's pose agree (the drawn kerb is a solid 3 cm block standing on that plane, for looks only: the physics reads the plane; see [watertight ground](../art-and-audio/design-language.md#watertight-ground-prompt-19)). Barrier distances ease over `barrierBlend` (default 40 m) where they change.
 
 | Surface | Grip | Drag | Feel |
 |---|---|---|---|

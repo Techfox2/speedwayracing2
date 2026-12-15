@@ -14,6 +14,10 @@ Write entries for players, not developers ("Added night races on all ovals", not
 
 ### Fixed
 
+- No more seeing through the bottom of the world at the edge of a kerb: kerbs are now solid blocks, and the track, kerbs, run-off, oval aprons, infields and pit lanes meet without gaps on every track.
+- The page shown on phones, tablets and browsers without 3D graphics now shows its panel clearly.
+- How to play: the gamepad column for Mute now reads "In Settings".
+
 ### Removed
 
 ## [0.1.0] – 2026-12-14

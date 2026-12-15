@@ -19,23 +19,41 @@ export interface Station {
   readonly ry: number;
 }
 
+/** The station at distance `s` along the lap. */
+export function stationAt(track: Track, s: number): Station {
+  const pose = poseAt(track, s);
+  return {
+    s,
+    heading: pose.heading,
+    x: pose.x,
+    y: pose.y,
+    rx: Math.sin(pose.heading),
+    ry: -Math.cos(pose.heading),
+  };
+}
+
+/**
+ * Stations at the distances `list` (ascending). A list that runs round the whole lap, from 0
+ * to the track's length, ends on an exact copy of its first station's position (prompt 19), so
+ * a sweep closes on itself at the line without a hairline crack.
+ */
+export function stationsAt(track: Track, list: readonly number[]): Station[] {
+  const out = list.map((s) => stationAt(track, s));
+  const first = out[0];
+  const last = out.at(-1);
+  if (first && last && out.length > 1 && first.s === 0 && last.s === track.length) {
+    out[out.length - 1] = { ...first, s: track.length };
+  }
+  return out;
+}
+
 /** Stations every `spacing` metres from s0 to s1 (the whole lap by default). */
 export function stations(track: Track, spacing: number, s0 = 0, s1 = track.length): Station[] {
   const count = Math.max(1, Math.round((s1 - s0) / spacing));
-  const list: Station[] = [];
-  for (let i = 0; i <= count; i++) {
-    const s = s0 + ((s1 - s0) * i) / count;
-    const pose = poseAt(track, s);
-    list.push({
-      s,
-      heading: pose.heading,
-      x: pose.x,
-      y: pose.y,
-      rx: Math.sin(pose.heading),
-      ry: -Math.cos(pose.heading),
-    });
-  }
-  return list;
+  const list: number[] = [];
+  for (let i = 0; i < count; i++) list.push(s0 + ((s1 - s0) * i) / count);
+  list.push(s1);
+  return stationsAt(track, list);
 }
 
 /** A profile point: lateral offset (+ = right of travel) and absolute height. */
@@ -104,8 +122,11 @@ export function surfaceProfile(
   return (st) => laterals.map((l) => [l, surfaceHeight(track, st.s, l) + lift] as const);
 }
 
-/** Evenly spaced values from a to b (inclusive), at most `step` apart. */
+/**
+ * Evenly spaced values from a to b (inclusive), at most `step` apart. The ends are exactly a
+ * and b, so two profiles that meet at a shared value share their edge vertices.
+ */
 export function range(a: number, b: number, step: number): number[] {
   const n = Math.max(1, Math.ceil(Math.abs(b - a) / step));
-  return Array.from({ length: n + 1 }, (_, i) => a + ((b - a) * i) / n);
+  return Array.from({ length: n + 1 }, (_, i) => (i === n ? b : a + ((b - a) * i) / n));
 }

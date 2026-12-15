@@ -18,7 +18,14 @@ import type { QualityPreset } from "./quality.js";
 import { buildRoadMeshes } from "./road-mesh.js";
 import { checkerTexture, fenceTexture, paddingTexture } from "./textures.js";
 import { type MeshCategory, type ToonOptions, tag, toonMaterial } from "./toon.js";
-import { range, type Station, stations, surfaceProfile, sweep } from "./track-geometry.js";
+import {
+  type ProfilePoint,
+  range,
+  type Station,
+  stations,
+  surfaceProfile,
+  sweep,
+} from "./track-geometry.js";
 import { toWorld } from "./world.js";
 
 /** Layout of everything that runs alongside the racing surface, in metres. */
@@ -41,6 +48,12 @@ export const TRACKSIDE = {
   /** Grass bank behind the wall: horizontal run per metre of drop. */
   embankmentRun: 2.2,
   infieldHeight: -0.02,
+  /** The apron's lip at the infield edge reaches down to here, below the outfield (−0.05). */
+  apronLipBottom: -0.1,
+  /** How far the infield grass reaches in under the apron's inner edge, m. */
+  infieldTuck: 0.3,
+  /** The grass bank behind the wall ends here, sunk into the outfield (−0.05). */
+  bankFoot: -0.1,
 } as const;
 
 const LIFT = 0.004;
@@ -181,10 +194,19 @@ export function buildTrackMeshes(
   );
 
   // Apron below the banking: it curves from flat at the infield up to the banking (the
-  // shared surface), with a coloured band where the banking starts.
+  // shared surface), with a coloured band where the banking starts. Its outer edge is the
+  // racing surface's edge (the same points); at its inner edge a lip turns down past the
+  // infield grass, which lies a little lower, so no slit opens between them (prompt 19).
+  // The lip's top point is doubled: the zero-width strip between keeps the apron's shading
+  // (normals) flat right to its edge.
   const edge = infieldEdge(track);
+  const apron = surfaceProfile(track, range(edge, -hw, T.apronStep));
   add(
-    sweep(all, surfaceProfile(track, range(edge, -hw, T.apronStep))),
+    sweep(all, (st) => {
+      const points = apron(st);
+      const inner = points[0] as ProfilePoint;
+      return [[edge, T.apronLipBottom], inner, ...points];
+    }),
     material({ color: ENV.apron }),
   );
   add(
@@ -194,8 +216,9 @@ export function buildTrackMeshes(
     "decal",
   );
 
-  // Infield grass: a fan from the middle of the oval to the apron's inner edge.
-  add(infieldGeometry(all, edge), material({ color: env.infield }));
+  // Infield grass: a fan from the middle of the oval that tucks a little under the apron's
+  // inner edge, so a sub-pixel sliver at that edge shows grass, never the void (prompt 19).
+  add(infieldGeometry(all, edge + T.infieldTuck), material({ color: env.infield }));
 
   // Outer wall: padded inner face, an ink cap line, concrete back, then a grass bank.
   const top = (st: Station) => surfaceHeight(track, st.s, hw) + track.def.wallHeight;
@@ -231,7 +254,7 @@ export function buildTrackMeshes(
   add(
     sweep(all, (st) => [
       [hw + T.wallThickness, bankTop(st)],
-      [hw + T.wallThickness + 1.5 + T.embankmentRun * Math.max(0, bankTop(st)), -0.04],
+      [hw + T.wallThickness + 1.5 + T.embankmentRun * Math.max(0, bankTop(st)), T.bankFoot],
     ]),
     material({ color: env.bank }),
   );

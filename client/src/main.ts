@@ -396,6 +396,7 @@ if (import.meta.env.MODE === "e2e") {
       }),
       renderStats: () => ({ ...renderer.stats(), quality: renderer.quality }),
       audio: () => ({ ...audio.state(), updateMicroseconds: audioMicroseconds }),
+      renderer: () => renderer,
     }),
   );
 }

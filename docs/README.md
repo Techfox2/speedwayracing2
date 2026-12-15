@@ -51,6 +51,9 @@ Planning documents for the game. Everything here is a **Draft** unless it says o
 | [README.md](playtests/README.md) | How to run a playtest and log it |
 | [_template.md](playtests/_template.md) | Copy this to log a new playtest |
 | [2026-12-08-playtest-01.md](playtests/2026-12-08-playtest-01.md) | First playtest (build `865130a`): questions on feel, AI, race length and looks |
+| [2026-12-10-playtest-02.md](playtests/2026-12-10-playtest-02.md) | Owner playtest after prompts 09–11 (oversteer and spins, SRL Open, the slanted standings) |
+| [2026-12-12-playtest-03.md](playtests/2026-12-12-playtest-03.md) | Owner playtest after prompt 15: wheels spinning backwards when braking in a slide, braking feel |
+| [2026-12-15-playtest-04.md](playtests/2026-12-15-playtest-04.md) | Owner report on 0.1.0: seeing through the world at a kerb's edge (fixed in prompt 19) |
 
 ## Decisions – [`decisions/`](decisions/README.md)
 

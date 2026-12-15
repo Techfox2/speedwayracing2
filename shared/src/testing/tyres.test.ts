@@ -102,7 +102,9 @@ describe("W1: driving style matters", () => {
       expect(meanWear(rough.final.tyreWear)).toBeGreaterThan(
         meanWear(smooth.final.tyreWear) * W1_MIN_RATIO,
       );
-    });
+      // Two of the longest races: Copperbeck Ridge took 5.9 s under load, past Vitest's 5 s
+      // default (prompt 19), so these get the same room as the worn-tyre runs below.
+    }, 60_000);
   }
 
   it("a slide wears far faster than a turn at the limit", () => {

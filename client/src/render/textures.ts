@@ -76,6 +76,26 @@ export function checkerTexture(): CanvasTexture {
   return texture;
 }
 
+/**
+ * Kerb stripes (prompt 19): one red and one white block side by side, tiling along the kerb
+ * (u = distance / two stripe lengths), hard-edged up close.
+ */
+export function kerbTexture(): CanvasTexture {
+  const texture = canvasTexture(
+    16,
+    4,
+    (ctx, w, h) => {
+      ctx.fillStyle = css(ENV.kerbRed);
+      ctx.fillRect(0, 0, w / 2, h);
+      ctx.fillStyle = css(ENV.kerbWhite);
+      ctx.fillRect(w / 2, 0, w / 2, h);
+    },
+    true,
+  );
+  texture.magFilter = NearestFilter;
+  return texture;
+}
+
 /** Padded barrier: light panels with ink seams and a periwinkle band, tiling every 4 m. */
 export function paddingTexture(): CanvasTexture {
   return canvasTexture(

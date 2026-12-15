@@ -407,6 +407,39 @@ export class GameRenderer {
     return ground.roll;
   }
 
+  /** The camera (tests: the e2e gap test turns pixels into view rays with it). */
+  get viewCamera(): PerspectiveCamera {
+    return this.camera;
+  }
+
+  /**
+   * Draws the scene once from the fixed camera `view` (near plane `near`, m) and reads the
+   * frame back: RGBA bytes, bottom row first. For tests only (the e2e gap test, prompt 19);
+   * the next game frame draws as usual.
+   */
+  renderStill(
+    view: CameraView,
+    near = NEAR,
+  ): { width: number; height: number; pixels: Uint8Array } {
+    this.setCameraOverride(view);
+    this.camera.near = near;
+    this.camera.updateProjectionMatrix();
+    this.camera.position.set(view.position[0] ?? 0, view.position[1] ?? 0, view.position[2] ?? 0);
+    this.camera.lookAt(view.target[0] ?? 0, view.target[1] ?? 0, view.target[2] ?? 0);
+    this.camera.updateMatrixWorld();
+    this.sky.position.copy(this.camera.position);
+    if (this.preset.shadows) this.followShadow();
+    this.renderer.render(this.scene, this.camera);
+    const gl = this.renderer.getContext();
+    const width = gl.drawingBufferWidth;
+    const height = gl.drawingBufferHeight;
+    const pixels = new Uint8Array(width * height * 4);
+    gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+    this.camera.near = NEAR;
+    this.camera.updateProjectionMatrix();
+    return { width, height, pixels };
+  }
+
   /** Draw calls and triangles of the last frame, and an estimate of texture memory. */
   stats(): RenderStats {
     const info = this.renderer.info;

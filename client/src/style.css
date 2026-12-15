@@ -1685,9 +1685,16 @@ td .make-mark {
   top: 36%;
 }
 
-/* The unsupported-device screen (prompt 18 part D). */
+/* The unsupported-device screen (prompt 18 part D). No game scene lies behind it, so an ink
+   panel on the ink page would show only its shadow: here the panel is raised ink with an
+   outline in the rule colour (prompt 19). */
 .unsupported-screen .panel {
   max-width: 440px;
+}
+
+.unsupported-screen .panel::before {
+  border-color: var(--ui-rule);
+  background: var(--ui-panel-raised);
 }
 
 .panel .unsupported-title {

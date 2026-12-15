@@ -1,21 +1,29 @@
 import {
   halfWidthAt,
   kerbAt,
-  type RoadSpan,
+  poseAt,
   type RunoffSurface,
+  roadSideAt,
   type Side,
   surfaceHeight,
   type Track,
 } from "@game/shared";
-import { type BufferGeometry, Group, Mesh, type MeshToonMaterial, type Texture } from "three";
+import {
+  type BufferGeometry,
+  Color,
+  Group,
+  Mesh,
+  type MeshToonMaterial,
+  type Texture,
+} from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { ENV, type EnvironmentColours, SWATCH } from "../theme/tokens.js";
 import { buildPitMeshes } from "./pit-mesh.js";
 import type { QualityPreset } from "./quality.js";
 import { roadBarrierAt as barrierAt, roadGroundHeight } from "./road-venue-layout.js";
-import { checkerTexture, paddingTexture } from "./textures.js";
+import { checkerTexture, kerbTexture, paddingTexture } from "./textures.js";
 import { type MeshCategory, tag, toonMaterial } from "./toon.js";
-import { type ProfilePoint, type Station, stations, sweep } from "./track-geometry.js";
+import { type ProfilePoint, type Station, stations, stationsAt, sweep } from "./track-geometry.js";
 
 /**
  * Road-course and street-circuit track meshes (prompt 14): a racing surface whose width
@@ -23,18 +31,35 @@ import { type ProfilePoint, type Station, stations, sweep } from "./track-geomet
  * strips, and barriers on both sides, all at the shared surface height (elevation and
  * camber included). Everything is swept from the shared road data, so what is drawn is
  * exactly where the physics puts each surface.
+ *
+ * Watertight (prompt 19): the racing surface, the kerbs, the run-off and the barrier are all
+ * swept over one list of stations (`roadStations`), and each meets its neighbour on the same
+ * edge points (same lateral offset, same height), so no slit can open between them at any
+ * distance. A kerb is a closed, low ridge whose feet sit on those shared edges; where a kerb
+ * starts or ends (a span boundary) its cross-section shrinks to nothing over a few centimetres,
+ * which closes its ends. Behind each barrier a skirt runs down to the outfield. Only paint
+ * (edge lines, the start line) sits on a surface with a lift and a polygon offset.
  */
 export const ROADSIDE = {
-  /** Cross-sections every this many metres. */
+  /** Cross-sections at most this many metres apart (on straights and gentle bends)... */
   spacing: 3,
-  /** Lateral spacing of points across the racing surface, m. */
+  /** ... closer in tight corners, so the heading turns at most this much between them (rad)... */
+  maxTurn: 0.035,
+  /** ... but at least this far apart, m. */
+  minSpacing: 1,
+  /** A kerb starts or ends over this distance at a span boundary, m. */
+  kerbEnd: 0.05,
+  /** Lateral spacing of points across the racing surface, and at most across the run-off, m. */
   surfaceStep: 1.5,
+  runoffStep: 4,
   edgeLineInset: 0.3,
   edgeLineWidth: 0.25,
   /** Kerb stripes: red and white blocks of this length, m. */
   kerbStripe: 2,
-  /** The ridged kerb is drawn this far above the track, m (the physics keeps it flat). */
+  /** The ridged kerb's top is drawn this far above the track, m (the physics keeps it flat). */
   kerbLift: 0.03,
+  /** Its sloped sides: horizontal run from the ground to the top, m. */
+  kerbSlope: 0.15,
   barrierHeight: 1.1,
   barrierThickness: 0.5,
   /** Ground falls away behind the barrier: horizontal run per metre of drop, and at least this run, m. */
@@ -64,31 +89,65 @@ function out(track: Track, s: number, side: Side, d: number): number {
   return side === "left" ? -(hw + d) : hw + d;
 }
 
-/** Where each span runs: [s0, s1) for every span, the last to the end of the lap. */
-function spanRanges(track: Track): { span: RoadSpan; s0: number; s1: number }[] {
-  const spans = track.def.road?.spans ?? [];
-  return spans.map((span, i) => ({
-    span,
-    s0: span.s0,
-    s1: (spans[i + 1] as RoadSpan | undefined)?.s0 ?? track.length,
-  }));
+/** Distance from the track edge to the barrier face on `side`: never inside the kerb. */
+export function barrierDistance(track: Track, s: number, side: Side): number {
+  return Math.max(kerbAt(track, s, side), barrierAt(track, s, side));
 }
 
-/** Short pieces from `from` to `to`: `length` long with `gap` between (kerb stripes). */
-function pieces(
-  track: Track,
-  from: number,
-  to: number,
-  length: number,
-  gap: number,
-  profile: (st: Station) => readonly ProfilePoint[],
-): BufferGeometry[] {
-  const parts: BufferGeometry[] = [];
-  for (let s = from; s < to - 0.01; s += length + gap) {
-    const end = Math.min(to, s + length);
-    parts.push(sweep(stations(track, Math.min(1, end - s), s, end), profile));
+/** Turn of the centreline over a metre at `s`, rad (its curvature, 1/m). */
+function turnAt(track: Track, s: number): number {
+  const a = poseAt(track, Math.max(0, s - 0.5)).heading;
+  const b = poseAt(track, Math.min(track.length, s + 0.5)).heading;
+  return Math.abs(Math.atan2(Math.sin(b - a), Math.cos(b - a)));
+}
+
+/**
+ * The stations every part of a road course is swept over (prompt 19): at most `spacing`
+ * apart, closer in tight corners, and at every span boundary a pair (`kerbEnd` before it and
+ * on it), so a kerb starts and ends where the data says. Every sweep of the road uses this
+ * list or a run of it, so neighbouring surfaces share their edge vertices exactly.
+ */
+export function roadStations(track: Track): Station[] {
+  const R = ROADSIDE;
+  const L = track.length;
+  const bounds = new Set<number>();
+  for (const { s0 } of track.def.road?.spans ?? []) {
+    if (s0 > R.kerbEnd && s0 < L) {
+      bounds.add(s0 - R.kerbEnd);
+      bounds.add(s0);
+    }
   }
-  return parts;
+  const marks: number[] = [];
+  for (let s = 0; s < L - R.minSpacing / 2; ) {
+    marks.push(s);
+    const turn = turnAt(track, s);
+    s += Math.min(R.spacing, Math.max(R.minSpacing, R.maxTurn / Math.max(turn, 1e-9)));
+  }
+  // No sliver next to a boundary pair: drop regular marks that crowd it.
+  const near = (s: number) => [...bounds].some((b) => Math.abs(s - b) < R.minSpacing / 3);
+  const list = [...marks.filter((s) => s === 0 || !near(s)), ...bounds, L];
+  list.sort((a, b) => a - b);
+  return stationsAt(track, list);
+}
+
+/**
+ * Index runs of `list` where `has` holds, each widened by one station at both ends (where it
+ * does not hold, so a kerb's cross-section starts and ends at nothing). A run that reaches
+ * the end of the lap carries on in the one from the start.
+ */
+function runsWhere(list: readonly Station[], has: (st: Station) => boolean): Station[][] {
+  const runs: Station[][] = [];
+  let i = 0;
+  while (i < list.length) {
+    if (!has(list[i] as Station)) {
+      i++;
+      continue;
+    }
+    const from = Math.max(0, i - 1);
+    while (i < list.length && has(list[i] as Station)) i++;
+    runs.push(list.slice(from, Math.min(list.length, i + 1)));
+  }
+  return runs;
 }
 
 function merged(parts: readonly BufferGeometry[]): BufferGeometry | undefined {
@@ -114,7 +173,8 @@ export function buildRoadMeshes(
   group.name = "track";
   const checker = checkerTexture();
   const padding = paddingTexture();
-  const textures: Texture[] = [checker, padding];
+  const kerbStripes = kerbTexture();
+  const textures: Texture[] = [checker, padding, kerbStripes];
   const add = (
     geometry: BufferGeometry | undefined,
     mat: MeshToonMaterial,
@@ -135,13 +195,16 @@ export function buildRoadMeshes(
       polygonOffsetFactor: -order,
       polygonOffsetUnits: -order,
     });
-  const all = stations(track, R.spacing);
+  const all = roadStations(track);
   let maxHalf = 0;
   for (const st of all) maxHalf = Math.max(maxHalf, halfWidthAt(track, st.s));
   const across = Math.max(2, Math.ceil((2 * maxHalf) / R.surfaceStep));
-  const fractions = Array.from({ length: across + 1 }, (_, i) => -1 + (2 * i) / across);
+  const fractions = Array.from({ length: across + 1 }, (_, i) =>
+    i === across ? 1 : -1 + (2 * i) / across,
+  );
 
-  // Racing surface: as wide as the data says at each station.
+  // Racing surface: as wide as the data says at each station; its edges are exactly ±hw,
+  // where the kerb (or the run-off) starts.
   add(
     sweep(
       all,
@@ -191,56 +254,70 @@ export function buildRoadMeshes(
     "decal",
   );
 
-  // Kerbs: a red strip with white blocks on it, where the data has a kerb.
-  const red: BufferGeometry[] = [];
-  const white: BufferGeometry[] = [];
-  for (const { span, s0, s1 } of spanRanges(track)) {
-    for (const side of ["left", "right"] as const) {
-      if (span[side].kerb <= 0) continue;
-      const kerb = (st: Station) => {
-        const k = kerbAt(track, st.s, side);
-        return side === "left"
-          ? [out(track, st.s, side, k), out(track, st.s, side, 0)]
-          : [out(track, st.s, side, 0), out(track, st.s, side, k)];
-      };
-      red.push(sweep(stations(track, 1, s0, s1), onSurface(track, kerb, R.kerbLift)));
-      white.push(
-        ...pieces(
-          track,
-          s0,
-          s1,
-          R.kerbStripe,
-          R.kerbStripe,
-          onSurface(track, kerb, R.kerbLift + LIFT),
-        ),
-      );
+  // Kerbs: a closed, low ridge with red and white stripes, where the data has a kerb. Its
+  // inner foot is the racing surface's edge, its outer foot the run-off's inner edge.
+  const kerbs: BufferGeometry[] = [];
+  for (const side of ["left", "right"] as const) {
+    const profile = (st: Station): ProfilePoint[] => {
+      const k = kerbAt(track, st.s, side);
+      const r = Math.min(R.kerbSlope, k / 2);
+      const top = k > 0 ? R.kerbLift : 0;
+      const points = (
+        [
+          [0, 0],
+          [r, top],
+          [k - r, top],
+          [k, 0],
+        ] as const
+      ).map(([d, lift]): ProfilePoint => {
+        const l = out(track, st.s, side, d);
+        return [l, surfaceHeight(track, st.s, l) + lift];
+      });
+      return side === "left" ? points.reverse() : points;
+    };
+    for (const run of runsWhere(all, (st) => kerbAt(track, st.s, side) > 0)) {
+      kerbs.push(sweep(run, profile, { uv: (s, j) => [s / (2 * R.kerbStripe), j / 3] }));
     }
   }
-  add(merged(red), toonMaterial({ color: ENV.kerbRed }));
-  add(merged(white), decal(ENV.kerbWhite), "decal");
+  add(merged(kerbs), toonMaterial({ map: kerbStripes }));
 
-  // Run-off between the kerb and the barrier, one mesh per surface.
-  const runoff: Record<RunoffSurface, BufferGeometry[]> = { grass: [], gravel: [], paved: [] };
-  for (const { span, s0, s1 } of spanRanges(track)) {
-    for (const side of ["left", "right"] as const) {
-      // The profile needs the same number of points at every station of a sweep.
-      const list = stations(track, R.spacing, s0, s1);
-      const widest = Math.max(...list.map((st) => barrierAt(track, st.s, side)));
-      const most = Math.max(2, Math.ceil(widest / 4) + 1);
-      const even = (st: Station) => {
-        const k = kerbAt(track, st.s, side);
-        const b = Math.max(k, barrierAt(track, st.s, side));
-        const ds = Array.from({ length: most }, (_, i) => k + ((b - k) * i) / (most - 1));
-        const laterals = ds.map((d) => out(track, st.s, side, d));
-        return side === "left" ? laterals.reverse() : laterals;
-      };
-      runoff[span[side].runoff].push(sweep(list, onSurface(track, even, -LIFT)));
-    }
-  }
+  // Run-off between the kerb and the barrier at the surface's own height: one sweep per side
+  // round the whole lap, so there is no seam between spans. Its inner edge is the kerb's
+  // outer foot (or the track edge), its outer edge the barrier's foot. Each
+  // station is coloured for its span's surface (grass, gravel or paved), changing over the
+  // `kerbEnd` step at a span boundary.
   const colours = RUNOFF_COLOURS(env);
-  for (const surface of ["grass", "gravel", "paved"] as const) {
-    add(merged(runoff[surface]), toonMaterial({ color: colours[surface] }));
+  const tint: Record<RunoffSurface, Color> = {
+    grass: new Color(colours.grass),
+    gravel: new Color(colours.gravel),
+    paved: new Color(colours.paved),
+  };
+  const runoff: BufferGeometry[] = [];
+  for (const side of ["left", "right"] as const) {
+    // Points about `runoffStep` apart across the widest run-off of the side (the same number at
+    // every station): very long, thin triangles crack where the camera's near plane clips them.
+    const widest = Math.max(
+      ...all.map((st) => barrierDistance(track, st.s, side) - kerbAt(track, st.s, side)),
+    );
+    const most = Math.max(2, Math.ceil(widest / R.runoffStep) + 1);
+    const edges = (st: Station) => {
+      const k = kerbAt(track, st.s, side);
+      const b = barrierDistance(track, st.s, side);
+      const laterals = Array.from({ length: most }, (_, i) =>
+        out(track, st.s, side, i === most - 1 ? b : k + ((b - k) * i) / (most - 1)),
+      );
+      return side === "left" ? laterals.reverse() : laterals;
+    };
+    runoff.push(
+      sweep(all, onSurface(track, edges), {
+        colour: (s) => {
+          const c = tint[roadSideAt(track, s, side)?.runoff ?? "grass"];
+          return [c.r, c.g, c.b];
+        },
+      }),
+    );
   }
+  add(merged(runoff), toonMaterial({ vertexColors: true }));
 
   // Barriers on both sides: padded face, an ink cap and a concrete back.
   const groundY = roadGroundHeight(track);
@@ -250,7 +327,8 @@ export function buildRoadMeshes(
   const skirts: BufferGeometry[] = [];
   for (const side of ["left", "right"] as const) {
     const sign = side === "left" ? -1 : 1;
-    const face = (st: Station) => out(track, st.s, side, barrierAt(track, st.s, side));
+    // The face's foot is the run-off's outer edge (the same point at every station).
+    const face = (st: Station) => out(track, st.s, side, barrierDistance(track, st.s, side));
     const base = (st: Station) => surfaceHeight(track, st.s, face(st));
     const top = (st: Station) => base(st) + R.barrierHeight;
     const back = (st: Station) => face(st) + sign * R.barrierThickness;

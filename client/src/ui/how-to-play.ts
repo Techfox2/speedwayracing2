@@ -30,7 +30,7 @@ export const CONTROL_ROWS: readonly ControlRow[] = [
   { action: "Pit service (ovals)", keys: "R", pad: "RB" },
   { action: "Tyre panel", keys: "T", pad: "Ⓧ" },
   { action: "Standings", keys: "L", pad: "Ⓨ" },
-  { action: "Mute", keys: "M", pad: "Settings" },
+  { action: "Mute", keys: "M", pad: "In Settings" },
   { action: "Pause · menu", keys: "Esc or P", pad: "Start" },
   { action: "Menus", keys: "Arrows · Enter · Esc", pad: "D-pad · Ⓐ · Ⓑ" },
 ];

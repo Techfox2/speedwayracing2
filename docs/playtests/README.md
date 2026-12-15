@@ -19,6 +19,7 @@ Notes from people playing the game, one file per session, named `YYYY-MM-DD-play
 | | [playtest-01](2026-12-08-playtest-01.md) | `865130a` (prompt 04) | Owner |
 | 2026-12-10 | [playtest-02](2026-12-10-playtest-02.md) | after prompt 11 | Owner |
 | 2026-12-12 | [playtest-03](2026-12-12-playtest-03.md) | after prompt 15 | Owner |
+| 2026-12-15 | [playtest-04](2026-12-15-playtest-04.md) | 0.1.0 (after prompt 18) | Owner |
 
 ## Open questions
 

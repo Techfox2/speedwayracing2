@@ -77,3 +77,4 @@ One line per idea: `YYYY-MM-DD – idea – #tags`. Unsorted; anyone can append 
 - 2026-12-14 – A short guided practice lap for new players: the first-race hints in order on an empty Proving Oval, then straight into a race – #ui
 - 2026-12-14 – Export and import a season as a file, so a championship can move between the web, PC and iPhone versions before accounts exist – #tech #modes
 - 2026-12-14 – Steam Deck support for the PC version (gamepad-only menus already work; check the 1280 × 800 screen and the Deck's verification rules) – #pc #controls
+- 2026-12-15 – Fernhallow Park's chicane (about 2,337–2,386 m): the inside barrier stands 36.5–37.5 m from the track edge, more than the corner's radius (35–41 m), so the drawn run-off and barrier fold over themselves on the inside (nothing shows through, found in prompt 19); bring the barrier in or reshape the corner in the track data – #tracks #art

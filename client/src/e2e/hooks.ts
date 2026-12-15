@@ -17,10 +17,20 @@ import type { PitHudData } from "../game/session.js";
 import type { ClassificationRow } from "../game/standings.js";
 import type { InputSource } from "../input/input-source.js";
 import { roadCorners } from "../render/road-venue-layout.js";
-import type { CameraView, RenderStats } from "../render/scene.js";
+import type { CameraView, GameRenderer, RenderStats } from "../render/scene.js";
 import { majorTurns } from "../render/venue-layout.js";
 import { type AudioBenchmark, audioBenchmark } from "./audio-bench.js";
 import { type AutopilotRace, createAutopilot } from "./autopilot.js";
+import {
+  countGapPixels,
+  GAP_NEAR,
+  type GapCount,
+  type GapView,
+  gapViews,
+  gapWorldGround,
+  setGapDistance,
+  setGapMode,
+} from "./gaps.js";
 
 /** Where things are on the current track, for placing screenshot cameras. */
 export interface TrackSummary {
@@ -125,6 +135,8 @@ export interface E2EHost {
   patchPlayerCar(patch: Partial<CarState>): void;
   /** The audio graph's state, and the main-thread time of the race sounds' update (µs). */
   audio(): E2EAudio;
+  /** The current renderer (the gap test draws single frames with it, prompt 19). */
+  renderer(): GameRenderer;
 }
 
 /** What the e2e tests can see of the audio (prompt 18): its state, never its sound. */
@@ -205,8 +217,27 @@ declare global {
       audio(): E2EAudio;
       /** Renders a busy race mix offline and times it (prompt 18: the audio's CPU cost). */
       audioBenchmark(seconds: number, cars?: number): Promise<AudioBenchmark>;
+      /** Gap test (prompt 19): sky hidden, test background and the trap under the track. */
+      setGapMode(on: boolean): void;
+      /** Gap test: the low cameras along every kerb and edge of the current track. */
+      gapViews(): readonly GapView[];
+      /** Gap test: draws views `from` to `to` (exclusive) and counts their gap pixels. */
+      gapProbe(from: number, to: number): readonly GapCount[];
+      /** Gap test: draws view `index` and returns the frame as a PNG data URL. */
+      gapShot(index: number): string;
+      /** Draws the scene from `view` and returns the frame as a PNG data URL. */
+      stillShot(view: CameraView): string;
+      /** Test-colour pixels anywhere in a normal frame from `view` (the colour must be unused). */
+      colourCheck(view: CameraView): number;
     };
   }
+}
+
+/** Draws one frame from `view` and returns it as a PNG data URL. */
+function stillShot(renderer: GameRenderer, view: CameraView): string {
+  renderer.renderStill(view, GAP_NEAR);
+  // Read in the same task as the draw, before the browser clears the drawing buffer.
+  return renderer.renderer.domElement.toDataURL("image/png");
 }
 
 /** Installs the hooks on `window` and returns the autopilot input source to add. */
@@ -265,6 +296,37 @@ export function installE2EHooks(host: E2EHost): InputSource {
       };
     },
     playerWheels: () => host.playerWheels(),
+    setGapMode: (on) => setGapMode(host.renderer().root, host.track(), on),
+    gapViews: () => gapViews(host.track()),
+    gapProbe: (from, to) => {
+      const renderer = host.renderer();
+      const views = gapViews(host.track()).slice(from, to);
+      const world = gapWorldGround(host.track());
+      return views.map((v) => {
+        const frame = renderer.renderStill(v, GAP_NEAR);
+        const first = countGapPixels(frame, renderer.viewCamera, world);
+        if (first.pixels === 0) return first;
+        // Some pixels show the test colour: how far away are they?
+        setGapDistance(renderer.root, true);
+        const distance = renderer.renderStill(v, GAP_NEAR);
+        setGapDistance(renderer.root, false);
+        return countGapPixels(frame, renderer.viewCamera, world, distance);
+      });
+    },
+    gapShot: (index) => {
+      const view = gapViews(host.track())[index];
+      return view ? stillShot(host.renderer(), view) : "";
+    },
+    stillShot: (view) => stillShot(host.renderer(), view),
+    colourCheck: (view) => {
+      const frame = host.renderer().renderStill(view);
+      let n = 0;
+      for (let i = 0; i < frame.pixels.length; i += 4) {
+        if (frame.pixels[i] === 255 && frame.pixels[i + 1] === 0 && frame.pixels[i + 2] === 255)
+          n++;
+      }
+      return n;
+    },
     cars: () => {
       const at = host.race();
       if (!at) return [];
