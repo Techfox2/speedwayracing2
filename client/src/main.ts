@@ -76,13 +76,20 @@ type Screen = "start" | "race" | "results" | "championship";
 const platform = createBrowserPlatform("#app");
 platform.setTitle(GAME_NAME);
 
-// Desktop browsers with WebGL2 only (prompt 18 part D, open question #8): a phone, a tablet
-// or a browser without WebGL2 gets a message instead of the game, and nothing else loads.
+// Desktop browsers with WebGL2 (prompt 18 part D, open question #8): a browser without WebGL2
+// gets a message instead of the game, and nothing else loads. A phone or tablet gets a message
+// too, with "Play anyway" (or any key press) for one with a keyboard or a gamepad.
 const device = platform.device();
-if (device.mobile || !device.webgl2) {
+if (!device.webgl2) {
   await prepareTheme();
-  showUnsupported(platform.root, GAME_NAME, device.mobile ? "mobile" : "webgl2");
+  showUnsupported(platform.root, GAME_NAME, "webgl2");
   await new Promise<never>(() => {});
+}
+if (device.mobile) {
+  await prepareTheme();
+  await new Promise<void>((resolve) =>
+    showUnsupported(platform.root, GAME_NAME, "mobile", resolve),
+  );
 }
 
 // The 3D models load first, behind a loading indicator; a missing or broken file shows an

@@ -16,7 +16,7 @@ export function unsupportedMessage(
   return reason === "mobile"
     ? {
         title: "Desktop browsers only",
-        text: `${name} runs in a desktop browser for now; an iPhone version is planned. Open this page on a computer with a keyboard or a gamepad.`,
+        text: `${name} runs in a desktop browser for now; an iPhone version is planned. If this device has a keyboard or a gamepad, you can play anyway.`,
       }
     : {
         title: "WebGL2 needed",
@@ -24,10 +24,16 @@ export function unsupportedMessage(
       };
 }
 
+/**
+ * Shows the screen. For a phone or tablet (`mobile`), `onPlayAnyway` adds a "Play anyway"
+ * button (a tablet with a keyboard, or a gamepad, can play); pressing any key does the same,
+ * since a key press means there is a keyboard. The screen removes itself before calling it.
+ */
 export function showUnsupported(
   container: HTMLElement,
   name: string,
   reason: UnsupportedReason,
+  onPlayAnyway?: () => void,
 ): void {
   const root = el("div", "screen unsupported-screen");
   root.dataset.screen = "unsupported";
@@ -39,6 +45,22 @@ export function showUnsupported(
     el("h2", "subtitle unsupported-title", message.title),
     el("p", "unsupported-text", message.text),
   );
+  if (reason === "mobile" && onPlayAnyway) {
+    const play = el("button", "primary focused", "Play anyway");
+    play.type = "button";
+    play.dataset.action = "play-anyway";
+    let done = false;
+    const go = () => {
+      if (done) return;
+      done = true;
+      window.removeEventListener("keydown", go);
+      root.remove();
+      onPlayAnyway();
+    };
+    play.addEventListener("click", go);
+    window.addEventListener("keydown", go);
+    panel.append(play);
+  }
   root.append(panel);
   container.append(root);
 }

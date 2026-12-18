@@ -104,7 +104,7 @@ export interface Platform {
 
 export interface DeviceSupport {
   readonly webgl2: boolean;
-  /** A phone or tablet (touch only, or a mobile browser). */
+  /** A phone or tablet, by its operating system (see `isPhoneOrTablet`). */
   readonly mobile: boolean;
 }
 
@@ -120,19 +120,38 @@ function hasWebGL2(): boolean {
   }
 }
 
+/** What the browser says about itself, for `isPhoneOrTablet`. */
+export interface DeviceHints {
+  /** `navigator.userAgentData.mobile`, where the browser has it. */
+  readonly uaMobile?: boolean | undefined;
+  readonly userAgent: string;
+  readonly maxTouchPoints: number;
+}
+
 /**
- * A phone or tablet: the browser says it is mobile, or a phone/tablet user agent, or an iPad
- * that reports a Mac (touch points on "Macintosh"), or only a coarse pointer (touch) and no
- * mouse or touchpad. A touch-screen laptop has a fine pointer too, so it counts as a desktop.
+ * A phone or tablet: the browser says it is mobile, or its user agent names a phone or tablet
+ * system (Android, iPhone, iPad, iPod), or an iPad that reports a Mac (touch points on
+ * "Macintosh"). Only the operating system decides, never the pointer: a Windows tablet or
+ * 2-in-1 (for example a Surface, also in tablet posture or with the keyboard folded back)
+ * reports touch as its main pointer but runs the desktop browser with a keyboard, so it counts
+ * as a desktop. Phones and tablets can still choose "Play anyway" on the unsupported screen.
  */
+export function isPhoneOrTablet(hints: DeviceHints): boolean {
+  const ua = hints.userAgent;
+  if (hints.uaMobile === true) return true;
+  if (/Android|iPhone|iPad|iPod/i.test(ua)) return true;
+  if (/Windows NT|CrOS|X11/.test(ua)) return false;
+  if (/Macintosh/.test(ua) && hints.maxTouchPoints > 1) return true;
+  return /Mobile/i.test(ua);
+}
+
 function isMobileDevice(): boolean {
   const nav = navigator as Navigator & { userAgentData?: { mobile?: boolean } };
-  const ua = navigator.userAgent;
-  if (nav.userAgentData?.mobile === true) return true;
-  if (/Android|iPhone|iPad|iPod|Mobile/i.test(ua)) return true;
-  if (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) return true;
-  const media = (q: string) => typeof matchMedia === "function" && matchMedia(q).matches;
-  return media("(pointer: coarse)") && !media("(any-pointer: fine)");
+  return isPhoneOrTablet({
+    uaMobile: nav.userAgentData?.mobile,
+    userAgent: navigator.userAgent,
+    maxTouchPoints: navigator.maxTouchPoints,
+  });
 }
 
 /** Reads the GPU's name from a throwaway WebGL context (undefined if unavailable). */

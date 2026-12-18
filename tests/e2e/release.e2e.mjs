@@ -519,9 +519,33 @@ try {
     if (!text.includes("an iPhone version is planned"))
       fail(`unsupported screen (phone) lacks the iPhone note: ${text}`);
     if (SHOTS) await page.screenshot({ path: join(outDir, "unsupported-phone.png") });
+    // "Play anyway" (for a tablet with a keyboard or gamepad) goes on to the game.
+    await screen.locator('[data-action="play-anyway"]').click();
+    await page.locator('[data-screen="start"]').waitFor({ state: "visible", timeout: 60_000 });
     if (errors.length) fail(`page errors on a phone: ${errors.join(" | ")}`);
     await context.close();
-    passed("on a phone the unsupported-device screen shows");
+    passed("on a phone the unsupported-device screen shows, and Play anyway opens the game");
+  }
+  {
+    // A Windows touch device such as a Surface (touch as its main pointer, Windows user
+    // agent, not mobile): the game, not the unsupported screen (playtest 05).
+    const context = await browser.newContext({
+      viewport: { width: 1280, height: 800 },
+      hasTouch: true,
+      isMobile: false,
+      userAgent:
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0",
+    });
+    const page = await context.newPage();
+    const errors = [];
+    page.on("pageerror", (err) => errors.push(String(err)));
+    await page.goto(URL);
+    await page.locator('[data-screen="start"]').waitFor({ state: "visible", timeout: 60_000 });
+    if (await page.locator('[data-screen="unsupported"]').count())
+      fail("a Windows touch device got the unsupported-device screen");
+    if (errors.length) fail(`page errors on a Windows touch device: ${errors.join(" | ")}`);
+    await context.close();
+    passed("a Windows touch device (Surface) gets the game");
   }
   {
     // Running slowly on High: after 10 s under 40 fps, the suggestion to try Low shows.
