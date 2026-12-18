@@ -10,13 +10,18 @@
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run",
     "start": "electron .",
-    "dev": "node scripts/dev.mjs"
+    "dev": "node scripts/dev.mjs",
+    "package": "electron-builder --config electron-builder.config.cjs",
+    "package:linux": "electron-builder --config electron-builder.config.cjs --linux",
+    "package:win": "electron-builder --config electron-builder.config.cjs --win",
+    "package:mac": "electron-builder --config electron-builder.config.cjs --mac"
   },
   "devDependencies": {
     "@game/client": "workspace:*",
     "@game/shared": "workspace:*",
     "@types/node": "24.19.5",
     "electron": "45.8.1",
+    "electron-builder": "26.18.0",
     "typescript": "7.0.2",
     "vite": "8.4.1",
     "vitest": "5.1.2"

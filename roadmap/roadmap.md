@@ -101,7 +101,9 @@ flowchart LR
 - [x] Display settings (fullscreen or windowed, render scale 50–200%, frame-rate cap, vsync), controller vibration, key and button rebinding, the Ultra preset (prompt 20 part B)
 - [ ] Minimum specs measured on real hardware (#32), including how Ultra and the render scale hold up
 - [ ] Store page (Steam and/or itch.io, #20), achievements, cloud saves; the trademark check of the name before the paid release (#69); the price (#7)
-- [ ] Code signing; macOS notarisation; Linux build
+- [x] PC builds (prompt 20 part C): Windows installer and portable .exe (x64, arm64), macOS dmg (x64, arm64), Linux AppImage, all unsigned, from electron-builder; a CI workflow builds and smoke-tests them on each OS; the PC build section of the [release checklist](../docs/technical/release-checklist.md#7-pc-build)
+- [ ] The owner's first Windows install and PC playtest from the CI build (release checklist §7)
+- [ ] Code signing (Windows) and macOS notarisation, before a paid release
 - Already in place from 0.1.0 (prompt 18): the platform layer, relative-path builds, synthesised audio, the settings screen, local saves, offline play
 
 **Exit:** the PC build on sale or available, playing offline like the web version; cross-progression and cross-play once accounts and online exist (M4).

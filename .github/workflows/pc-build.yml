@@ -1,0 +1,86 @@
+# PC builds (prompt 20 part C): packages the PC app on Windows, macOS and Linux, smoke-tests
+# each package (tests/e2e/desktop-smoke.mjs) and uploads it as a workflow artifact. Runs on a
+# version tag (v0.1.0, …) and by hand (Actions → PC build → Run workflow). Nothing is signed or
+# published anywhere: the packages are the run's artifacts, kept 30 days. See
+# docs/technical/release-checklist.md, "PC build".
+name: PC build
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pc-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            target: win
+          - os: macos-latest
+            target: mac
+          - os: ubuntu-latest
+            target: linux
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    env:
+      # No signing: electron-builder must not look for certificates in the keychain.
+      CSC_IDENTITY_AUTO_DISCOVERY: "false"
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: package.json
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Build the game and the app
+        run: |
+          pnpm --filter @game/client build
+          pnpm --filter @game/desktop build
+
+      - name: Package
+        run: pnpm --filter @game/desktop package:${{ matrix.target }}
+
+      - name: Install Playwright (for the smoke test)
+        run: npm install --no-save --prefix "${{ runner.temp }}/pw" playwright@1.63.0
+
+      - name: Install a virtual display (Linux)
+        if: matrix.target == 'linux'
+        run: sudo apt-get update && sudo apt-get install -y xvfb
+
+      # Ubuntu 24.04 stops unprivileged user namespaces, which Chromium's sandbox needs; the
+      # smoke test keeps the sandbox on, so the runner allows them (a player's Ubuntu: see the
+      # release checklist, "PC build").
+      - name: Allow Chromium's sandbox (Linux)
+        if: matrix.target == 'linux'
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+
+      - name: Smoke test the package
+        env:
+          NODE_PATH: ${{ runner.temp }}/pw/node_modules
+        run: node tests/e2e/desktop-smoke.mjs
+
+      - name: Upload the packages
+        uses: actions/upload-artifact@v7
+        with:
+          name: pc-build-${{ matrix.target }}
+          path: |
+            desktop/release/*.exe
+            desktop/release/*.dmg
+            desktop/release/*.AppImage
+          if-no-files-found: error
+          retention-days: 30

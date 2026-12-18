@@ -34,5 +34,5 @@ Each prompt should say: goal, what to read first (always [`CLAUDE.md`](../CLAUDE
 | 17 | [SRL GT, a third series with four GT makes](17-srl-gt-series.md) | Done: parts A (GT class and four makes, G1–G6), B (models, makes and liveries), C (SRL GT in the game) and D (Copperbeck Ridge) |
 | 18 | [CFT Academy: name, audio, how to play, and the first web release](18-cft-academy-web-release.md) | Done (parts A–E: the name, audio, how to play and settings, the 0.1.0 web release and deployment, the PC and iPhone plans) |
 | 19 | [Close the see-through gaps at kerbs and track edges](19-watertight-track-surfaces.md) | Done (2026-12-15: watertight kerbs, run-off, aprons and pit lane; the gap test; prompt 18 leftovers) |
-| 20 | [The PC version, part 1: Electron app, PC settings, key rebinding and builds](20-pc-version-electron.md) | In progress: parts A (the Electron app) and B (PC settings, rebinding, vibration, Ultra) done; parts C–D next |
+| 20 | [The PC version, part 1: Electron app, PC settings, key rebinding and builds](20-pc-version-electron.md) | In progress: parts A (the Electron app), B (PC settings, rebinding, vibration, Ultra) and C (PC builds and the CI workflow) done; part D next |
 | 21 | *(to write: PC playtest fixes; then Steam or the next content update)* | Not written |

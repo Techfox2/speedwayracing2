@@ -1,6 +1,6 @@
-# Release checklist (web)
+# Release checklist (web and PC)
 
-> **Status: Living document** (prompt 18 part D). Run it for every web release, from 0.1.0 on. The PC and iPhone versions get their own lists when they exist ([platforms.md](platforms.md)).
+> **Status: Living document** (prompt 18 part D). Run it for every web release, from 0.1.0 on. Sections 1–6 are the web release; [section 7](#7-pc-build) is the PC build (prompt 20 part C). The iPhone version gets its own list when it exists ([platforms.md](platforms.md)).
 
 The web version is a static site: `pnpm build` makes `client/dist/`, and `pnpm deploy:web` uploads it to the owner's own server over SSH as an atomic release ([tools/deploy/deploy-web.mjs](../../tools/deploy/deploy-web.mjs)). Nothing in the game talks to a server: no accounts, analytics, ads or cookies; settings and championships stay in the player's browser.
 
@@ -65,3 +65,66 @@ pnpm deploy:web --rollback              # `current` back to the release before; 
 ```
 
 Then fix, raise the patch version and release again. The server keeps the newest `DEPLOY_KEEP` releases (default 5).
+
+## 7. PC build
+
+The PC app ([ADR 0012](../decisions/0012-pc-wrapper.md), [desktop/README.md](../../desktop/README.md)) is the same game in an Electron window. Its packages are built by electron-builder from [`desktop/electron-builder.config.cjs`](../../desktop/electron-builder.config.cjs); the version is `GAME_VERSION`. **Nothing is signed yet**: Windows and macOS warn before the first start (below). Signing and notarisation come before a paid release ([platforms.md](platforms.md#before-a-paid-release)). Packages land in `desktop/release/`, which is git-ignored: never commit one.
+
+| Package | File (0.1.0) | Built where |
+| --- | --- | --- |
+| Windows installer, x64 and arm64 | `CFT-Academy-0.1.0-windows-x64-setup.exe`, `…-windows-arm64-setup.exe` | a Windows PC or the Windows runner (on Linux and macOS the installer step needs Wine) |
+| Windows portable .exe, x64 and arm64 (no install; saves still go to `%APPDATA%`) | `…-windows-x64-portable.exe`, `…-windows-arm64-portable.exe` | as above |
+| Linux AppImage, x64 | `CFT-Academy-0.1.0-linux-x86_64.AppImage` (119 MB) | Linux (built and smoke-tested in the dev container, prompt 20) |
+| macOS dmg, x64 and arm64 | `…-macos-x64.dmg`, `…-macos-arm64.dmg` | a Mac only (the macOS runner) |
+
+(File names come from `GAME_NAME`; they change with the name.)
+
+### Build it yourself
+
+On the machine whose package you want (Node 26 and pnpm as in the [README](../../README.md)):
+
+```sh
+pnpm install
+pnpm desktop:package        # builds the game, the app and this OS's packages into desktop/release/
+pnpm desktop:smoke          # starts the package and plays the smoke test (needs Playwright, tests/README.md)
+```
+
+`pnpm --filter @game/desktop package:win` (or `package:mac`, `package:linux`) picks the target OS by hand; a Mac can build all three, Linux builds Linux and, with Wine, Windows.
+
+### Get the Windows build from GitHub
+
+The workflow [`.github/workflows/pc-build.yml`](../../.github/workflows/pc-build.yml) (**PC build**) builds the Windows, macOS and Linux packages on GitHub's own machines, starts each one with the smoke test, and keeps them for 30 days. It runs:
+
+- **by hand:** on GitHub, the repository's **Actions** tab → **PC build** (left) → **Run workflow** → pick the branch → **Run workflow**. (GitHub shows the button only once the workflow file is on the default branch, `main`; until then use a tag.)
+- **on a version tag:** `git tag v0.1.0 && git push origin v0.1.0` (the tag should match `GAME_VERSION`).
+
+A run takes about 15–30 minutes. When it is green, open the run and scroll to **Artifacts**: `pc-build-win` is a zip with the four Windows files, `pc-build-mac` and `pc-build-linux` the others. Downloading needs a GitHub sign-in. If a job is red, its log names the failing step; the smoke test prints `ok:` for each check it passed.
+
+### Install and run it on Windows
+
+1. Which file: **Settings → System → About → System type**. "x64-based processor" → the `x64` files; "ARM-based processor" (Surface Pro X, Surface Pro 9 5G, Surface Pro 11 / Laptop 7 with Snapdragon) → the `arm64` files. (The x64 build also runs on an ARM PC through emulation, slower.)
+2. Unzip `pc-build-win.zip` (right-click → Extract All).
+3. **Installer:** double-click `…-setup.exe`. It installs for your user only (no administrator prompt), lets you choose the folder, and adds a Start menu entry and a desktop shortcut. **Portable:** double-click `…-portable.exe`; it unpacks itself to a temporary folder at each start (a few seconds) and installs nothing.
+4. **The unsigned-app warning.** Because the files are not signed and come from the internet, **Microsoft Defender SmartScreen** shows a blue window: *"Windows protected your PC – Microsoft Defender SmartScreen prevented an unrecognised app from starting. Running this app might put your PC at risk."* with only a **Don't run** button. Click **More info**: it shows *App: …setup.exe* and *Publisher: Unknown publisher*, and a **Run anyway** button. Click it (once per file; Windows remembers). Alternative before starting: right-click the file → **Properties** → tick **Unblock** at the bottom → OK, and SmartScreen does not ask. If **Smart App Control** is on (Windows 11: Windows Security → App & browser control → Smart App Control), it blocks unsigned apps with no Run anyway button; for testing you would have to switch it off, which on some Windows 11 versions cannot be undone without resetting Windows, so decide that for yourself or test on another PC. Signing (before a paid release) removes all of this.
+5. The game starts in a window on the start screen. F11 or Alt+Enter switches fullscreen; **Quit** on the start screen closes it.
+6. **Saves** live in `%APPDATA%\CFT Academy\saves\` (one JSON file per save; window size in `%APPDATA%\CFT Academy\window\`). Uninstalling (Settings → Apps → Installed apps) keeps them; delete that folder by hand for a clean start.
+
+### Linux and macOS, briefly
+
+- **Linux AppImage:** `chmod +x CFT-Academy-*.AppImage` (a zip from GitHub drops the flag) and start it. It needs FUSE 2 (`libfuse2`, or `libfuse2t64` on Ubuntu 24.04); without it, `APPIMAGE_EXTRACT_AND_RUN=1 ./CFT-Academy-….AppImage`. **Ubuntu 23.10 and later** block the user namespaces Chromium's sandbox needs, so an Electron AppImage can stop at once with a "SUID sandbox helper" error; the safe fix is the distribution's own (an AppArmor profile, which a .deb or Flatpak can bring, in `ideas/inbox.md`); for a quick test only, start it with `--no-sandbox`. Not checked on a real Ubuntu desktop yet (the dev container runs as root); open question #73.
+- **macOS dmg:** open it and drag the app to Applications. Unsigned and not notarised, so the first start says it "cannot be opened because Apple cannot check it": **System Settings → Privacy & Security → Open Anyway** (or right-click the app → Open), once.
+
+### PC playtest (about 20 minutes, on the real machine)
+
+- [ ] **Fullscreen:** F11 and Alt+Enter switch both ways; Settings → Display → Window shows the same; a restart opens it the way it was left.
+- [ ] **Render scale:** Settings → Display → Render scale 50 %, 100 %, 150 %, 200 % in a race: the picture gets visibly softer or sharper and the frame rate follows.
+- [ ] **Frame cap:** 30, 60 and Match display hold that rate (the Windows Game Bar's performance overlay, Win+G, shows fps); Unlimited goes above the display's rate with vsync off.
+- [ ] **Vsync** off and on (it applies after a restart, as the setting says).
+- [ ] **Graphics presets:** Low, High and Ultra; Ultra at 60 fps on the Proving Oval is the question for minimum specs (#32).
+- [ ] **A gamepad** (Xbox, and PlayStation if you have one): the menus, a race, the Controls tab. **Vibration:** a wall hit, contact with a car, the kerbs and the gravel rumble; Settings → Vibration off stops it.
+- [ ] **Rebinding:** Settings → Controls: rebind steer left to another key and a pad button, race with them, check How to play and the first-race hints show the new keys; Reset to defaults.
+- [ ] **Saves survive a restart:** change a volume, a binding and the graphics, play a championship round, Quit, start again: all of it is still there.
+- [ ] **Audio:** the menu music starts without a click, the engines, tyres, kerbs and crowd sound right, M mutes; unplugging headphones does not break the sound.
+- [ ] **Switching away:** minimising the window in a race (Win+D or the minimise button) pauses it and stops the sound. Alt+Tab to another window lets go of the controls but does not pause (as a browser window losing focus); note whether it should. The PC going to sleep and waking keeps the game alive.
+- [ ] Note anything odd in a playtest file ([docs/playtests/](../playtests/README.md)) with the PC model, Windows version and the build's file name.
+

@@ -10,6 +10,8 @@
     "dev": "pnpm --filter @game/client dev",
     "desktop:dev": "pnpm --filter @game/desktop dev",
     "desktop:start": "pnpm --filter @game/client build && pnpm --filter @game/desktop build && pnpm --filter @game/desktop start",
+    "desktop:package": "pnpm --filter @game/client build && pnpm --filter @game/desktop build && pnpm --filter @game/desktop package",
+    "desktop:smoke": "node tests/e2e/desktop-smoke.mjs",
     "build": "pnpm -r build",
     "test": "pnpm -r test",
     "lint": "biome check .",

@@ -2,3 +2,5 @@ packages:
   - client
   - shared
   - desktop
+allowBuilds:
+  electron-winstaller: false

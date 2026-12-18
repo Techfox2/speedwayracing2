@@ -82,3 +82,6 @@ One line per idea: `YYYY-MM-DD – idea – #tags`. Unsorted; anyone can append 
 - 2026-12-18 – Clear a binding (leave a key slot or a button empty) from the Controls tab, e.g. Delete on a cell; today a slot can only be swapped or moved – #controls #ui
 - 2026-12-18 – Per-device binding profiles (several pads, or a pad that is not standard-mapped) and gamepad stick sliders (dead zone, sensitivity) on the Controls tab – #controls
 - 2026-12-18 – A drafting rumble: a faint, steady vibration while the draft meter is full – #controls
+- 2026-12-18 – Pause the race when the PC app's window loses focus (Alt+Tab), not only when it is minimised; today it lets go of the controls, as a browser window does – #pc #ui
+- 2026-12-18 – A store build of the PC app with the remaining Electron fuses off (the Node inspector switches) and ASAR integrity validation on (Windows, macOS); the smoke test would then drive it another way – #pc #tech
+- 2026-12-18 – A Linux arm64 AppImage and a .deb / Flatpak (which can bring the AppArmor profile Ubuntu 23.10+ needs for Chromium's sandbox; the AppImage cannot), if players on those ask (only an x64 AppImage today) – #pc
