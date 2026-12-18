@@ -27,20 +27,22 @@ All builds come from the **same client code**; platform differences sit behind a
 
 ## Graphics quality presets
 
-Chosen on the settings screen ("Graphics: Low / High"; on the start screen until prompt 18 part C moved it there, reached from the start screen and the pause menu) and saved in the browser; there is no other graphics menu yet. Changing it mid-race rebuilds the renderer and keeps the race. The default is **Low** on clearly weak machines (software rendering, 4 or fewer CPU cores, or 4 GB or less memory as the browser reports it) and **High** otherwise, including integrated GPUs (`client/src/render/quality.ts`). The presets are visual only; the physics always runs 60 steps per second.
+Chosen on the settings screen ("Graphics: Low / High / Ultra"; on the start screen until prompt 18 part C moved it there, reached from the start screen and the pause menu) and saved in the browser; there is no other graphics menu yet. Changing it mid-race rebuilds the renderer and keeps the race. The default is **Low** on clearly weak machines (software rendering, 4 or fewer CPU cores, or 4 GB or less memory as the browser reports it) and **High** otherwise, including integrated GPUs (`client/src/render/quality.ts`). The presets are visual only; the physics always runs 60 steps per second.
 
-| Setting | Low | High |
-|---|---|---|
-| Sun shadows | Off (hard blob under each car) | On, hard-edged, 2048² map following the camera |
-| Outlines (cel shading) | 75 % width, none beyond 260 m | Full width (2 px), thinning with distance |
-| Anti-aliasing | Off | On (MSAA) |
-| Pixel ratio | 1 | Up to 2 |
-| Detailed car model within | 16 m | 45 m |
-| Crowd | 20 % of seats, simple blocks | 55 % of seats, head and body |
-| Catch fence | Posts every 12 m, no mesh | Posts every 6 m with mesh panels |
-| Trees / bushes / parked cars | 110 / 30 / 40 | 280 / 120 / 140 |
-| Flags | Off | On |
-| Texture anisotropy | 1 | 8 |
+| Setting | Low | High | Ultra (prompt 20 part B) |
+|---|---|---|---|
+| Sun shadows | Off (hard blob under each car) | On, hard-edged, 2048² map following the camera | As High, 4096² map |
+| Outlines (cel shading) | 75 % width, none beyond 260 m | Full width (2 px), thinning with distance | As High |
+| Anti-aliasing | Off | On (MSAA) | MSAA and 1.25 × supersampling |
+| Pixel ratio | 1 | Up to 2 | Up to 2, × 1.25 |
+| Detailed car model within | 16 m | 45 m | 80 m |
+| Crowd | 20 % of seats, simple blocks | 55 % of seats, head and body | Every seat (within the crowd budget), head and body |
+| Catch fence | Posts every 12 m, no mesh | Posts every 6 m with mesh panels | Posts every 4 m with mesh panels |
+| Trees / bushes / parked cars | 110 / 30 / 40 | 280 / 120 / 140 | 420 / 200 / 220 |
+| Flags | Off | On | On |
+| Texture anisotropy | 1 | 8 | 16 |
+
+**Ultra** (prompt 20 part B, web and PC) is for strong PCs and never the default. It has the same safety as High: after 10 s of racing under 40 frames per second the game suggests a lighter preset once (High or Low). The render scale of the PC app's Display settings multiplies the pixel ratio of any preset (100% leaves it as in this table); together the drawing resolution is capped at 4 × the window's size. Ultra and the render scale are not yet measured on real hardware (#32).
 
 ### Measured numbers (prompt 04, 12 cars on the grid, 1280×720)
 
@@ -133,13 +135,13 @@ The first public release is **0.1.0**, free in desktop browsers, with no ads, pu
 | **Store** (#20) | Steam, itch.io, or both. Steam brings achievements, cloud saves, the overlay and Steam Input, and needs a Steamworks account | Open |
 | **Name** (#69) | A formal trademark check of "CFT Academy" before the paid release | Open |
 | **Saves** | Settings and championships as JSON files in the user's app-data folder (a desktop `KeyValueStore` in the platform layer; the same keys as the web storage, so the formats match), so Steam Cloud or a manual backup can carry them | **Built (prompt 20 part A):** one file per key in `saves/` of the user-data folder (`%APPDATA%\CFT Academy\saves` on Windows, `~/Library/Application Support/CFT Academy/saves` on macOS, `~/.config/CFT Academy/saves` on Linux), written safely (temporary file, backup, atomic rename), a damaged file replaced by its backup |
-| **Gamepad** | The Gamepad API as today (standard mapping, hot-plug, pause on disconnect); vibration on contact and kerbs; Steam Input if on Steam | Works in Chromium today (e2e with a faked pad); vibration is an inbox idea |
-| **Window and resolution** | Fullscreen and windowed (F11 and Alt+Enter), the window remembered; the render resolution follows the window, with a render scale (50–100%) for slower machines; the Low / High presets, and a higher preset later | **Window built (prompt 20 part A):** F11 and Alt+Enter, size, position and fullscreen remembered, an 800 × 600 minimum. Display settings: part B |
+| **Gamepad** | The Gamepad API as today (standard mapping, hot-plug, pause on disconnect); vibration on contact and kerbs; Steam Input if on Steam | Works in Chromium (e2e with a faked pad). **Vibration and button rebinding built (prompt 20 part B, web and PC):** rumble on contact, wall hits, kerbs and gravel through the Gamepad API's dual-rumble effect, with an on/off setting ([controls.md](../game-design/controls.md#rebinding-and-settings)) |
+| **Window and resolution** | Fullscreen and windowed (F11 and Alt+Enter), the window remembered; the render resolution follows the window, with a render scale for slower and faster machines; the Low / High presets, and a higher preset | **Built (prompt 20 parts A and B):** F11 and Alt+Enter, size, position and fullscreen remembered, an 800 × 600 minimum; Settings → Display (the app only): Window, Render scale 50–200%, Frame rate 30 / 60 / 120 / 144 / Display / No cap, Vsync (after a restart); the **Ultra** preset (web and PC, below) |
 | **Offline play** | Everything ships inside the app and the game needs no server: quick races and championships work with no network, as on the web | Already true of the client: no request leaves the page (the smoke test under the strict CSP in `deploy/` found none blocked) |
 | **Audio** | Web Audio synthesis as on the web; in a wrapper sound can start at launch (no browser gesture rule) | Built (prompt 18 part B): the same code; in the PC app the menu music starts at launch (prompt 20) |
 | **Signing and installers** | Windows code signing, macOS notarisation, a Linux AppImage or Steam's runtime | Planned for M6 |
 
-**What 0.1.0 already provides for the PC version:** the platform layer is the only place that touches browser globals (storage, audio context, device checks, visibility), so a desktop platform swaps in file saves and fullscreen without touching the game; the build uses relative paths, so the built folder runs inside a wrapper (served through the wrapper's own protocol: Chromium refuses ES modules from `file://`); the synthesised audio needs no files; the settings screen (volumes, mute, graphics, hints) and the local saves exist; How to play and About exist; the game sends nothing anywhere. **Built in prompt 20 part A:** the `desktop/` package (`pnpm desktop:start`, `pnpm desktop:dev`), the desktop platform (`client/src/platform/desktop.ts`), file saves, the window and fullscreen, Quit, and the Electron e2e test (`tests/e2e/desktop.e2e.mjs`). **Still to build:** see parts B–D below and the roadmap (M6); store integration, signing and the minimum-spec measurements (#32) come later.
+**What 0.1.0 already provides for the PC version:** the platform layer is the only place that touches browser globals (storage, audio context, device checks, visibility), so a desktop platform swaps in file saves and fullscreen without touching the game; the build uses relative paths, so the built folder runs inside a wrapper (served through the wrapper's own protocol: Chromium refuses ES modules from `file://`); the synthesised audio needs no files; the settings screen (volumes, mute, graphics, hints) and the local saves exist; How to play and About exist; the game sends nothing anywhere. **Built in prompt 20 part A:** the `desktop/` package (`pnpm desktop:start`, `pnpm desktop:dev`), the desktop platform (`client/src/platform/desktop.ts`), file saves, the window and fullscreen, Quit, and the Electron e2e test (`tests/e2e/desktop.e2e.mjs`). **Built in prompt 20 part B:** the Display tab, key and button rebinding, controller vibration and the Ultra preset. **Still to build:** see parts C–D below and the roadmap (M6); store integration, signing and the minimum-spec measurements (#32) come later.
 
 ## iPhone version plan (prompt 18 part E)
 

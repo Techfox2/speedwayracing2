@@ -60,7 +60,7 @@ flowchart LR
 - [x] The game's name, **CFT Academy** (owner, 2026-12-14), its wordmark, favicons and app icons, and the title screen with the framing line ([prompt 18](../prompts/18-cft-academy-web-release.md) part A, [design-language.md](../docs/art-and-audio/design-language.md#game-logo-and-title-screen-prompt-18))
 - [x] How to play (controls on keyboard and gamepad, drafting, tyres and pits, track limits, points), a settings screen, an about screen with credits and the privacy note, first-race hints, and **Retire** in championship rounds ([prompt 18](../prompts/18-cft-academy-web-release.md) part C)
 - [ ] Quick race, time trial (local), 3 tracks × day/night, 3+ cars (3 SRL Stock tracks by day built in prompt 08; night, more cars and time trial to do)
-- [ ] Settings, rebinding, graphics presets (Low/High presets on the start screen since prompt 04; since prompt 18 part C a settings screen with the volumes, mute, graphics and hints; rebinding still to do)
+- [x] Settings, rebinding, graphics presets (Low/High presets on the start screen since prompt 04; since prompt 18 part C a settings screen with the volumes, mute, graphics and hints; since [prompt 20](../prompts/20-pc-version-electron.md) part B key and button rebinding, controller vibration and an Ultra preset, web and PC)
 - [ ] Performance targets met (see [platforms.md](../docs/technical/platforms.md)): the download is 0.6 MB compressed; frame rate on a real GPU is still unmeasured (#32), so since prompt 18 part D the game suggests Graphics: Low when High runs slowly
 - [x] Hosting + deploy pipeline: the owner's own server over SSH; `pnpm deploy:web` (atomic releases, rollback, dry run), example nginx and Apache configs, a release build with pre-compressed files, the unsupported-device screen, the [release checklist](../docs/technical/release-checklist.md) ([prompt 18](../prompts/18-cft-academy-web-release.md) part D, [platforms.md](../docs/technical/platforms.md#web-hosting-prompt-18-part-d))
 - [x] First changelog entry: [0.1.0](changelog.md)
@@ -98,8 +98,8 @@ flowchart LR
 **Goal:** a proper PC version of the same game: Windows first, then macOS and Linux. Plan: [platforms.md](../docs/technical/platforms.md#pc-version-plan-prompt-18-part-e).
 - [x] PC wrapper: **Electron** ([ADR 0012](../docs/decisions/0012-pc-wrapper.md), Accepted 2026-12-18, #19 closed); the app in `desktop/` ([prompt 20](../prompts/20-pc-version-electron.md) part A); the owner's real-hardware checks (60 fps, gamepads, sound on each OS) still to do
 - [x] Saves as files (settings and championships, the same formats as the web storage), fullscreen and windowed play, the window remembered, Quit (prompt 20 part A)
-- [ ] Resolution and render scale, frame-rate cap, vibration (prompt 20 part B)
-- [ ] Higher graphics presets, PC settings, minimum specs measured on real hardware (#32)
+- [x] Display settings (fullscreen or windowed, render scale 50–200%, frame-rate cap, vsync), controller vibration, key and button rebinding, the Ultra preset (prompt 20 part B)
+- [ ] Minimum specs measured on real hardware (#32), including how Ultra and the render scale hold up
 - [ ] Store page (Steam and/or itch.io, #20), achievements, cloud saves; the trademark check of the name before the paid release (#69); the price (#7)
 - [ ] Code signing; macOS notarisation; Linux build
 - Already in place from 0.1.0 (prompt 18): the platform layer, relative-path builds, synthesised audio, the settings screen, local saves, offline play

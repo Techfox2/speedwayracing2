@@ -1,13 +1,18 @@
 /**
- * Graphics quality presets (docs/technical/platforms.md). Chosen on the start screen;
- * there is no other graphics settings screen. Purely visual: nothing here reaches the
- * simulation.
+ * Graphics quality presets (docs/technical/platforms.md). Chosen in Settings (General →
+ * Graphics). Purely visual: nothing here reaches the simulation. Ultra (prompt 20 part B) sits
+ * above High for strong PCs: larger shadow maps, more anti-aliasing (it draws at 1.25 × the
+ * resolution), more detail at range and a fuller crowd and venue. Never picked by default.
  */
-export type Quality = "low" | "high";
+export type Quality = "low" | "high" | "ultra";
 
-export const QUALITY_CHOICES: readonly Quality[] = ["low", "high"];
+export const QUALITY_CHOICES: readonly Quality[] = ["low", "high", "ultra"];
 
-export const QUALITY_LABELS: Readonly<Record<Quality, string>> = { low: "Low", high: "High" };
+export const QUALITY_LABELS: Readonly<Record<Quality, string>> = {
+  low: "Low",
+  high: "High",
+  ultra: "Ultra",
+};
 
 export interface QualityPreset {
   /** Sun shadows from the cars onto the track (High); a soft blob under each car (Low). */
@@ -17,6 +22,11 @@ export interface QualityPreset {
   readonly antialias: boolean;
   /** Upper limit for the device pixel ratio. */
   readonly maxPixelRatio: number;
+  /**
+   * Extra resolution on top of the pixel ratio (supersampling: more anti-aliasing), 1 for
+   * none. Multiplied with the render scale of the Display settings.
+   */
+  readonly supersample: number;
   /** Cars further than this from the camera use the far detail level, m. */
   readonly carDetailDistance: number;
   /** Share of seats with a spectator, 0..1. */
@@ -44,6 +54,7 @@ export const QUALITY_PRESETS: Readonly<Record<Quality, QualityPreset>> = {
     shadowMapSize: 0,
     antialias: false,
     maxPixelRatio: 1,
+    supersample: 1,
     carDetailDistance: 16,
     crowdDensity: 0.2,
     crowdDetail: false,
@@ -62,6 +73,7 @@ export const QUALITY_PRESETS: Readonly<Record<Quality, QualityPreset>> = {
     shadowMapSize: 2048,
     antialias: true,
     maxPixelRatio: 2,
+    supersample: 1,
     carDetailDistance: 45,
     crowdDensity: 0.55,
     crowdDetail: true,
@@ -74,6 +86,25 @@ export const QUALITY_PRESETS: Readonly<Record<Quality, QualityPreset>> = {
     anisotropy: 8,
     tyreSmoke: 96,
     skidMarks: 600,
+  },
+  ultra: {
+    shadows: true,
+    shadowMapSize: 4096,
+    antialias: true,
+    maxPixelRatio: 2,
+    supersample: 1.25,
+    carDetailDistance: 80,
+    crowdDensity: 1,
+    crowdDetail: true,
+    fenceMesh: true,
+    fencePostSpacing: 4,
+    trees: 420,
+    bushes: 200,
+    parkedCars: 220,
+    flags: true,
+    anisotropy: 16,
+    tyreSmoke: 160,
+    skidMarks: 1000,
   },
 };
 
@@ -93,7 +124,7 @@ const LITTLE_MEMORY_GB = 4;
 
 /**
  * Low on clearly weak machines (software rendering, 4 or fewer cores, 4 GB or less),
- * High otherwise. Integrated GPUs get High: the High preset targets them (platforms.md).
+ * High otherwise (never Ultra: the player picks it). Integrated GPUs get High: the High preset targets them (platforms.md).
  * TODO(open-question #32): confirm High holds 60 fps on a mid-range laptop.
  */
 export function defaultQuality(hints: HardwareHints): Quality {

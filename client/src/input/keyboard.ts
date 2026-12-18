@@ -1,51 +1,59 @@
+import { type Bindings, DEFAULT_BINDINGS, keyActions } from "./bindings.js";
 import type { InputAction, InputSource } from "./input-source.js";
+import type { RebindCapture } from "./rebind-capture.js";
 import { type DigitalControls, digitalToCarInput } from "./steering.js";
 
-/** Default bindings from docs/game-design/controls.md (KeyboardEvent.code values). */
-export const KEY_BINDINGS = {
-  throttle: ["KeyW", "ArrowUp"],
-  brake: ["KeyS", "ArrowDown"],
-  left: ["KeyA", "ArrowLeft"],
-  right: ["KeyD", "ArrowRight"],
-} as const;
-
-/** One-shot actions per key. Screens decide what an action means (Esc pauses a race, backs out of results). */
-export const KEY_ACTIONS: Readonly<Record<string, readonly InputAction[]>> = {
-  Escape: ["pause", "back"],
-  KeyP: ["pause"],
-  Enter: ["confirm"],
-  Space: ["confirm"],
-  Backspace: ["back"],
-  ArrowLeft: ["left"],
-  KeyA: ["left"],
-  ArrowRight: ["right"],
-  KeyD: ["right"],
-  ArrowUp: ["up"],
-  KeyW: ["up"],
-  ArrowDown: ["down"],
-  KeyS: ["down"],
-  KeyL: ["toggleStandings"],
-  KeyT: ["toggleTyres"],
-  KeyR: ["pitService"],
-  KeyM: ["toggleMute"],
-  F3: ["toggleDebug"],
-};
-
-const HELD_KEYS: ReadonlySet<string> = new Set(Object.values(KEY_BINDINGS).flat());
-
-export function createKeyboardInput(target: EventTarget): InputSource {
+/**
+ * Keyboard input. Which keys drive and what the other keys do come from the player's bindings
+ * (./bindings.ts, prompt 20 part B; the defaults are docs/game-design/controls.md), read again
+ * whenever they change, so a rebind applies at once, also mid-race. Snap steering
+ * (./steering.ts) works the same with any steering keys. While the settings screen waits for
+ * a new key (`capture`), the next key press goes there instead of to the game.
+ */
+export function createKeyboardInput(
+  target: EventTarget,
+  bindings: () => Bindings = () => DEFAULT_BINDINGS,
+  capture?: RebindCapture,
+): InputSource {
   const held = new Set<string>();
   let actions = new Set<InputAction>();
+  /** The key maps of the bindings last seen (rebuilt when they change). */
+  let seen: Bindings | undefined;
+  let actionsOf: ReadonlyMap<string, readonly InputAction[]> = new Map();
+  let driving: ReadonlySet<string> = new Set();
 
-  const isHeld = (codes: readonly string[]) => codes.some((c) => held.has(c));
+  const current = (): Bindings => {
+    const b = bindings();
+    if (b !== seen) {
+      seen = b;
+      actionsOf = keyActions(b);
+      driving = new Set(
+        [b.keys.throttle, b.keys.brake, b.keys.steerLeft, b.keys.steerRight]
+          .flat()
+          .filter((k): k is string => k !== null),
+      );
+    }
+    return b;
+  };
+  const isHeld = (codes: readonly (string | null)[]) =>
+    codes.some((c) => c !== null && held.has(c));
 
   const onKeyDown = (event: Event) => {
     const { code, repeat } = event as KeyboardEvent;
-    const keyActions = KEY_ACTIONS[code];
-    if (!HELD_KEYS.has(code) && keyActions === undefined) return;
+    if (capture?.listening !== undefined) {
+      // Rebinding: Escape cancels (it can't be bound); a pad rebind ignores other keys.
+      event.preventDefault();
+      if (repeat) return;
+      if (code === "Escape") capture.take({ kind: "cancel" });
+      else if (capture.listening === "key") capture.take({ kind: "key", code });
+      return;
+    }
+    current();
+    const keyActionList = actionsOf.get(code);
+    if (!driving.has(code) && keyActionList === undefined) return;
     event.preventDefault(); // stop arrow keys and space scrolling the page, F3 opening search
-    if (!repeat) for (const action of keyActions ?? []) actions.add(action);
-    if (HELD_KEYS.has(code)) held.add(code);
+    if (!repeat) for (const action of keyActionList ?? []) actions.add(action);
+    if (driving.has(code)) held.add(code);
   };
   const onKeyUp = (event: Event) => {
     held.delete((event as KeyboardEvent).code);
@@ -57,11 +65,12 @@ export function createKeyboardInput(target: EventTarget): InputSource {
     sample() {
       // Snap steering (./steering.ts): the held keys alone set the steering, so there is no
       // steering state to carry between steps.
+      const b = current();
       const controls: DigitalControls = {
-        left: isHeld(KEY_BINDINGS.left),
-        right: isHeld(KEY_BINDINGS.right),
-        throttle: isHeld(KEY_BINDINGS.throttle),
-        brake: isHeld(KEY_BINDINGS.brake),
+        left: isHeld(b.keys.steerLeft),
+        right: isHeld(b.keys.steerRight),
+        throttle: isHeld(b.keys.throttle),
+        brake: isHeld(b.keys.brake),
       };
       return digitalToCarInput(controls);
     },

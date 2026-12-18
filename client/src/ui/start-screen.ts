@@ -233,6 +233,7 @@ export class StartScreen {
   private focusedMode = 0;
   private linkButtons: HTMLButtonElement[] = [];
   private linkRow: HTMLElement | undefined;
+  private readonly hint: HTMLElement;
   private focusedLink = 0;
 
   constructor(
@@ -311,16 +312,18 @@ export class StartScreen {
     links.append(...this.linkButtons);
     links.addEventListener("pointerdown", () => this.focus(ROWS.length + 1));
     this.linkRow = links;
-    const hint = el(
-      "p",
-      "hint",
-      "↑ ↓ ← → choose · Enter / Ⓐ / Start to race · W A S D or arrows to drive",
-    );
-    panel.append(modes, links, hint);
+    this.hint = el("p", "hint");
+    this.setDriveKeys("W A S D or arrows");
+    panel.append(modes, links, this.hint);
     this.root.append(panel);
     container.append(this.root);
     this.render();
     setVisible(this.root, false);
+  }
+
+  /** The driving keys named in the hint line (the player's own, prompt 20 part B). */
+  setDriveKeys(keys: string): void {
+    this.hint.textContent = `↑ ↓ ← → choose · Enter / Ⓐ / Start to race · ${keys} to drive`;
   }
 
   /** The current choices (they may have been changed on this screen). */

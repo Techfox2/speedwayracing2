@@ -25,15 +25,19 @@ import { GameAudio } from "./audio/audio.js";
 import { raceAudioFrame } from "./audio/race-frame.js";
 import type { UiSound } from "./audio/synth.js";
 import { advanceClock } from "./game/fixed-step.js";
+import { FrameLimiter } from "./game/frame-cap.js";
 import { interpolateCar } from "./game/interpolate.js";
 import { RateMeter } from "./game/rate-meter.js";
 import { RaceSession } from "./game/session.js";
 import { carNumber, entrantNames, towerRows } from "./game/standings.js";
 import { DebugHud } from "./hud/debug-hud.js";
 import { RaceHud } from "./hud/race-hud.js";
-import { createGamepadInput } from "./input/gamepad.js";
+import { driveKeysText } from "./input/bindings.js";
+import { createGamepadInput, GAMEPAD_SETTINGS } from "./input/gamepad.js";
 import { combineInputs, type InputAction, type InputSource } from "./input/input-source.js";
 import { createKeyboardInput } from "./input/keyboard.js";
+import { RebindCapture } from "./input/rebind-capture.js";
+import { Rumble } from "./input/rumble.js";
 import { createPlatform } from "./platform/create.js";
 import { prepareLook, prepareTheme } from "./render/look-assets.js";
 import { type GameModels, loadGameModels } from "./render/models.js";
@@ -120,9 +124,14 @@ if (!platform.audioNeedsGesture) audio.unlock();
 let audioMicroseconds = 0;
 
 function applySettings(next: GameSettings): void {
+  const before = settings;
   settings = next;
   saveSettings(platform.storage, next);
   audio.setSettings(next);
+  if (next.renderScale !== before.renderScale) resizeRenderer();
+  if (next.frameCap !== before.frameCap) setFrameCap();
+  if (next.bindings !== before.bindings) startScreen?.setDriveKeys(driveKeysText(next.bindings));
+  if (!next.vibration) rumble?.stop();
   if (settingsScreen?.open) settingsScreen.update(settingsValues());
 }
 
@@ -254,9 +263,25 @@ function rebuildRenderer(quality: Quality): void {
   renderer.dispose();
   renderer = new GameRenderer(track, platform.root, models, quality, look);
   renderer.setCars(carLooks(session), session.config.carClass);
-  renderer.resize(platform.viewport());
+  resizeRenderer();
   towerTimer = 0;
 }
+
+/** Sizes the picture to the window, at the render scale of the Display settings (prompt 20). */
+function resizeRenderer(): void {
+  renderer.resize(platform.viewport(), settings.renderScale);
+}
+
+/**
+ * The frame-rate cap (prompt 20, Display settings). "Display" needs the display's refresh
+ * rate only when the PC app runs with vsync off (else every animation frame is one refresh).
+ */
+const frameLimiter = new FrameLimiter();
+function setFrameCap(): void {
+  const vsyncOff = platform.desktop !== undefined && !platform.desktop.vsync().now;
+  frameLimiter.set(settings.frameCap, vsyncOff ? (platform.desktop?.displayRefreshRate() ?? 0) : 0);
+}
+setFrameCap();
 
 /**
  * The graphics preset from the settings screen (prompt 18 part C): saved with the race
@@ -280,13 +305,26 @@ const startScreen = new StartScreen(
   // Quit (prompt 20): in the PC app only; a browser tab is closed by the browser.
   platform.desktop ? () => platform.desktop?.quit() : undefined,
 );
+startScreen.setDriveKeys(driveKeysText(settings.bindings));
 
 // How to play, settings and about (prompt 18 part C): opened from the start screen or the
 // pause menu, over it; while one is open it takes the menu input.
 const howToPlay = new HowToPlayScreen(platform.root);
-const settingsScreen = new SettingsScreen(platform.root, settingsValues(), (values) => {
-  applySettings(values.settings);
-  setQuality(values.quality);
+/** Rebinding (prompt 20 part B): the Controls tab waits here for the next key or button. */
+const capture = new RebindCapture();
+const settingsScreen = new SettingsScreen(
+  platform.root,
+  settingsValues(),
+  (values) => {
+    applySettings(values.settings);
+    setQuality(values.quality);
+  },
+  // The Display tab: the PC app's window (a browser has none).
+  { display: platform.desktop, capture },
+);
+// F11, Alt+Enter or the OS changed the window: the Display tab shows it.
+platform.desktop?.onFullscreenChange(() => {
+  if (settingsScreen.open) settingsScreen.update(settingsValues());
 });
 const aboutScreen = new AboutScreen(platform.root);
 /** The menu screen open now, if any. */
@@ -304,7 +342,7 @@ function openMenu(link: StartLink): void {
   };
   if (screen === "race") pauseOverlay.hide();
   if (link === "howToPlay") {
-    howToPlay.openScreen(close);
+    howToPlay.openScreen(close, settings.bindings);
     menu = howToPlay;
   } else if (link === "settings") {
     settingsScreen.openScreen(settingsValues(), close);
@@ -321,26 +359,34 @@ const hintToast = new HintToast(platform.root);
 let hintShown: string | undefined;
 
 /**
- * Running slowly on High (prompt 18 part D): after `SLOW_SECONDS` of racing under `SLOW_FPS`
- * frames per second, suggest the Low preset once per visit, for `SLOW_NOTICE_SECONDS`.
+ * Running slowly on High or Ultra (prompt 18 part D, prompt 20): after `SLOW_SECONDS` of racing
+ * under `SLOW_FPS` frames per second, suggest a lighter preset once per visit, for
+ * `SLOW_NOTICE_SECONDS`.
  */
 const SLOW_FPS = 40;
 const SLOW_SECONDS = 10;
 const SLOW_NOTICE_SECONDS = 8;
-const SLOW_NOTICE =
-  "Running slowly? Graphics: Low is much lighter (Settings, in the pause menu or on the start screen)";
+const SLOW_NOTICE: Readonly<Record<"high" | "ultra", string>> = {
+  high: "Running slowly? Graphics: Low is much lighter (Settings, in the pause menu or on the start screen)",
+  ultra:
+    "Running slowly? Graphics: High or Low is much lighter (Settings, in the pause menu or on the start screen)",
+};
 const slowNotice = new HintToast(platform.root, "performance-hint");
 let slowFor = 0;
 let slowLeft = 0;
 let slowSuggested = false;
 
 function suggestLowGraphics(racing: boolean, frameSeconds: number): void {
-  if (racing && !slowSuggested && renderer.quality === "high") {
-    slowFor = fps.rate > 0 && fps.rate < SLOW_FPS ? slowFor + frameSeconds : 0;
+  const quality = renderer.quality;
+  if (racing && !slowSuggested && quality !== "low") {
+    // A frame cap of 30 (prompt 20) is slow on purpose: slow means well under the cap.
+    const cap = settings.frameCap;
+    const slow = typeof cap === "number" ? Math.min(SLOW_FPS, cap * 0.8) : SLOW_FPS;
+    slowFor = fps.rate > 0 && fps.rate < slow ? slowFor + frameSeconds : 0;
     if (slowFor >= SLOW_SECONDS) {
       slowSuggested = true;
       slowLeft = SLOW_NOTICE_SECONDS;
-      slowNotice.message("low-fps", SLOW_NOTICE);
+      slowNotice.message("low-fps", SLOW_NOTICE[quality]);
     }
   }
   if (slowLeft > 0) {
@@ -358,10 +404,19 @@ const championshipScreen = new ChampionshipScreen(
 );
 const resultsScreen = new ResultsScreen(platform.root, () => startRace(choices), showStart);
 
+// The player's bindings are read again whenever they change (a rebind applies at once).
+const gamepadInput = createGamepadInput(
+  () => platform.gamepads(),
+  GAMEPAD_SETTINGS,
+  () => settings.bindings,
+  capture,
+);
 const sources: InputSource[] = [
-  createKeyboardInput(platform.inputTarget),
-  createGamepadInput(() => platform.gamepads()),
+  createKeyboardInput(platform.inputTarget, () => settings.bindings, capture),
+  gamepadInput,
 ];
+/** Controller vibration (prompt 20 part B) on the pad the player drives with. */
+const rumble = new Rumble(() => gamepadInput.activePad());
 // Test hooks exist only in `vite build --mode e2e` (pnpm e2e); this branch and the module
 // it loads are removed from the regular production build.
 if (import.meta.env.MODE === "e2e") {
@@ -391,6 +446,7 @@ if (import.meta.env.MODE === "e2e") {
         tyreWear: session.config.tyreWear,
         pit: screen === "race" ? session.hud().pit : undefined,
         stepMicroseconds,
+        steer: lastSteer,
       }),
       setTimeScale: (scale) => {
         timeScale = scale;
@@ -438,6 +494,7 @@ function setScreen(next: Screen): void {
 function setPaused(value: boolean, reason?: string): void {
   paused = value;
   input.releaseAll();
+  if (value) rumble.stop();
   accumulator = 0;
   // Retire (prompt 18 part C, #61): only in a championship round the player still races.
   if (value) pauseOverlay.show(reason, { retire: round !== undefined && !session.player.finished });
@@ -522,8 +579,8 @@ function finishRound(): void {
   championshipScreen.showRound(season);
 }
 
-renderer.resize(platform.viewport());
-platform.onResize(() => renderer.resize(platform.viewport()));
+resizeRenderer();
+platform.onResize(resizeRenderer);
 platform.onVisibilityChange((hidden) => {
   if (hidden && screen === "race") setPaused(true);
   audio.setHidden(hidden);
@@ -544,10 +601,23 @@ const KERB_RUMBLE_SPEED = 40;
 function shakeOnContact(): void {
   const contacts = session.player.contacts;
   const onWall = session.current.wallContact;
-  if (contacts > playerContacts || (onWall && !playerOnWall)) renderer.bump();
-  if (session.current.surface === Surface.Kerb) {
-    renderer.bump(KERB_RUMBLE * Math.min(1, Math.abs(session.current.speed) / KERB_RUMBLE_SPEED));
-  }
+  const contact = contacts > playerContacts;
+  const wallHit = onWall && !playerOnWall;
+  if (contact || wallHit) renderer.bump();
+  const surface = session.current.surface;
+  const pace = Math.min(1, Math.abs(session.current.speed) / KERB_RUMBLE_SPEED);
+  if (surface === Surface.Kerb) renderer.bump(KERB_RUMBLE * pace);
+  // The pad rumbles with the same events (prompt 20 part B), if vibration is on.
+  rumble.update(
+    settings.vibration,
+    {
+      contact,
+      wallHit,
+      kerb: surface === Surface.Kerb ? pace : 0,
+      gravel: surface === Surface.Gravel ? pace : 0,
+    },
+    platform.now(),
+  );
   playerContacts = contacts;
   playerOnWall = onWall;
 }
@@ -620,6 +690,12 @@ function updateAudio(frameSeconds: number): void {
 
 function frame(): void {
   const now = platform.now();
+  // The frame-rate cap (prompt 20): a frame over the cap is skipped (the race catches up on
+  // its fixed step in the next one drawn).
+  if (!frameLimiter.shouldDraw(now)) {
+    platform.requestFrame(frame);
+    return;
+  }
   const frameSeconds = (now - lastFrame) / 1000;
   lastFrame = now;
 
@@ -719,7 +795,7 @@ function frame(): void {
   const hint = racingNow ? hints.current : undefined;
   if (hint !== hintShown) {
     hintShown = hint;
-    hintToast.show(hint);
+    hintToast.show(hint, settings.bindings);
   }
   debugHud.update({
     speed: pose.speed,

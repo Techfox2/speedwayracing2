@@ -149,6 +149,9 @@ export function buildWorld(
   };
 }
 
+/** Highest drawing resolution, × the window's CSS pixels (render scale 200% on Ultra at 2×). */
+const MAX_RENDER_RATIO = 4;
+
 /** Owns the Three.js renderer, scene, cars, lighting and camera for one quality preset. */
 export class GameRenderer {
   readonly renderer: WebGLRenderer;
@@ -304,8 +307,17 @@ export class GameRenderer {
     });
   }
 
-  resize(viewport: Viewport): void {
-    const ratio = Math.min(viewport.pixelRatio, this.preset.maxPixelRatio);
+  /**
+   * Sizes the canvas to the window. `scale` is the render scale of the Display settings
+   * (prompt 20, 0.5..2): the drawing resolution is the window's pixel ratio (at most the
+   * preset's), times the preset's supersampling (Ultra), times `scale`, at most
+   * `MAX_RENDER_RATIO`. At 100% on Low and High it is the window's pixel ratio, as before.
+   */
+  resize(viewport: Viewport, scale = 1): void {
+    const ratio = Math.min(
+      MAX_RENDER_RATIO,
+      Math.min(viewport.pixelRatio, this.preset.maxPixelRatio) * this.preset.supersample * scale,
+    );
     this.renderer.setPixelRatio(ratio);
     this.renderer.setSize(viewport.width, viewport.height);
     setOutlineViewport(viewport.width * ratio, viewport.height * ratio, ratio);

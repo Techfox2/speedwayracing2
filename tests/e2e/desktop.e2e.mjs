@@ -4,13 +4,15 @@
 //   pnpm --filter @game/client build:e2e && pnpm --filter @game/client build \
 //     && pnpm --filter @game/desktop build && node tests/e2e/desktop.e2e.mjs [--shots]
 // On Linux without a display it runs itself under xvfb-run. --shots saves the app's start
-// screen (with Quit) at device scale factor 2 to e2e/output/desktop/.
+// screen (with Quit) and the Display settings at device scale factor 2 to
+// e2e/output/desktop/.
 //
 // Checks: the app reaches the start screen with the desktop bridge, Quit and no device page;
 // the menu music starts without a key press; a quick race starts and the car drives; a setting
 // changed in the app is written to its save file, kept after Quit (the start screen's button)
-// and a relaunch; F11 and Alt+Enter toggle fullscreen, which is remembered; nothing is
-// requested from outside the app; no console errors.
+// and a relaunch; the Display tab (prompt 20 part B) changes the render scale, the frame-rate
+// cap, vsync (from the next launch) and the window mode; F11 and Alt+Enter toggle fullscreen,
+// which is remembered; nothing is requested from outside the app; no console errors.
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -111,6 +113,33 @@ try {
     );
   const key = (k) => page.keyboard.press(k).then(() => frames(3));
   await key("ArrowLeft");
+
+  // The Display tab (prompt 20 part B): the PC app's only.
+  await page.click('[data-screen="settings"] [data-tab="display"]');
+  const display = (name) => `[data-screen="settings"] [data-option="${name}"]`;
+  for (const name of ["window", "renderScale", "frameCap", "vsync"])
+    if (!(await page.locator(display(name)).isVisible())) fail(`Display tab lacks ${name}`);
+  if (SHOTS) {
+    await frames(3);
+    await page.screenshot({ path: join(outDir, "display-settings.png") });
+  }
+  const canvasWidth = () => page.evaluate(() => document.querySelector("canvas")?.width ?? 0);
+  const width100 = await canvasWidth();
+  await page.click(`${display("renderScale")} [data-value="1.5"]`);
+  await frames(3);
+  const width150 = await canvasWidth();
+  if (Math.abs(width150 / width100 - 1.5) > 0.02)
+    fail(`render scale 150%: canvas ${width100} → ${width150} px`);
+  await page.click(`${display("frameCap")} [data-value="60"]`);
+  await page.click(`${display("vsync")} [data-value="false"]`);
+  const note = await page.locator(`${display("vsync")} .setting-note`).textContent();
+  if (note !== "after a restart") fail(`vsync note "${note}"`);
+  await page.click(`${display("renderScale")} [data-value="1"]`);
+  // (The Window row is checked on the third launch: under xvfb, with no window manager, only
+  // the first fullscreen of a session resizes the page, and the F11 check below needs it.)
+  passed(
+    `the Display tab sets the render scale (${width100} → ${width150} px), frame cap and vsync`,
+  );
   await key("Escape");
   await page.locator('[data-screen="settings"]').waitFor({ state: "hidden", timeout: 5000 });
 
@@ -136,7 +165,8 @@ try {
   const onDisk = JSON.parse(readFileSync(saveFile, "utf8"));
   if (Math.abs(onDisk.masterVolume - 0.7) > 1e-9)
     fail(`settings file: master volume ${onDisk.masterVolume}, not 0.7`);
-  passed("the setting is written to saves/settings.v1.json");
+  if (onDisk.frameCap !== 60) fail(`settings file: frame cap ${onDisk.frameCap}, not 60`);
+  passed("the settings are written to saves/settings.v1.json");
   allErrors.push(...errors);
   // Closing the window ends the app (as the window's ✕ does).
   await app.close();
@@ -152,6 +182,12 @@ try {
   if (Math.abs(keptSettings.masterVolume - 0.7) > 1e-9)
     fail(`after a relaunch the master volume is ${keptSettings.masterVolume}`);
   passed(`the setting is kept after a relaunch (master volume 70%, audio master ${kept})`);
+  const vsync = await page.evaluate(() => window.desktopBridge.vsync());
+  if (vsync.now !== false || vsync.next !== false)
+    fail(`vsync after the relaunch: ${JSON.stringify(vsync)}`);
+  // Back on for the next launch.
+  await page.evaluate(() => window.desktopBridge.setVsync(true));
+  passed("vsync off applies from the next launch");
 
   const fullscreen = () => page.evaluate(() => window.desktopBridge.isFullscreen());
   const waitFullscreen = (on, what) =>
@@ -161,11 +197,29 @@ try {
       })
       .catch(() => fail(`${what}: fullscreen did not turn ${on ? "on" : "off"}`));
   if (await fullscreen()) fail("the first launch started fullscreen");
-  const before = await page.evaluate(() => [innerWidth, innerHeight]);
+  // The largest size the page is given. Under xvfb there is no window manager to keep a window
+  // fullscreen: the X server gives the window the screen's size and, a second or so later, takes
+  // it back while Electron still reports fullscreen (with vsync on or off alike). So the check is
+  // that the page was given the larger size, not that it keeps it; on a desktop it keeps it.
+  const before = await page.evaluate(() => {
+    const largest = [innerWidth, innerHeight];
+    window.__largestSize = largest;
+    addEventListener("resize", () => {
+      largest[0] = Math.max(largest[0], innerWidth);
+      largest[1] = Math.max(largest[1], innerHeight);
+    });
+    return [innerWidth, innerHeight];
+  });
   await page.keyboard.press("F11");
   await waitFullscreen(true, "F11");
-  await page.waitForTimeout(500);
-  const full = await page.evaluate(() => [innerWidth, innerHeight, screen.width, screen.height]);
+  await page
+    .waitForFunction(
+      ([w, h]) => window.__largestSize[0] > w || window.__largestSize[1] > h,
+      before,
+      { timeout: 10_000 },
+    )
+    .catch(() => {});
+  const full = await page.evaluate(() => [...window.__largestSize, screen.width, screen.height]);
   if (full[0] <= before[0] && full[1] <= before[1])
     fail(`fullscreen window is no larger: ${before} → ${full}`);
   // Enter alone (with Alt) must not also confirm a menu choice: still on the start screen.
@@ -190,6 +244,18 @@ try {
   await waitForStart(page);
   await waitFullscreen(true, "relaunch");
   passed("the app relaunches fullscreen, as it was left");
+  // Display → Window shows fullscreen and switches the window both ways.
+  await page.click('[data-screen="start"] [data-action="settings"]');
+  await page.click('[data-screen="settings"] [data-tab="display"]');
+  const windowRow = '[data-screen="settings"] [data-option="window"]';
+  const shown = await page.locator(`${windowRow} .selected`).textContent();
+  if (shown !== "Fullscreen") fail(`Display → Window shows "${shown}" in fullscreen`);
+  await page.click(`${windowRow} [data-value="false"]`);
+  await waitFullscreen(false, "Display → Window → Windowed");
+  await page.click(`${windowRow} [data-value="true"]`);
+  await waitFullscreen(true, "Display → Window → Fullscreen");
+  await page.keyboard.press("Escape");
+  passed("Display → Window shows the window's mode and switches it both ways");
   // No request ever leaves the app: a fetch to the internet is refused.
   const outside = await page.evaluate(() =>
     fetch("https://example.com/").then(

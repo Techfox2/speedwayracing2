@@ -32,3 +32,34 @@ describe("QUALITY_PRESETS", () => {
     expect(low.trees).toBeLessThan(high.trees);
   });
 });
+
+describe("Ultra (prompt 20 part B)", () => {
+  it("is above High on every detail and is never the default", () => {
+    const { high, ultra } = QUALITY_PRESETS;
+    expect(ultra.shadows).toBe(true);
+    expect(ultra.shadowMapSize).toBeGreaterThan(high.shadowMapSize);
+    expect(ultra.supersample).toBeGreaterThan(high.supersample);
+    expect(ultra.carDetailDistance).toBeGreaterThan(high.carDetailDistance);
+    expect(ultra.crowdDensity).toBeGreaterThan(high.crowdDensity);
+    expect(ultra.trees).toBeGreaterThan(high.trees);
+    expect(ultra.anisotropy).toBeGreaterThan(high.anisotropy);
+    expect(ultra.fencePostSpacing).toBeLessThan(high.fencePostSpacing);
+    const best = { gpu: "ANGLE (NVIDIA, NVIDIA GeForce RTX)", cores: 32, memoryGb: 64 };
+    expect(defaultQuality(best)).toBe("high");
+  });
+
+  it("leaves Low and High as they were", () => {
+    expect(QUALITY_PRESETS.low).toMatchObject({
+      shadowMapSize: 0,
+      maxPixelRatio: 1,
+      supersample: 1,
+      trees: 110,
+    });
+    expect(QUALITY_PRESETS.high).toMatchObject({
+      shadowMapSize: 2048,
+      maxPixelRatio: 2,
+      supersample: 1,
+      trees: 280,
+    });
+  });
+});

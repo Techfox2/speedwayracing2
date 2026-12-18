@@ -12,7 +12,7 @@ One line per idea: `YYYY-MM-DD – idea – #tags`. Unsorted; anyone can append 
 - 2026-12-08 – *(example)* Ranked seasons with exclusive season cosmetics by peak tier – #ranked #monetisation
 - 2026-12-08 – *(example)* Daily challenges (3 per day, one free reroll) – #leveling
 - 2026-12-08 – *(example)* Replay ghosts: race against your best lap or a friend's – #social #tech
-- 2026-12-08 – *(example)* Controller vibration on PC for contact, drafting and rumble strips – #pc #ui
+- ~~2026-12-08 – *(example)* Controller vibration on PC for contact, drafting and rumble strips – #pc #ui~~ — **built in prompt 20 part B (unreleased)**: contact, wall hits, kerbs and gravel, web and PC ([controls.md](../docs/game-design/controls.md#rebinding-and-settings)); drafting has no rumble
 - 2026-12-08 – *(example)* Steam achievements tied to milestones (first win, 100 races, Diamond tier) – #pc #leveling
 - 2026-12-08 – *(example)* Photo mode for sharing screenshots of liveries – #social #ui
 - 2026-12-08 – *(example)* Spotter audio calls ("car inside", "clear") with subtitles – #ui #tech
@@ -55,7 +55,7 @@ One line per idea: `YYYY-MM-DD – idea – #tags`. Unsorted; anyone can append 
 - 2026-12-10 – Optional "smooth keyboard steering" for players who prefer the old ramp (prompt 05's 4/s in, 7/s back) to prompt 13's snap steering, as a control setting – #controls
 - 2026-12-10 – "Last key wins" for the steering keys as a keyboard option: pressing the other key while one is held steers that way instead of going straight (prompt 13 keeps both held = straight) – #controls
 - 2026-12-10 – Lap-time-optimal AI racing line (speed profile in the optimisation, not only curvature): the prompt 14 line can stay on the inside between two turns the same way instead of swinging out – #ai #tracks
-- 2026-12-10 – Kerb rumble through gamepad vibration and a kerb sound, alongside the camera rumble – #controls #audio — **kerb sound built in prompt 18 (0.1.0)**; vibration still to do
+- ~~2026-12-10 – Kerb rumble through gamepad vibration and a kerb sound, alongside the camera rumble – #controls #audio~~ — **kerb sound built in prompt 18 (0.1.0)**; vibration built in prompt 20 part B (unreleased)
 - 2026-12-11 – Finished cars pull off the racing line (or to the pit lane once it exists) after the flag instead of coasting to a stop on it: on road courses they now roll on through turn 1 (#36) – #race #ai
 - 2026-12-11 – A "traffic-aware" bench driver for the AI tests (brakes for and steers round cars ahead) so the human stand-in does not ram the lap-1 pack (#55; prompt 15 part B made it lift and brake for a car in its path, steering round is still to do) – #ai #tools
 - 2026-12-12 – A pit-lane speeding penalty mode (no limiter: the player keeps to the limit, a drive-through or time penalty if not) as an option for experienced players or ranked (#57) – #cars #ranked
@@ -70,7 +70,7 @@ One line per idea: `YYYY-MM-DD – idea – #tags`. Unsorted; anyone can append 
 - 2026-12-13 – A make spotlight on the GT start screen: the selected make's car turning on the stand behind the menu, with its stats as bars – #ui #cars
 - 2026-12-13 – Copperbeck Ridge at dusk: low sun through the trees on the ridge (needs a second light setting) – #tracks #art
 - 2026-12-13 – A GT endurance round (two drivers' worth of laps with a compulsory stop) once pit strategy is solid (#67) – #modes
-- 2026-12-14 – A gamepad binding for mute (the left bumper is free), since a pad button cannot start browser audio but could mute it – #controls #audio
+- 2026-12-14 – A gamepad binding for mute (the left bumper is free), since a pad button cannot start browser audio but could mute it – #controls #audio — *since prompt 20 part B a player can bind any free button to Mute in Settings → Controls; a default binding is still open*
 - 2026-12-14 – A last-lap bell and position gained/lost cues (short synthesised tones) – #audio #ui
 - 2026-12-14 – Race music (a quieter, code-made loop under the engines) as an option, off by default – #audio
 - 2026-12-14 – "Restart race" and "Back to the title screen" in a quick race's pause menu (today leaving is a page reload) – #ui #modes
@@ -78,3 +78,7 @@ One line per idea: `YYYY-MM-DD – idea – #tags`. Unsorted; anyone can append 
 - 2026-12-14 – Export and import a season as a file, so a championship can move between the web, PC and iPhone versions before accounts exist – #tech #modes
 - 2026-12-14 – Steam Deck support for the PC version (gamepad-only menus already work; check the 1280 × 800 screen and the Deck's verification rules) – #pc #controls
 - 2026-12-15 – Fernhallow Park's chicane (about 2,337–2,386 m): the inside barrier stands 36.5–37.5 m from the track edge, more than the corner's radius (35–41 m), so the drawn run-off and barrier fold over themselves on the inside (nothing shows through, found in prompt 19); bring the barrier in or reshape the corner in the track data – #tracks #art
+- 2026-12-18 – Key names in the player's own keyboard layout on the Controls tab and in How to play (`navigator.keyboard.getLayoutMap()` in Chromium and the PC app; today they are US-layout positions, so AZERTY's Z shows as "W") – #controls #ui
+- 2026-12-18 – Clear a binding (leave a key slot or a button empty) from the Controls tab, e.g. Delete on a cell; today a slot can only be swapped or moved – #controls #ui
+- 2026-12-18 – Per-device binding profiles (several pads, or a pad that is not standard-mapped) and gamepad stick sliders (dead zone, sensitivity) on the Controls tab – #controls
+- 2026-12-18 – A drafting rumble: a faint, steady vibration while the draft meter is full – #controls

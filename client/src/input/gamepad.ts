@@ -2,10 +2,14 @@
  * Gamepad input through the browser Gamepad API, standard mapping only
  * (https://w3c.github.io/gamepad/#remapping). Polled, not event-driven: the browser
  * updates pad state once per frame. Pads that do not report the standard mapping are
- * ignored for now (see docs/game-design/controls.md).
+ * ignored for now (see docs/game-design/controls.md). Which button does what comes from the
+ * player's bindings (./bindings.ts, prompt 20 part B); the left stick always steers, and the
+ * D-pad, Ⓐ, Ⓑ and Start always work in menus.
  */
 import type { CarInput } from "@game/shared";
+import { type Bindings, buttonActions, DEFAULT_BINDINGS, PAD } from "./bindings.js";
 import type { InputAction, InputSource } from "./input-source.js";
+import type { RebindCapture } from "./rebind-capture.js";
 import { digitalToCarInput } from "./steering.js";
 
 /** Gamepad tuning defaults, all in one place (no settings UI yet). */
@@ -24,23 +28,23 @@ export const GAMEPAD_SETTINGS = {
 
 export type GamepadSettings = typeof GAMEPAD_SETTINGS;
 
-/** Standard-mapping indices used by the game. */
-export const STANDARD_BUTTON = {
-  a: 0,
-  b: 1,
-  x: 2,
-  y: 3,
-  rightBumper: 5,
-  leftTrigger: 6,
-  rightTrigger: 7,
-  back: 8,
-  start: 9,
-  dpadUp: 12,
-  dpadDown: 13,
-  dpadLeft: 14,
-  dpadRight: 15,
-} as const;
+/** Standard-mapping indices used by the game (the full list is `PAD` in ./bindings.ts). */
+export const STANDARD_BUTTON = PAD;
 export const STANDARD_AXIS = { leftStickX: 0 } as const;
+
+/** A pad's rumble motors (Chromium's `GamepadHapticActuator`), where the browser has them. */
+export interface VibrationActuatorLike {
+  playEffect(
+    type: "dual-rumble",
+    params: {
+      readonly duration: number;
+      readonly strongMagnitude: number;
+      readonly weakMagnitude: number;
+      readonly startDelay?: number;
+    },
+  ): Promise<unknown>;
+  reset?(): Promise<unknown>;
+}
 
 /** The parts of the browser's Gamepad object the game reads (easy to fake in tests). */
 export interface GamepadLike {
@@ -49,24 +53,17 @@ export interface GamepadLike {
   readonly mapping: string;
   readonly axes: readonly number[];
   readonly buttons: readonly { readonly pressed: boolean; readonly value: number }[];
+  /** Rumble (prompt 20 part B); missing or null where the browser or the pad has none. */
+  readonly vibrationActuator?: VibrationActuatorLike | null;
 }
 
 export type GamepadProvider = () => readonly (GamepadLike | null)[];
 
-/** Button → actions, triggered on press. */
-const BUTTON_ACTIONS: readonly (readonly [number, readonly InputAction[]])[] = [
-  [STANDARD_BUTTON.start, ["pause", "confirm"]],
-  [STANDARD_BUTTON.a, ["confirm"]],
-  [STANDARD_BUTTON.b, ["back"]],
-  [STANDARD_BUTTON.dpadLeft, ["left"]],
-  [STANDARD_BUTTON.dpadRight, ["right"]],
-  [STANDARD_BUTTON.dpadUp, ["up"]],
-  [STANDARD_BUTTON.dpadDown, ["down"]],
-  [STANDARD_BUTTON.y, ["toggleStandings"]],
-  [STANDARD_BUTTON.x, ["toggleTyres"]],
-  [STANDARD_BUTTON.rightBumper, ["pitService"]],
-  [STANDARD_BUTTON.back, ["toggleDebug"]],
-];
+/** A gamepad source also tells which pad the player is using (for vibration). */
+export interface GamepadInputSource extends InputSource {
+  /** The pad the player touched last, if it is still connected. */
+  activePad(): GamepadLike | undefined;
+}
 
 /** Removes the dead zone and rescales, so steering starts smoothly from 0 at its edge. */
 export function applyDeadZone(value: number, deadZone: number): number {
@@ -95,6 +92,16 @@ function isPressed(pad: GamepadLike, index: number, settings: GamepadSettings): 
   return b.pressed || b.value > settings.pressThreshold;
 }
 
+/**
+ * A pedal from a bound button: a trigger's travel (analogue), or 1 for a pressed digital
+ * button (a face button reports value 1 when pressed). No button bound: 0.
+ */
+function pedal(pad: GamepadLike, index: number | null, settings: GamepadSettings): number {
+  if (index === null) return 0;
+  const b = button(pad, index);
+  return triggerValue(b.pressed && b.value === 0 ? 1 : b.value, settings);
+}
+
 /** True if the pad is being touched at all (used to pick the active pad). */
 function hasInput(pad: GamepadLike, settings: GamepadSettings): boolean {
   if (Math.abs(pad.axes[STANDARD_AXIS.leftStickX] ?? 0) > settings.stickDeadZone) return true;
@@ -107,18 +114,29 @@ function isUsable(pad: GamepadLike | null | undefined): pad is GamepadLike {
 
 /**
  * The active pad is the last standard pad that was touched. If it disconnects, the source
- * emits "forcePause" once and waits for any pad to be touched again.
+ * emits "forcePause" once and waits for any pad to be touched again. While the settings
+ * screen waits for a new button (`capture`), the next button press goes there (Start
+ * cancels) and makes no game action.
  */
 export function createGamepadInput(
   provider: GamepadProvider,
   settings: GamepadSettings = GAMEPAD_SETTINGS,
-): InputSource {
+  bindings: () => Bindings = () => DEFAULT_BINDINGS,
+  capture?: RebindCapture,
+): GamepadInputSource {
   let activeIndex: number | undefined;
   let actions = new Set<InputAction>();
   /** Buttons held at the last poll, per pad index, for press (edge) detection. */
   const heldButtons = new Map<number, Set<number>>();
+  let seen: Bindings | undefined;
+  let actionsOf: ReadonlyMap<number, readonly InputAction[]> = new Map();
 
   function poll(): GamepadLike | undefined {
+    const b = bindings();
+    if (b !== seen) {
+      seen = b;
+      actionsOf = buttonActions(b);
+    }
     const pads = provider();
     if (activeIndex !== undefined && !isUsable(pads[activeIndex])) {
       activeIndex = undefined;
@@ -128,10 +146,18 @@ export function createGamepadInput(
       if (!isUsable(pad)) continue;
       const before = heldButtons.get(pad.index) ?? new Set<number>();
       const now = new Set<number>();
-      for (const [index, buttonActions] of BUTTON_ACTIONS) {
+      for (let index = 0; index < pad.buttons.length; index++) {
         if (!isPressed(pad, index, settings)) continue;
         now.add(index);
-        if (!before.has(index)) for (const action of buttonActions) actions.add(action);
+        if (before.has(index)) continue;
+        const waiting = capture?.listening;
+        if (waiting !== undefined) {
+          // Rebinding: Start cancels; a keyboard rebind ignores other buttons.
+          if (index === PAD.start) capture?.take({ kind: "cancel" });
+          else if (waiting === "button") capture?.take({ kind: "button", button: index });
+          continue;
+        }
+        for (const action of actionsOf.get(index) ?? []) actions.add(action);
       }
       heldButtons.set(pad.index, now);
       if (pad.index !== activeIndex && hasInput(pad, settings)) {
@@ -148,19 +174,21 @@ export function createGamepadInput(
     sample(): CarInput {
       const pad = poll();
       if (pad === undefined) return { steer: 0, throttle: 0, brake: 0 };
+      const b = bindings();
       const stick = stickToSteer(pad.axes[STANDARD_AXIS.leftStickX] ?? 0, settings);
-      // The D-pad is digital, so it snaps like the keyboard keys (./steering.ts); the stick
-      // is analogue and unchanged.
-      const dpad = digitalToCarInput({
-        left: isPressed(pad, STANDARD_BUTTON.dpadLeft, settings),
-        right: isPressed(pad, STANDARD_BUTTON.dpadRight, settings),
+      // Digital steering buttons (the D-pad by default) snap like the keyboard keys
+      // (./steering.ts); the stick is analogue and unchanged.
+      const pressed = (index: number | null) => index !== null && isPressed(pad, index, settings);
+      const digital = digitalToCarInput({
+        left: pressed(b.buttons.steerLeft),
+        right: pressed(b.buttons.steerRight),
         throttle: false,
         brake: false,
       });
       return {
-        steer: Math.abs(dpad.steer) > Math.abs(stick) ? dpad.steer : stick,
-        throttle: triggerValue(button(pad, STANDARD_BUTTON.rightTrigger).value, settings),
-        brake: triggerValue(button(pad, STANDARD_BUTTON.leftTrigger).value, settings),
+        steer: Math.abs(digital.steer) > Math.abs(stick) ? digital.steer : stick,
+        throttle: pedal(pad, b.buttons.throttle, settings),
+        brake: pedal(pad, b.buttons.brake, settings),
       };
     },
     consumeActions() {
@@ -174,6 +202,11 @@ export function createGamepadInput(
     },
     dispose() {
       activeIndex = undefined;
+    },
+    activePad() {
+      if (activeIndex === undefined) return undefined;
+      const pad = provider()[activeIndex];
+      return isUsable(pad) ? pad : undefined;
     },
   };
 }

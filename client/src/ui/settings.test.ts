@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { DEFAULT_BINDINGS, rebindKey } from "../input/bindings.js";
 import { memoryStore } from "../platform/platform.js";
 import { DEFAULT_SETTINGS, loadSettings, SETTINGS_KEY, saveSettings } from "./settings.js";
 
@@ -17,5 +18,35 @@ describe("settings (prompt 18)", () => {
     expect(loadSettings(store)).toEqual({ ...DEFAULT_SETTINGS, engineVolume: 0.2 });
     store.set(SETTINGS_KEY, "{not json");
     expect(loadSettings(store)).toEqual(DEFAULT_SETTINGS);
+  });
+});
+
+describe("settings (prompt 20 part B)", () => {
+  it("keeps vibration, the display settings and the bindings with the rest", () => {
+    const store = memoryStore();
+    const bindings = rebindKey(DEFAULT_BINDINGS, "steerLeft", 0, "KeyJ").bindings;
+    const changed = {
+      ...DEFAULT_SETTINGS,
+      vibration: false,
+      renderScale: 1.5,
+      frameCap: 144 as const,
+      bindings,
+    };
+    saveSettings(store, changed);
+    expect(loadSettings(store)).toEqual(changed);
+  });
+
+  it("checks the new values one by one", () => {
+    const store = memoryStore();
+    expect(DEFAULT_SETTINGS).toMatchObject({
+      vibration: true,
+      renderScale: 1,
+      frameCap: "display",
+    });
+    store.set(
+      SETTINGS_KEY,
+      JSON.stringify({ renderScale: 3, frameCap: 75, vibration: false, bindings: { keys: 1 } }),
+    );
+    expect(loadSettings(store)).toEqual({ ...DEFAULT_SETTINGS, vibration: false });
   });
 });

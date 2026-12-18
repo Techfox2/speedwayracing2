@@ -5,17 +5,30 @@
  * stuck). Each hint is remembered in the platform's storage once shown, so it never shows
  * again; the settings screen can switch them off. One hint at a time.
  */
+import { type Bindings, buttonLabel, DEFAULT_BINDINGS, keyLabel } from "../input/bindings.js";
 import type { KeyValueStore } from "../platform/platform.js";
 import { el, setVisible } from "./dom.js";
 
 export type HintId = "steer" | "draft" | "tyres" | "reverse";
 
-export const HINT_TEXT: Readonly<Record<HintId, string>> = {
-  steer: "Tap to steer: short taps for small corrections, quick taps through the turns",
-  draft: "Tuck in behind a car to draft: you gain speed on it, then pull out to pass",
-  tyres: "Tyres worn: box this lap? Drive into the pit lane, the stop is automatic",
-  reverse: "Stuck? Stop, then keep holding brake (S / ↓ / LT) to reverse",
-};
+/** A hint's text; the reverse hint names the player's own brake keys and button. */
+export function hintText(id: HintId, b: Bindings = DEFAULT_BINDINGS): string {
+  switch (id) {
+    case "steer":
+      return "Tap to steer: short taps for small corrections, quick taps through the turns";
+    case "draft":
+      return "Tuck in behind a car to draft: you gain speed on it, then pull out to pass";
+    case "tyres":
+      return "Tyres worn: box this lap? Drive into the pit lane, the stop is automatic";
+    case "reverse": {
+      const brake = [
+        ...b.keys.brake.filter((k) => k !== null).map((k) => keyLabel(k)),
+        ...(b.buttons.brake === null ? [] : [buttonLabel(b.buttons.brake)]),
+      ].join(" / ");
+      return `Stuck? Stop, then keep holding brake (${brake}) to reverse`;
+    }
+  }
+}
 
 /** Storage key: the hints already shown. Neutral on purpose: never the game's name. */
 export const HINTS_KEY = "hints.v1";
@@ -141,9 +154,9 @@ export class HintToast {
     setVisible(this.root, false);
   }
 
-  /** Shows a hint, or hides the block (undefined). */
-  show(hint: HintId | undefined): void {
-    this.message(hint, hint && HINT_TEXT[hint]);
+  /** Shows a hint (its text under these bindings), or hides the block (undefined). */
+  show(hint: HintId | undefined, bindings: Bindings = DEFAULT_BINDINGS): void {
+    this.message(hint, hint && hintText(hint, bindings));
   }
 
   /** Shows a message under a key, or hides the block (undefined). */

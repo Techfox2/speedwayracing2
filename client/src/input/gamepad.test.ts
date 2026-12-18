@@ -1,5 +1,6 @@
 import { FIXED_DT } from "@game/shared";
 import { describe, expect, it } from "vitest";
+import { DEFAULT_BINDINGS, PAD, rebindButton } from "./bindings.js";
 import {
   applyDeadZone,
   createGamepadInput,
@@ -9,6 +10,7 @@ import {
   stickToSteer,
 } from "./gamepad.js";
 import { combineInputs, type InputSource } from "./input-source.js";
+import { RebindCapture } from "./rebind-capture.js";
 import { KEYBOARD_STEERING } from "./steering.js";
 
 const BUTTONS = 17;
@@ -188,5 +190,47 @@ describe("keyboard and gamepad together", () => {
     const pad = new FakePad(0).press(STANDARD_BUTTON.b);
     const combined = combineInputs([setup(pad).source, fixed(0, 0, 0)]);
     expect(combined.consumeActions().has("back")).toBe(true);
+  });
+});
+
+describe("gamepad rebinding (prompt 20 part B)", () => {
+  it("uses the bound buttons, a face button as a full pedal", () => {
+    const pad = new FakePad(0);
+    let bindings = DEFAULT_BINDINGS;
+    const source = createGamepadInput(
+      () => [pad],
+      GAMEPAD_SETTINGS,
+      () => bindings,
+    );
+    bindings = rebindButton(bindings, "throttle", PAD.a).bindings;
+    pad.press(STANDARD_BUTTON.rightTrigger, 1);
+    expect(source.sample(FIXED_DT, { speed: 0 }).throttle).toBe(0);
+    pad.release(STANDARD_BUTTON.rightTrigger).press(PAD.a);
+    expect(source.sample(FIXED_DT, { speed: 0 }).throttle).toBe(1);
+    expect(source.activePad()).toBe(pad);
+  });
+
+  it("hands the next button to a rebind (not one held already), and Start cancels", () => {
+    const pad = new FakePad(0);
+    const capture = new RebindCapture();
+    const source = createGamepadInput(
+      () => [pad],
+      GAMEPAD_SETTINGS,
+      () => DEFAULT_BINDINGS,
+      capture,
+    );
+    pad.press(PAD.a);
+    source.consumeActions();
+    const got: unknown[] = [];
+    capture.listen("button", (press) => got.push(press));
+    source.consumeActions(); // Ⓐ still held from opening the rebind: not taken
+    expect(got).toEqual([]);
+    pad.press(PAD.y);
+    expect(source.consumeActions().size).toBe(0);
+    expect(got).toEqual([{ kind: "button", button: PAD.y }]);
+    capture.listen("button", (press) => got.push(press));
+    pad.press(PAD.start);
+    expect(source.consumeActions().size).toBe(0);
+    expect(got[1]).toEqual({ kind: "cancel" });
   });
 });

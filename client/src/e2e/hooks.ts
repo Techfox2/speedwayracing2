@@ -109,6 +109,8 @@ export interface E2EView {
   readonly pit: PitHudData | undefined;
   /** Average time of one race step in the browser, µs. */
   readonly stepMicroseconds: number;
+  /** The player's steering input of the last step, -1..1 (prompt 20: rebinding). */
+  readonly steer: number;
 }
 
 export interface E2EHost {
@@ -162,6 +164,8 @@ export interface PlayerCarView {
   readonly brake: number;
   readonly reverseHold: number;
   readonly wheelSlip: { readonly front: number; readonly rear: number };
+  /** Touching the wall (prompt 20: the vibration check). */
+  readonly wallContact: boolean;
 }
 
 /**
@@ -292,6 +296,7 @@ export function installE2EHooks(host: E2EHost): InputSource {
         heading: c.heading,
         brake: c.brake,
         reverseHold: c.reverseHold,
+        wallContact: c.wallContact,
         wheelSlip: c.wheelSlip,
       };
     },

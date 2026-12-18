@@ -2,8 +2,12 @@
  * The player's settings (prompt 18): volumes, mute and first-race hints, saved between visits
  * through the platform's storage. Like the start-screen choices, every value is checked on
  * load and anything missing or invalid falls back to its default on its own; if the browser
- * keeps nothing, the settings last for the session.
+ * keeps nothing, the settings last for the session. Prompt 20 part B adds controller
+ * vibration and the key and button bindings (web and PC), and the render scale and frame-rate
+ * cap (shown in the PC app only; a browser keeps the defaults, which change nothing).
  */
+import { FRAME_CAPS, type FrameCap } from "../game/frame-cap.js";
+import { type Bindings, DEFAULT_BINDINGS, parseBindings } from "../input/bindings.js";
 import type { KeyValueStore } from "../platform/platform.js";
 
 export interface GameSettings {
@@ -15,6 +19,14 @@ export interface GameSettings {
   readonly muted: boolean;
   /** Show the hints during the player's first race (prompt 18 part C). */
   readonly hints: boolean;
+  /** Controller vibration on contact, wall hits, kerbs and gravel (prompt 20). */
+  readonly vibration: boolean;
+  /** Render resolution, × the graphics preset's own (prompt 20, PC app): 0.5..2. */
+  readonly renderScale: number;
+  /** Frame-rate cap (prompt 20, PC app). */
+  readonly frameCap: FrameCap;
+  /** Keys and gamepad buttons (prompt 20). */
+  readonly bindings: Bindings;
 }
 
 export const DEFAULT_SETTINGS: GameSettings = {
@@ -24,13 +36,20 @@ export const DEFAULT_SETTINGS: GameSettings = {
   musicVolume: 0.5,
   muted: false,
   hints: true,
+  vibration: true,
+  renderScale: 1,
+  frameCap: "display",
+  bindings: DEFAULT_BINDINGS,
 };
+
+/** The render scales offered (Settings → Display). */
+export const RENDER_SCALES: readonly number[] = [0.5, 0.75, 1, 1.25, 1.5, 2];
 
 /** Storage key. Neutral on purpose: never the game's name. */
 export const SETTINGS_KEY = "settings.v1";
 
 const VOLUMES = ["masterVolume", "engineVolume", "effectsVolume", "musicVolume"] as const;
-const FLAGS = ["muted", "hints"] as const;
+const FLAGS = ["muted", "hints", "vibration"] as const;
 
 export function loadSettings(store: KeyValueStore): GameSettings {
   let saved: Record<string, unknown> = {};
@@ -41,7 +60,7 @@ export function loadSettings(store: KeyValueStore): GameSettings {
   } catch {
     saved = {};
   }
-  const out: Record<string, number | boolean> = { ...DEFAULT_SETTINGS };
+  const out: Record<string, unknown> = { ...DEFAULT_SETTINGS };
   for (const key of VOLUMES) {
     const v = saved[key];
     if (typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= 1) out[key] = v;
@@ -50,6 +69,11 @@ export function loadSettings(store: KeyValueStore): GameSettings {
     const v = saved[key];
     if (typeof v === "boolean") out[key] = v;
   }
+  const scale = saved.renderScale;
+  if (typeof scale === "number" && RENDER_SCALES.includes(scale)) out.renderScale = scale;
+  const cap = FRAME_CAPS.find((c) => c === saved.frameCap);
+  if (cap !== undefined) out.frameCap = cap;
+  if (saved.bindings !== undefined) out.bindings = parseBindings(saved.bindings);
   return out as unknown as GameSettings;
 }
 

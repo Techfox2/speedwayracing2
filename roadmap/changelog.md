@@ -10,6 +10,10 @@ Write entries for players, not developers ("Added night races on all ovals", not
 
 ### Added
 
+- **Change your controls:** Settings has a new **Controls** tab where you can give every driving and race action your own keys (two each) and gamepad buttons. If the key is already taken, the two swap and the game tells you. **Reset to defaults** brings the usual controls back. Esc always pauses. How to play and the tips in a race show your own keys.
+- **Controller vibration:** your gamepad now rumbles when you touch another car, hit the wall, or run over kerbs and gravel (in browsers and pads that support it). Turn it off in Settings → Controls.
+- **Ultra graphics** for strong PCs: sharper edges, finer shadows, more detail further away and a fuller crowd and venue. Choose it in Settings → Graphics. If the game runs slowly on Ultra, it suggests High or Low.
+
 ### Changed
 
 ### Fixed

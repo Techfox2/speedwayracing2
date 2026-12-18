@@ -36,12 +36,12 @@
 | Show / hide the tyre panel (prompt 12) | T | X |
 | Menus: move between rows (prompt 03) | ↑/↓ (also W/S) | D-pad up/down |
 | Pit service: four tyres / right side only (prompt 15, ovals) | R | Right bumper (RB) |
-| Mute / unmute all sound (prompt 18) | M | — (the settings screen) |
+| Mute / unmute all sound (prompt 18) | M | — (the settings screen; bindable since prompt 20) |
 | Pause menu: Resume, How to play, Settings, Retire (prompt 18) | ↑/↓, Enter; Esc resumes | D-pad up/down, A; B resumes |
 | How to play: change page (prompt 18) | ←/→ | D-pad left/right |
 
 - **Keyboard and gamepad work at the same time.** For each control the stronger input wins: the larger steering deflection, and the higher throttle and brake.
-- **Gamepad defaults** live in one place, `GAMEPAD_SETTINGS` in `client/src/input/gamepad.ts`: stick dead zone 0.12, sensitivity 1, response exponent 1.5 (finer near the centre), trigger dead zone 0.05. There is no settings UI yet.
+- **Gamepad defaults** live in one place, `GAMEPAD_SETTINGS` in `client/src/input/gamepad.ts`: stick dead zone 0.12, sensitivity 1, response exponent 1.5 (finer near the centre), trigger dead zone 0.05. There is no settings UI for them yet. Since prompt 20 every key and button in this table except the menu keys, Esc and Start can be rebound (**Rebinding and settings**, below); the table shows the defaults.
 - The **active pad** is the last standard-mapping pad that was touched. If it disconnects during a race, the game pauses with "Controller disconnected". Pads that do not report the standard mapping are ignored for now.
 - **Debug overlay (F3):** speed, sideways slide speed, the front and rear slip angles ("Slip F / R", prompt 09: the rear larger than the front means the rear is stepping out), physics steps per second, frames per second, surface (track/grass/wall), the next checkpoint gate, the race seed and the average time of one race step. Since prompt 12 also the wear of each tyre ("Wear FL FR RL RR", 0% = new) and the grip the wear leaves each axle ("Tyre grip F / R"). Hidden by default.
 - **Standings list (L / Y):** shown by default during a race; the choice lasts until the page is reloaded.
@@ -60,12 +60,13 @@
 
 | Action | Keyboard | Gamepad |
 |---|---|---|
-| Fullscreen on / off | **F11** or **Alt+Enter** (also ⌃⌘F on macOS) | — (Settings → Display) |
+| Fullscreen on / off | **F11** or **Alt+Enter** (also ⌃⌘F on macOS) | — (Settings → Display → Window) |
 | Quit the game | **Quit** on the start screen (the last link) | D-pad to Quit, A |
 
 - F11 and Alt+Enter are read before anything else in the page and never reach the game, so Alt+Enter never also confirms a menu choice; neither can be bound to a game action. The window's size, position and fullscreen state are remembered for the next launch.
 - In the PC app the sound starts at launch, without a key press (a desktop app has no autoplay rule).
 - A browser has no Quit (a tab is closed by the browser) and keeps F11 for the browser's own fullscreen.
+- **Display settings (prompt 20 part B, the PC app only):** Settings has a **Display** tab: **Window** Fullscreen / Windowed (the same as F11), **Render scale** 50 / 75 / 100 / 125 / 150 / 200% (the drawing resolution, × the graphics preset's own; 100% is what the game always drew; it applies at once), **Frame rate** 30 / 60 / 120 / 144 / Display / No cap (Display: as fast as the display refreshes; No cap: every frame the engine gives, which is still the display's rate with vsync on) and **Vsync** On / Off (Off lets the engine draw faster than the display, with tearing; it applies **after a restart**, and the row says so until then). The cap only skips drawing frames: the race runs on its fixed physics step whatever the frame rate, so no setting here changes the handling. A browser has no Display tab: it draws at the display's rate and the window's resolution, as before.
 
 ## Touch controls – Draft (prompt 18 part E)
 
@@ -114,11 +115,24 @@ Landscape only, held in both hands, thumbs on the screen:
 
 ## Rebinding and settings
 
-*Implemented (prompt 18 part C):* the settings screen (volumes, mute, graphics, hints; see **Menus** above), saved in the browser through the platform layer (`settings.v1`). No rebinding and no gamepad sliders yet. Still planned:
+*Implemented (prompt 18 part C):* the settings screen (volumes, mute, graphics, hints; see **Menus** above), saved in the browser through the platform layer (`settings.v1`).
 
-- Per-device profiles; reset to default; conflict warnings.
+*Implemented (prompt 20 part B), web and PC:* **Settings → Controls**.
+
+- **Rebinding.** A table of the ten bindable actions (throttle, brake, steer left, steer right, pause, pit service, tyre panel, standings, mute, debug overlay), each with two keyboard keys and one gamepad button. Choose a cell (↑/↓ the row, ←/→ the cell) and press Enter / Ⓐ, or click it; the cell shows "…" and the line under the table says what to press; the next key (or button, in the gamepad column) is the new binding. Esc (or Start) cancels. The defaults are the controls above, unchanged. A change applies at once, also mid-race from the pause menu, and is saved with the other settings (`settings.v1`, `bindings`).
+- **Conflicts are swapped**, and the line says so ("W was Throttle's: swapped, Throttle now has S"). If the cell being set was empty, the key **moves** from the other action instead, **unless** that would leave a driving control (throttle, brake, steer left, steer right) with no key, or throttle or brake with no gamepad button: then the change is **refused** and the line says why. *Why swap rather than refuse:* the player is choosing this key on purpose, a swap never leaves the other action unusable, and the message makes the change visible.
+- **Kept keys:** **Esc** always pauses and goes back, and **F11** is the PC app's fullscreen; **Start** always pauses on a pad, and the Home button is the system's. None can be bound, and the menu keys (arrows, Enter, Space, Backspace; D-pad, Ⓐ, Ⓑ) always work in menus whatever the bindings. A driving key still moves through menus like W A S D did (a rebound steer left moves left in menus).
+- The **left stick always steers** (it is not in the table); the steering row's gamepad cells are the digital buttons (the D-pad by default). A face button bound to throttle or brake is a full pedal.
+- **Reset to defaults** (the last row) brings every key and button back. A damaged or invalid saved table falls back to the defaults whole, so a player can never be locked out.
+- **How to play** and the in-race hints show the player's own keys and buttons, and the start screen's hint line names the driving keys ("W A S D or arrows", or the rebound ones).
+- Key names are the US-layout key positions (`KeyboardEvent.code`): on an AZERTY keyboard the key labelled Z shows as "W". Showing the player's own layout's letters is an idea in the [inbox](../../ideas/inbox.md).
+
+**Controller vibration** (prompt 20 part B, web and PC): **Settings → Controls → Vibration** On (default) / Off. The pad the player drives with rumbles on contact with another car (short, firm), on hitting the wall (the strongest), and with a light buzz on kerbs and in gravel that follows the car's speed; it stops when the race pauses. It uses the Gamepad API's dual-rumble effect, which Chromium browsers and the PC app have for most Xbox and PlayStation pads; where a browser or pad has none, nothing happens. Purely a feeling: nothing reaches the race.
+
+Still planned:
+
+- Per-device profiles.
 - Steering sensitivity and dead-zone sliders for gamepad.
-- Controller vibration on PC (and in browsers that support it).
 - Saved in the player profile (cloud) and locally for guests.
 
 ## Accessibility
