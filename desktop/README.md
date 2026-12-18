@@ -1,10 +1,35 @@
 # desktop/
 
-The **PC packaging wrapper** that turns the web client into a Windows (first), macOS and Linux app: window, installer, auto-update, native bridges (Steam, file saves, controller vibration where needed).
+The **PC app** (`@game/desktop`): the same game as the web version in an [Electron](https://www.electronjs.org/) window, for Windows (first), Linux and macOS. Decided in [ADR 0012](../docs/decisions/0012-pc-wrapper.md) (Accepted, prompt 20); the plan and what the PC version still needs are in [platforms.md](../docs/technical/platforms.md#pc-version-plan-prompt-18-part-e).
 
-**Empty for now.** The wrapper is proposed in [ADR 0012](../docs/decisions/0012-pc-wrapper.md) (Electron recommended over Tauri; the owner decides after OS tests, #19); what the PC version needs is in [platforms.md](../docs/technical/platforms.md#pc-version-plan-prompt-18-part-e). Planned for milestone M6.
+## Run it
 
-**Belongs here:** wrapper config, native bridge code, packaging and signing scripts (no signing keys!).
-**Does not belong here:** game logic or UI (→ [`client/`](../client/README.md)); built installers (git-ignored); certificates or secrets.
+From the repository root:
+
+| Command | What it does |
+|---|---|
+| `pnpm desktop:start` | Builds the client and the app, then runs the app on the built client (as players get it, without the installer). |
+| `pnpm desktop:dev` | Runs the app on the client's Vite dev server (client changes reload in the app). Extra arguments go to Electron. |
+| `pnpm --filter @game/desktop build` | Builds `desktop/dist/` (needs `client/dist`: `pnpm build` at the root builds both in order). |
+| `node tests/e2e/desktop.e2e.mjs` | The app's end-to-end test ([tests/README.md](../tests/README.md)). |
+
+Electron downloads its runtime (about 110 MB) the first time it runs. In a Linux container running as root add `--no-sandbox` (`pnpm --filter @game/desktop start -- --no-sandbox`); on a machine without a GPU, `--use-angle=swiftshader --enable-unsafe-swiftshader` gives software WebGL2.
+
+## How it works
+
+- **`src/main.ts`** – the main process: one window, the game served from inside the app as `app://game/…` (`src/protocol.ts`; no web server, works offline, the web release's Content-Security-Policy on every response), the security rules, the window memory and the bridge's messages.
+- **`src/preload.ts`** – puts the minimal bridge on `window.desktopBridge` (load and save, fullscreen, vsync, the display's refresh rate, quit). The page never gets Node. The client's side is `client/src/platform/desktop.ts`, chosen at runtime when the bridge is there.
+- **`src/storage.ts`** – saves as files: one JSON file per storage key (the web storage's keys and formats), written safely (temporary file, backup, atomic rename), with the backup used if a file is damaged.
+- **`src/window-state.ts`** – the window's size, position, maximised and fullscreen state and the vsync choice, remembered between launches.
+- **`scripts/build.mjs`** – bundles the main process and the preload with Vite (no other dependency) into `dist/`, with the client's production build copied to `dist/renderer/` (without the `.gz`/`.br` copies).
+
+**Where saves live:** the app's user-data folder, named after the game: `%APPDATA%\CFT Academy\saves\` on Windows, `~/Library/Application Support/CFT Academy/saves/` on macOS, `~/.config/CFT Academy/saves/` on Linux (the window state in `window\` beside it). Copy the `saves` folder to back up settings and championships.
+
+**Keys:** F11 and Alt+Enter toggle fullscreen (also ⌃⌘F on macOS); the start screen has **Quit**.
+
+**Switches** (development and tests; ignored by a packaged app except the last): `--client-dir=<folder>` serves another client build (the e2e build), `--dev-server=http://localhost:<port>/` loads a dev server on this computer, `--game-user-data=<folder>` keeps saves and the window state elsewhere.
+
+**Belongs here:** the Electron main process and preload, the packaging config, packaging scripts (no signing keys!).
+**Does not belong here:** game logic or UI (→ [`client/`](../client/README.md); the desktop platform lives in `client/src/platform/`); built packages (git-ignored); certificates or secrets.
 
 **Naming:** see [conventions.md](../docs/technical/conventions.md). Store notes: [platforms.md](../docs/technical/platforms.md).

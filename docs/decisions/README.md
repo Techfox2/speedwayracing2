@@ -39,4 +39,4 @@ Accepted ADRs are not edited for substance; a change of mind is a new ADR that s
 | [0009](0009-cel-shaded-rendering-and-outlines.md) | Cel-shaded rendering and outlines | Accepted |
 | [0010](0010-two-axle-tyre-model.md) | Two-axle tyre model with oversteer | Accepted |
 | [0011](0011-track-specs-builder-track-check.md) | Track specs, builder and `track check` | Accepted |
-| [0012](0012-pc-wrapper.md) | PC wrapper for the PC version (Electron recommended over Tauri) | Proposed |
+| [0012](0012-pc-wrapper.md) | PC wrapper for the PC version: Electron | Accepted (2026-12-18; real-hardware checks still to do) |

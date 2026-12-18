@@ -1,0 +1,24 @@
+{
+  "name": "@game/desktop",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "The PC app: the web client in an Electron window (ADR 0012).",
+  "main": "dist/main.js",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "start": "electron .",
+    "dev": "node scripts/dev.mjs"
+  },
+  "devDependencies": {
+    "@game/client": "workspace:*",
+    "@game/shared": "workspace:*",
+    "@types/node": "24.19.5",
+    "electron": "45.8.1",
+    "typescript": "7.0.2",
+    "vite": "8.4.1",
+    "vitest": "5.1.2"
+  }
+}

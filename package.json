@@ -8,6 +8,8 @@
   },
   "scripts": {
     "dev": "pnpm --filter @game/client dev",
+    "desktop:dev": "pnpm --filter @game/desktop dev",
+    "desktop:start": "pnpm --filter @game/client build && pnpm --filter @game/desktop build && pnpm --filter @game/desktop start",
     "build": "pnpm -r build",
     "test": "pnpm -r test",
     "lint": "biome check .",
@@ -22,7 +24,7 @@
     "logo:build": "pnpm --filter @game/shared build && node tools/logo/build-logo.mjs",
     "track": "pnpm --filter @game/shared build && node tools/track/track.mjs",
     "deploy:web": "node tools/deploy/deploy-web.mjs",
-    "e2e": "pnpm --filter @game/client build:e2e && node tests/e2e/race-flow.e2e.mjs && node tests/e2e/hud-slant.e2e.mjs && node tests/e2e/srl-open.e2e.mjs && node tests/e2e/srl-gt.e2e.mjs && node tests/e2e/pit-stops.e2e.mjs && node tests/e2e/driving.e2e.mjs && node tests/e2e/championship.e2e.mjs && node tests/e2e/release.e2e.mjs && node tests/e2e/gaps.e2e.mjs"
+    "e2e": "pnpm --filter @game/client build:e2e && node tests/e2e/race-flow.e2e.mjs && node tests/e2e/hud-slant.e2e.mjs && node tests/e2e/srl-open.e2e.mjs && node tests/e2e/srl-gt.e2e.mjs && node tests/e2e/pit-stops.e2e.mjs && node tests/e2e/driving.e2e.mjs && node tests/e2e/championship.e2e.mjs && node tests/e2e/release.e2e.mjs && node tests/e2e/gaps.e2e.mjs && pnpm --filter @game/client build && pnpm --filter @game/desktop build && node tests/e2e/desktop.e2e.mjs"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.10",

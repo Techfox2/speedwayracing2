@@ -26,7 +26,7 @@ The races belong to a made-up league, the **Simulated Racing League (SRL)**: the
 ## Platforms
 
 - **Web browser** (desktop browsers only at launch, decided 2026-12-14, #8) — the main entry point, **free**, with no ads, purchases or accounts in the first release.
-- **PC:** a proper paid PC version after the web release, Windows first, then macOS and Linux, from the same codebase (see [ADR 0001](decisions/0001-tech-stack.md); the wrapper in [ADR 0012](decisions/0012-pc-wrapper.md), Proposed; the plan in [platforms.md](technical/platforms.md#pc-version-plan-prompt-18-part-e)).
+- **PC:** a proper paid PC version after the web release, Windows first, then macOS and Linux, from the same codebase (see [ADR 0001](decisions/0001-tech-stack.md); the wrapper is Electron, [ADR 0012](decisions/0012-pc-wrapper.md), Accepted; the plan in [platforms.md](technical/platforms.md#pc-version-plan-prompt-18-part-e)).
 - **iPhone:** a version after the PC one (the approach is open question #71; the plan in [platforms.md](technical/platforms.md#iphone-version-plan-prompt-18-part-e), the touch controls draft in [controls.md](game-design/controls.md#touch-controls-draft-prompt-18-part-e)).
 - Same account and progress on both (see [accounts-and-saves.md](systems/accounts-and-saves.md)).
 

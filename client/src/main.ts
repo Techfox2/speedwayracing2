@@ -34,7 +34,7 @@ import { RaceHud } from "./hud/race-hud.js";
 import { createGamepadInput } from "./input/gamepad.js";
 import { combineInputs, type InputAction, type InputSource } from "./input/input-source.js";
 import { createKeyboardInput } from "./input/keyboard.js";
-import { createBrowserPlatform } from "./platform/platform.js";
+import { createPlatform } from "./platform/create.js";
 import { prepareLook, prepareTheme } from "./render/look-assets.js";
 import { type GameModels, loadGameModels } from "./render/models.js";
 import { defaultQuality, type Quality } from "./render/quality.js";
@@ -73,7 +73,8 @@ const ROUND_FINISH_MAX_SECONDS = 600;
 
 type Screen = "start" | "race" | "results" | "championship";
 
-const platform = createBrowserPlatform("#app");
+// The browser, or the PC app's desktop platform when its bridge is there (prompt 20).
+const platform = createPlatform("#app");
 platform.setTitle(GAME_NAME);
 
 // Desktop browsers with WebGL2 (prompt 18 part D, open question #8): a browser without WebGL2
@@ -109,10 +110,12 @@ try {
 loading.hide();
 
 // Sound (prompt 18 part B): every sound is synthesised, so nothing loads. The AudioContext is
-// made on the first key press or click (browsers start audio only after a gesture).
+// made on the first key press or click (browsers start audio only after a gesture); in the PC
+// app, which has no autoplay rule, at once (prompt 20).
 let settings: GameSettings = loadSettings(platform.storage);
 const audio = new GameAudio(() => platform.createAudioContext(), settings);
 platform.onUserGesture(() => audio.unlock());
+if (!platform.audioNeedsGesture) audio.unlock();
 /** Average main-thread time of the race sounds' update per frame, µs (debug, e2e). */
 let audioMicroseconds = 0;
 
@@ -152,7 +155,11 @@ const pauseOverlay = new PauseOverlay(platform.root, {
 const fps = new RateMeter();
 const stepsPerSecond = new RateMeter();
 
+/** The championship round being raced (undefined: a quick race). */
+let round: { season: Season; setup: RoundSetup; finishing: boolean } | undefined;
 let screen: Screen = "start";
+// After `round`: newSession() sets it (the dev server runs this module unbundled, where using
+// a `let` before its line throws).
 let session = newSession();
 let paused = false;
 let accumulator = 0;
@@ -160,8 +167,6 @@ let timeScale = 1;
 let stepMicroseconds = 0;
 let lastFrame = platform.now();
 let towerTimer = 0;
-/** The championship round being raced (undefined: a quick race). */
-let round: { season: Season; setup: RoundSetup; finishing: boolean } | undefined;
 
 /**
  * A new race with the current choices and a fresh random seed. The seed is the one value
@@ -272,6 +277,8 @@ const startScreen = new StartScreen(
   applyChoices,
   showChampionship,
   (link) => openMenu(link),
+  // Quit (prompt 20): in the PC app only; a browser tab is closed by the browser.
+  platform.desktop ? () => platform.desktop?.quit() : undefined,
 );
 
 // How to play, settings and about (prompt 18 part C): opened from the start screen or the

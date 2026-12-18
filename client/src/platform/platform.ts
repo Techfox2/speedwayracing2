@@ -1,10 +1,30 @@
 /**
  * Platform layer: the only place that touches browser globals (window, document,
- * performance). The PC wrapper (desktop/, later) can supply its own implementation of this
- * interface and reuse the rest of the client unchanged.
+ * performance). The PC app (desktop/, prompt 20) supplies its own implementation
+ * (./desktop.ts), chosen at runtime by `createPlatform` (./create.ts); the rest of the client
+ * is the same in a browser and in the app.
  */
 import type { GamepadLike } from "../input/gamepad.js";
 import type { HardwareHints } from "../render/quality.js";
+import type { DesktopOs } from "./desktop-bridge.js";
+
+/**
+ * What only the PC app has (prompt 20): its window and Quit. Undefined in a browser, so the
+ * game shows the PC-only settings (Display) and the start screen's Quit only in the app.
+ */
+export interface DesktopWindow {
+  readonly os: DesktopOs;
+  quit(): void;
+  isFullscreen(): boolean;
+  setFullscreen(on: boolean): void;
+  /** Calls back whenever the window enters or leaves fullscreen (F11, Alt+Enter, the OS). */
+  onFullscreenChange(callback: (on: boolean) => void): void;
+  /** Vsync as the app started, and at the next launch (it applies after a restart). */
+  vsync(): { readonly now: boolean; readonly next: boolean };
+  setVsync(on: boolean): void;
+  /** Refresh rate of the window's display, Hz (0 if unknown). */
+  displayRefreshRate(): number;
+}
 
 export interface Viewport {
   readonly width: number;
@@ -100,6 +120,13 @@ export interface Platform {
    * user gesture (gamepad buttons do not count). Returns an unsubscribe function.
    */
   onUserGesture(callback: () => void): () => void;
+  /**
+   * Whether sound must wait for a user gesture (a browser's autoplay rule). False in the PC
+   * app, where the menu music starts at once (prompt 20).
+   */
+  readonly audioNeedsGesture: boolean;
+  /** The PC app's window and Quit (prompt 20); undefined in a browser. */
+  readonly desktop: DesktopWindow | undefined;
 }
 
 export interface DeviceSupport {
@@ -221,5 +248,7 @@ export function createBrowserPlatform(rootSelector: string): Platform {
         for (const type of types) window.removeEventListener(type, callback, options);
       };
     },
+    audioNeedsGesture: true,
+    desktop: undefined,
   };
 }

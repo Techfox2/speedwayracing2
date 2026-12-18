@@ -14,6 +14,7 @@ A Vite + Three.js (0.187.0, WebGL 2) web app with a race against AI opponents on
 - **Style board (dev only):** `pnpm dev`, then open `/styleboard.html`: the toon look on a car, a venue corner and the grid, the palette with contrast numbers, liveries, type, UI mock-ups, decals, signs and the live outline consistency check (`?quality=low` for the Low preset). Not part of the production build.
 - **Audio (prompt 18 part B):** every sound and the menu music synthesised with Web Audio (`src/audio/`, no sound files): engines per class and GT make, tyres, surfaces, wind, contact, crowd, pit, countdown and UI. Starts on the first key or click (the browser's rule), suspends when muted (M) or the tab is hidden. See the [audio guide](../docs/art-and-audio/audio-guide.md).
 - **Menus (prompt 18 part C):** how to play, settings (volumes, mute, graphics, hints; saved through the platform's storage), about, the pause menu (with Retire in a championship round) and the first-race hints (`src/ui/`).
+- **Desktop platform (prompt 20 part A):** in the PC app, `src/platform/desktop.ts` replaces the browser's storage with the app's save files (read once at start, each change written by the app), starts the sound at once, never shows the "desktop browser only" page, toggles fullscreen on F11 and Alt+Enter, and gives the start screen a Quit button. See [desktop/README.md](../desktop/README.md).
 - **Release build (prompt 18 part D):** relative paths, Three.js in its own chunk and Brotli/gzip copies of the files (`src/bundle/precompress.mjs`); without WebGL2 or on a phone or tablet the unsupported-device screen shows instead of the game (`src/ui/unsupported-screen.ts`). See [platforms.md](../docs/technical/platforms.md#web-release-prompt-18-part-d).
 - **Chase camera** with light smoothing.
 - **Input:** keyboard (speed-sensitive steering ramp) and gamepad (standard mapping; stick unsmoothed), combined so the stronger input wins. Pauses if the active pad disconnects. Bindings: [controls.md](../docs/game-design/controls.md).
@@ -55,7 +56,7 @@ client/
 ├── vite.config.ts        # resolves @game/shared to source; Vitest config
 └── src/
     ├── main.ts           # wires platform, input, session, renderer and HUD; runs the loop
-    ├── platform/         # the ONLY place touching window/document/performance
+    ├── platform/         # the ONLY place touching window/document/performance; the browser and the PC app's desktop platform
     ├── audio/            # synthesised sound and music (Web Audio), the mix (+ tests)
     ├── build/            # the build's pre-compression plugin (Node; not game code)
     ├── input/            # keyboard, gamepad, combined input, steering smoothing (+ tests)
@@ -73,7 +74,7 @@ client/
 ## Rules
 
 - Physics, constants and rules that affect results live in [`shared/`](../shared/README.md), never here.
-- Browser globals only in `src/platform/`, so the PC wrapper ([`desktop/`](../desktop/README.md)) can supply its own platform later.
+- Browser globals only in `src/platform/`. The PC app ([`desktop/`](../desktop/README.md), prompt 20) gets its own platform there (`desktop.ts`: saves through the app's files, sound without a click, no device page, F11 / Alt+Enter fullscreen), chosen at runtime by `create.ts` when the app's bridge (`desktop-bridge.ts`) is on the window. Nothing else in the client knows about the PC app: screens only see the optional `platform.desktop` (Quit, Display settings).
 - No PC packaging here (→ `desktop/`), no source art files (→ [`assets/source/`](../assets/README.md)), no secrets.
 - Never hard-code the game's name; use `GAME_NAME` from `@game/shared`.
 - Look: follow the [design language](../docs/art-and-audio/design-language.md). Every colour, font, size, tone band and outline width comes from `src/theme/tokens.ts` (a test rejects colour literals anywhere else in `src/`); every mesh gets a category and a toon material (`src/render/toon.ts`, checked by `toon.test.ts`).

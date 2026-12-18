@@ -56,6 +56,17 @@
 - **Keyboard snap angle by speed (prompt 16, tried and kept at full lock).** Prompt 16 tried a keyboard snap angle that dips to 85% of lock between 15 and 44 m/s (to soften mid-speed taps, #34). It made the SRL Open car run wide and spin in the road courses' 25–32 m/s hairpins on the keys (S7 failed on Fernhallow Park and Port Vellamy), because those hairpins need more than 85% of lock. The snap angle stays at full lock at every speed; mid-speed predictability now comes from the physics (progressive brakes, the brake's share of the rear grip, D-A6 and D-A7).
 - **Catching slides (prompt 09; keys since prompt 13):** since the rear can step out, counter-steering matters. With snap steering full counter-lock is there the step the key goes down: counter-steer taps catch a 25° slide within 2 s for both classes (the stick curve, unchanged, a 20° one), and a keyboard-only driver laps every track clean (targets S4, S7 and K4 in [cars.md](cars.md), `client/src/input/spin-catch.test.ts`). **No keyboard stability assist for now** (the owner's decision after playtest 02: "Catching spins feels good on keyboard"; #46's assist part is closed). Whether assists are allowed in ranked at all stays open (#46).
 
+## PC app (prompt 20)
+
+| Action | Keyboard | Gamepad |
+|---|---|---|
+| Fullscreen on / off | **F11** or **Alt+Enter** (also ⌃⌘F on macOS) | — (Settings → Display) |
+| Quit the game | **Quit** on the start screen (the last link) | D-pad to Quit, A |
+
+- F11 and Alt+Enter are read before anything else in the page and never reach the game, so Alt+Enter never also confirms a menu choice; neither can be bound to a game action. The window's size, position and fullscreen state are remembered for the next launch.
+- In the PC app the sound starts at launch, without a key press (a desktop app has no autoplay rule).
+- A browser has no Quit (a tab is closed by the browser) and keeps F11 for the browser's own fullscreen.
+
 ## Touch controls – Draft (prompt 18 part E)
 
 <a id="touch-controls-draft-prompt-18-part-e"></a>*A design for the planned iPhone version (M7; [platforms.md](../technical/platforms.md#iphone-version-plan-prompt-18-part-e)). Nothing is built: the web version shows phones and tablets the "desktop browsers only" screen (#8).* Touch becomes a third input source next to the keyboard and the gamepad, merged the same way (the stronger input wins), so the shared physics and the four-input principle stay as they are.

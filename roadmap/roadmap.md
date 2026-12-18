@@ -96,8 +96,9 @@ flowchart LR
 
 ## M6 – PC release
 **Goal:** a proper PC version of the same game: Windows first, then macOS and Linux. Plan: [platforms.md](../docs/technical/platforms.md#pc-version-plan-prompt-18-part-e).
-- [ ] PC wrapper: [ADR 0012](../docs/decisions/0012-pc-wrapper.md) (Proposed: Electron recommended over Tauri; the owner decides after a minimal build of each on Windows, macOS and Ubuntu, #19), then packaging in `desktop/`
-- [ ] Saves as files (settings and championships, the same formats as the web storage), fullscreen and windowed play, resolution and render scale, vibration
+- [x] PC wrapper: **Electron** ([ADR 0012](../docs/decisions/0012-pc-wrapper.md), Accepted 2026-12-18, #19 closed); the app in `desktop/` ([prompt 20](../prompts/20-pc-version-electron.md) part A); the owner's real-hardware checks (60 fps, gamepads, sound on each OS) still to do
+- [x] Saves as files (settings and championships, the same formats as the web storage), fullscreen and windowed play, the window remembered, Quit (prompt 20 part A)
+- [ ] Resolution and render scale, frame-rate cap, vibration (prompt 20 part B)
 - [ ] Higher graphics presets, PC settings, minimum specs measured on real hardware (#32)
 - [ ] Store page (Steam and/or itch.io, #20), achievements, cloud saves; the trademark check of the name before the paid release (#69); the price (#7)
 - [ ] Code signing; macOS notarisation; Linux build

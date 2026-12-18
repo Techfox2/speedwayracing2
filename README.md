@@ -42,6 +42,12 @@ pnpm install
 pnpm dev
 ```
 
+   Or as the PC app (Electron; it downloads its runtime the first time; [`desktop/README.md`](desktop/README.md)):
+
+```bash
+pnpm desktop:start
+```
+
 5. Run the checks (all four must pass before committing):
 
 ```bash
@@ -60,7 +66,7 @@ pnpm test
 pnpm build
 ```
 
-`pnpm format` fixes formatting. The end-to-end tests (`pnpm e2e`, Playwright with Chromium) and the asset checks are in [`tests/README.md`](tests/README.md). Package details: [`shared/README.md`](shared/README.md), [`client/README.md`](client/README.md).
+`pnpm format` fixes formatting. The end-to-end tests (`pnpm e2e`, Playwright with Chromium) and the asset checks are in [`tests/README.md`](tests/README.md). Package details: [`shared/README.md`](shared/README.md), [`client/README.md`](client/README.md), [`desktop/README.md`](desktop/README.md).
 
 ## Deploying the web version
 
@@ -104,7 +110,7 @@ pnpm deploy:web --rollback
 | [`client/`](client/README.md) | Game client for web and PC (`@game/client`: Vite + Three.js) |
 | [`server/`](server/README.md) | Backend: accounts, ranked, leaderboards, progression (empty for now) |
 | [`shared/`](shared/README.md) | Types and game rules shared by client and server (`@game/shared`: physics, tracks) |
-| [`desktop/`](desktop/README.md) | PC packaging wrapper, Tauri or Electron (empty for now) |
+| [`desktop/`](desktop/README.md) | The PC app: the client in an Electron window (ADR 0012) |
 | [`tools/`](tools/README.md) | Dev tools: track editor and checks, model and logo builders, the web deploy script |
 | [`tests/`](tests/README.md) | Cross-package and end-to-end tests (Playwright) |
 | `deploy/` | Example web server configs for the web version (nginx, Apache) |

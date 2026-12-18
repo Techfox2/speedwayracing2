@@ -219,8 +219,8 @@ const LINKS: readonly (readonly [StartLink, string])[] = [
  * GT only, prompt 17), the track (only that series' tracks, SRL Stock tracks first), laps
  * (the selected track's choices), number of AI opponents, their difficulty and tyre wear
  * (prompt 15), then a quick race or the championship; under them how to play, settings (the
- * graphics preset lives there since prompt 18) and about. Mouse, keyboard (↑/↓ row, ←/→
- * value) or gamepad (D-pad).
+ * graphics preset lives there since prompt 18), about and, in the PC app only, Quit. Mouse,
+ * keyboard (↑/↓ row, ←/→ value) or gamepad (D-pad).
  */
 export class StartScreen {
   private readonly root: HTMLElement;
@@ -246,6 +246,8 @@ export class StartScreen {
     private readonly onChampionship?: (choices: RaceChoices) => void,
     /** Opens how to play, settings or about (prompt 18 part C). */
     private readonly onLink?: (link: StartLink) => void,
+    /** Quits the game: the PC app only (prompt 20), so a browser shows no Quit button. */
+    private readonly onQuit?: () => void,
   ) {
     this.choices = initial;
     this.root = el("div", "screen start-screen");
@@ -299,6 +301,13 @@ export class StartScreen {
       b.addEventListener("click", () => this.onLink?.(link));
       return b;
     });
+    if (this.onQuit) {
+      const quit = el("button", "secondary small", "Quit");
+      quit.type = "button";
+      quit.dataset.action = "quit";
+      quit.addEventListener("click", () => this.onQuit?.());
+      this.linkButtons.push(quit);
+    }
     links.append(...this.linkButtons);
     links.addEventListener("pointerdown", () => this.focus(ROWS.length + 1));
     this.linkRow = links;
