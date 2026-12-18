@@ -132,7 +132,7 @@ The first public release is **0.1.0**, free in desktop browsers, with no ads, pu
 | Need | Plan | Status |
 |---|---|---|
 | **Wrapper** (#19, closed) | **Electron** (the same Chromium on every OS, mature Steam bindings) | **Built (prompt 20 part A):** `@game/desktop` in `desktop/` loads the client build from inside the app through its own `app://` scheme (offline, the web release's CSP), sandboxed renderer, a minimal preload bridge, nothing loaded from or sent to the internet ([ADR 0012](../decisions/0012-pc-wrapper.md), Accepted; the owner's real-hardware checks still to do) |
-| **Store** (#20) | Steam, itch.io, or both. Steam brings achievements, cloud saves, the overlay and Steam Input, and needs a Steamworks account | Open |
+| **Store** (#20) | Steam, itch.io, or both. Steam brings achievements, cloud saves, the overlay and Steam Input, and needs a Steamworks account | Open. What each store needs, a recommendation (itch.io first, then a paid Steam launch), draft achievements and a draft store page: [PC store preparation](#pc-store-preparation-prompt-20-part-d) (prompt 20 part D) |
 | **Name** (#69) | A formal trademark check of "CFT Academy" before the paid release | Open |
 | **Saves** | Settings and championships as JSON files in the user's app-data folder (a desktop `KeyValueStore` in the platform layer; the same keys as the web storage, so the formats match), so Steam Cloud or a manual backup can carry them | **Built (prompt 20 part A):** one file per key in `saves/` of the user-data folder (`%APPDATA%\CFT Academy\saves` on Windows, `~/Library/Application Support/CFT Academy/saves` on macOS, `~/.config/CFT Academy/saves` on Linux), written safely (temporary file, backup, atomic rename), a damaged file replaced by its backup |
 | **Gamepad** | The Gamepad API as today (standard mapping, hot-plug, pause on disconnect); vibration on contact and kerbs; Steam Input if on Steam | Works in Chromium (e2e with a faked pad). **Vibration and button rebinding built (prompt 20 part B, web and PC):** rumble on contact, wall hits, kerbs and gravel through the Gamepad API's dual-rumble effect, with an on/off setting ([controls.md](../game-design/controls.md#rebinding-and-settings)) |
@@ -141,7 +141,7 @@ The first public release is **0.1.0**, free in desktop browsers, with no ads, pu
 | **Audio** | Web Audio synthesis as on the web; in a wrapper sound can start at launch (no browser gesture rule) | Built (prompt 18 part B): the same code; in the PC app the menu music starts at launch (prompt 20) |
 | **Signing and installers** | Windows code signing, macOS notarisation, a Linux AppImage or Steam's runtime | **Installers built, unsigned (prompt 20 part C):** electron-builder makes a Windows NSIS installer and portable .exe (x64, arm64), a macOS dmg (x64, arm64, on a Mac) and a Linux AppImage (x64); a CI workflow builds and smoke-tests all three on a version tag or by hand ([release-checklist.md](release-checklist.md#7-pc-build)). Signing and notarisation: before a paid release (below) |
 
-**What 0.1.0 already provides for the PC version:** the platform layer is the only place that touches browser globals (storage, audio context, device checks, visibility), so a desktop platform swaps in file saves and fullscreen without touching the game; the build uses relative paths, so the built folder runs inside a wrapper (served through the wrapper's own protocol: Chromium refuses ES modules from `file://`); the synthesised audio needs no files; the settings screen (volumes, mute, graphics, hints) and the local saves exist; How to play and About exist; the game sends nothing anywhere. **Built in prompt 20 part A:** the `desktop/` package (`pnpm desktop:start`, `pnpm desktop:dev`), the desktop platform (`client/src/platform/desktop.ts`), file saves, the window and fullscreen, Quit, and the Electron e2e test (`tests/e2e/desktop.e2e.mjs`). **Built in prompt 20 part B:** the Display tab, key and button rebinding, controller vibration and the Ultra preset. **Built in prompt 20 part C:** the packages (electron-builder: Windows installer and portable .exe, macOS dmg, Linux AppImage; unsigned), the packaged-app smoke test and the CI workflow. **Still to build:** see the roadmap (M6); store integration, signing and the minimum-spec measurements (#32) come later.
+**What 0.1.0 already provides for the PC version:** the platform layer is the only place that touches browser globals (storage, audio context, device checks, visibility), so a desktop platform swaps in file saves and fullscreen without touching the game; the build uses relative paths, so the built folder runs inside a wrapper (served through the wrapper's own protocol: Chromium refuses ES modules from `file://`); the synthesised audio needs no files; the settings screen (volumes, mute, graphics, hints) and the local saves exist; How to play and About exist; the game sends nothing anywhere. **Built in prompt 20 part A:** the `desktop/` package (`pnpm desktop:start`, `pnpm desktop:dev`), the desktop platform (`client/src/platform/desktop.ts`), file saves, the window and fullscreen, Quit, and the Electron e2e test (`tests/e2e/desktop.e2e.mjs`). **Built in prompt 20 part B:** the Display tab, key and button rebinding, controller vibration and the Ultra preset. **Built in prompt 20 part C:** the packages (electron-builder: Windows installer and portable .exe, macOS dmg, Linux AppImage; unsigned), the packaged-app smoke test and the CI workflow. **Prepared in prompt 20 part D (docs only):** the store comparison, draft achievements, a draft store page and the list of what a paid release still needs ([below](#pc-store-preparation-prompt-20-part-d)). **Still to build:** see the roadmap (M6); store integration, signing and the minimum-spec measurements (#32) come later.
 
 ## iPhone version plan (prompt 18 part E)
 
@@ -173,17 +173,109 @@ The first public release is **0.1.0**, free in desktop browsers, with no ads, pu
 | RAM | 4 GB | 8 GB |
 | Browser (web) | Latest Chrome, Edge, Firefox, Safari with WebGL2 | Same; WebGPU where available |
 
-## Store notes
+## PC store preparation (prompt 20 part D)
 
-- **Steam:** needs a Steamworks account and app fee; achievements, cloud saves, overlay, Steam Input, rich presence. Steam integration through the desktop wrapper (needs a native bridge — a factor in Tauri vs Electron).
-- **itch.io:** easy for both web (HTML5 upload) and PC builds; good for early testing.
-- **Web portals (later):** check each portal's rules on ads, logins and external accounts.
-- Code signing for Windows and notarisation for macOS are required for smooth installs (the builds are unsigned since prompt 20 part C; what a tester sees and how to get past it: [release-checklist.md](release-checklist.md#7-pc-build)).
+<a id="pc-store-preparation-prompt-20-part-d"></a>What the paid PC release still needs, gathered so the owner can decide; **nothing here is decided** (open questions #7, #20, #32, #69, #72, #73). Prices and fees are as publicly listed in late 2026 and change: check them before paying.
+
+### Stores (#20)
+
+| | Steam | itch.io |
+|---|---|---|
+| **To get on it** | A Steamworks partner account (identity and bank details, a tax interview) and the **Steam Direct fee, US$100 per game**, paid back once the game has made US$1,000. Each game gets an **app ID** (and depot IDs for its builds) | A free account; a project page per game; a tax interview before payouts. No fee |
+| **Store page** | Reviewed by Valve before it goes public (a few working days); a "Coming soon" page should be up for weeks before launch to gather wishlists; capsule images in fixed sizes, a trailer, at least 5 screenshots, the description, system requirements, content survey (age ratings) | The page is the developer's own HTML-like layout: cover image, screenshots, description, downloads; no review |
+| **Builds** | Uploaded with SteamPipe (the `steamcmd` tool) to depots; each release is reviewed once before launch; branches (beta, default) for testing | Uploaded with **butler** (itch's command-line tool, delta patches) or in the browser; the **web version can be a playable HTML5 page** there too |
+| **Revenue share** | 30% to Valve (25% past US$10M, 20% past US$50M) | The developer chooses, 0–100% (default 10%) |
+| **Overlay** | Shift+Tab over the game. With Electron it needs the Steamworks bridge (below) and Chromium switches so the game draws in a way the overlay can hook (in-process GPU, no DirectComposition on Windows); known to work but fiddly, to be tested on real hardware | None |
+| **Steam Input** | Steam remaps any pad to a virtual Xbox pad, which the Gamepad API already reads (standard mapping). Either leave Steam Input on (players can remap in Steam) or turn it off for the game in Steamworks so the game's own rebinding (prompt 20 part B) is the only one; rumble passes through either way | None |
+| **Cloud saves** | **Steam Auto-Cloud** syncs files in a folder without any code: point it at the saves folder (`saves/` in the app's user-data folder, prompt 20 part A). The game's saves are small JSON files, so this fits as is | None (the itch app has no cloud saves) |
+| **Achievements** | Defined in Steamworks (name, description, icon 64×64 locked and unlocked) and unlocked through the Steamworks API, which in Electron needs a **native Node module** in the main process (for example steamworks.js, MIT) and the `steam_appid.txt` / Steam client at runtime: a new dependency and an ADR when it comes | None |
+| **Other** | Wishlists, the discovery queue, sales events, reviews, Remote Play, the Steam Deck (the Windows build under Proton, or a Linux build in Steam's runtime; Deck verification is a separate review) | The itch app (installs and updates), bundles, pay-what-you-want, early access without review |
+
+**Recommendation: both, in two steps.** Put the PC builds on **itch.io first** (free, no review, butler uploads straight from the GitHub workflow's packages) as a free or pay-what-you-want early version, to get real players on real PCs, measure the minimum specs (#32) and test installers, SmartScreen and gamepads; then launch the **paid version on Steam**, where the racing-game audience, wishlists and features (achievements, cloud saves, Steam Input, the Deck) are, once signing, the trademark check (#69) and the price (#7) are settled. itch.io can keep selling the DRM-free build beside it. *Why not Steam alone:* the first Steam launch is the one that counts (reviews, discovery), so it is worth going there with a build already tested by players. *Why not itch.io alone:* it reaches far fewer players and has no achievements or cloud saves. The decision is the owner's (#20).
+
+**Nothing of this is built:** no Steamworks code, no store accounts, no uploads (prompt 20 says so).
+
+### Achievements – Draft
+
+A draft list for Steam (#20), **all from things the game already tracks** (race results, the championship save, the race's own counters); none is built, and the list is the owner's to change. Each would be checked on the player's computer when a race or round ends.
+
+| # | Name | How to get it | Tracked today by |
+|---|---|---|---|
+| 1 | Green flag | Finish your first race | race result (`finished`) |
+| 2 | First win | Win a race (quick race or round) | race result (`position` 1) |
+| 3 | On the box | Finish on the podium (top 3) | race result |
+| 4 | From the back | Win from last on the grid | grid slot and result |
+| 5 | Lead lap | Finish a race of 10 laps or more on the lead lap with every other car lapped | `lapsDown` of every car |
+| 6 | Clean sheet | Finish a race with no contact and no track-limit warning | the player's `contacts`, `trackLimitWarnings` |
+| 7 | Fastest lap | Set the race's fastest lap and win | `bestLapSeconds` of every car |
+| 8 | Slipstream | Finish in the top 3 on Larkmoor Superspeedway in SRL Stock | track, series, result |
+| 9 | Right side only | Make a right-side-only stop on an oval and finish in the top 3 | the pit service, `pitStops`, result |
+| 10 | Box, box | Make a pit stop and still win | `pitStops`, result |
+| 11 | Every oval | Finish a race on each of the four ovals | results by track |
+| 12 | Every corner | Finish a race on each of the two road courses and the street circuit | results by track |
+| 13 | Grand tour | Finish a race on all seven tracks | results by track |
+| 14 | Stock champion | Win the SRL Stock championship | the season save |
+| 15 | Open champion | Win the SRL Open championship | the season save |
+| 16 | GT champion | Win the SRL GT championship | the season save |
+| 17 | Triple crown | Win all three championships | the season saves |
+| 18 | Clean sweep | Win every round of a championship | the season save |
+| 19 | Every make | Win an SRL GT race in each of the four makes | series, make, result |
+| 20 | Works driver | Win the SRL GT championship in the CFT Racing car | the season save, make |
+| 21 | Medium rare | Win a race against Medium opponents | the race's AI difficulty, result |
+| 22 | Long haul | Finish a race of the longest lap choice on any track | laps chosen, result |
+
+*Left out on purpose:* a pit stop under a set time (the service itself is a fixed 10 s for four tyres or 6 s for the right side, and the game does not record the time from pit-in to pit-out, so it would need new code, not a draft); anything about levels or ranked (#72: neither exists, and level and rank stay separate). Achievements must never feed ranked or XP (CLAUDE.md).
+
+### Store page – Draft
+
+*A draft in the game's voice, for Steam and itch.io; every claim is true of the game today. The name comes from `GAME_NAME`.*
+
+**Short description (about 300 characters):**
+> Race stock cars, open-wheelers and GT cars on banked ovals and road courses in an arcade racer that's quick to pick up and hard to master. Tuck into the draft, time your pit stop and fight for the Simulated Racing League title in three championships. Keyboard or gamepad.
+
+**Long description:**
+> You're a driver from the CFT Academy, and the Simulated Racing League is where you prove it.
+>
+> Pick a series and go. **SRL Stock** puts heavy stock cars nose to tail on four banked ovals, where the draft decides everything, and on one road course. **SRL Open** sends light open-wheelers round the ovals, a road course and the street circuit by the sea. **SRL GT** brings four makes, each with its own feel, to the road courses and two of the ovals.
+>
+> Races are short, fast and readable: brake before the turn, carry the speed, catch the slide. Pull out of the draft to pass, watch your tyres wear, and drive into the pit lane when the HUD asks "Box this lap?". Cut a corner too often and the stewards add time.
+>
+> Race a quick race against up to eleven AI drivers, or a five-round championship against the same rivals all season, with points, a fastest-lap bonus and the standings setting the grid.
+
+**Features:**
+- Three series: SRL Stock, SRL Open and SRL GT (four makes)
+- Seven original tracks: four ovals from a half-mile bowl to a superspeedway, two road courses and a street circuit
+- Drafting, tyre wear and pit stops, with a right-side-only stop on ovals
+- Five-round championships with points and a fastest-lap bonus
+- Up to 12 cars, AI opponents in two difficulties
+- Keyboard and gamepad, the driving and race controls rebindable, controller vibration
+- Low, High and Ultra graphics; render scale, frame-rate cap and vsync on PC
+- Plays offline; no account, no ads, nothing sent anywhere
+
+*Not claimed:* online play, ranked, levels, Steam features, a steering wheel, specific frame rates (until #32 is measured).
+
+### Before a paid release
+
+| Step | What it takes | Cost (late 2026, check) | Status |
+|---|---|---|---|
+| **Windows code signing** | Without it, Windows SmartScreen shows "Windows protected your PC" to every new download (prompt 20 part C's builds are unsigned). Options: an **OV code-signing certificate** from a certificate authority (the key must be on a hardware token or a cloud HSM since 2023; SmartScreen still warns until the signed app builds reputation) or **Microsoft's Trusted Signing / Artifact Signing** service (a monthly subscription, identity validation; check that it is open to the owner's country and kind of business). electron-builder signs during packaging once a certificate or the service is configured in CI secrets (never in the repo) | OV certificate about US$200–500 a year plus a token; Microsoft's service about US$10 a month | Open (needed for #20) |
+| **macOS signing and notarisation** | The **Apple Developer Program** (identity check), a **Developer ID Application** certificate, the hardened runtime with Electron's entitlements (JIT), then notarisation with `notarytool` and stapling, all from the macOS runner in CI with the certificate and an app-specific password as secrets. Without it, Gatekeeper refuses to open the app until the player allows it in System Settings | US$99 a year | Open |
+| **Linux** | The AppImage needs no signing (its sandbox question is #73); a GPG signature or checksum file on the download page is enough. On Steam, Linux and the Steam Deck use the Steam runtime | None | Built (prompt 20 part C), not signed |
+| **Trademark check (#69)** | A formal check of the name before selling | Search free; filing per class and region | Open |
+| **Price (#7)** | Paid once, or free with cosmetics; regional pricing on Steam | — | Open |
+| **Minimum specs (#32)** | Measured on real hardware: 60 fps on High on a mid-range laptop, Low on the minimum machine, what Ultra and the render scale need; then the store pages' system requirements | Test machines | Open: the table above is a draft |
+| **Leveling first? (#72)** | Whether leveling (offline, local saves) ships before the paid PC release | — | Open |
+| **Store builds** | The fuses still on for the smoke test (inspector switches) off in store builds; the Steamworks bridge if on Steam (an ADR) | — | Ideas in the inbox |
+| **Linux package (#73)** | The AppImage and Ubuntu 23.10+'s sandbox rule: a .deb or Flatpak with an AppArmor profile, or Linux through Steam only | — | Open |
+
+### Web portals (later)
+
+Check each portal's rules on ads, logins and external accounts before putting the web version there (itch.io's HTML5 page above is the first candidate).
 
 ## Open questions
 
 - WebGL2 only, or WebGPU with WebGL2 fallback?
 - ~~Mobile browser: supported, or "desktop browser only" at launch?~~ Desktop browsers only at launch (#8, prompt 18 part D).
-- Steam release timing and price/business model (#7, #20; the PC plan above).
+- Steam release timing and price/business model (#7, #20; the PC plan and the store preparation above).
 - The iPhone version's approach (#71; the iPhone plan above).
 - Which web portals, if any?

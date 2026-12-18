@@ -100,7 +100,8 @@ flowchart LR
 - [x] Saves as files (settings and championships, the same formats as the web storage), fullscreen and windowed play, the window remembered, Quit (prompt 20 part A)
 - [x] Display settings (fullscreen or windowed, render scale 50–200%, frame-rate cap, vsync), controller vibration, key and button rebinding, the Ultra preset (prompt 20 part B)
 - [ ] Minimum specs measured on real hardware (#32), including how Ultra and the render scale hold up
-- [ ] Store page (Steam and/or itch.io, #20), achievements, cloud saves; the trademark check of the name before the paid release (#69); the price (#7)
+- [x] Store preparation, drafts only (prompt 20 part D): what Steam and itch.io each need and a recommendation, 22 draft achievements, a draft store page, and what a paid release still needs (signing, notarisation, #7, #32, #69, #72, #73) in [platforms.md](../docs/technical/platforms.md#pc-store-preparation-prompt-20-part-d)
+- [ ] Store chosen (#20) and the store page, achievements and cloud saves built; the trademark check of the name before the paid release (#69); the price (#7)
 - [x] PC builds (prompt 20 part C): Windows installer and portable .exe (x64, arm64), macOS dmg (x64, arm64), Linux AppImage, all unsigned, from electron-builder; a CI workflow builds and smoke-tests them on each OS; the PC build section of the [release checklist](../docs/technical/release-checklist.md#7-pc-build)
 - [ ] The owner's first Windows install and PC playtest from the CI build (release checklist §7)
 - [ ] Code signing (Windows) and macOS notarisation, before a paid release

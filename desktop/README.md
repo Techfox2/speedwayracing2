@@ -41,4 +41,4 @@ Electron downloads its runtime (about 110 MB) the first time it runs. In a Linux
 **Belongs here:** the Electron main process and preload, the packaging config (`electron-builder.config.cjs`), packaging scripts (no signing keys!).
 **Does not belong here:** game logic or UI (→ [`client/`](../client/README.md); the desktop platform lives in `client/src/platform/`); built packages (git-ignored); certificates or secrets.
 
-**Naming:** see [conventions.md](../docs/technical/conventions.md). Store notes: [platforms.md](../docs/technical/platforms.md).
+**Naming:** see [conventions.md](../docs/technical/conventions.md). Store preparation (Steam, itch.io, drafts): [platforms.md](../docs/technical/platforms.md#pc-store-preparation-prompt-20-part-d).
