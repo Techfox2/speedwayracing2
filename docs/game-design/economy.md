@@ -2,6 +2,8 @@
 
 > **Status: Draft.** Must follow design pillar 3: **nothing bought gives a performance edge in ranked.**
 
+**Today (prompt 21): no purchases, no currencies, no credits.** The game is free on the web with no purchases, ads or loot boxes; leveling (XP, levels, prestige, cosmetic unlocks) is the only progress track, and it is earned by playing only. **XP boosts cannot be bought** (open question #10, answered for now). Credits and a garage economy are not built; the tables below stay a draft for a later decision.
+
 ## Currencies – Draft
 
 | Currency | Earned by | Spent on | Can be bought with real money? |
@@ -18,7 +20,7 @@
 | Unlock a car early | Yes | **No** (avoid paying to skip) — open question |
 | Performance upgrades | Yes (non-ranked only) | **Never** |
 | Ranked rating, rank, placement | — | **Never** |
-| XP boosts | Earned only | **Open question** (they don't affect ranked, but feel pay-to-progress) |
+| XP boosts | Earned only (first win of the day) | **No** (prompt 21: no purchases; pay-to-progress is out) |
 | Ranked-season exclusive rewards | Earned only | **Never** |
 
 ## Earn rates – Draft

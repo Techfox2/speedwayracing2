@@ -7,6 +7,8 @@ import {
   FIXED_DT,
   GAME_NAME,
   gtGridMakes,
+  isSeasonOver,
+  PLAYER_ENTRANT_ID,
   playerSlot,
   type RoundSetup,
   raceSeconds,
@@ -18,6 +20,7 @@ import {
   type SeriesId,
   STEPS_PER_SECOND,
   Surface,
+  seasonStandings,
   slotResults,
   tyreWearFor,
 } from "@game/shared";
@@ -27,6 +30,7 @@ import type { UiSound } from "./audio/synth.js";
 import { advanceClock } from "./game/fixed-step.js";
 import { FrameLimiter } from "./game/frame-cap.js";
 import { interpolateCar } from "./game/interpolate.js";
+import { Progress, type RaceAward } from "./game/progress.js";
 import { RateMeter } from "./game/rate-meter.js";
 import { RaceSession } from "./game/session.js";
 import { carNumber, entrantNames, towerRows } from "./game/standings.js";
@@ -56,6 +60,7 @@ import { type GameSettings, loadSettings, saveSettings } from "./ui/settings.js"
 import { SettingsScreen, type SettingsValues } from "./ui/settings-screen.js";
 import { type StartLink, StartScreen } from "./ui/start-screen.js";
 import { showUnsupported } from "./ui/unsupported-screen.js";
+import { LevelUpBanner, PlayerCard } from "./ui/xp-panel.js";
 import "./style.css";
 
 /** The results screen appears this long after the player crosses the line, s. */
@@ -307,6 +312,31 @@ const startScreen = new StartScreen(
 );
 startScreen.setDriveKeys(driveKeysText(settings.bindings));
 
+// Leveling (prompt 21): the local profile, the player card on the start screen and the
+// level-up banner after a race.
+const progress = new Progress(platform.storage);
+const playerCard = new PlayerCard();
+startScreen.addToHead(playerCard.root);
+const levelUp = new LevelUpBanner(platform.root);
+
+function refreshPlayerCard(): void {
+  playerCard.update(progress.profile);
+}
+refreshPlayerCard();
+
+/**
+ * Gives the race's XP once (quick race: when the results show; championship: when the round
+ * is recorded) and shows the level-up banner if the player levelled up.
+ */
+function awardRace(options: { championshipRound?: boolean; seasonEnd?: number } = {}) {
+  if (session.awarded) return undefined;
+  session.awarded = true;
+  const award: RaceAward = progress.awardRace(session, options);
+  if (award.change.to > award.change.from) levelUp.show(award.change.to);
+  refreshPlayerCard();
+  return award;
+}
+
 // How to play, settings and about (prompt 18 part C): opened from the start screen or the
 // pause menu, over it; while one is open it takes the menu input.
 const howToPlay = new HowToPlayScreen(platform.root);
@@ -478,17 +508,23 @@ function setScreen(next: Screen): void {
   resultsScreen.hide();
   championshipScreen.hide();
   raceHud.hide();
-  if (next === "start") startScreen.show();
+  if (next === "start") {
+    refreshPlayerCard();
+    startScreen.show();
+  }
   if (next === "race") {
     raceHud.setSeries(session.config.carClass as SeriesId);
     raceHud.show();
   }
-  if (next === "results")
+  if (next === "results") {
+    const award = awardRace();
     resultsScreen.show(
       session.classification(),
       session.result(),
       session.config.carClass as SeriesId,
+      award,
     );
+  }
 }
 
 function setPaused(value: boolean, reason?: string): void {
@@ -574,9 +610,17 @@ function finishRound(): void {
   const season = recordRound(round.season, round.setup, slotResults(session.allResults()));
   saveSeason(platform.storage, season);
   round = { ...round, season, finishing: false };
+  // XP for the round, and the season-end bonus after the last one (prompt 21).
+  const seasonEnd = isSeasonOver(season)
+    ? seasonStandings(season).find((r) => r.entrant === PLAYER_ENTRANT_ID)?.rank
+    : undefined;
+  const award = awardRace({
+    championshipRound: true,
+    ...(seasonEnd !== undefined ? { seasonEnd } : {}),
+  });
   setPaused(false);
   setScreen("championship");
-  championshipScreen.showRound(season);
+  championshipScreen.showRound(season, award);
 }
 
 resizeRenderer();
@@ -641,6 +685,8 @@ function timedStep(): void {
       : stepMicroseconds + (micros - stepMicroseconds) * STEP_TIME_SMOOTHING;
 }
 
+const NO_ACTIONS: ReadonlySet<InputAction> = new Set();
+
 /** Menu sounds: a tick for moving between options, a click for confirm and back. */
 const MENU_SOUNDS: readonly (readonly [InputAction, UiSound])[] = [
   ["up", "move"],
@@ -699,7 +745,8 @@ function frame(): void {
   const frameSeconds = (now - lastFrame) / 1000;
   lastFrame = now;
 
-  const actions = input.consumeActions();
+  const frameActions = input.consumeActions();
+  let actions = frameActions;
   if (actions.has("toggleDebug")) debugHud.toggle();
   if (actions.has("toggleStandings")) raceHud.toggleStandings();
   if (actions.has("toggleTyres")) raceHud.toggleTyres();
@@ -711,6 +758,11 @@ function frame(): void {
 
   let alpha = 1;
   let steps = 0;
+  if (levelUp.update(frameActions, frameSeconds)) {
+    // The level-up banner takes the input while it shows (any confirm or back skips it); the
+    // screens behind it run on without input.
+    actions = NO_ACTIONS;
+  }
   if (menu) {
     menu.handle(actions);
   } else if (screen === "start") {

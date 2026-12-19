@@ -1,0 +1,196 @@
+// End-to-end checks for leveling (prompt 21), on the e2e build of the client. Run from the
+// repo root as part of `pnpm e2e`, or alone after `pnpm --filter @game/client build:e2e`:
+//   node tests/e2e/leveling.e2e.mjs [--shots]
+// --shots saves the review screenshots at device scale factor 2 to e2e/output/leveling/.
+//
+// Part A: the start screen shows the player card (level, bar); a profile saved just short of
+// level 2 levels up after a quick race driven by the autopilot: the results show the XP
+// breakdown (every line, the total, the bar), the level-up banner shows and closes on Enter,
+// the profile is saved (stats, XP) and the player card shows level 2. A damaged main save
+// falls back to its backup copy.
+import { spawn } from "node:child_process";
+import { mkdirSync } from "node:fs";
+import { createRequire } from "node:module";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const require = createRequire(import.meta.url);
+let chromium;
+try {
+  ({ chromium } = require("playwright"));
+} catch {
+  console.error("Playwright is not installed on this machine; see tests/README.md.");
+  process.exit(1);
+}
+
+const here = dirname(fileURLToPath(import.meta.url));
+const root = join(here, "..", "..");
+const outDir = join(here, "output", "leveling");
+mkdirSync(outDir, { recursive: true });
+const SHOTS = process.argv.includes("--shots");
+const PORT = 4173;
+const URL = `http://localhost:${PORT}/`;
+const TIME_SCALE = 4;
+
+function fail(message) {
+  throw new Error(message);
+}
+
+function passed(message) {
+  console.log(`✓ ${message}`);
+}
+
+async function waitForServer(url, timeoutMs = 30_000) {
+  const end = Date.now() + timeoutMs;
+  while (Date.now() < end) {
+    try {
+      if ((await fetch(url)).ok) return;
+    } catch {}
+    await new Promise((r) => setTimeout(r, 200));
+  }
+  fail(`preview server did not start at ${url}`);
+}
+
+/** A profile just short of level 2 (950 of 1000 XP). */
+const NEAR_LEVEL_2 = {
+  version: 1,
+  xp: 950,
+  prestige: 0,
+  lifetimeXp: 950,
+  stats: {
+    races: 3,
+    wins: 0,
+    podiums: 1,
+    laps: 9,
+    distance: 20000,
+    seconds: 240,
+    bySeries: {},
+  },
+  daily: { day: "", shortRaceXp: 0, firstWinDays: [] },
+};
+
+async function newPage(browser, storage = {}) {
+  const page = await browser.newPage({
+    viewport: { width: 1280, height: 720 },
+    deviceScaleFactor: SHOTS ? 2 : 1,
+  });
+  const errors = [];
+  page.on("console", (msg) => {
+    if (msg.type() === "error") errors.push(msg.text());
+  });
+  page.on("pageerror", (err) => errors.push(String(err)));
+  await page.addInitScript((values) => {
+    if (sessionStorage.getItem("__seeded")) return;
+    sessionStorage.setItem("__seeded", "1");
+    for (const [key, value] of Object.entries(values)) localStorage.setItem(key, value);
+  }, storage);
+  await page.goto(URL);
+  await page.waitForFunction(() => window.__gameE2E !== undefined);
+  await page.locator('[data-screen="start"]').waitFor({ state: "visible" });
+  return { page, errors };
+}
+
+async function shot(page, name) {
+  if (SHOTS) await page.screenshot({ path: join(outDir, `${name}.png`) });
+}
+
+/** Drives a quick race with the autopilot (Proving Oval, shortest race) to the results. */
+async function quickRace(page) {
+  await page.click('[data-option="series"] [data-value="stock"]');
+  await page.click('[data-option="track"] [data-value="proving-oval"]');
+  await page.click('[data-option="laps"] [data-value="3"]');
+  await page.click('[data-option="opponents"] [data-value="5"]');
+  await page.evaluate((scale) => {
+    window.__gameE2E.setAutopilot(true);
+    window.__gameE2E.setTimeScale(scale);
+  }, TIME_SCALE);
+  await page.click('[data-action="start"]');
+  await page.locator('[data-screen="results"]').waitFor({ state: "visible", timeout: 180_000 });
+}
+
+const server = spawn("pnpm", ["--filter", "@game/client", "preview:e2e"], {
+  cwd: root,
+  stdio: "ignore",
+  detached: true,
+});
+let browser;
+try {
+  await waitForServer(URL);
+  browser = await chromium.launch({
+    args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
+  });
+
+  // --- Part A: XP and levels ---------------------------------------------------------
+  {
+    const { page, errors } = await newPage(browser, { profile: JSON.stringify(NEAR_LEVEL_2) });
+    const card = page.locator('[data-screen="start"] [data-field="player-card"]');
+    if (!(await card.isVisible())) fail("no player card on the start screen");
+    if ((await card.locator('[data-field="level"]').textContent()) !== "1")
+      fail("the player card should show level 1");
+    await shot(page, "start-player-card");
+    passed("the start screen shows the player card at level 1");
+
+    await quickRace(page);
+    const xp = page.locator('[data-screen="results"] [data-field="xp"]');
+    await xp.waitFor({ state: "visible" });
+    const lines = await xp.locator(".xp-line").evaluateAll((items) =>
+      items.map((li) => ({
+        source: li.dataset.source,
+        text: li.textContent,
+      })),
+    );
+    if (!lines.some((l) => l.source === "finish"))
+      fail(`no finishing XP: ${JSON.stringify(lines)}`);
+    const total = await xp.locator('[data-field="xp-total"]').textContent();
+    passed(`the results show the XP breakdown: ${lines.map((l) => l.text).join(" · ")} = ${total}`);
+
+    const banner = page.locator('[data-screen="level-up"]');
+    await banner.waitFor({ state: "visible", timeout: 5000 });
+    if ((await banner.locator(".level-up-number").textContent()) !== "2")
+      fail("the level-up banner should show level 2");
+    await shot(page, "level-up");
+    await page.keyboard.press("Enter");
+    await banner.waitFor({ state: "hidden", timeout: 2000 });
+    if (!(await page.locator('[data-screen="results"]').isVisible()))
+      fail("skipping the banner should leave the results showing");
+    await page.waitForTimeout(1200);
+    await shot(page, "results-xp");
+    passed("the level-up banner shows level 2 and Enter skips it (the results stay)");
+
+    const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("profile")));
+    if (saved.stats.races !== 4) fail(`the race was not counted: ${saved.stats.races}`);
+    if (!(saved.xp > 1000)) fail(`the XP was not saved: ${saved.xp}`);
+    if (saved.stats.bySeries.stock.races !== 1) fail("the SRL Stock stats were not counted");
+    passed(`the profile is saved: ${saved.xp} XP, ${saved.stats.races} races`);
+
+    await page.click('[data-screen="results"] [data-action="back"]');
+    await page.locator('[data-screen="start"]').waitFor({ state: "visible" });
+    if ((await card.locator('[data-field="level"]').textContent()) !== "2")
+      fail("the player card should show level 2 after the race");
+    passed("the player card shows level 2 back on the start screen");
+    if (errors.length > 0) fail(`page errors: ${errors.join(" | ")}`);
+    await page.close();
+  }
+
+  // A damaged save falls back to the backup copy.
+  {
+    const { page, errors } = await newPage(browser, {
+      profile: "{broken",
+      "profile.backup": JSON.stringify({ ...NEAR_LEVEL_2, xp: 1500, lifetimeXp: 1500 }),
+    });
+    const level = await page
+      .locator('[data-screen="start"] [data-field="player-card"] [data-field="level"]')
+      .textContent();
+    if (level !== "2") fail(`a damaged save should fall back to the backup (level 2): ${level}`);
+    passed("a damaged main save falls back to its backup copy");
+    if (errors.length > 0) fail(`page errors: ${errors.join(" | ")}`);
+    await page.close();
+  }
+
+  console.log("leveling e2e: all checks passed");
+} finally {
+  await browser?.close();
+  try {
+    process.kill(-server.pid);
+  } catch {}
+}

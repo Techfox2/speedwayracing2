@@ -29,7 +29,7 @@ export const ABOUT_CREDITS: readonly { readonly what: string; readonly credit: s
 export function aboutNotes(name: string): { readonly madeUp: string; readonly privacy: string } {
   return {
     madeUp: `The ${LEAGUE.name} (${LEAGUE.short}), its series, car makes, drivers, sponsors and tracks are made up. Any likeness to real ones is unintended.`,
-    privacy: `${name} keeps your settings and championship progress only in this browser. It sends nothing anywhere: no accounts, no ads, no analytics, no cookies.`,
+    privacy: `${name} keeps your settings, championships and progress (level, XP and stats) only on this computer. It sends nothing anywhere: no accounts, no ads, no analytics, no cookies.`,
   };
 }
 

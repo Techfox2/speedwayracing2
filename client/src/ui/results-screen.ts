@@ -1,8 +1,10 @@
 import type { RaceResult, SeriesId } from "@game/shared";
+import type { RaceAward } from "../game/progress.js";
 import type { ClassificationRow } from "../game/standings.js";
 import { formatLapTime, ordinal } from "../hud/format.js";
 import type { InputAction } from "../input/input-source.js";
 import { el, makeMark, seriesTag, setVisible } from "./dom.js";
+import { xpBreakdown } from "./xp-panel.js";
 
 /**
  * After the race: the full classification (the player's row highlighted, each car's pit
@@ -15,6 +17,8 @@ export class ResultsScreen {
   private series: HTMLElement | undefined;
   private readonly table: HTMLTableSectionElement;
   private readonly list: HTMLOListElement;
+  /** The race's XP (prompt 21), beside the player's laps. */
+  private readonly xpSlot: HTMLElement;
   private readonly buttons: HTMLButtonElement[];
   private selected = 0;
   private shown = "";
@@ -53,14 +57,28 @@ export class ResultsScreen {
     const row = el("div", "buttons");
     row.append(again, back);
     const hint = el("p", "hint", "Enter / Ⓐ race again · Esc / Ⓑ back to start");
-    panel.append(this.heading, table, lapsLabel, this.list, row, hint);
+    const lapsColumn = el("div", "results-laps");
+    lapsColumn.append(lapsLabel, this.list);
+    this.xpSlot = el("div", "results-xp");
+    const columns = el("div", "results-columns");
+    columns.append(lapsColumn, this.xpSlot);
+    panel.append(this.heading, table, columns, row, hint);
     this.root.append(panel);
     container.append(this.root);
     setVisible(this.root, false);
   }
 
-  show(rows: readonly ClassificationRow[], player: RaceResult, series?: SeriesId): void {
+  show(
+    rows: readonly ClassificationRow[],
+    player: RaceResult,
+    series?: SeriesId,
+    award?: RaceAward,
+  ): void {
     this.shown = "";
+    this.xpSlot.replaceChildren(
+      ...(award ? [el("p", "label laps-label", "XP"), xpBreakdown(award)] : []),
+    );
+    setVisible(this.xpSlot, award !== undefined);
     if (series && this.series?.dataset.series !== series) {
       const tag = seriesTag(series);
       tag.dataset.field = "series";

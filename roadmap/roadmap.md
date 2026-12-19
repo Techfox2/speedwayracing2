@@ -4,10 +4,10 @@
 
 ```mermaid
 flowchart LR
-    M0[M0 Setup] --> M1[M1 Playable prototype] --> M2[M2 Web release] --> M6[M6 PC release] --> M7[M7 iPhone version] --> M3[M3 Leveling] --> M4[M4 Accounts and online] --> M5[M5 Ranked season 1]
+    M0[M0 Setup] --> M1[M1 Playable prototype] --> M2[M2 Web release] --> M3[M3 Leveling, offline] --> M6[M6 PC release] --> M7[M7 iPhone version] --> M4[M4 Accounts and online] --> M5[M5 Ranked season 1]
 ```
 
-**Order (owner, 2026-12-14, prompt 18):** free on the web first (M2), then a proper PC version (M6), then an iPhone version (M7). The milestone numbers stay as they were, so links and older prompts keep working; the chart shows the order. Leveling, online and ranked (M3–M5) follow the PC and iPhone versions in the chart; whether leveling (offline, local saves) should come before the PC release instead is open question #72.
+**Order (owner, 2026-12-14, prompt 18):** free on the web first (M2), then a proper PC version (M6), then an iPhone version (M7). The milestone numbers stay as they were, so links and older prompts keep working; the chart shows the order. **Since prompt 21 (2026-12-19):** leveling comes before the paid PC release, offline with local saves, so the PC version gets it for free: M2 web → **M3 leveling (offline)** → M6 PC → M7 iPhone, with accounts, online and ranked (M4, M5) after them (open question #72 answered).
 
 ## M0 – Setup *(done)*
 **Goal:** repository structure, planning docs, tech-stack proposal.
@@ -67,12 +67,13 @@ flowchart LR
 
 **Exit:** public web build live on the owner's server (the owner deploys 0.1.0 with the [release checklist](../docs/technical/release-checklist.md)). *Was "basic analytics on retention": the owner decided on 2026-12-14 that the web version has no analytics (it sends nothing anywhere), so retention comes from playtests and player feedback instead.*
 
-## M3 – Leveling
-**Goal:** reasons to keep playing.
-- [ ] XP, levels and unlocks (see [leveling.md](../docs/systems/leveling.md)), local saves for guests
-- [ ] Credits, garage upgrades, cosmetics (see [economy.md](../docs/game-design/economy.md))
-- [ ] Career/season mode vs AI
-- [ ] Daily challenges
+## M3 – Leveling *(current: offline, local saves; prompt 21)*
+**Goal:** reasons to keep playing. Offline and local first (prompt 21), in a way that moves to a server later; before the PC release (#72).
+- [x] XP and levels: the XP rules, the rising-then-flat curve, level cap 50 and 10 prestige ranks in `shared/`; the local profile with versions, migrations and a backup copy; the XP breakdown after every race and championship round, the level-up banner and the player card on the start screen ([prompt 21](../prompts/21-leveling-garage-challenges-time-trial.md) part A, [leveling.md](../docs/systems/leveling.md))
+- [ ] The garage and cosmetic unlocks (prompt 21 part B)
+- [ ] Daily and weekly challenges (prompt 21 part C)
+- [ ] ~~Credits, garage upgrades~~: no credits or purchases for now (prompt 21; [economy.md](../docs/game-design/economy.md)); cosmetics come from levels
+- [x] Career/season mode vs AI: the championship (prompt 16), which gives XP since prompt 21
 
 **Exit:** players come back on day 2/day 7 at target rates.
 

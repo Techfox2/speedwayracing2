@@ -1830,3 +1830,291 @@ td .make-mark {
     margin-top: 2px;
   }
 }
+
+/* --- Leveling (prompt 21 part A, design-language.md "Leveling") -------------------------- */
+
+/* The level as a slanted yellow plate with ink digits (yellow is the player). */
+.level-plate {
+  display: inline-block;
+  min-width: 2.1em;
+  padding: 0 6px;
+  border: var(--outline) solid var(--ui-panel);
+  background: var(--ui-accent);
+  color: var(--ui-text-on-light);
+  font-family: var(--font-display);
+  font-size: var(--size-text-large);
+  font-weight: var(--font-display-weight);
+  line-height: 1.2;
+  text-align: center;
+  transform: skewX(var(--size-slant));
+  box-shadow: 2px 2px 0 var(--ui-secondary);
+}
+
+.prestige-badge {
+  display: inline-block;
+  padding: 0 6px;
+  border: var(--outline) solid var(--ui-panel);
+  background: var(--ui-secondary);
+  color: var(--ui-text-on-light);
+  font-family: var(--font-display);
+  font-size: var(--size-text-small);
+  font-weight: var(--font-display-weight);
+  letter-spacing: var(--font-display-tracking);
+  transform: skewX(var(--size-slant));
+}
+
+/* The XP bar: an ink track with a hard outline and a yellow fill, slanted like the HUD. */
+.xp-bar {
+  height: 10px;
+  border: var(--outline) solid var(--ui-text-muted);
+  background: var(--ui-panel);
+  transform: skewX(var(--size-slant));
+}
+
+.xp-fill {
+  width: 0;
+  height: 100%;
+  background: var(--ui-accent);
+}
+
+.xp-bar.filling .xp-fill {
+  transition: width 0.9s ease-out;
+}
+
+/* The player card in the start screen's head. */
+.player-card {
+  display: grid;
+  flex: none;
+  gap: 2px;
+  width: 150px;
+  text-align: left;
+}
+
+/* Kept low, so the head line is no taller than the wordmark (the start screen fits 600 px). */
+.player-card .level-plate {
+  line-height: 1.05;
+}
+
+.player-card .xp-bar {
+  height: 8px;
+}
+
+.player-card-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.player-card .player-name {
+  overflow: hidden;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.player-card .player-title {
+  color: var(--ui-text-muted);
+  font-size: var(--size-text-small);
+  line-height: 1.1;
+}
+
+/* Results: the player's laps and the race's XP side by side. */
+.results-columns {
+  display: flex;
+  gap: 18px;
+  align-items: flex-start;
+}
+
+.results-laps,
+.results-xp {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.xp-breakdown {
+  text-align: left;
+}
+
+.results-laps .lap {
+  gap: 8px;
+  white-space: nowrap;
+}
+
+/* Short windows: the XP lines close up so the results still fit 800 × 600. */
+@media (max-height: 700px) {
+  .xp-line {
+    padding: 0 4px;
+    font-size: var(--size-text-small);
+  }
+
+  .xp-foot .xp-total {
+    font-size: var(--size-text);
+  }
+}
+
+.xp-lines {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.xp-line {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 2px 4px;
+  border-top: 1px solid var(--ui-rule);
+}
+
+.xp-line .xp-value {
+  color: var(--ui-gain);
+  font-variant-numeric: tabular-nums;
+}
+
+.xp-line.minus .xp-value {
+  color: var(--ui-text-muted);
+}
+
+.xp-foot {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 10px;
+  align-items: center;
+  margin-top: 6px;
+}
+
+.xp-foot .xp-total {
+  grid-column: 1 / -1;
+  color: var(--ui-accent);
+  font-family: var(--font-display);
+  font-size: var(--size-text-large);
+  font-weight: var(--font-display-weight);
+  letter-spacing: var(--font-display-tracking);
+}
+
+.xp-foot .xp-left {
+  grid-column: 1 / -1;
+  color: var(--ui-text-muted);
+  font-size: var(--size-text-small);
+}
+
+.xp-none {
+  margin: 4px 0;
+  color: var(--ui-text-muted);
+}
+
+/* The championship round: the XP in one row under the tables. */
+.xp-breakdown.compact {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  align-items: center;
+  justify-content: center;
+  margin-top: 10px;
+}
+
+.xp-breakdown.compact .xp-lines {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  justify-content: center;
+}
+
+.xp-breakdown.compact .xp-line {
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  font-size: var(--size-text-small);
+}
+
+.xp-breakdown.compact .xp-foot {
+  grid-template-columns: auto auto 120px auto;
+  margin: 0;
+}
+
+.xp-breakdown.compact .xp-foot > * {
+  grid-column: auto;
+}
+
+/* The level-up moment: an ink plate with a hard periwinkle shadow over a dim scrim, the
+   number on a big yellow plate; pops in (no motion with reduced motion), closes itself. */
+.level-up {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--ui-scrim-alpha);
+  color: var(--ui-text);
+  cursor: pointer;
+}
+
+.level-up-plate {
+  padding: 18px 48px 14px;
+  border: var(--outline) solid var(--ui-accent);
+  background: var(--ui-panel);
+  text-align: center;
+  transform: skewX(var(--size-slant));
+  box-shadow: 8px 8px 0 var(--ui-secondary);
+}
+
+.level-up-title {
+  margin: 0;
+  color: var(--ui-accent);
+  font-family: var(--font-display);
+  font-size: var(--size-heading);
+  font-weight: var(--font-display-weight);
+  letter-spacing: var(--font-display-tracking);
+  text-transform: uppercase;
+}
+
+.level-up-number {
+  display: inline-block;
+  min-width: 1.6em;
+  margin: 6px 0;
+  padding: 0 14px;
+  border: var(--outline) solid var(--ui-panel);
+  background: var(--ui-accent);
+  color: var(--ui-text-on-light);
+  font-family: var(--font-display);
+  font-size: calc(var(--size-hud-big) * 2);
+  font-weight: var(--font-display-weight);
+  line-height: 1;
+}
+
+.level-up-extra {
+  max-width: 420px;
+  margin: 4px auto 0;
+  color: var(--ui-text);
+}
+
+.level-up-hint {
+  margin: 8px 0 0;
+  color: var(--ui-text-muted);
+  font-size: var(--size-text-small);
+}
+
+.level-up.pop .level-up-plate {
+  animation: level-pop var(--motion-pop) ease-out;
+}
+
+.level-up[hidden] {
+  display: none;
+}
+
+@keyframes level-pop {
+  from {
+    transform: skewX(var(--size-slant)) scale(1.25);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .xp-bar.filling .xp-fill {
+    transition: none;
+  }
+
+  .level-up.pop .level-up-plate {
+    animation: none;
+  }
+}

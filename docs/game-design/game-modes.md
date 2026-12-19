@@ -4,7 +4,7 @@
 
 | Mode | Players | Affects level/XP | Affects ranked | Milestone (draft) |
 |---|---|---|---|---|
-| Quick race | 1 + AI | Yes | No | M1 |
+| Quick race | 1 + AI | Yes (since prompt 21) | No | M1 |
 | Time trial | 1 (ghosts) | Yes (small) | No; own leaderboards | M2 |
 | Career / season | 1 + AI | Yes | No | M3 |
 | Casual online | 2–12 online | Yes | No | M4 |
@@ -121,7 +121,7 @@ Open question #61 (a round could only be raced to the flag) is answered with **R
 
 Why a DNF rather than "restart the round": a restart would let a player retry a bad round until it went well, which the season's fixed seed and its straight grid try not to reward; a DNF keeps every round counting. A restart is not needed to get unstuck either: reverse gets a stuck car going again, and Retire is the way out of a round the player does not want to finish. A quick race has no Retire (it records nothing; a reload leaves it).
 
-Not in the championship (on purpose): XP, levels, rewards, unlocks, ranked, online, qualifying.
+Not in the championship (on purpose): ranked, online, qualifying. Since prompt 21 rounds give XP (a round finished gives the race XP plus +50; the season's end a bonus by final position; [leveling.md](../systems/leveling.md#xp-table-built)); a retired round gives nothing.
 
 ## Casual online
 Matchmade races without rating changes. Good for learning online racing.

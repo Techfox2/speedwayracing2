@@ -146,9 +146,10 @@ try {
   await page.screenshot({ path: join(outDir, "race-pack.png") });
   console.log(`mid-race: ${position}, ${standingRows} cars in the standings`);
 
-  // Lap 2: the lap counter moves on.
+  // Lap 2: the lap counter moves on. (120 s: with a software renderer the game can run at
+  // half speed, and the standing-start lap takes about 30 s of game time.)
   await page.waitForFunction(() => window.__gameE2E.view().lapsCompleted >= 1, null, {
-    timeout: 60_000,
+    timeout: 120_000,
   });
   await page.waitForTimeout(1500 / TIME_SCALE);
   const lapText = await page.locator('[data-field="lap"]').textContent();

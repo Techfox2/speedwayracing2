@@ -10,6 +10,8 @@ Write entries for players, not developers ("Added night races on all ovals", not
 
 ### Added
 
+- **Levels and XP:** every race you finish now earns XP: for the time you raced, your finishing position, a clean race, overtakes, laps led and the fastest lap, plus a bonus for your first win of the day. Championship rounds earn a little extra, and the end of a season more. After the race you see where every point came from and watch your bar fill; a level-up gets its own moment. Your level, your XP bar and (one day) your prestige badge sit on a player card on the title screen. Reach level 50 and you can prestige: back to level 1 with a badge, keeping everything you've unlocked. Nothing in the game is locked: levels only add cosmetics. Your progress stays on your computer.
+
 - **Change your controls:** Settings has a new **Controls** tab where you can give every driving and race action your own keys (two each) and gamepad buttons. If the key is already taken, the two swap and the game tells you. **Reset to defaults** brings the usual controls back. Esc always pauses. How to play and the tips in a race show your own keys.
 - **Controller vibration:** your gamepad now rumbles when you touch another car, hit the wall, or run over kerbs and gravel (in browsers and pads that support it). Turn it off in Settings → Controls.
 - **Ultra graphics** for strong PCs: sharper edges, finer shadows, more detail further away and a fuller crowd and venue. Choose it in Settings → Graphics. If the game runs slowly on Ultra, it suggests High or Low.

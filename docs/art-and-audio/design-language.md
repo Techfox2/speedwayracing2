@@ -428,6 +428,17 @@ When a car slides sideways faster than 2.5 m/s (full strength at 8 m/s), its rea
 - **Skid marks** are `decal`: flat toon strips 0.28 m wide in a darkened warm grey, laid every 0.5 m under each rear wheel and lifted 4 cm with a polygon offset so they don't flicker. The oldest strip is reused when the pool is full.
 - **One draw call each**: both are instanced pools shared by all cars. Low: 32 puffs (emitted at a third of the rate) and 200 skid strips; High: 96 puffs and 600 strips (`quality.ts`).
 
+## Leveling (prompt 21)
+
+The leveling screens use the same pieces as the rest of the UI: ink panels, the 2 px outline, the 8° slant, hard offset shadows and the display font for numbers. Yellow stays "you": the level and the XP belong to the player, so both are yellow.
+
+- **Level plate:** the level number in the display font, ink on a **yellow plate** with an ink outline, slanted 8°, with a 2 px periwinkle hard shadow (`.level-plate`). Used on the player card and under the XP breakdown.
+- **XP bar:** an ink track with a warm-grey outline and a **yellow fill**, slanted like the HUD blocks, 10 px tall; no gradient, no glow (`.xp-bar`). After a race it fills from where it was to the new value in 0.9 s (from empty after a level-up); with reduced motion it jumps.
+- **Prestige badge:** "P1" … "P10" on a small **periwinkle** plate with ink text, slanted (`.prestige-badge`); none before the first prestige.
+- **Player card:** on the start screen's head line, after the SRL mark: the level plate and the player's name, the XP bar under them, and the title (or "Level N") in muted small text (`.player-card`, 150 px wide so the head still fits 800 × 600).
+- **XP breakdown:** on the results screen beside "Your laps", under the label "XP": one row per source (label left, "+65" right in **teal**, the gain colour; a minus line such as the short-race cap in muted grey), the total in the display font in yellow ("+412 XP"), the level plate and the bar, and "1,081 XP to level 3". In a championship round the same rows sit in one wrapped line under the tables (`.xp-breakdown.compact`). A race that gives nothing says why ("No XP for a race not finished").
+- **Level-up:** a short banner over the screen: an ink plate with a yellow outline and a hard 8 px periwinkle shadow, slanted, "LEVEL UP" in the display font, the new level big on a yellow plate, what it unlocked in one line, and "Enter / Ⓐ / click to continue". It pops in (scale 1.25 → 1 in 0.25 s; none with reduced motion), stays 2.6 s, and any confirm, back or click closes it; the screen behind runs on. No confetti, no sound sting beyond the menu click.
+
 ## Open items
 
 - ~~**Game name and logo**~~: the game is CFT Academy and has its wordmark and icons (prompt 18, [above](#game-logo-and-title-screen-prompt-18)); a formal trademark check before the paid releases is [open question #69](../../roadmap/open-questions.md).

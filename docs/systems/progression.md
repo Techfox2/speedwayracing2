@@ -1,6 +1,8 @@
 # Progression
 
-> **Status: Draft.** How the separate reward systems fit together without overlapping.
+> **Status: Draft; the level track is built (prompt 21).** How the separate reward systems fit together without overlapping.
+
+**Built so far (prompt 21, offline):** XP and levels with prestige ([leveling.md](leveling.md)), stored in the local profile. There are **no credits, no purchases and no currency** yet ([economy.md](../game-design/economy.md)); levels unlock cosmetics only and never lock anything playable.
 
 ## The four progress tracks
 
@@ -45,10 +47,10 @@ One free reroll per day. Challenges should push variety, not grinding a single m
 
 ## Championship and progression (later)
 
-The offline championship (prompt 16, [game-modes.md](../game-design/game-modes.md#championship-prompt-16)) gives **no** XP, levels, credits, rewards or unlocks yet, and never touches ranked. When the XP and reward systems are built, it is meant to connect like this (draft, nothing of it is in the code):
+The offline championship (prompt 16, [game-modes.md](../game-design/game-modes.md#championship-prompt-16)) never touches ranked. **Since prompt 21 it gives XP** (built as below): every round finished gives the race XP plus +50, and the season's end gives +1000 / +750 / +500 for the top three and +250 for any other position ([leveling.md](leveling.md#xp-table-built)). Season cosmetics are still a draft:
 
-- **XP per round, as a quick race:** for time raced and the finish, by the same shared XP rules as any offline race (level = time and effort). The championship's points and standings never feed XP or level directly, and nothing in the championship ever feeds rank (rule 2).
-- **A season reward on completion:** finishing a season (any position) could give a cosmetic (e.g. a season badge on the car); winning it a second cosmetic. Cosmetic only, so a season is never needed to be competitive.
+- **XP per round, as a quick race (built):** for time raced and the finish, by the same shared XP rules as any offline race (level = time and effort). The championship's points and standings never feed XP or level directly, and nothing in the championship ever feeds rank (rule 2).
+- **A season reward on completion (built as XP; a season badge is a draft):** finishing a season (any position) could give a cosmetic (e.g. a season badge on the car); winning it a second cosmetic. Cosmetic only, so a season is never needed to be competitive.
 - **Unlocks:** later seasons or harder AI could unlock by level, not by championship results, so a weak driver is never locked out of content.
 - **Server checks:** offline results are not trusted (CLAUDE.md). Any XP or reward from a championship round would be re-checked on the server like any other offline race (inputs and seed replayed with the shared rules), so the season format keeps the seed and every round's results for that.
 

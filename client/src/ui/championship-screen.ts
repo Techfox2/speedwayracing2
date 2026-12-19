@@ -36,11 +36,13 @@ import {
   serializeSeason,
   TRACK_DATA,
 } from "@game/shared";
+import type { RaceAward } from "../game/progress.js";
 import { formatLapTime, ordinal } from "../hud/format.js";
 import type { InputAction } from "../input/input-source.js";
 import type { KeyValueStore } from "../platform/platform.js";
 import { el, makeMark, seriesTag, setVisible } from "./dom.js";
 import { SERIES_CHOICES } from "./race-choices.js";
+import { xpBreakdown } from "./xp-panel.js";
 
 type View = "hub" | "confirm" | "round" | "final";
 
@@ -69,6 +71,8 @@ export class ChampionshipScreen {
   private focused = 0;
   /** The round just raced, for the round-result view. */
   private lastRound: { season: Season; round: RoundResult } | undefined;
+  /** The XP of the round just raced (prompt 21), shown under its result. */
+  private award: RaceAward | undefined;
 
   constructor(
     container: HTMLElement,
@@ -97,8 +101,9 @@ export class ChampionshipScreen {
   }
 
   /** After a round: its result and the standings (or the final standings after the last). */
-  showRound(season: Season): void {
+  showRound(season: Season, award?: RaceAward): void {
     this.series = season.series;
+    this.award = award;
     const round = season.results[season.results.length - 1];
     if (!round) {
       this.showHub(season.series);
@@ -464,6 +469,7 @@ export class ChampionshipScreen {
     const columns = el("div", "champ-columns");
     columns.append(result, this.standingsTable(season, points));
     this.panel.append(columns);
+    if (this.award) this.panel.append(xpBreakdown(this.award, true));
     const row = el("div", "buttons");
     row.append(
       isSeasonOver(season)

@@ -7,6 +7,7 @@ import {
   countdownValue,
   createRace,
   currentLapSeconds,
+  EMPTY_TALLY,
   limiterActive,
   PIT_SERVICE_SECONDS,
   type PitPhase,
@@ -18,6 +19,7 @@ import {
   type RaceConfig,
   type RaceResult,
   type RaceState,
+  type RaceTally,
   raceResults,
   retireCar,
   rightSideServiceAllowed,
@@ -29,6 +31,7 @@ import {
   type Track,
   type TyreWear,
   trackLimitPenaltySeconds,
+  updateRaceTally,
 } from "@game/shared";
 import { formatLapTime, trackLimitMessage } from "../hud/format.js";
 
@@ -111,6 +114,10 @@ export class RaceSession {
   readonly playerIndex: number;
   /** The pit service the player has chosen (four tyres unless switched, ovals only). */
   pitService: PitService = "four";
+  /** The player's overtakes, laps led and distance so far (prompt 21, for XP and stats). */
+  tally: RaceTally = EMPTY_TALLY;
+  /** The race's XP has been given (once per race). */
+  awarded = false;
 
   constructor(
     readonly config: RaceConfig,
@@ -164,7 +171,9 @@ export class RaceSession {
   step(input: CarInput): void {
     this.prevCars = this.cars;
     const given = { ...input, pitService: input.pitService ?? this.pitService };
+    const before = this.race;
     this.race = stepRace(this.race, [given], this.track, this.params);
+    this.tally = updateRaceTally(this.tally, before, this.race, this.track, this.playerIndex);
     this.cars = this.race.cars.map((c) => c.car);
   }
 

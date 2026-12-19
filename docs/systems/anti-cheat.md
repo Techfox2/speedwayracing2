@@ -36,6 +36,8 @@ flowchart LR
 
 The end-to-end test hook (a scripted driver, `client/src/e2e/`) is only compiled into the `--mode e2e` build and is absent from the production build, so it is not a ready-made bot in the shipped client.
 
+**What the server will recheck for XP (prompt 21).** Today XP is computed and stored on the player's computer, so a local profile can be edited; that only fools the player, because nothing local feeds a rating, a leaderboard or anyone else. When accounts come, the server recomputes XP from validated results with the same pure functions: the race is re-run from its config and inputs (`simulateRace`), the tally (`updateRaceTally`: overtakes, laps led, distance) and the XP (`playerRace`, `raceXp`) are recomputed, and the daily rules (first win, the short-race soft cap, challenges, personal bests once per track per day) are applied with the server's own clock. A guest profile uploaded on account creation is a claim, capped and checked as in [accounts-and-saves.md](accounts-and-saves.md#the-local-profile-prompt-21).
+
 Client-side anti-tamper (obfuscation, integrity checks) is a small extra, never the main defence — the browser client can always be modified.
 
 ## Reporting and review

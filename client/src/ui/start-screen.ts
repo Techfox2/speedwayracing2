@@ -235,6 +235,8 @@ export class StartScreen {
   private linkRow: HTMLElement | undefined;
   private readonly hint: HTMLElement;
   private focusedLink = 0;
+  /** The head line (wordmark, framing line, league mark, and the player card since prompt 21). */
+  private readonly head: HTMLElement;
 
   constructor(
     container: HTMLElement,
@@ -257,6 +259,7 @@ export class StartScreen {
     // The game's wordmark, the one-line framing and the league mark share one line, so the
     // whole screen fits a 720 px (and a 600 px) tall window (prompts 12 and 18).
     const head = el("div", "start-head");
+    this.head = head;
     head.append(
       gameLogo(gameName),
       el("p", "intro", framingLine(gameName)),
@@ -319,6 +322,11 @@ export class StartScreen {
     container.append(this.root);
     this.render();
     setVisible(this.root, false);
+  }
+
+  /** Adds an element to the head line, after the league mark (the player card, prompt 21). */
+  addToHead(node: HTMLElement): void {
+    this.head.append(node);
   }
 
   /** The driving keys named in the hint line (the player's own, prompt 20 part B). */

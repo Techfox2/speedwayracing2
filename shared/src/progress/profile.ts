@@ -1,0 +1,309 @@
+/**
+ * The local player profile (prompt 21 part A, docs/systems/accounts-and-saves.md): level, XP,
+ * prestige, stats and the day's XP record. Pure data and rules; the client stores it as JSON
+ * through the platform layer (local storage on the web, a file in the PC app). It carries a
+ * version number, older saves are migrated step by step, and a damaged save falls back field
+ * by field, so one bad value never costs the whole profile.
+ *
+ * When accounts exist (M4), the same JSON is what a guest uploads once; the server then
+ * recomputes what it can from validated results and keeps the earned values itself.
+ */
+import type { SeriesId } from "../league.js";
+import { floor, max, min } from "../math/index.js";
+import { canPrestige, LEVEL_CURVE, levelInfo, type RaceXp, roundXp } from "./xp.js";
+
+/** The profile format written today. */
+export const PROFILE_VERSION = 1;
+/** The storage key (neutral, never the game's name). */
+export const PROFILE_KEY = "profile";
+/** A second copy, read when the main one is damaged. */
+export const PROFILE_BACKUP_KEY = "profile.backup";
+
+export interface SeriesStats {
+  readonly races: number;
+  readonly wins: number;
+  readonly podiums: number;
+  readonly laps: number;
+  /** Metres driven in races. */
+  readonly distance: number;
+  /** Seconds raced (from "go" to the flag). */
+  readonly seconds: number;
+}
+
+export interface ProfileStats extends SeriesStats {
+  readonly bySeries: Readonly<Record<SeriesId, SeriesStats>>;
+}
+
+/** The current local day's XP record (days are "YYYY-MM-DD" in the local calendar). */
+export interface DailyRecord {
+  /** The day `shortRaceXp` belongs to. */
+  readonly day: string;
+  /** XP earned that day from very short races (daily soft cap). */
+  readonly shortRaceXp: number;
+  /**
+   * Days whose first-win bonus was given (the latest `DAYS_KEPT`), so a clock set back to a
+   * day already rewarded never rewards it again.
+   */
+  readonly firstWinDays: readonly string[];
+}
+
+export interface Profile {
+  readonly version: number;
+  /** XP of the current run (since the last prestige); the level comes from it. */
+  readonly xp: number;
+  /** Prestige rank, 0..LEVEL_CURVE.maxPrestige. */
+  readonly prestige: number;
+  /** Every XP point ever earned (never goes down, survives prestige). */
+  readonly lifetimeXp: number;
+  readonly stats: ProfileStats;
+  readonly daily: DailyRecord;
+}
+
+/** Days remembered for the first-win and once-per-day rules. */
+export const DAYS_KEPT = 31;
+
+const SERIES_IDS: readonly SeriesId[] = ["stock", "open", "gt"];
+
+export const EMPTY_SERIES_STATS: SeriesStats = {
+  races: 0,
+  wins: 0,
+  podiums: 0,
+  laps: 0,
+  distance: 0,
+  seconds: 0,
+};
+
+export function newProfile(): Profile {
+  return {
+    version: PROFILE_VERSION,
+    xp: 0,
+    prestige: 0,
+    lifetimeXp: 0,
+    stats: {
+      ...EMPTY_SERIES_STATS,
+      bySeries: { stock: EMPTY_SERIES_STATS, open: EMPTY_SERIES_STATS, gt: EMPTY_SERIES_STATS },
+    },
+    daily: { day: "", shortRaceXp: 0, firstWinDays: [] },
+  };
+}
+
+/** A local calendar day as "YYYY-MM-DD" (the client passes its own clock's date). */
+export function dayKey(year: number, month: number, date: number): string {
+  const two = (n: number) => (n < 10 ? `0${n}` : String(n));
+  return `${year}-${two(month)}-${two(date)}`;
+}
+
+/** True for a well-formed day key. */
+export function isDayKey(value: unknown): value is string {
+  return typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value);
+}
+
+/** What today allows (first win, short-race room), from the profile's daily record. */
+export function dailyState(profile: Profile, day: string) {
+  return {
+    firstWinAvailable: !profile.daily.firstWinDays.includes(day),
+    shortRaceXp: profile.daily.day === day ? profile.daily.shortRaceXp : 0,
+  };
+}
+
+/** A finished race, for the stats (whatever XP it gave). */
+export interface RaceSummary {
+  readonly series: SeriesId;
+  readonly position: number;
+  readonly finished: boolean;
+  readonly lapsCompleted: number;
+  readonly distance: number;
+  readonly seconds: number;
+}
+
+function addRace(s: SeriesStats, race: RaceSummary): SeriesStats {
+  const won = race.finished && race.position === 1;
+  const podium = race.finished && race.position <= 3;
+  return {
+    races: s.races + 1,
+    wins: s.wins + (won ? 1 : 0),
+    podiums: s.podiums + (podium ? 1 : 0),
+    laps: s.laps + race.lapsCompleted,
+    distance: s.distance + race.distance,
+    seconds: s.seconds + race.seconds,
+  };
+}
+
+/** The level-up a change of XP made (levels from `from` to `to`, in the same run). */
+export interface LevelChange {
+  readonly from: number;
+  readonly to: number;
+  readonly xpBefore: number;
+  readonly xpAfter: number;
+}
+
+/** Adds XP to the run (no level past the cap; XP past it is kept as overflow). */
+export function addXp(profile: Profile, xp: number): { profile: Profile; change: LevelChange } {
+  const gained = max(0, roundXp(xp));
+  const xpAfter = profile.xp + gained;
+  return {
+    profile: { ...profile, xp: xpAfter, lifetimeXp: profile.lifetimeXp + gained },
+    change: {
+      from: levelInfo(profile.xp).level,
+      to: levelInfo(xpAfter).level,
+      xpBefore: profile.xp,
+      xpAfter,
+    },
+  };
+}
+
+/**
+ * Records a race: its stats, its XP (from `raceXp`) and the day's record. `day` is the local
+ * day the race ended on.
+ */
+export function recordRace(
+  profile: Profile,
+  race: RaceSummary,
+  award: RaceXp,
+  day: string,
+): { profile: Profile; change: LevelChange } {
+  const today = dailyState(profile, day);
+  const firstWinDays = award.firstWin
+    ? [...profile.daily.firstWinDays.filter((d) => d !== day), day].slice(-DAYS_KEPT)
+    : profile.daily.firstWinDays;
+  const stats: ProfileStats = {
+    ...addRace(profile.stats, race),
+    bySeries: {
+      ...profile.stats.bySeries,
+      [race.series]: addRace(profile.stats.bySeries[race.series], race),
+    },
+  };
+  const withRace: Profile = {
+    ...profile,
+    stats,
+    daily: { day, shortRaceXp: today.shortRaceXp + award.shortRaceXp, firstWinDays },
+  };
+  return addXp(withRace, award.total);
+}
+
+/**
+ * Prestige (leveling.md): at the cap, the run's XP goes back to 0 (level 1) and the prestige
+ * rank goes up by one, up to `LEVEL_CURVE.maxPrestige`. Everything unlocked stays. Returns the
+ * profile unchanged when the run cannot prestige.
+ */
+export function prestige(profile: Profile): Profile {
+  if (!canPrestige(profile.xp, profile.prestige)) return profile;
+  return { ...profile, xp: 0, prestige: profile.prestige + 1 };
+}
+
+// --- Saving and loading ---------------------------------------------------------------
+
+export function serializeProfile(profile: Profile): string {
+  return JSON.stringify({ ...profile, version: PROFILE_VERSION });
+}
+
+type Json = Record<string, unknown>;
+
+function isObject(value: unknown): value is Json {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/** A whole number ≥ 0 (finite), else the fallback. */
+function count(value: unknown, fallback = 0, limit = Number.MAX_SAFE_INTEGER): number {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0
+    ? min(floor(value), limit)
+    : fallback;
+}
+
+/** A number ≥ 0 (finite), else the fallback. */
+function amount(value: unknown, fallback = 0): number {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : fallback;
+}
+
+function parseSeriesStats(value: unknown): SeriesStats {
+  if (!isObject(value)) return EMPTY_SERIES_STATS;
+  return {
+    races: count(value.races),
+    wins: count(value.wins),
+    podiums: count(value.podiums),
+    laps: count(value.laps),
+    distance: amount(value.distance),
+    seconds: amount(value.seconds),
+  };
+}
+
+function parseStats(value: unknown): ProfileStats {
+  const base = parseSeriesStats(value);
+  const by = isObject(value) && isObject(value.bySeries) ? value.bySeries : {};
+  const bySeries = Object.fromEntries(
+    SERIES_IDS.map((id) => [id, parseSeriesStats(by[id])]),
+  ) as Record<SeriesId, SeriesStats>;
+  return { ...base, bySeries };
+}
+
+function parseDaily(value: unknown): DailyRecord {
+  if (!isObject(value)) return newProfile().daily;
+  const days = Array.isArray(value.firstWinDays) ? value.firstWinDays.filter(isDayKey) : [];
+  return {
+    day: isDayKey(value.day) ? value.day : "",
+    shortRaceXp: count(value.shortRaceXp),
+    firstWinDays: days.slice(-DAYS_KEPT),
+  };
+}
+
+/**
+ * Migrations from each older version to the next, applied in order to the raw JSON. Version 1
+ * is the first format, so the table is empty today; each later format adds its step here
+ * (and a test with a save of the older version).
+ */
+export const PROFILE_MIGRATIONS: Readonly<Record<number, (old: Json) => Json>> = {};
+
+/** Brings raw JSON of any known version up to `PROFILE_VERSION`. */
+export function migrateProfile(raw: Json): Json {
+  let data = raw;
+  let version = count(data.version, 1);
+  while (version < PROFILE_VERSION) {
+    const step = PROFILE_MIGRATIONS[version];
+    if (step) data = step(data);
+    version++;
+    data = { ...data, version };
+  }
+  return { ...data, version };
+}
+
+/** How a load went: a fresh profile, a clean read, or a read that had to fall back. */
+export type ProfileLoad = "new" | "ok" | "repaired" | "damaged";
+
+/**
+ * Reads a saved profile. Unknown or broken fields fall back to their defaults one by one
+ * ("repaired"); text that is not a profile at all gives a new profile ("damaged"), and the
+ * caller can then try its backup copy. A save from a newer version is read as far as this
+ * version understands it.
+ */
+export function parseProfile(text: string | null): { profile: Profile; load: ProfileLoad } {
+  if (text === null || text === "") return { profile: newProfile(), load: "new" };
+  let raw: unknown;
+  try {
+    raw = JSON.parse(text);
+  } catch {
+    return { profile: newProfile(), load: "damaged" };
+  }
+  if (!isObject(raw)) return { profile: newProfile(), load: "damaged" };
+  const data = migrateProfile(raw);
+  const fresh = newProfile();
+  const xp = count(data.xp, -1);
+  const prestigeRank = count(data.prestige, -1, LEVEL_CURVE.maxPrestige);
+  const lifetime = count(data.lifetimeXp, -1);
+  const profile: Profile = {
+    version: PROFILE_VERSION,
+    xp: xp < 0 ? fresh.xp : xp,
+    prestige: prestigeRank < 0 ? fresh.prestige : prestigeRank,
+    lifetimeXp: max(max(0, lifetime), max(0, xp)),
+    stats: parseStats(data.stats),
+    daily: parseDaily(data.daily),
+  };
+  const clean =
+    xp >= 0 &&
+    prestigeRank >= 0 &&
+    lifetime >= 0 &&
+    isObject(data.stats) &&
+    isObject(data.daily) &&
+    JSON.stringify(parseStats(data.stats)) === JSON.stringify(data.stats) &&
+    JSON.stringify(parseDaily(data.daily)) === JSON.stringify(data.daily);
+  return { profile, load: clean ? "ok" : "repaired" };
+}
