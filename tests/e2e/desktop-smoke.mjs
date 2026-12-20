@@ -18,7 +18,8 @@
 // and its renderer) are written to tests/e2e/output/desktop-smoke/ (the CI workflow uploads
 // them), and the screen that showed is named. If the app shows the "WebGL2 needed" screen with
 // SwiftShader (software graphics), it is launched once more with the machine's own graphics.
-// A runner with no WebGL2 at all (GitHub's macOS runners, CI run 50457038921) can be allowed
+// (GitHub's macOS runner: no WebGL2 with SwiftShader, CI run 50457038921; Metal works.)
+// A runner with no WebGL2 at all (no graphics device) can be allowed
 // with SMOKE_ALLOW_NO_WEBGL=1: the app-level checks still run (window, title, bridge, no Node,
 // a clean quit), the 3D ones are reported as not checked, with a warning. Players get exactly
 // the same app either way: only the test's switches differ.

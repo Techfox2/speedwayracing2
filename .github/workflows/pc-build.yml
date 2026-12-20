@@ -69,9 +69,11 @@ jobs:
         if: matrix.target == 'linux'
         run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
 
-      # GitHub's macOS runners may have no WebGL2 at all (no GPU; run 50457038921): there the
-      # smoke test checks the app itself and warns that the 3D part was not tested (prompt 21
-      # part E). A real Mac still needs the full test before a Mac release (release checklist).
+      # On GitHub's macOS runner, SwiftShader gives no WebGL2 (run 50457038921 timed out on the
+      # "WebGL2 needed" screen); the smoke test then uses the runner's own graphics (Metal),
+      # which passed in run 50572808321. Should a macOS runner have no WebGL2 at all, it checks
+      # the app itself and warns that the 3D part was not tested (prompt 21 part E). A real Mac
+      # still needs the full test before a Mac release (release checklist).
       - name: Smoke test the package
         env:
           NODE_PATH: ${{ runner.temp }}/pw/node_modules
