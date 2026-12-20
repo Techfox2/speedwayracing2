@@ -1423,29 +1423,47 @@ td .make-mark {
   margin-top: 10px;
 }
 
-/* In a short window (800 × 600) the links share the modes' line: the modes on the left, the
-   links on the right, and the panel's padding is a little tighter, so the start screen still
-   fits whole with the SRL GT make row. */
+/* In a short window (800 × 600) the panel's padding is a little tighter, so the start screen
+   still fits whole with the SRL GT make row. Since prompt 21 (the garage and challenges
+   links) the modes and the links each have a line of their own again, made up for with
+   lower mode buttons, lower choice buttons in the small rows and tighter margins. */
 @media (max-height: 700px) {
   .panel.start {
+    margin: 4px 0;
     padding-top: 10px;
     padding-bottom: 10px;
   }
 
   .panel.start > .mode-row {
-    justify-self: start;
+    grid-column: 1 / -1;
+    justify-self: center;
+    padding: 0;
+  }
+
+  .panel.start > .mode-row > .primary {
+    padding: 5px 18px;
   }
 
   .panel.start > .link-row {
-    grid-column: auto;
-    align-self: center;
-    justify-self: end;
+    grid-column: 1 / -1;
+    justify-self: center;
     gap: 8px;
-    margin-top: 0;
+    margin-top: 2px;
   }
 
   .panel.start > .link-row .small {
-    padding: 5px 12px;
+    padding: 3px 12px;
+  }
+
+  .panel.start > .hint {
+    margin-top: 2px;
+  }
+
+  .panel.start
+    > .option-row:not([data-option="track"]):not([data-option="series"]):not([data-option="make"])
+    .choice {
+    padding-top: 4px;
+    padding-bottom: 4px;
   }
 }
 
@@ -2328,4 +2346,44 @@ td .make-mark {
   .garage-row.focused .garage-note {
     display: block;
   }
+}
+
+/* Challenges (prompt 21 part C): today's three and this week's three, done ones ticked. */
+.challenge-list {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+  text-align: left;
+}
+
+.challenge {
+  display: grid;
+  grid-template-columns: 22px 1fr auto;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 12px;
+  border-left: 4px solid var(--ui-rule);
+  background: var(--ui-panel-raised);
+}
+
+.challenge.done {
+  border-left-color: var(--ui-gain);
+}
+
+.challenge-tick {
+  color: var(--ui-gain);
+  font-weight: 700;
+  text-align: center;
+}
+
+.challenge-progress {
+  color: var(--ui-text-muted);
+  font-size: var(--size-text-small);
+  white-space: nowrap;
+}
+
+.challenge.done .challenge-progress {
+  color: var(--ui-gain);
 }

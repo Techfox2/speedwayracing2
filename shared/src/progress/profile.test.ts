@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { type ChallengeRace, challengesFor, EMPTY_CHALLENGES } from "./challenges.js";
 import { DEFAULT_CARD, DEFAULT_LOADOUT } from "./cosmetics.js";
 import {
   addXp,
+  challengesOn,
   DAYS_KEPT,
   dailyState,
   dayKey,
@@ -12,6 +14,7 @@ import {
   parseProfile,
   prestige,
   type RaceSummary,
+  recordChallengeRace,
   recordRace,
   serializeProfile,
   withCard,
@@ -149,7 +152,7 @@ describe("the profile", () => {
     expect(parseProfile(JSON.stringify({ xp: 1500 })).profile.xp).toBe(1500);
   });
 
-  it("migrates a version 1 save (part A) to version 2: garage and card at their defaults", () => {
+  it("migrates a version 1 save (part A): garage, card and challenges at their defaults", () => {
     const v1 = {
       version: 1,
       xp: 2500,
@@ -159,9 +162,10 @@ describe("the profile", () => {
       daily: { day: "2026-12-19", shortRaceXp: 0, firstWinDays: ["2026-12-19"] },
     };
     const migrated = migrateProfile(v1);
-    expect(migrated.version).toBe(2);
+    expect(migrated.version).toBe(PROFILE_VERSION);
     expect(migrated.garage).toEqual({});
     expect(migrated.card).toEqual(DEFAULT_CARD);
+    expect(migrated.challenges).toEqual(EMPTY_CHALLENGES);
     const loaded = parseProfile(JSON.stringify(v1));
     expect(loaded.load).toBe("ok");
     expect(loaded.profile.xp).toBe(2500);
@@ -208,5 +212,53 @@ describe("the profile", () => {
       p = recordRace(p, SUMMARY, award(dailyState(p, day).firstWinAvailable), day).profile;
     }
     expect(p.daily.firstWinDays.length).toBe(DAYS_KEPT);
+  });
+
+  it("migrates a version 2 save (part B) to 3, keeping the garage and adding challenges", () => {
+    const v2 = {
+      ...JSON.parse(serializeProfile(newProfile())),
+      version: 2,
+      card: { ...DEFAULT_CARD, name: "Kit" },
+    };
+    delete v2.challenges;
+    const loaded = parseProfile(JSON.stringify(v2));
+    expect(loaded.load).toBe("ok");
+    expect(loaded.profile.card.name).toBe("Kit");
+    expect(loaded.profile.challenges).toEqual(EMPTY_CHALLENGES);
+  });
+
+  it("pays a completed challenge's XP once and keeps the progress in the save", () => {
+    const day = "2026-12-19";
+    const race: ChallengeRace = {
+      mode: "quick",
+      series: "stock",
+      road: false,
+      difficulty: "easy",
+      finished: true,
+      position: 1,
+      cars: 8,
+      clean: true,
+      overtakes: 7,
+      lapsLed: 3,
+      fastestLap: true,
+      twoTyreStops: 1,
+      distance: 30_000,
+      personalBests: 0,
+    };
+    const first = recordChallengeRace(newProfile(), day, race);
+    expect(first.lines.length).toBeGreaterThan(0);
+    const total = first.lines.reduce((sum, l) => sum + l.xp, 0);
+    expect(first.profile.xp).toBe(total);
+    expect(first.change.xpAfter).toBe(total);
+    for (const l of first.lines) expect(l.label.startsWith("Challenge · ")).toBe(true);
+    const again = recordChallengeRace(first.profile, day, race);
+    const paidTwice = again.lines.filter((l) => first.lines.some((f) => f.label === l.label));
+    expect(paidTwice).toEqual([]);
+    const loaded = parseProfile(serializeProfile(again.profile));
+    expect(loaded.load).toBe("ok");
+    expect(loaded.profile.challenges).toEqual(again.profile.challenges);
+    expect(challengesOn(loaded.profile, day).daily.map((p) => p.id)).toEqual(
+      challengesFor("daily", day).map((c) => c.id),
+    );
   });
 });

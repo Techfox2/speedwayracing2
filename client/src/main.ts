@@ -57,6 +57,7 @@ import { defaultQuality, type Quality } from "./render/quality.js";
 import { GameRenderer, type LookAssets } from "./render/scene.js";
 import { PLAYER_NUMBER } from "./theme/tokens.js";
 import { AboutScreen } from "./ui/about-screen.js";
+import { ChallengesScreen, challengesDone } from "./ui/challenges-screen.js";
 import { ChampionshipScreen, saveSeason } from "./ui/championship-screen.js";
 import { FirstRaceHints, HintToast, loadSeenHints, saveSeenHints } from "./ui/first-race-hints.js";
 import { GarageScreen, slotCar } from "./ui/garage-screen.js";
@@ -358,6 +359,12 @@ function refreshPlayerCard(): void {
   carsProfile = progress.profile;
   playerCard.update(progress.profile);
   setPlayerName(progress.profile.card.name);
+  // Today's challenges (part C): the button shows how many of the six are done.
+  const challenges = progress.challenges();
+  startScreen.setLinkText(
+    "challenges",
+    `Challenges ${challengesDone(challenges)}/${challenges.daily.length + challenges.weekly.length}`,
+  );
 }
 refreshPlayerCard();
 // The cars on the start screen's grid in the player's garage look.
@@ -400,8 +407,9 @@ platform.desktop?.onFullscreenChange(() => {
   if (settingsScreen.open) settingsScreen.update(settingsValues());
 });
 const aboutScreen = new AboutScreen(platform.root);
+const challengesScreen = new ChallengesScreen(platform.root);
 /** The menu screen open now, if any. */
-let menu: HowToPlayScreen | SettingsScreen | AboutScreen | undefined;
+let menu: HowToPlayScreen | SettingsScreen | AboutScreen | ChallengesScreen | undefined;
 
 function settingsValues(): SettingsValues {
   return { settings, quality: choices.quality };
@@ -420,6 +428,9 @@ function openMenu(link: Exclude<StartLink, "garage">): void {
   } else if (link === "settings") {
     settingsScreen.openScreen(settingsValues(), close);
     menu = settingsScreen;
+  } else if (link === "challenges") {
+    challengesScreen.openScreen(progress.challenges(), close);
+    menu = challengesScreen;
   } else {
     aboutScreen.openScreen(close);
     menu = aboutScreen;

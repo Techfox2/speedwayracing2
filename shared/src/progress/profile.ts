@@ -11,6 +11,14 @@
 import type { SeriesId } from "../league.js";
 import { floor, max, min } from "../math/index.js";
 import {
+  type ChallengeRace,
+  type ChallengeState,
+  challengesToday,
+  EMPTY_CHALLENGES,
+  parseChallenges,
+  recordChallenges,
+} from "./challenges.js";
+import {
   DEFAULT_CARD,
   type GarageKey,
   isGarageKey,
@@ -20,13 +28,14 @@ import {
   resolveLoadout,
   type UnlockState,
 } from "./cosmetics.js";
-import { canPrestige, LEVEL_CURVE, levelInfo, type RaceXp, roundXp } from "./xp.js";
+import { canPrestige, LEVEL_CURVE, levelInfo, type RaceXp, roundXp, type XpLine } from "./xp.js";
 
 /**
  * The profile format written today. 1: prompt 21 part A (XP, stats). 2: part B adds the
- * garage (a loadout per series and SRL GT make) and the player card.
+ * garage (a loadout per series and SRL GT make) and the player card. 3: part C adds the daily
+ * and weekly challenges.
  */
-export const PROFILE_VERSION = 2;
+export const PROFILE_VERSION = 3;
 /** The storage key (neutral, never the game's name). */
 export const PROFILE_KEY = "profile";
 /** A second copy, read when the main one is damaged. */
@@ -74,6 +83,8 @@ export interface Profile {
   readonly garage: Readonly<Partial<Record<GarageKey, Loadout>>>;
   /** Name, title and badge (prompt 21 part B). */
   readonly card: PlayerCardChoice;
+  /** Today's and this week's challenges, and the ones already paid (part C). */
+  readonly challenges: ChallengeState;
 }
 
 /** Days remembered for the first-win and once-per-day rules. */
@@ -103,6 +114,7 @@ export function newProfile(): Profile {
     daily: { day: "", shortRaceXp: 0, firstWinDays: [] },
     garage: {},
     card: DEFAULT_CARD,
+    challenges: EMPTY_CHALLENGES,
   };
 }
 
@@ -233,6 +245,31 @@ export function prestige(profile: Profile): Profile {
   return { ...profile, xp: 0, prestige: profile.prestige + 1 };
 }
 
+/** Today's and this week's challenges for the profile (part C), brought to `day`. */
+export function challengesOn(profile: Profile, day: string): ChallengeState {
+  return challengesToday(profile.challenges, day);
+}
+
+/**
+ * Counts a race (or a time-trial session) towards the challenges of `day` and pays each one
+ * it completes (once ever: see `recordChallenges`). Returns the XP lines it paid.
+ */
+export function recordChallengeRace(
+  profile: Profile,
+  day: string,
+  race: ChallengeRace,
+): { profile: Profile; lines: readonly XpLine[]; change: LevelChange } {
+  const recorded = recordChallenges(profile.challenges, day, race);
+  const lines: XpLine[] = recorded.completed.map((c) => ({
+    source: c.def.period === "daily" ? "dailyChallenge" : "weeklyChallenge",
+    label: `Challenge · ${c.def.text}`,
+    xp: c.xp,
+  }));
+  const xp = lines.reduce((sum, l) => sum + l.xp, 0);
+  const added = addXp({ ...profile, challenges: recorded.state }, xp);
+  return { profile: added.profile, lines, change: added.change };
+}
+
 // --- Saving and loading ---------------------------------------------------------------
 
 export function serializeProfile(profile: Profile): string {
@@ -304,6 +341,8 @@ function parseGarage(value: unknown, state: UnlockState): Partial<Record<GarageK
 export const PROFILE_MIGRATIONS: Readonly<Record<number, (old: Json) => Json>> = {
   // 1 → 2 (prompt 21 part B): the garage and the player card, both at their defaults.
   1: (old) => ({ ...old, garage: {}, card: { ...DEFAULT_CARD } }),
+  // 2 → 3 (prompt 21 part C): no challenges yet (today's are picked at the next start).
+  2: (old) => ({ ...old, challenges: EMPTY_CHALLENGES }),
 };
 
 /** Brings raw JSON of any known version up to `PROFILE_VERSION`. */
@@ -357,6 +396,7 @@ export function parseProfile(text: string | null): { profile: Profile; load: Pro
     daily: parseDaily(data.daily),
     garage,
     card,
+    challenges: parseChallenges(data.challenges),
   };
   const clean =
     xp >= 0 &&
@@ -367,6 +407,7 @@ export function parseProfile(text: string | null): { profile: Profile; load: Pro
     JSON.stringify(parseStats(data.stats)) === JSON.stringify(data.stats) &&
     JSON.stringify(parseDaily(data.daily)) === JSON.stringify(data.daily) &&
     JSON.stringify(garage) === JSON.stringify(data.garage) &&
-    JSON.stringify(card) === JSON.stringify(data.card);
+    JSON.stringify(card) === JSON.stringify(data.card) &&
+    JSON.stringify(profile.challenges) === JSON.stringify(data.challenges);
   return { profile, load: clean ? "ok" : "repaired" };
 }

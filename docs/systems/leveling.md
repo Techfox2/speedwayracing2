@@ -137,6 +137,32 @@ So **about 46–54 hours of racing alone, or about 32–35 hours for someone who
 
 **Player card** (start screen, garage): the name (default "You"; 2–16 letters, digits, spaces and . - _ '; kept on this computer, shown on the results and the championship standings), a title and a badge from the unlocked ones, the level and the prestige rank. The HUD keeps "You" for the player's row. A word filter for names waits for online play (open question #74).
 
+## Daily and weekly challenges (built, prompt 21 part C)
+
+Three **daily** challenges (**+400 XP** each) and three **weekly** challenges (**+1500 XP** each), on the start screen's **Challenges** button (it counts the ones done, "Challenges 2/6") and its panel, which shows each one's progress and ticks it off after the race that completes it; the results list its XP as "Challenge · …". Rules and pool: `shared/src/progress/challenges.ts`.
+
+- **Picked by the date alone:** the local calendar day for the dailies, the Monday that starts the week for the weeklies. A small generator seeded from "daily:2026-12-19" (or "weekly:2026-12-14") picks three of the period's pool, so every player has the same challenges on the same day and a server can pick them the same way later. Dates are counted in whole days with integer arithmetic (no time zones in the rules: the client passes its local date).
+- **Resets:** the dailies at local midnight, the weeklies on Monday (local). Progress of an old day or week is dropped when the new one starts.
+- **Paid once, ever:** each paid challenge is remembered as "daily:2026-12-19:d-lead-lap" (the latest 150, well over a month of dailies and ten weeks of weeklies). If the system clock is set back to a day already rewarded, its challenges show done and pay nothing; forwards again, the real day's challenges still pay once.
+- **Every challenge can be done against Easy AI** (owner's rule). The prompt's example "a clean race at Medium" became **"a clean race"** at any difficulty, since a Medium-only challenge could not be done at Easy; a test plays every challenge with Easy races only.
+- **No rerolls, no credits:** the draft's free daily reroll and credit rewards ([progression.md](progression.md#challenges)) are not built: there are no currencies ([economy.md](../game-design/economy.md)), and a reroll is a later idea.
+
+| Daily (3 of these each day) | Weekly (3 of these each week) |
+|---|---|
+| Finish 3 races | Finish 10 races |
+| Finish in the top 5 on a road course | Drive 150 km in races |
+| Finish on the podium on an oval | Make 30 overtakes |
+| Make 5 overtakes in one race | Win 3 races |
+| Finish a clean race (no contact, no track-limit warning) | Win a championship round |
+| Make a two-tyre pit stop on an oval | Lead 20 laps |
+| Lead a lap | Finish 5 clean races |
+| Set the fastest lap of a race | Finish 5 races on road courses |
+| Finish a race in SRL Stock / SRL Open / SRL GT (three challenges) | Finish on the podium 5 times |
+| Finish a championship round | |
+| Drive 20 km in races | |
+
+A "race" here is a quick race or a championship round against AI that the player finished; the overtakes, laps led and two-tyre stops count as they happen. The time trial (part D) adds its own challenges for personal bests.
+
 ## XP boosts
 
 | Boost | Source | Allowed? |

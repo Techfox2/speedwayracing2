@@ -35,7 +35,9 @@ flowchart TB
 4. **Exclusive rewards stay exclusive:** ranked season rewards can't be bought or earned another way.
 5. **Unlock cars by level, accelerate with credits** (draft) — players can buy a car early with credits but never with real money (open question).
 
-## Challenges – Draft
+## Challenges
+
+**Daily and weekly challenges are built (prompt 21 part C):** three a day (+400 XP each) and three a week (+1500 XP each), picked by the date, every one doable against Easy AI; the pool and the rules are in [leveling.md](leveling.md#daily-and-weekly-challenges-built-prompt-21-part-c). They give XP only (no currencies exist), and there is no reroll yet. Season challenges stay a draft (with ranked seasons, M5). The draft:
 
 | Type | Count | Example | Reward |
 |---|---|---|---|

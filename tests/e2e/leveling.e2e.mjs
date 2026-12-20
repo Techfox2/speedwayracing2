@@ -13,6 +13,10 @@
 // style and the player's name; the profile keeps them; the start screen's card shows the
 // name; in a quick race the player's car wears the Teal paint with its yellow 00 plate, no
 // AI car is teal, and the results name the player.
+//
+// Part C: on a fixed date the Challenges panel lists that day's and week's challenges; a
+// quick race in SRL Stock pays "Finish a race in SRL Stock" on the results, the start
+// screen's button counts it, the panel ticks it off and the profile keeps it paid.
 import { spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -74,11 +78,13 @@ const NEAR_LEVEL_2 = {
   daily: { day: "", shortRaceXp: 0, firstWinDays: [] },
 };
 
-async function newPage(browser, storage = {}) {
+async function newPage(browser, storage = {}, { time } = {}) {
   const page = await browser.newPage({
     viewport: { width: 1280, height: 720 },
     deviceScaleFactor: SHOTS ? 2 : 1,
   });
+  // A fixed date (the clock for Date only; the game's timers run on): the day's challenges.
+  if (time) await page.clock.setFixedTime(new Date(time));
   const errors = [];
   page.on("console", (msg) => {
     if (msg.type() === "error") errors.push(msg.text());
@@ -127,7 +133,13 @@ try {
 
   // --- Part A: XP and levels ---------------------------------------------------------
   {
-    const { page, errors } = await newPage(browser, { profile: JSON.stringify(NEAR_LEVEL_2) });
+    // A fixed date whose daily challenges this race cannot complete (part C), so the race
+    // alone takes the profile to level 2.
+    const { page, errors } = await newPage(
+      browser,
+      { profile: JSON.stringify(NEAR_LEVEL_2) },
+      { time: "2026-12-24T12:00:00" },
+    );
     const card = page.locator('[data-screen="start"] [data-field="player-card"]');
     if (!(await card.isVisible())) fail("no player card on the start screen");
     if ((await card.locator('[data-field="level"]').textContent()) !== "1")
@@ -273,6 +285,78 @@ try {
     const label = await page.locator('[data-screen="results"] tr.player td.car').textContent();
     if (!label?.includes("Kit Rowan")) fail(`the results should name the player: ${label}`);
     passed("the results name the player");
+    if (errors.length > 0) fail(`page errors: ${errors.join(" | ")}`);
+    await page.close();
+  }
+
+  // --- Part C: challenges -------------------------------------------------------------
+  {
+    // Saturday 19 December 2026: the dailies are Finish 3 races, Lead a lap and Finish a race
+    // in SRL Stock; the week's are 30 overtakes, 5 clean races and 5 podiums (shared rules).
+    const { page, errors } = await newPage(browser, {}, { time: "2026-12-19T12:00:00" });
+    const button = page.locator('[data-screen="start"] [data-action="challenges"]');
+    if ((await button.textContent()) !== "Challenges 0/6")
+      fail(`the Challenges button shows "${await button.textContent()}"`);
+    await button.click();
+    const panel = page.locator('[data-screen="challenges"]');
+    await panel.waitFor({ state: "visible" });
+    const ids = await panel
+      .locator("[data-challenge]")
+      .evaluateAll((items) => items.map((li) => li.dataset.challenge));
+    const expected = [
+      "d-finish-3",
+      "d-lead-lap",
+      "d-stock",
+      "w-overtakes-30",
+      "w-clean-5",
+      "w-podiums-5",
+    ];
+    if (ids.join() !== expected.join()) fail(`the day's challenges are ${ids.join(", ")}`);
+    passed(`the Challenges panel lists today's and this week's: ${ids.join(", ")}`);
+    await page.keyboard.press("Escape");
+    await panel.waitFor({ state: "hidden" });
+
+    await quickRace(page);
+    const xp = page.locator('[data-screen="results"] [data-field="xp"]');
+    await xp.waitFor({ state: "visible" });
+    const lines = await xp
+      .locator(".xp-line")
+      .evaluateAll((items) =>
+        items.map((li) => ({ source: li.dataset.source, text: li.textContent })),
+      );
+    const stock = lines.find((l) => l.source === "dailyChallenge" && l.text.includes("SRL Stock"));
+    if (!stock) fail(`the results should pay the SRL Stock challenge: ${JSON.stringify(lines)}`);
+    passed(`the results pay the challenge: ${stock.text}`);
+    await page.waitForTimeout(1200);
+    await shot(page, "results-challenge");
+    // The level-up banner (a first race at Easy reaches level 2 with the challenge) is skipped.
+    const banner = page.locator('[data-screen="level-up"]');
+    if (
+      await banner.waitFor({ state: "visible", timeout: 5000 }).then(
+        () => true,
+        () => false,
+      )
+    ) {
+      await page.keyboard.press("Enter");
+      await banner.waitFor({ state: "hidden", timeout: 2000 });
+    }
+    await page.click('[data-screen="results"] [data-action="back"]');
+    await page.locator('[data-screen="start"]').waitFor({ state: "visible" });
+    const count = await button.textContent();
+    if (!/^Challenges [1-6]\/6$/.test(count ?? ""))
+      fail(`the button shows "${count}" after the race`);
+    await shot(page, "start-challenges");
+    await button.click();
+    await panel.waitFor({ state: "visible" });
+    if (!(await panel.locator('[data-challenge="d-stock"].done').isVisible()))
+      fail("the SRL Stock challenge is not ticked off");
+    await shot(page, "challenges-panel");
+    passed(`back on the start screen: "${count}", SRL Stock ticked off`);
+    await page.keyboard.press("Escape");
+    const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("profile")));
+    if (!saved.challenges.awarded.includes("daily:2026-12-19:d-stock"))
+      fail(`the paid challenge is not saved: ${JSON.stringify(saved.challenges)}`);
+    passed("the paid challenge is saved in the profile (never paid again)");
     if (errors.length > 0) fail(`page errors: ${errors.join(" | ")}`);
     await page.close();
   }

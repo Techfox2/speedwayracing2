@@ -6,6 +6,9 @@
  */
 import {
   addXp,
+  type ChallengeState,
+  challengeRace,
+  challengesOn,
   dailyState,
   dayKey,
   type LevelChange,
@@ -18,6 +21,7 @@ import {
   playerRace,
   type RaceXp,
   raceXp,
+  recordChallengeRace,
   recordRace,
   seasonEndXp,
   serializeProfile,
@@ -77,6 +81,11 @@ export class Progress {
     return levelInfo(this.profile.xp);
   }
 
+  /** Today's and this week's challenges (part C), by the local clock. */
+  challenges(): ChallengeState {
+    return challengesOn(this.profile, localDay(this.now()));
+  }
+
   /** Replaces the profile (garage, challenges, prestige) and saves it. */
   update(profile: Profile): void {
     this.profile = profile;
@@ -104,6 +113,19 @@ export class Progress {
     let profile = recorded.profile;
     const lines = [...xp.lines];
     let change = recorded.change;
+    // The challenges this race completes (part C): each paid once, after the race's own XP.
+    const challenge = recordChallengeRace(
+      profile,
+      day,
+      challengeRace(input, summary, {
+        mode: options.championshipRound ? "championship" : "quick",
+        road: session.track.def.road !== undefined,
+        twoTyreStops: session.tally.twoTyreStops,
+      }),
+    );
+    profile = challenge.profile;
+    lines.push(...challenge.lines);
+    change = { ...change, to: challenge.change.to, xpAfter: challenge.change.xpAfter };
     if (options.seasonEnd !== undefined) {
       const bonus = seasonEndXp(options.seasonEnd);
       lines.push(bonus);

@@ -206,10 +206,11 @@ interface RowView {
 }
 
 /** The small buttons under the modes (prompt 18 part C). */
-export type StartLink = "garage" | "howToPlay" | "settings" | "about";
+export type StartLink = "garage" | "challenges" | "howToPlay" | "settings" | "about";
 
 const LINKS: readonly (readonly [StartLink, string])[] = [
   ["garage", "Garage"],
+  ["challenges", "Challenges"],
   ["howToPlay", "How to play"],
   ["settings", "Settings"],
   ["about", "About"],
@@ -323,6 +324,12 @@ export class StartScreen {
     container.append(this.root);
     this.render();
     setVisible(this.root, false);
+  }
+
+  /** Changes a link's text (the Challenges button shows how many are done, prompt 21). */
+  setLinkText(link: StartLink, text: string): void {
+    const button = this.linkButtons.find((b) => b.dataset.action === link);
+    if (button) button.textContent = text;
   }
 
   /** Adds an element to the head line, after the league mark (the player card, prompt 21). */

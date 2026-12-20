@@ -10,7 +10,7 @@ One line per idea: `YYYY-MM-DD – idea – #tags`. Unsorted; anyone can append 
 - 2026-12-08 – *(example)* Pit stops in longer races (tyre wear + quick pit-lane mini-game) – #tracks #cars — **tyre wear built in prompt 12**; pit stops thought through in [shipped/2026-12-10-pit-stops.md](shipped/2026-12-10-pit-stops.md)
 - 2026-12-08 – *(example)* Weather: rain races with lower grip and spray that hides cars ahead – #tracks #tech
 - 2026-12-08 – *(example)* Ranked seasons with exclusive season cosmetics by peak tier – #ranked #monetisation
-- 2026-12-08 – *(example)* Daily challenges (3 per day, one free reroll) – #leveling
+- 2026-12-08 – *(example)* Daily challenges (3 per day, one free reroll) – #leveling — **built in prompt 21 part C (unreleased)**: three a day and three a week, no reroll yet ([leveling.md](../docs/systems/leveling.md#daily-and-weekly-challenges-built-prompt-21-part-c))
 - 2026-12-08 – *(example)* Replay ghosts: race against your best lap or a friend's – #social #tech
 - ~~2026-12-08 – *(example)* Controller vibration on PC for contact, drafting and rumble strips – #pc #ui~~ — **built in prompt 20 part B (unreleased)**: contact, wall hits, kerbs and gravel, web and PC ([controls.md](../docs/game-design/controls.md#rebinding-and-settings)); drafting has no rumble
 - 2026-12-08 – *(example)* Steam achievements tied to milestones (first win, 100 races, Diamond tier) – #pc #leveling
@@ -86,3 +86,4 @@ One line per idea: `YYYY-MM-DD – idea – #tags`. Unsorted; anyone can append 
 - 2026-12-18 – A store build of the PC app with the remaining Electron fuses off (the Node inspector switches) and ASAR integrity validation on (Windows, macOS); the smoke test would then drive it another way – #pc #tech
 - 2026-12-18 – A Linux arm64 AppImage and a .deb / Flatpak (which can bring the AppArmor profile Ubuntu 23.10+ needs for Chromium's sandbox; the AppImage cannot), if players on those ask (only an x64 AppImage today) – #pc
 - 2026-12-19 – PC build run 50457038921: the macOS package built, but its smoke test timed out waiting for the start screen (Windows and Linux passed). Likely no WebGL2 on GitHub's macOS runner (no GPU), so the unsupported page shows instead. The smoke test should save a screenshot and the console on failure, and report the unsupported screen by name; then decide whether CI on macOS uses a software renderer or skips the 3D check (needs a real Mac test before a Mac release). – #pc #tech
+- 2026-12-19 – A free reroll of one daily challenge a day (the draft in progression.md; not built in prompt 21 part C) – #progression
