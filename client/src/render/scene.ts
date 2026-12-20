@@ -9,11 +9,13 @@ import {
 import {
   AmbientLight,
   BasicShadowMap,
+  CircleGeometry,
   Color,
+  CylinderGeometry,
   DirectionalLight,
   Fog,
   Group,
-  type Mesh,
+  Mesh,
   NoToneMapping,
   type Object3D,
   PerspectiveCamera,
@@ -25,18 +27,26 @@ import {
 } from "three";
 import type { CarPose } from "../game/interpolate.js";
 import type { Viewport } from "../platform/platform.js";
-import { ENVIRONMENTS, type EnvironmentColours, LIGHT } from "../theme/tokens.js";
+import { ENVIRONMENTS, type EnvironmentColours, GARAGE, LIGHT } from "../theme/tokens.js";
 import { disposeTree } from "./bake.js";
 import { CarKit, type CarVisual, liveryFor } from "./car-model.js";
 import { type CarShape, carShape } from "./car-motion.js";
 import { ChaseCamera } from "./chase-camera.js";
+import { prepareNumbers } from "./decals.js";
 import { carModelFor, DEFAULT_GT_MAKE, type GameModels } from "./models.js";
+import {
+  DEFAULT_PLAYER_STYLE,
+  needsOwnAtlas,
+  type PlayerStyle,
+  playerAtlasKey,
+  playerAtlasTexture,
+} from "./player-look.js";
 import { QUALITY_PRESETS, type Quality, type QualityPreset } from "./quality.js";
 import { buildRoadVenue } from "./road-venue.js";
 import type { SignageStyle, TimingTower, TowerInfo } from "./signage.js";
 import { buildHills, buildSkyDome } from "./sky.js";
 import { setAnisotropy } from "./textures.js";
-import { lightIntensities, setOutlinePreset, setOutlineViewport } from "./toon.js";
+import { lightIntensities, setOutlinePreset, setOutlineViewport, toonMaterial } from "./toon.js";
 import { buildTrackMeshes } from "./track-mesh.js";
 import { TyreEffects } from "./tyre-fx.js";
 import { buildVenue } from "./venue.js";
@@ -176,6 +186,11 @@ export class GameRenderer {
   private cameraOverride: CameraView | undefined;
   /** World position and heading of the followed car (for tests and screenshots). */
   readonly followed = { x: 0, y: 0, z: 0, heading: 0 };
+  /** The player's garage look (prompt 21 part B) and its own atlas copy, if it needs one. */
+  private style: PlayerStyle = DEFAULT_PLAYER_STYLE;
+  private playerAtlas: { key: string; texture: Texture } | undefined;
+  /** The garage's turning stand, drawn in place of the race scene while it is open. */
+  private showcase: Showcase | undefined;
 
   constructor(
     private readonly track: Track,
@@ -274,24 +289,52 @@ export class GameRenderer {
   }
 
   /**
-   * Sets up the cars of a new race in car class `carClass`: the player's car in the player
-   * livery, AI cars in the class's AI liveries (in grid order) with their numbers.
+   * The player's look from the garage (prompt 21 part B). Takes effect at the next `setCars`
+   * (and on the garage's stand at once).
+   */
+  setPlayerStyle(style: PlayerStyle): void {
+    this.style = style;
+    if (this.showcase) this.setShowcase(this.showcase.carClass, this.showcase.make);
+  }
+
+  /** The atlas the player's car samples: the shared one, or the player's own copy. */
+  private playerAtlasFor(style: PlayerStyle): Texture | undefined {
+    if (!needsOwnAtlas(style)) return undefined;
+    const key = playerAtlasKey(style);
+    if (this.playerAtlas?.key !== key) {
+      this.playerAtlas?.texture.dispose();
+      this.playerAtlas = { key, texture: playerAtlasTexture(this.look.atlas, style) };
+    }
+    return this.playerAtlas.texture;
+  }
+
+  /**
+   * Sets up the cars of a new race in car class `carClass`: the player's car in the player's
+   * garage look with its yellow 00 plate, AI cars in the class's AI liveries (in grid order,
+   * never in the player's main colour) with their numbers.
    */
   setCars(looks: readonly CarLook[], carClass = "stock"): void {
     for (const car of this.cars) {
       this.scene.remove(car.root);
       car.dispose();
     }
+    // Every AI number of this race in the atlas (championship rivals carry numbers past 15).
+    prepareNumbers(
+      this.look.atlas,
+      looks.flatMap((l) => (l.number === undefined ? [] : [String(l.number)])),
+    );
     // The tyre marks use the player's car's wheel layout (SRL GT's makes differ by a few cm).
     const playerLook = looks.find((l) => l.number === undefined) ?? looks[0];
     const kit = this.kitFor(carClass, playerLook?.make);
     this.shape = kit.shape;
     this.tyres.setWheels(kit.shape.rearAxle, kit.shape.halfTrack);
+    const style = this.style;
+    const atlas = this.playerAtlasFor(style);
     let ai = 0;
     this.cars = looks.map((look) => {
       const player = look.number === undefined;
       const livery = player
-        ? liveryFor(0, true, undefined, carClass)
+        ? liveryFor(0, true, undefined, carClass, undefined, false, style)
         : liveryFor(
             look.livery ?? ai,
             false,
@@ -299,12 +342,39 @@ export class GameRenderer {
             carClass,
             look.make,
             look.works === true,
+            undefined,
+            style.scheme.main,
           );
       if (!player) ai++;
-      const car = this.kitFor(carClass, look.make).create(livery, player);
+      const car = this.kitFor(carClass, look.make).create(
+        livery,
+        player,
+        player ? atlas : undefined,
+      );
       this.scene.add(car.root);
       return car;
     });
+  }
+
+  /**
+   * Opens the garage's stand (prompt 21 part B) with the player's car of `carClass` (and
+   * `make` in SRL GT) in the current style, or closes it (undefined). While it is open,
+   * `render` draws the stand in place of the race scene.
+   */
+  setShowcase(carClass: string | undefined, make?: string): void {
+    const angle = this.showcase?.angle ?? SHOWCASE_START_ANGLE;
+    this.showcase?.dispose();
+    this.showcase = undefined;
+    if (carClass === undefined) return;
+    const kit = this.kitFor(carClass, make);
+    const livery = liveryFor(0, true, undefined, carClass, undefined, false, this.style);
+    const car = kit.create(livery, true, this.playerAtlasFor(this.style));
+    this.showcase = new Showcase(car, carClass, make, angle, this.camera.aspect);
+  }
+
+  /** The stand's car turned to `angle` radians (tests and screenshots hold it still). */
+  holdShowcase(angle: number | undefined): void {
+    if (this.showcase) this.showcase.hold = angle;
   }
 
   /**
@@ -323,6 +393,7 @@ export class GameRenderer {
     setOutlineViewport(viewport.width * ratio, viewport.height * ratio, ratio);
     this.camera.aspect = viewport.width / Math.max(1, viewport.height);
     this.camera.updateProjectionMatrix();
+    this.showcase?.resize(this.camera.aspect);
   }
 
   /** A small, purely visual camera shake (contact with a car or the wall). */
@@ -340,6 +411,11 @@ export class GameRenderer {
     return this.cars[index]?.wheelRolls();
   }
 
+  /** The livery car `index` wears (tests: the garage's paint shows in the race). */
+  carLivery(index: number): CarVisual["livery"] | undefined {
+    return this.cars[index]?.livery;
+  }
+
   /** The chase camera jumps behind the followed car on the next frame (no smoothing). */
   snapCamera(): void {
     this.chase.reset();
@@ -351,6 +427,11 @@ export class GameRenderer {
 
   /** Draws every car at its pose; the camera follows car `follow` (the player). */
   render(poses: readonly CarPose[], follow: number, frameSeconds: number): void {
+    if (this.showcase) {
+      this.showcase.update(frameSeconds);
+      this.renderer.render(this.showcase.scene, this.showcase.camera);
+      return;
+    }
     poses.forEach((pose, i) => {
       const car = this.cars[i];
       if (car === undefined) return;
@@ -482,6 +563,8 @@ export class GameRenderer {
 
   dispose(): void {
     for (const car of this.cars) car.dispose();
+    this.showcase?.dispose();
+    this.playerAtlas?.texture.dispose();
     this.kit.dispose();
     for (const kit of this.classKits.values()) kit.dispose();
     disposeTree(this.scene);
@@ -489,5 +572,80 @@ export class GameRenderer {
     this.renderer.dispose();
     this.renderer.forceContextLoss();
     this.renderer.domElement.remove();
+  }
+}
+
+/** The stand's car starts three-quarters on, nose to the left of the picture. */
+const SHOWCASE_START_ANGLE = -0.6;
+/** Turns per second of the stand. */
+const SHOWCASE_SPEED = 0.35;
+/** The stand's radius, m. */
+const STAND_RADIUS = 3.4;
+
+/**
+ * The garage's preview (prompt 21 part B): the player's car turning on a stand in front of a
+ * plain backdrop, lit like the race scene (same toon bands and outline). The picture is
+ * shifted right so the car sits beside the garage's panel.
+ */
+class Showcase {
+  readonly scene = new Scene();
+  readonly camera = new PerspectiveCamera(32, 1, 0.3, 200);
+  /** Holds the car at this angle (tests and screenshots); undefined: it turns. */
+  hold: number | undefined;
+  private readonly owned: { dispose(): void }[] = [];
+
+  constructor(
+    private readonly car: CarVisual,
+    readonly carClass: string,
+    readonly make: string | undefined,
+    public angle: number,
+    aspect: number,
+  ) {
+    this.scene.background = new Color(GARAGE.backdrop);
+    const intensity = lightIntensities();
+    this.scene.add(new AmbientLight(LIGHT.ambient, intensity.ambient));
+    const sun = new DirectionalLight(LIGHT.sun, intensity.sun);
+    sun.position.copy(SUN_DIRECTION).multiplyScalar(20);
+    this.scene.add(sun);
+    const floorGeometry = new CircleGeometry(40, 48).rotateX(-Math.PI / 2);
+    const floorMaterial = toonMaterial({ color: GARAGE.floor });
+    const floor = new Mesh(floorGeometry, floorMaterial);
+    floor.position.y = -0.18;
+    const standGeometry = new CylinderGeometry(STAND_RADIUS, STAND_RADIUS, 0.16, 64);
+    const standMaterial = toonMaterial({ color: GARAGE.stand });
+    const stand = new Mesh(standGeometry, standMaterial);
+    stand.position.y = -0.08;
+    const rimGeometry = new CylinderGeometry(STAND_RADIUS + 0.12, STAND_RADIUS + 0.12, 0.1, 64);
+    const rimMaterial = toonMaterial({ color: GARAGE.standRim });
+    const rim = new Mesh(rimGeometry, rimMaterial);
+    rim.position.y = -0.13;
+    this.owned.push(floorGeometry, floorMaterial, standGeometry, standMaterial, rimGeometry);
+    this.owned.push(rimMaterial);
+    this.scene.add(floor, rim, stand, car.root);
+    this.resize(aspect);
+  }
+
+  resize(aspect: number): void {
+    const camera = this.camera;
+    camera.aspect = aspect;
+    // Wide windows: the car right of the panel; narrow ones: centred, a little further back.
+    const wide = aspect >= 1.2;
+    const distance = wide ? 10.5 : 13.5;
+    camera.position.set(0, 2.6, distance);
+    camera.lookAt(0, 0.55, 0);
+    const width = 1000;
+    const height = width / aspect;
+    camera.setViewOffset(width, height, wide ? -width * 0.2 : 0, 0, width, height);
+    camera.updateProjectionMatrix();
+  }
+
+  update(seconds: number): void {
+    this.angle = this.hold ?? this.angle + SHOWCASE_SPEED * Math.min(seconds, 0.1);
+    this.car.root.rotation.y = this.angle;
+  }
+
+  dispose(): void {
+    this.car.dispose();
+    for (const item of this.owned) item.dispose();
   }
 }

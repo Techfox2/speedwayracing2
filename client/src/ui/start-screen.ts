@@ -206,9 +206,10 @@ interface RowView {
 }
 
 /** The small buttons under the modes (prompt 18 part C). */
-export type StartLink = "howToPlay" | "settings" | "about";
+export type StartLink = "garage" | "howToPlay" | "settings" | "about";
 
 const LINKS: readonly (readonly [StartLink, string])[] = [
+  ["garage", "Garage"],
   ["howToPlay", "How to play"],
   ["settings", "Settings"],
   ["about", "About"],

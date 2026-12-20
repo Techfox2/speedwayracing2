@@ -173,7 +173,15 @@ describe("car_open_01.glb (SRL Open)", async () => {
       for (const w of ["fl", "fr", "rl", "rr"]) node(car, `${lod}_wheel_${w}`);
     }
     const near = materialNames(node(car, "car_lod0"));
-    for (const m of ["decal_sponsor_l", "decal_sponsor_wing_l", "decal_badge_l", "glass"]) {
+    // The helmet has its own parts since prompt 21 (the player's helmet design paints them).
+    for (const m of [
+      "decal_sponsor_l",
+      "decal_sponsor_wing_l",
+      "decal_badge_l",
+      "glass",
+      "helmet",
+      "helmet_trim",
+    ]) {
       expect(near.has(m), m).toBe(true);
     }
   });
@@ -259,6 +267,8 @@ for (const make of GT_MAKE_IDS) {
       }
       const near = materialNames(node(car, "car_lod0"));
       for (const m of [
+        "helmet",
+        "helmet_trim",
         "decal_vent_l",
         "decal_make_nose",
         "decal_make_tail",

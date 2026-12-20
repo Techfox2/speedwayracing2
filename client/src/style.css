@@ -1245,6 +1245,33 @@ button {
   .panel.championship .buttons {
     margin-top: 8px;
   }
+
+  /* A round result with its XP (prompt 21): the tables' rows, the XP line and the button
+     close up, so even a round with every XP source fits 800 × 600. */
+  .panel.championship[data-view="round"]:has(.xp-breakdown) .champ-columns .classification td {
+    padding: 0 6px;
+  }
+
+  .panel.championship[data-view="round"] .xp-breakdown.compact {
+    gap: 2px 14px;
+    margin-top: 4px;
+  }
+
+  .panel.championship[data-view="round"]:has(.xp-breakdown) .buttons {
+    margin-top: 4px;
+  }
+
+  .panel.championship[data-view="round"]:has(.xp-breakdown) .buttons .primary {
+    padding: 6px 20px;
+  }
+
+  .panel.championship[data-view="round"]:has(.xp-breakdown) .hint {
+    margin-top: 4px;
+  }
+
+  .panel.championship[data-view="round"]:has(.xp-breakdown) .subtitle {
+    margin: 2px 0 4px;
+  }
 }
 
 /* --- SRL GT makes (prompt 17) ------------------------------------------------------- */
@@ -2116,5 +2143,189 @@ td .make-mark {
 
   .level-up.pop .level-up-plate {
     animation: none;
+  }
+}
+
+/* --- The garage (prompt 21 part B) ---------------------------------------------------- */
+
+/* The panel sits on the left; the stand with the player's car shows on the right (no scrim). */
+.garage-screen {
+  overflow-y: auto;
+  align-items: safe center;
+  justify-content: flex-start;
+  padding-left: clamp(12px, 4vw, 56px);
+  background: none;
+}
+
+.panel.garage {
+  display: grid;
+  gap: 2px;
+  width: 400px;
+  min-width: 0;
+  max-width: calc(100vw - 24px);
+  margin: 8px 0;
+  padding: 12px 24px 12px;
+  text-align: left;
+}
+
+.garage-title {
+  margin: 0 0 2px;
+  font-family: var(--font-display);
+  font-size: var(--size-text-large);
+  font-weight: var(--font-display-weight);
+  letter-spacing: var(--font-display-tracking);
+  text-transform: uppercase;
+}
+
+.garage-row {
+  display: grid;
+  grid-template-columns: 112px 1fr;
+  align-items: center;
+  column-gap: 8px;
+  padding: 2px 6px;
+  border-left: var(--size-focus-ring) solid transparent;
+}
+
+.garage-row.focused {
+  border-left-color: var(--ui-accent);
+  background: var(--ui-panel-raised);
+}
+
+.garage-label {
+  margin: 0;
+}
+
+.garage-row .garage-note {
+  grid-column: 2;
+  margin: 0;
+  color: var(--ui-text-muted);
+  font-size: var(--size-text-small);
+  line-height: 1.15;
+}
+
+.garage-row .garage-note.warn {
+  color: var(--ui-accent);
+}
+
+.garage-row[data-row="actions"] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+  margin-top: 4px;
+}
+
+.garage-row[data-row="actions"] .garage-note {
+  flex-basis: 100%;
+}
+
+.cycler {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.cycler .cycle {
+  flex: none;
+  min-width: 0;
+  padding: 2px 8px;
+}
+
+.garage-value {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.garage-value .item-name {
+  overflow: hidden;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.garage-value.locked {
+  color: var(--ui-text-muted);
+}
+
+/* A two-tone colour chip (paint, helmet, sponsor), outlined in the UI's ink line. */
+.swatch {
+  display: inline-flex;
+  flex: none;
+  width: 28px;
+  height: 16px;
+  border: var(--outline) solid var(--ui-text-muted);
+  transform: skewX(var(--size-slant));
+}
+
+.swatch-part {
+  flex: 1 1 0;
+}
+
+.name-input {
+  width: 100%;
+  min-width: 0;
+  padding: 3px 8px;
+  border: var(--outline) solid var(--ui-text-muted);
+  background: var(--ui-panel);
+  color: var(--ui-text);
+  font: inherit;
+  font-weight: 700;
+}
+
+.name-input:focus {
+  border-color: var(--ui-accent);
+  outline: var(--size-focus-ring) solid var(--ui-accent);
+}
+
+/* Badges: flat marks, ink outline; level badges yellow, the level 50 laurel teal, prestige a
+   purple hexagon with chevrons. */
+.badge-icon {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  overflow: visible;
+}
+
+.badge-shape {
+  fill: var(--ui-accent);
+  stroke: var(--swatch-ink);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+
+.badge-cap .badge-shape {
+  fill: var(--ui-gain);
+}
+
+.badge-prestige .badge-shape {
+  fill: var(--swatch-purple);
+}
+
+.badge-mark {
+  fill: var(--ui-accent);
+  stroke: var(--swatch-ink);
+  stroke-width: 1;
+}
+
+.garage-value.locked .swatch,
+.garage-value.locked .badge-icon {
+  opacity: 0.45;
+}
+
+@media (max-height: 640px) {
+  .panel.garage {
+    padding: 8px 20px;
+  }
+
+  .garage-row .garage-note {
+    display: none;
+  }
+
+  .garage-row.focused .garage-note {
+    display: block;
   }
 }

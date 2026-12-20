@@ -79,12 +79,63 @@ So **about 46–54 hours of racing alone, or about 32–35 hours for someone who
 ## Level cap and prestige (built)
 
 - **Level cap: 50** (`LEVEL_CURVE.cap`; can be raised in a content update). XP past the cap keeps counting (shown as "Level cap" on the card) and in the lifetime total; there are no "overflow crates" (there are no credits or crates).
-- **Prestige** (`prestige()` in `profile.ts`): at level 50 a player may prestige: the run's XP goes back to 0 (level 1), the prestige rank goes up by one (up to **10**), and **everything unlocked stays**. The prestige rank shows as a badge ("P3") on the player card; prestige ranks unlock their own exclusive cosmetics. Prestige is purely cosmetic and never affects matchmaking or anything else.
+- **Prestige** (`prestige()` in `profile.ts`): at level 50 a player may prestige: the run's XP goes back to 0 (level 1), the prestige rank goes up by one (up to **10**), and **everything unlocked stays**. The prestige rank shows as a badge ("P3") on the player card; prestige ranks unlock their own exclusive cosmetics. Prestige is purely cosmetic and never affects matchmaking or anything else. The player prestiges in the garage (a **Prestige** button shows at level 50 and asks for a second press; part B).
 - The lifetime XP (every point ever earned) never goes down.
 
 ## Unlocks per level
 
-**Cosmetics and recognition only** (prompt 21): paints, livery patterns, number styles, helmet designs, decals, player-card titles and badges. Nothing that is playable today is ever locked: every series, track, car, make, mode and difficulty is open from level 1. The full table comes with the garage (prompt 21 part B). It replaces the old draft table, which locked the time trial, tracks, classes and career mode behind levels.
+**Built (prompt 21 part B). Cosmetics and recognition only**: paints, livery patterns, number styles, helmet designs, sponsor decals, player-card titles and badges. Nothing that is playable today is ever locked: every series, track, car, make, mode and difficulty is open from level 1. This table replaces the old draft table, which locked the time trial, tracks, classes and career mode behind levels. Rules and ids: `shared/src/progress/cosmetics.ts`; colours: `PLAYER_PAINTS` and `PLAYER_HELMETS` in `client/src/theme/tokens.ts`; drawing: `client/src/render/player-look.ts`.
+
+- **Every level from 2 to 50 unlocks exactly one item**, level 50 and every prestige rank unlock exclusive items (a badge for every rank, more on some). After prestige the level starts again at 1, but nothing earned is lost: a prestiged player keeps every level item.
+- **Per series and per SRL GT make**: each of the six garage slots (SRL Stock, SRL Open, and each SRL GT make) has its own loadout; an item unlocked once can be worn in every slot.
+- **Your car stays easy to spot**: whatever the paint, the player's car carries a yellow plate with an ink **00** on the roof (stock, GT) or the rear wing (open), and AI cars never wear the player's main colour (the next scheme in their list takes its place). The design language's rule "the player is yellow" now reads: yellow means *you* (the plate, your row, your position); the default paint stays Academy yellow.
+- **Helmets** show on SRL Open and SRL GT cars (the stock car's closed cockpit hides the driver).
+- **Sponsor decals**: the chosen made-up sponsor goes on the hood and both sides.
+
+**From the start:** Academy yellow (paint), Sweep (livery pattern), Classic (number style), Standard (helmet), Voltwren (sponsor decal), Pellaro (sponsor decal), Halvik (sponsor decal), Rookie (title), No badge (badge).
+
+| Level | Unlock | | Level | Unlock |
+|---|---|---|---|---|
+| 2 | Teal paint | | 27 | Tovello sponsor decal |
+| 3 | Twin stripes livery pattern | | 28 | Shield badge |
+| 4 | Sunrise helmet | | 29 | Chevrons livery pattern |
+| 5 | Block number style | | 30 | Deep red paint |
+| 6 | Gritmore sponsor decal | | 31 | Haulvane sponsor decal |
+| 7 | Periwinkle paint | | 32 | Pacesetter title |
+| 8 | Regular title | | 33 | Lagoon helmet |
+| 9 | Chevron badge | | 34 | Stencil number style |
+| 10 | Pink paint | | 35 | Light paint |
+| 11 | Blocks livery pattern | | 36 | Quillfast sponsor decal |
+| 12 | Split helmet | | 37 | Bolt badge |
+| 13 | Zoomberry sponsor decal | | 38 | Split livery pattern |
+| 14 | Outline number style | | 39 | Navy paint |
+| 15 | Ink and yellow paint | | 40 | Veteran title |
+| 16 | Contender title | | 41 | Kestrafin sponsor decal |
+| 17 | Mapleflux sponsor decal | | 42 | Bloom helmet |
+| 18 | Visor band helmet | | 43 | Coral paint |
+| 19 | Star badge | | 44 | Bubblecrate sponsor decal |
+| 20 | Cyan paint | | 45 | Wing badge |
+| 21 | Fade livery pattern | | 46 | Deep teal paint |
+| 22 | Brightwick sponsor decal | | 47 | Ace title |
+| 23 | Shadow number style | | 48 | Glimmerjar sponsor decal |
+| 24 | Racer title | | 49 | Dusk helmet |
+| 25 | Purple paint | | 50 | Fifty paint, Checkers livery pattern, Academy graduate title, Laurel badge |
+| 26 | Night helmet | | | |
+
+| Prestige rank | Exclusive unlocks |
+|---|---|
+| 1 | Prestige I badge, Aurora paint |
+| 2 | Prestige II badge, Gilt number style |
+| 3 | Prestige III badge, Instructor title |
+| 4 | Prestige IV badge, Crown helmet |
+| 5 | Prestige V badge, Ember paint |
+| 6 | Prestige VI badge, Comet livery pattern |
+| 7 | Prestige VII badge, Legend title |
+| 8 | Prestige VIII badge, Halo helmet |
+| 9 | Prestige IX badge, Orbitoast sponsor decal |
+| 10 | Prestige X badge, Nova paint, Head of the Academy title |
+
+**Player card** (start screen, garage): the name (default "You"; 2–16 letters, digits, spaces and . - _ '; kept on this computer, shown on the results and the championship standings), a title and a badge from the unlocked ones, the level and the prestige rank. The HUD keeps "You" for the player's row. A word filter for names waits for online play (open question #74).
 
 ## XP boosts
 

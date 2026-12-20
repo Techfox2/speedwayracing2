@@ -6,9 +6,15 @@ import {
   distanceAlongTrack,
   FIXED_DT,
   GAME_NAME,
+  type GarageKey,
+  type GtMakeId,
+  garageKey,
   gtGridMakes,
   isSeasonOver,
+  loadoutOf,
+  newUnlocks,
   PLAYER_ENTRANT_ID,
+  type Profile,
   playerSlot,
   type RoundSetup,
   raceSeconds,
@@ -23,6 +29,7 @@ import {
   seasonStandings,
   slotResults,
   tyreWearFor,
+  unlockState,
 } from "@game/shared";
 import { GameAudio } from "./audio/audio.js";
 import { raceAudioFrame } from "./audio/race-frame.js";
@@ -33,7 +40,7 @@ import { interpolateCar } from "./game/interpolate.js";
 import { Progress, type RaceAward } from "./game/progress.js";
 import { RateMeter } from "./game/rate-meter.js";
 import { RaceSession } from "./game/session.js";
-import { carNumber, entrantNames, towerRows } from "./game/standings.js";
+import { carNumber, entrantNames, setPlayerName, towerRows } from "./game/standings.js";
 import { DebugHud } from "./hud/debug-hud.js";
 import { RaceHud } from "./hud/race-hud.js";
 import { driveKeysText } from "./input/bindings.js";
@@ -45,12 +52,14 @@ import { Rumble } from "./input/rumble.js";
 import { createPlatform } from "./platform/create.js";
 import { prepareLook, prepareTheme } from "./render/look-assets.js";
 import { type GameModels, loadGameModels } from "./render/models.js";
+import { playerStyle } from "./render/player-look.js";
 import { defaultQuality, type Quality } from "./render/quality.js";
 import { GameRenderer, type LookAssets } from "./render/scene.js";
 import { PLAYER_NUMBER } from "./theme/tokens.js";
 import { AboutScreen } from "./ui/about-screen.js";
 import { ChampionshipScreen, saveSeason } from "./ui/championship-screen.js";
 import { FirstRaceHints, HintToast, loadSeenHints, saveSeenHints } from "./ui/first-race-hints.js";
+import { GarageScreen, slotCar } from "./ui/garage-screen.js";
 import { HowToPlayScreen } from "./ui/how-to-play.js";
 import { LoadingOverlay } from "./ui/loading-overlay.js";
 import { PauseOverlay } from "./ui/pause-overlay.js";
@@ -60,7 +69,7 @@ import { type GameSettings, loadSettings, saveSettings } from "./ui/settings.js"
 import { SettingsScreen, type SettingsValues } from "./ui/settings-screen.js";
 import { type StartLink, StartScreen } from "./ui/start-screen.js";
 import { showUnsupported } from "./ui/unsupported-screen.js";
-import { LevelUpBanner, PlayerCard } from "./ui/xp-panel.js";
+import { LevelUpBanner, PlayerCard, unlockLabel } from "./ui/xp-panel.js";
 import "./style.css";
 
 /** The results screen appears this long after the player crosses the line, s. */
@@ -80,7 +89,7 @@ const TOWER_UPDATE_SECONDS = 0.5;
 const ROUND_FINISH_STEPS_PER_FRAME = 600;
 const ROUND_FINISH_MAX_SECONDS = 600;
 
-type Screen = "start" | "race" | "results" | "championship";
+type Screen = "start" | "race" | "results" | "championship" | "garage";
 
 // The browser, or the PC app's desktop platform when its bridge is there (prompt 20).
 const platform = createPlatform("#app");
@@ -169,6 +178,15 @@ const pauseOverlay = new PauseOverlay(platform.root, {
 const fps = new RateMeter();
 const stepsPerSecond = new RateMeter();
 
+/**
+ * The profile the cars are dressed from (prompt 21 part B); set once the profile is loaded
+ * (the first session is made before), and whenever it changes.
+ */
+let carsProfile: Profile | undefined;
+function loadedProfile(): Profile | undefined {
+  return carsProfile;
+}
+
 /** The championship round being raced (undefined: a quick race). */
 let round: { season: Season; setup: RoundSetup; finishing: boolean } | undefined;
 let screen: Screen = "start";
@@ -214,8 +232,25 @@ function newSession(): RaceSession {
         }
       : base;
   const next = new RaceSession(config, track, params);
-  renderer.setCars(carLooks(next), next.config.carClass);
+  setRaceCars(next);
   return next;
+}
+
+/** The player's garage slot in a race: the series, or in SRL GT the player's make. */
+function raceGarageKey(race: RaceSession): GarageKey {
+  const make = race.config.makes?.[race.playerIndex] as GtMakeId | undefined;
+  return garageKey(race.config.carClass as SeriesId, make);
+}
+
+/**
+ * Puts a race's cars on the track, the player's car in its garage look (prompt 21 part B).
+ * `progress` is read lazily: the first session is made before the profile is loaded, and
+ * then wears the default look until the start screen shows.
+ */
+function setRaceCars(race: RaceSession): void {
+  const profile = loadedProfile();
+  if (profile) renderer.setPlayerStyle(playerStyle(loadoutOf(profile, raceGarageKey(race))));
+  renderer.setCars(carLooks(race), race.config.carClass);
 }
 
 function carLooks(race: RaceSession) {
@@ -267,7 +302,7 @@ function applyChoices(fromScreen: RaceChoices): void {
 function rebuildRenderer(quality: Quality): void {
   renderer.dispose();
   renderer = new GameRenderer(track, platform.root, models, quality, look);
-  renderer.setCars(carLooks(session), session.config.carClass);
+  setRaceCars(session);
   resizeRenderer();
   towerTimer = 0;
 }
@@ -306,7 +341,7 @@ const startScreen = new StartScreen(
   startRace,
   applyChoices,
   showChampionship,
-  (link) => openMenu(link),
+  (link) => (link === "garage" ? showGarage() : openMenu(link)),
   // Quit (prompt 20): in the PC app only; a browser tab is closed by the browser.
   platform.desktop ? () => platform.desktop?.quit() : undefined,
 );
@@ -320,9 +355,13 @@ startScreen.addToHead(playerCard.root);
 const levelUp = new LevelUpBanner(platform.root);
 
 function refreshPlayerCard(): void {
+  carsProfile = progress.profile;
   playerCard.update(progress.profile);
+  setPlayerName(progress.profile.card.name);
 }
 refreshPlayerCard();
+// The cars on the start screen's grid in the player's garage look.
+setRaceCars(session);
 
 /**
  * Gives the race's XP once (quick race: when the results show; championship: when the round
@@ -331,8 +370,12 @@ refreshPlayerCard();
 function awardRace(options: { championshipRound?: boolean; seasonEnd?: number } = {}) {
   if (session.awarded) return undefined;
   session.awarded = true;
+  const before = unlockState(progress.profile);
   const award: RaceAward = progress.awardRace(session, options);
-  if (award.change.to > award.change.from) levelUp.show(award.change.to);
+  if (award.change.to > award.change.from) {
+    const unlocked = newUnlocks(before, unlockState(progress.profile)).map(unlockLabel);
+    levelUp.show(award.change.to, unlocked);
+  }
   refreshPlayerCard();
   return award;
 }
@@ -364,7 +407,7 @@ function settingsValues(): SettingsValues {
   return { settings, quality: choices.quality };
 }
 
-function openMenu(link: StartLink): void {
+function openMenu(link: Exclude<StartLink, "garage">): void {
   const close = () => {
     menu = undefined;
     // Back to the pause menu, as it was.
@@ -433,6 +476,36 @@ const championshipScreen = new ChampionshipScreen(
   showStart,
 );
 const resultsScreen = new ResultsScreen(platform.root, () => startRace(choices), showStart);
+
+// The garage (prompt 21 part B): the player's car on a turning stand in place of the race
+// scene, and the player card.
+const garageScreen = new GarageScreen(platform.root, {
+  save: (profile) => {
+    progress.update(profile);
+    refreshPlayerCard();
+  },
+  preview: (key, profile) => showOnStand(key, profile),
+  close: closeGarage,
+});
+
+function showOnStand(key: GarageKey, profile: Profile): void {
+  const car = slotCar(key);
+  renderer.setPlayerStyle(playerStyle(loadoutOf(profile, key)));
+  renderer.setShowcase(car.carClass, car.make);
+}
+
+function showGarage(): void {
+  applyChoices(startScreen.current);
+  setScreen("garage");
+  garageScreen.show(progress.profile, garageKey(choices.series, choices.make));
+}
+
+function closeGarage(): void {
+  renderer.setShowcase(undefined);
+  // Back on the grid, the cars in the look just chosen.
+  setRaceCars(session);
+  setScreen("start");
+}
 
 // The player's bindings are read again whenever they change (a rebind applies at once).
 const gamepadInput = createGamepadInput(
@@ -507,6 +580,7 @@ function setScreen(next: Screen): void {
   startScreen.hide();
   resultsScreen.hide();
   championshipScreen.hide();
+  garageScreen.hide();
   raceHud.hide();
   if (next === "start") {
     refreshPlayerCard();
@@ -563,6 +637,7 @@ function showChampionship(chosen: RaceChoices): void {
   applyChoices(chosen);
   setPaused(false);
   setScreen("championship");
+  championshipScreen.setPlayerName(progress.profile.card.name);
   championshipScreen.showHub(chosen.series, chosen.make);
 }
 
@@ -575,7 +650,7 @@ function raceRound(season: Season): void {
   round = { season, setup, finishing: false };
   session = new RaceSession(setup.config, track, params, entrantNames(setup.grid));
   if (trackChanged) rebuildRenderer(choices.quality);
-  else renderer.setCars(carLooks(session), session.config.carClass);
+  else setRaceCars(session);
   playerContacts = 0;
   playerOnWall = false;
   hints.reset();
@@ -620,6 +695,7 @@ function finishRound(): void {
   });
   setPaused(false);
   setScreen("championship");
+  championshipScreen.setPlayerName(progress.profile.card.name);
   championshipScreen.showRound(season, award);
 }
 
@@ -769,6 +845,8 @@ function frame(): void {
     startScreen.handle(actions);
   } else if (screen === "championship") {
     championshipScreen.handle(actions);
+  } else if (screen === "garage") {
+    garageScreen.handle(actions);
   } else if (screen === "race" && round?.finishing) {
     finishRound();
   } else if (screen === "results") {

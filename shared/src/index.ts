@@ -126,6 +126,7 @@ export { GAME_NAME, GAME_VERSION } from "./game-info.js";
 export type { SeriesId, SeriesInfo } from "./league.js";
 export { LEAGUE, SERIES } from "./league.js";
 export * from "./progress/award.js";
+export * from "./progress/cosmetics.js";
 export * from "./progress/profile.js";
 export * from "./progress/race-tally.js";
 export * from "./progress/xp.js";

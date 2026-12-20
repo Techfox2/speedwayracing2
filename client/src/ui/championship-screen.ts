@@ -71,6 +71,18 @@ export class ChampionshipScreen {
   private focused = 0;
   /** The round just raced, for the round-result view. */
   private lastRound: { season: Season; round: RoundResult } | undefined;
+  /** The player's name from the player card (prompt 21 part B). */
+  private playerName = "You";
+  /** Sets the name the standings and results show for the player. */
+  setPlayerName(name: string): void {
+    this.playerName = name;
+  }
+
+  /** An entrant's name: the player's card name, or the rival's own. */
+  private nameOf(entrant: string, name: string | undefined): string {
+    return entrant === PLAYER_ENTRANT_ID ? this.playerName : (name ?? entrant);
+  }
+
   /** The XP of the round just raced (prompt 21), shown under its result. */
   private award: RaceAward | undefined;
 
@@ -282,7 +294,7 @@ export class ChampionshipScreen {
       let status = "";
       if (result) {
         const winner = result.entries.find((e) => e.position === 1);
-        status = `✓ ${winner ? (entrants?.get(winner.entrant)?.name ?? "") : ""}`;
+        status = `✓ ${winner ? this.nameOf(winner.entrant, entrants?.get(winner.entrant)?.name) : ""}`;
       } else if (next) status = "▶ Next";
       item.append(el("span", "round-status", status));
       list.append(item);
@@ -310,7 +322,7 @@ export class ChampionshipScreen {
       const pts = el("td", "pts", String(row.points));
       const add = gained?.get(row.entrant);
       if (add !== undefined && add > 0) pts.append(el("span", "gain", ` +${add}`));
-      const driver = el("td", "car", e?.name ?? row.entrant);
+      const driver = el("td", "car", this.nameOf(row.entrant, e?.name));
       const mark = makeMark(e?.make);
       if (mark) driver.prepend(mark);
       tr.append(
@@ -458,7 +470,7 @@ export class ChampionshipScreen {
       }
       tr.append(
         el("td", "pos", e.finished ? String(e.position) : "DNF"),
-        el("td", "car", entrants.get(e.entrant)?.name ?? e.entrant),
+        el("td", "car", this.nameOf(e.entrant, entrants.get(e.entrant)?.name)),
         best,
         el("td", "pts", `+${points.get(e.entrant) ?? 0}`),
       );
@@ -500,7 +512,9 @@ export class ChampionshipScreen {
     const rows = seasonStandings(season);
     const entrants = new Map(seasonEntrants(season).map((e) => [e.id, e]));
     const champion = rows[0];
-    const name = champion ? (entrants.get(champion.entrant)?.name ?? "") : "";
+    const name = champion
+      ? this.nameOf(champion.entrant, entrants.get(champion.entrant)?.name)
+      : "";
     this.head(
       champion?.entrant === PLAYER_ENTRANT_ID ? "You are the champion!" : `Champion: ${name}`,
       season.series,

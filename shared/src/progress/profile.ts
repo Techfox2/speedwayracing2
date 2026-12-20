@@ -10,10 +10,23 @@
  */
 import type { SeriesId } from "../league.js";
 import { floor, max, min } from "../math/index.js";
+import {
+  DEFAULT_CARD,
+  type GarageKey,
+  isGarageKey,
+  type Loadout,
+  type PlayerCardChoice,
+  resolveCard,
+  resolveLoadout,
+  type UnlockState,
+} from "./cosmetics.js";
 import { canPrestige, LEVEL_CURVE, levelInfo, type RaceXp, roundXp } from "./xp.js";
 
-/** The profile format written today. */
-export const PROFILE_VERSION = 1;
+/**
+ * The profile format written today. 1: prompt 21 part A (XP, stats). 2: part B adds the
+ * garage (a loadout per series and SRL GT make) and the player card.
+ */
+export const PROFILE_VERSION = 2;
 /** The storage key (neutral, never the game's name). */
 export const PROFILE_KEY = "profile";
 /** A second copy, read when the main one is damaged. */
@@ -57,6 +70,10 @@ export interface Profile {
   readonly lifetimeXp: number;
   readonly stats: ProfileStats;
   readonly daily: DailyRecord;
+  /** What the player's car wears, per series and SRL GT make (missing: the default look). */
+  readonly garage: Readonly<Partial<Record<GarageKey, Loadout>>>;
+  /** Name, title and badge (prompt 21 part B). */
+  readonly card: PlayerCardChoice;
 }
 
 /** Days remembered for the first-win and once-per-day rules. */
@@ -84,7 +101,32 @@ export function newProfile(): Profile {
       bySeries: { stock: EMPTY_SERIES_STATS, open: EMPTY_SERIES_STATS, gt: EMPTY_SERIES_STATS },
     },
     daily: { day: "", shortRaceXp: 0, firstWinDays: [] },
+    garage: {},
+    card: DEFAULT_CARD,
   };
+}
+
+/** Where the profile stands for unlocks (the run's level and the prestige rank). */
+export function unlockState(profile: Profile): UnlockState {
+  return { level: levelInfo(profile.xp).level, prestige: profile.prestige };
+}
+
+/** The loadout of a garage slot, with anything locked or unknown back to the default. */
+export function loadoutOf(profile: Profile, key: GarageKey): Loadout {
+  return resolveLoadout(profile.garage[key], unlockState(profile));
+}
+
+/** Saves a garage slot's loadout (checked: only unlocked items stay). */
+export function withLoadout(profile: Profile, key: GarageKey, loadout: Loadout): Profile {
+  return {
+    ...profile,
+    garage: { ...profile.garage, [key]: resolveLoadout(loadout, unlockState(profile)) },
+  };
+}
+
+/** Saves the player card (checked: a valid name, an unlocked title and badge). */
+export function withCard(profile: Profile, card: Partial<PlayerCardChoice>): Profile {
+  return { ...profile, card: resolveCard({ ...profile.card, ...card }, unlockState(profile)) };
 }
 
 /** A local calendar day as "YYYY-MM-DD" (the client passes its own clock's date). */
@@ -246,12 +288,23 @@ function parseDaily(value: unknown): DailyRecord {
   };
 }
 
+function parseGarage(value: unknown, state: UnlockState): Partial<Record<GarageKey, Loadout>> {
+  if (!isObject(value)) return {};
+  const out: Partial<Record<GarageKey, Loadout>> = {};
+  for (const [key, loadout] of Object.entries(value)) {
+    if (isGarageKey(key) && isObject(loadout)) out[key] = resolveLoadout(loadout, state);
+  }
+  return out;
+}
+
 /**
- * Migrations from each older version to the next, applied in order to the raw JSON. Version 1
- * is the first format, so the table is empty today; each later format adds its step here
- * (and a test with a save of the older version).
+ * Migrations from each older version to the next, applied in order to the raw JSON; each
+ * format adds its step here (and a test with a save of the older version).
  */
-export const PROFILE_MIGRATIONS: Readonly<Record<number, (old: Json) => Json>> = {};
+export const PROFILE_MIGRATIONS: Readonly<Record<number, (old: Json) => Json>> = {
+  // 1 → 2 (prompt 21 part B): the garage and the player card, both at their defaults.
+  1: (old) => ({ ...old, garage: {}, card: { ...DEFAULT_CARD } }),
+};
 
 /** Brings raw JSON of any known version up to `PROFILE_VERSION`. */
 export function migrateProfile(raw: Json): Json {
@@ -289,13 +342,21 @@ export function parseProfile(text: string | null): { profile: Profile; load: Pro
   const xp = count(data.xp, -1);
   const prestigeRank = count(data.prestige, -1, LEVEL_CURVE.maxPrestige);
   const lifetime = count(data.lifetimeXp, -1);
-  const profile: Profile = {
-    version: PROFILE_VERSION,
+  const run = {
     xp: xp < 0 ? fresh.xp : xp,
     prestige: prestigeRank < 0 ? fresh.prestige : prestigeRank,
+  };
+  const state = { level: levelInfo(run.xp).level, prestige: run.prestige };
+  const garage = parseGarage(data.garage, state);
+  const card = resolveCard(isObject(data.card) ? data.card : undefined, state);
+  const profile: Profile = {
+    version: PROFILE_VERSION,
+    ...run,
     lifetimeXp: max(max(0, lifetime), max(0, xp)),
     stats: parseStats(data.stats),
     daily: parseDaily(data.daily),
+    garage,
+    card,
   };
   const clean =
     xp >= 0 &&
@@ -304,6 +365,8 @@ export function parseProfile(text: string | null): { profile: Profile; load: Pro
     isObject(data.stats) &&
     isObject(data.daily) &&
     JSON.stringify(parseStats(data.stats)) === JSON.stringify(data.stats) &&
-    JSON.stringify(parseDaily(data.daily)) === JSON.stringify(data.daily);
+    JSON.stringify(parseDaily(data.daily)) === JSON.stringify(data.daily) &&
+    JSON.stringify(garage) === JSON.stringify(data.garage) &&
+    JSON.stringify(card) === JSON.stringify(data.card);
   return { profile, load: clean ? "ok" : "repaired" };
 }

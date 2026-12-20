@@ -16,7 +16,7 @@
 
 Before accounts exist, a player's progress lives **on their own computer**, as one JSON document under the storage key `profile` (the web: local storage; the PC app: a file per key in its save folder, prompt 20), with a second copy under `profile.backup`.
 
-- **What it holds:** level XP (the current run), prestige rank, lifetime XP, stats (races, wins, podiums, laps, distance, time raced; also per series) and the day's XP record (the short-race XP of the day and the days whose first win was rewarded, for the once-a-day rules). Later parts add cosmetics, challenge progress and personal bests.
+- **What it holds:** level XP (the current run), prestige rank, lifetime XP, stats (races, wins, podiums, laps, distance, time raced; also per series), the day's XP record (the short-race XP of the day and the days whose first win was rewarded, for the once-a-day rules), and since version 2 (prompt 21 part B) the **garage** (a loadout per series and SRL GT make: paint, pattern, number style, helmet, sponsor) and the **player card** (name, title, badge). Unlocks are not stored: they follow from the level and prestige rank, so a hand-edited save can never wear a locked item (it is drawn in the default). Later parts add challenge progress and personal bests.
 - **Version and migrations:** the document carries `version` (`PROFILE_VERSION` in `shared/src/progress/profile.ts`). On load, an older version is brought up step by step (`PROFILE_MIGRATIONS`, each step with a test), and a newer version is read as far as this version understands it.
 - **Damaged data:** every field is checked on its own and falls back to its default if it is missing or invalid, so one bad value never costs the whole profile ("repaired"). If the main copy is not readable at all, the backup copy is used; with neither, a new profile starts. Storage that throws (private mode) keeps the profile for the session.
 - **Moving to an account (M4, draft):** a guest's profile is uploaded once when they create an account. The server treats it as a claim, not a fact: it keeps what it can check (it can recompute XP from races it has validated, with the same rules in `shared/`) and caps what it cannot (e.g. XP from offline races before the account, up to a plausible amount per day played). After that the server is the source of truth and the client caches it.
@@ -37,7 +37,7 @@ Conflict rule (draft): server wins for earned items; for settings, last write wi
 
 - Store as little personal data as possible; follow GDPR/COPPA-style rules (age gate if needed).
 - Account deletion and data export available.
-- Display names are moderated (filter + report).
+- Display names are moderated (filter + report). Today's player-card name is local only and never leaves the computer; the filter and reporting come with online play ([open question #74](../../roadmap/open-questions.md)).
 
 ## Open questions
 

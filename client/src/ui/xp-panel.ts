@@ -4,10 +4,27 @@
  * start screen. Text only through `el` (never HTML); every colour from the theme's CSS
  * variables.
  */
-import { LEVEL_CURVE, levelInfo, type Profile } from "@game/shared";
+import { type Cosmetic, cosmetic, LEVEL_CURVE, levelInfo, type Profile } from "@game/shared";
 import type { RaceAward } from "../game/progress.js";
 import type { InputAction } from "../input/input-source.js";
+import { badgeIcon } from "./badges.js";
 import { el, setVisible } from "./dom.js";
+
+/** What an unlock is, after its name ("Teal paint", "Ace title"). */
+const KIND_WORD: Readonly<Record<Cosmetic["kind"], string>> = {
+  paint: "paint",
+  pattern: "pattern",
+  number: "number style",
+  helmet: "helmet",
+  sponsor: "sponsor decal",
+  title: "title",
+  badge: "badge",
+};
+
+/** "Teal paint" for the level-up banner. */
+export function unlockLabel(item: Cosmetic): string {
+  return `${item.name} ${KIND_WORD[item.kind]}`;
+}
 
 /** "+1,250" style numbers. */
 export function formatXp(xp: number, sign = true): string {
@@ -136,7 +153,8 @@ export class LevelUpBanner {
     this.level.setAttribute("aria-label", `Level ${level}`);
     this.extra.textContent = unlocks.length > 0 ? `Unlocked: ${unlocks.join(", ")}` : "";
     setVisible(this.extra, unlocks.length > 0);
-    this.left = LEVEL_UP_SECONDS;
+    // A little longer when there is something to read.
+    this.left = LEVEL_UP_SECONDS + (unlocks.length > 0 ? 1 : 0);
     this.root.classList.remove("pop");
     void this.root.offsetWidth;
     this.root.classList.add("pop");
@@ -173,24 +191,26 @@ export class PlayerCard {
     this.root.dataset.field = "player-card";
   }
 
-  update(profile: Profile, name = "You", title = ""): void {
+  /** Shows the profile's level, prestige rank and card (name, title and badge). */
+  update(profile: Profile): void {
     const info = levelInfo(profile.xp);
+    const name = profile.card.name;
+    const title = cosmetic("title", profile.card.title)?.name ?? "";
     const top = el("div", "player-card-top");
     const who = el("span", "player-name", name);
     who.dataset.field = "player-name";
     top.append(levelPlate(info.level), who);
+    const icon = badgeIcon(profile.card.badge);
+    if (icon) top.append(icon);
     const badge = prestigeBadge(profile.prestige);
     if (badge) top.append(badge);
-    const sub = el(
-      "span",
-      "player-title",
-      title || (info.atCap ? "Level cap" : `Level ${info.level}`),
-    );
+    const level = info.atCap ? "Level cap" : `Level ${info.level}`;
+    const sub = el("span", "player-title", title ? `${title} · ${level}` : level);
     sub.dataset.field = "player-title";
     this.root.replaceChildren(top, xpBar(info.fraction), sub);
     this.root.setAttribute(
       "aria-label",
-      `${name}, level ${info.level}${profile.prestige > 0 ? `, prestige ${profile.prestige}` : ""}`,
+      `${name}, ${title ? `${title}, ` : ""}level ${info.level}${profile.prestige > 0 ? `, prestige ${profile.prestige}` : ""}`,
     );
   }
 }

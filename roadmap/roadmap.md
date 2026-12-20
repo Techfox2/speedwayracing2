@@ -70,7 +70,7 @@ flowchart LR
 ## M3 – Leveling *(current: offline, local saves; prompt 21)*
 **Goal:** reasons to keep playing. Offline and local first (prompt 21), in a way that moves to a server later; before the PC release (#72).
 - [x] XP and levels: the XP rules, the rising-then-flat curve, level cap 50 and 10 prestige ranks in `shared/`; the local profile with versions, migrations and a backup copy; the XP breakdown after every race and championship round, the level-up banner and the player card on the start screen ([prompt 21](../prompts/21-leveling-garage-challenges-time-trial.md) part A, [leveling.md](../docs/systems/leveling.md))
-- [ ] The garage and cosmetic unlocks (prompt 21 part B)
+- [x] The garage and cosmetic unlocks (prompt 21 part B): paint, livery pattern, number style, helmet and sponsor decals per series and SRL GT make on a turning stand; an unlock at every level, level 50 and prestige exclusives; the player card's name, title and badge on the results and standings; the player's yellow 00 plate on every paint
 - [ ] Daily and weekly challenges (prompt 21 part C)
 - [ ] ~~Credits, garage upgrades~~: no credits or purchases for now (prompt 21; [economy.md](../docs/game-design/economy.md)); cosmetics come from levels
 - [x] Career/season mode vs AI: the championship (prompt 16), which gives XP since prompt 21

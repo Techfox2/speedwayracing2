@@ -221,6 +221,10 @@ declare global {
       audio(): E2EAudio;
       /** Renders a busy race mix offline and times it (prompt 18: the audio's CPU cost). */
       audioBenchmark(seconds: number, cars?: number): Promise<AudioBenchmark>;
+      /** Garage (prompt 21 part B): holds the stand's car at `angle` rad (null: turning). */
+      holdShowcase(angle: number | null): void;
+      /** Each car's livery as drawn: its main colour and whether it carries the 00 plate. */
+      carLooks(): readonly { readonly main: number | undefined; readonly plate: boolean }[];
       /** Gap test (prompt 19): sky hidden, test background and the trap under the track. */
       setGapMode(on: boolean): void;
       /** Gap test: the low cameras along every kerb and edge of the current track. */
@@ -301,6 +305,14 @@ export function installE2EHooks(host: E2EHost): InputSource {
       };
     },
     playerWheels: () => host.playerWheels(),
+    holdShowcase: (angle) => host.renderer().holdShowcase(angle ?? undefined),
+    carLooks: () => {
+      const r = host.renderer();
+      return Array.from({ length: host.view().cars }, (_, i) => {
+        const livery = r.carLivery(i);
+        return { main: livery?.scheme.main, plate: livery?.plate === true };
+      });
+    },
     setGapMode: (on) => setGapMode(host.renderer().root, host.track(), on),
     gapViews: () => gapViews(host.track()),
     gapProbe: (from, to) => {

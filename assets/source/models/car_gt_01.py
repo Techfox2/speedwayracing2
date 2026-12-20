@@ -39,7 +39,9 @@ Nodes (the client relies on these names, as for car_stock_01 and car_open_01):
 
 Materials (contract with client/src/render/car-model.ts):
   paint      main livery colour        stripe   second livery colour (wing, splitter lip,
-                                                 mirrors, helmet)
+                                                 mirrors)
+  helmet, helmet_trim   the driver's helmet: a light shell the client keeps, or repaints
+             with the player's helmet design (prompt 21)
   glass, trim, under, tyre, rim, chrome   fixed colours
   taillight  the make's tail lamps; glow when the car brakes
   decal_*    decal slots with UVs 0..1: decal_number_l/_r (doors), decal_number_roof,
@@ -420,8 +422,9 @@ def build_cabin(mb, body, st, detailed):
         profile.append((max(rad * math.cos(a), 0.0), rad * math.sin(a)))
     profile[0] = (0.0, -rad)
     profile[-1] = (0.0, rad)
-    # A light shell (fixed colour, so it reads against the dark cabin in every livery).
-    mats = ["chrome"] * rows
+    # A light shell (fixed colour, so it reads against the dark cabin in every livery); the
+    # client repaints it with the player's helmet design (prompt 21).
+    mats = ["helmet_trim", "helmet_trim"] + ["helmet"] * (rows - 2)
     mats[3] = "glass"
     # lathe revolves about Y: rotate so Y becomes Z (up).
     mb.lathe(profile, seg, mats, translate(cx, 0.3, cz) @ rot_x(math.pi / 2))
@@ -864,6 +867,8 @@ def materials():
     m.add("under", 0x141519, 0.9)
     m.add("glass", 0x354A55, 0.2)
     m.add("chrome", 0xB8BEC6, 0.3)
+    m.add("helmet", 0xB8BEC6, 0.3)
+    m.add("helmet_trim", 0xB8BEC6, 0.3)
     m.add("tyre", 0x222329, 0.9)
     m.add("rim", 0x9B9591, 0.5)
     m.add("taillight", 0x671109, 0.5, 0.0, emissive=0x9A2A4C, strength=0.25)

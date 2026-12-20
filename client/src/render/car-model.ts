@@ -14,14 +14,13 @@ import {
   type Texture,
 } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { css } from "../theme/colour.js";
+import { css, type Hex } from "../theme/colour.js";
 import {
   aiLiveriesFor,
   CAR_PARTS,
   GT_WORKS_LIVERIES,
   LIGHT,
   type LiveryScheme,
-  PLAYER_LIVERY,
   PLAYER_NUMBER,
   TINT_WHITE,
 } from "../theme/tokens.js";
@@ -36,6 +35,7 @@ import {
 } from "./car-motion.js";
 import { CELLS, type Cell, cellUv, numberCell, SPONSORS } from "./decals.js";
 import { requireNode } from "./models.js";
+import { DEFAULT_PLAYER_STYLE, PLAYER_PLATE_CELL, type PlayerStyle } from "./player-look.js";
 import type { QualityPreset } from "./quality.js";
 import { tag, toonMaterial, unlitMaterial, withHull } from "./toon.js";
 
@@ -57,6 +57,13 @@ export interface CarLivery {
   readonly hoodSponsor: number;
   readonly sideSponsor: number;
   readonly contingency: number;
+  /**
+   * The player's car (prompt 21 part B): the yellow 00 plate on the roof (stock, GT) or rear
+   * wing (open), drawn in the player's own atlas copy.
+   */
+  readonly plate?: boolean;
+  /** Helmet shell and trim (the player's design); undefined keeps the car's own helmet. */
+  readonly helmet?: { readonly shell: number; readonly trim: number } | undefined;
 }
 
 const WHEELS = ["fl", "fr", "rl", "rr"] as const;
@@ -69,6 +76,13 @@ const BLOB_LIFT = 0.04;
 
 /** Livery parts painted per car. */
 const LIVERY_PARTS = new Set(["paint", "stripe"]);
+/**
+ * The driver's helmet (prompt 21 part B): kept as ranges so the player's design can paint it.
+ * Other cars keep their own helmet: the open car's second colour, the GT car's light shell.
+ */
+const HELMET_PARTS = new Set(["helmet", "helmet_trim"]);
+/** Slots that carry the player's yellow plate in place of the number. */
+const PLATE_SLOTS = new Set(["decal_number_roof", "decal_number_wing"]);
 
 interface LodTemplate {
   /** Body with its outline hull, then the decals (no hull). Shared attributes for every car. */
@@ -84,7 +98,8 @@ interface LodTemplate {
 /**
  * Livery for car `index` of a race: the player's scheme, or the AI schemes of the car class
  * (id = series id) in grid order. An SRL GT car of `make` can wear its make's works scheme
- * (`works`, prompt 17).
+ * (`works`, prompt 17). The player's car wears `style` (the garage, prompt 21 part B) with
+ * its yellow plate; an AI car never wears the main colour `avoid` (the player's paint).
  */
 export function liveryFor(
   index: number,
@@ -93,24 +108,64 @@ export function liveryFor(
   carClass = "stock",
   make?: string,
   works = false,
+  style?: PlayerStyle,
+  avoid?: Hex,
 ): CarLivery {
+  if (player) {
+    const look = style ?? DEFAULT_PLAYER_STYLE;
+    return {
+      scheme: look.scheme,
+      number: number ?? PLAYER_NUMBER,
+      hoodSponsor: look.sponsor,
+      sideSponsor: style ? look.sponsor : (look.sponsor + 9) % SPONSORS.length,
+      contingency: index % 2,
+      plate: true,
+      helmet: look.helmet,
+    };
+  }
   const schemes = aiLiveriesFor(carClass);
   const worksScheme = works && make !== undefined ? GT_WORKS_LIVERIES[make] : undefined;
-  const scheme = player
-    ? PLAYER_LIVERY
-    : (worksScheme ?? schemes[index % schemes.length] ?? PLAYER_LIVERY);
-  const hood = player ? 8 : (index * 3 + 2) % SPONSORS.length;
+  const scheme =
+    worksScheme !== undefined && worksScheme.main !== avoid
+      ? worksScheme
+      : avoidPlayerScheme(schemes, index, avoid);
+  const hood = (index * 3 + 2) % SPONSORS.length;
   return {
     scheme,
-    number: number ?? (player ? PLAYER_NUMBER : String(index + 1)),
+    number: number ?? String(index + 1),
     hoodSponsor: hood,
     sideSponsor: (hood + 9) % SPONSORS.length,
     contingency: index % 2,
   };
 }
 
+/**
+ * The AI scheme for grid index `index`, skipping any scheme whose main colour is `avoid` (the
+ * player's paint): the next scheme in the list takes its place, so no AI car looks like the
+ * player's. Two AI cars can then share a scheme; their numbers still tell them apart.
+ */
+export function avoidPlayerScheme(
+  schemes: readonly LiveryScheme[],
+  index: number,
+  avoid?: Hex,
+): LiveryScheme {
+  for (let k = 0; k < schemes.length; k++) {
+    const scheme = schemes[(index + k) % schemes.length];
+    if (scheme && scheme.main !== avoid) return scheme;
+  }
+  return schemes[0] ?? AI_FALLBACK;
+}
+
+/** Never used in practice (every class has schemes): an ink car with a light number. */
+const AI_FALLBACK: LiveryScheme = {
+  name: "Ink",
+  main: CAR_PARTS.trim,
+  second: CAR_PARTS.rim,
+  number: CAR_PARTS.rim,
+};
+
 /** Atlas cell and tint for each decal slot of a livery (`make`: an SRL GT car's make). */
-function decalFor(
+export function decalFor(
   slot: string,
   livery: CarLivery,
   carClass: string,
@@ -128,6 +183,8 @@ function decalFor(
     // The cabin behind the open side windows: a dark, flat inside (no outline: it is a decal).
     if (slot === "decal_cabin") return { cell: CELLS.white, tint: CAR_PARTS.under };
   }
+  if (livery.plate === true && PLATE_SLOTS.has(slot))
+    return { cell: PLAYER_PLATE_CELL, tint: white };
   if (slot.startsWith("decal_number_"))
     return { cell: numberCell(livery.number), tint: livery.scheme.number };
   if (slot === "decal_swoosh_l") return { cell: CELLS.swoosh("l"), tint: livery.scheme.second };
@@ -281,7 +338,7 @@ export class CarKit {
     // Livery ranges in the solid part, repeated on its hull copy (for "local" outlines).
     const ranges = new Map<string, (readonly [number, number])[]>();
     for (const [name, list] of solid.ranges) {
-      if (!LIVERY_PARTS.has(name)) continue;
+      if (!LIVERY_PARTS.has(name) && !HELMET_PARTS.has(name)) continue;
       ranges.set(name, [...list, ...list.map(([s, c]) => [s + solidCount, c] as const)]);
     }
     if (decals)
@@ -328,9 +385,33 @@ export class CarKit {
     return geometry;
   }
 
-  /** A new car in the given livery. `alwaysNear` keeps the detailed level (player). */
-  create(livery: CarLivery, alwaysNear = false): CarVisual {
-    return new CarVisual(this, livery, alwaysNear);
+  /** The body material on the player's own atlas copy (prompt 21 part B), and that atlas. */
+  private playerMaterial: { atlas: Texture; material: MeshToonMaterial } | undefined;
+
+  /**
+   * The body material on `atlas` (the kit's own when undefined). One other atlas at a time:
+   * the player's; a new one replaces (and frees) the last.
+   */
+  materialFor(atlas: Texture | undefined): MeshToonMaterial {
+    if (!atlas) return this.bodyMaterial;
+    if (this.playerMaterial?.atlas === atlas) return this.playerMaterial.material;
+    this.playerMaterial?.material.dispose();
+    const material = toonMaterial({
+      vertexColors: true,
+      map: atlas,
+      alphaTest: 0.5,
+      outline: true,
+    });
+    this.playerMaterial = { atlas, material };
+    return material;
+  }
+
+  /**
+   * A new car in the given livery. `alwaysNear` keeps the detailed level (player); `atlas` is
+   * the player's own copy of the decal atlas.
+   */
+  create(livery: CarLivery, alwaysNear = false, atlas?: Texture): CarVisual {
+    return new CarVisual(this, livery, alwaysNear, this.materialFor(atlas));
   }
 
   /** Builds the meshes of one level of detail for a car. */
@@ -338,6 +419,7 @@ export class CarKit {
     index: number,
     livery: CarLivery,
     tailMaterial: MeshToonMaterial,
+    bodyMaterial: MeshToonMaterial = this.bodyMaterial,
   ): {
     group: Group;
     wheels: { name: string; steer: Group; spin: Group }[];
@@ -355,6 +437,17 @@ export class CarKit {
     const colours = (t.body.getAttribute("color").array as Float32Array).slice();
     paintRanges(colours, t.ranges.get("paint"), new Color(livery.scheme.main));
     paintRanges(colours, t.ranges.get("stripe"), new Color(livery.scheme.second));
+    // The helmet: the player's design, else the open car's second colour (as before prompt
+    // 21), else the model's own colour (the GT car's light shell).
+    const helmet =
+      livery.helmet ??
+      (this.carClass === "open"
+        ? { shell: livery.scheme.second, trim: livery.scheme.second }
+        : undefined);
+    if (helmet) {
+      paintRanges(colours, t.ranges.get("helmet"), new Color(helmet.shell));
+      paintRanges(colours, t.ranges.get("helmet_trim"), new Color(helmet.trim));
+    }
     const uv = (t.body.getAttribute("uv").array as Float32Array).slice();
     const source = t.body.userData.decalUvs as Float32Array;
     for (const [name, list] of t.ranges) {
@@ -380,13 +473,13 @@ export class CarKit {
       tag(mesh, category);
       group.add(mesh);
     };
-    add(body, this.bodyMaterial, "object");
+    add(body, bodyMaterial, "object");
     add(t.tail, tailMaterial, "decal");
     const wheels = t.wheels.map(({ name, pivot, geometry }) => {
       const steer = new Group();
       steer.position.copy(pivot.position);
       const spin = new Group();
-      const mesh = new Mesh(geometry, this.bodyMaterial);
+      const mesh = new Mesh(geometry, bodyMaterial);
       mesh.quaternion.copy(pivot.quaternion);
       mesh.castShadow = shadows;
       tag(mesh, "object");
@@ -433,6 +526,7 @@ export class CarKit {
 
   dispose(): void {
     for (const item of this.owned) item.dispose();
+    this.playerMaterial?.material.dispose();
   }
 }
 
@@ -479,7 +573,13 @@ export class CarVisual {
   /** This car's drawn size (its class's, or its make's in SRL GT). */
   readonly shape: CarShape;
 
-  constructor(kit: CarKit, livery: CarLivery, alwaysNear: boolean) {
+  constructor(
+    kit: CarKit,
+    /** The livery it was built in (tests read it). */
+    readonly livery: CarLivery,
+    alwaysNear: boolean,
+    bodyMaterial: MeshToonMaterial = kit.bodyMaterial,
+  ) {
     this.shape = kit.shape;
     this.motion = createCarMotion(kit.shape.tyreRadius);
     this.root.name = "car";
@@ -497,7 +597,7 @@ export class CarVisual {
       [1, alwaysNear ? Number.POSITIVE_INFINITY : kit.detailDistance],
     ] as const) {
       if (index === 1 && alwaysNear) continue;
-      const level = kit.buildLevel(index, livery, this.tail);
+      const level = kit.buildLevel(index, livery, this.tail, bodyMaterial);
       this.geometries.push(...level.geometries);
       if (index === 0) this.wheels.push(...level.wheels);
       lod.addLevel(level.group, distance);

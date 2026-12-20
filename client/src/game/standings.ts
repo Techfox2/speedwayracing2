@@ -38,16 +38,24 @@ export function entrantNames(
   }));
 }
 
+/** The player's name from the player card (prompt 21 part B), for the results. */
+let playerName = "You";
+
+export function setPlayerName(name: string): void {
+  playerName = name;
+}
+
 /**
- * Label of a car in the HUD and results: the player is "You", AI cars "Car N", or in a
- * championship the driver's name (short in the HUD, full in the results).
+ * Label of a car in the HUD and results: the player is "You" in the HUD and their card's
+ * name in the results, AI cars "Car N", or in a championship the driver's name (short in the
+ * HUD, full in the results).
  */
 export function carLabel(
   car: Pick<RaceCar, "id" | "driver">,
   names?: CarNames,
   full = false,
 ): string {
-  if (car.driver.kind === "human") return "You";
+  if (car.driver.kind === "human") return full ? playerName : "You";
   const name = names?.[car.id];
   if (name) return full ? `#${name.number} ${name.full}` : name.short;
   return `Car ${carNumber(car.id)}`;

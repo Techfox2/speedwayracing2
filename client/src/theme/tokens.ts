@@ -547,6 +547,105 @@ export function aiLiveriesFor(carClass: string): readonly LiveryScheme[] {
   return carClass === "open" ? OPEN_LIVERIES : AI_LIVERIES;
 }
 
+/**
+ * The player's paints in the garage (prompt 21 part B; ids from `COSMETICS` in shared). Each is
+ * a palette-led set: main colour, second colour (pattern, wing, mirrors, open-car nose) and
+ * number fill. "academy" is PLAYER_LIVERY, the look before anything is changed. Whatever the
+ * paint, the player's car keeps its yellow 00 roof plate (PLAYER_PLATE), and AI cars never
+ * wear the player's main colour (car-model.ts `avoidPlayerScheme`).
+ */
+export const PLAYER_PAINTS: Readonly<Record<string, LiveryScheme>> = {
+  academy: PLAYER_LIVERY,
+  teal: { name: "Teal", main: SWATCH.teal, second: SWATCH.ink, number: SWATCH.yellow },
+  periwinkle: {
+    name: "Periwinkle",
+    main: SWATCH.periwinkle,
+    second: SWATCH.yellow,
+    number: SWATCH.yellow,
+  },
+  pink: { name: "Pink", main: SWATCH.pink, second: SWATCH.yellow, number: SWATCH.yellow },
+  ink: { name: "Ink and yellow", main: SWATCH.ink, second: SWATCH.yellow, number: SWATCH.yellow },
+  cyan: { name: "Cyan", main: SWATCH.cyan, second: SWATCH.ink, number: SWATCH.ink },
+  purple: { name: "Purple", main: SWATCH.purple, second: SWATCH.yellow, number: SWATCH.yellow },
+  red: {
+    name: "Deep red",
+    main: SWATCH.deepRed,
+    second: tint(SWATCH.warmGrey, 0.6),
+    number: SWATCH.yellow,
+  },
+  light: {
+    name: "Light",
+    main: tint(SWATCH.warmGrey, 0.6),
+    second: SWATCH.teal,
+    number: SWATCH.ink,
+  },
+  navy: {
+    name: "Navy",
+    main: shade(SWATCH.periwinkle, 0.6),
+    second: SWATCH.yellow,
+    number: SWATCH.yellow,
+  },
+  coral: {
+    name: "Coral",
+    main: blend(SWATCH.pink, SWATCH.yellow, 0.45),
+    second: SWATCH.teal,
+    number: SWATCH.ink,
+  },
+  deepteal: {
+    name: "Deep teal",
+    main: shade(SWATCH.teal, 0.5),
+    second: SWATCH.yellow,
+    number: SWATCH.yellow,
+  },
+  fifty: { name: "Fifty", main: SWATCH.ink, second: SWATCH.teal, number: SWATCH.yellow },
+  "prestige-aurora": {
+    name: "Aurora",
+    main: SWATCH.periwinkle,
+    second: SWATCH.cyan,
+    number: SWATCH.ink,
+  },
+  "prestige-ember": {
+    name: "Ember",
+    main: SWATCH.deepRed,
+    second: SWATCH.pink,
+    number: SWATCH.yellow,
+  },
+  "prestige-nova": { name: "Nova", main: SWATCH.cyan, second: SWATCH.pink, number: SWATCH.ink },
+};
+
+/**
+ * The "this is you" plate (prompt 21 part B): the player's number on the roof (stock, GT)
+ * or rear wing (open), always yellow with an ink 00, whatever the paint.
+ */
+export const PLAYER_PLATE = { plate: SWATCH.yellow, edge: SWATCH.ink, number: SWATCH.ink } as const;
+
+/**
+ * Helmet designs (prompt 21 part B): shell and trim colours. "standard" keeps each car's own
+ * helmet (the open car's second colour, the GT car's light shell).
+ */
+export const PLAYER_HELMETS: Readonly<
+  Record<string, { readonly name: string; readonly shell: Hex; readonly trim: Hex } | undefined>
+> = {
+  standard: undefined,
+  sunrise: { name: "Sunrise", shell: SWATCH.yellow, trim: SWATCH.pink },
+  split: { name: "Split", shell: SWATCH.ink, trim: SWATCH.yellow },
+  visor: { name: "Visor band", shell: tint(SWATCH.warmGrey, 0.6), trim: SWATCH.deepRed },
+  ink: { name: "Night", shell: SWATCH.ink, trim: SWATCH.cyan },
+  teal: { name: "Lagoon", shell: SWATCH.teal, trim: SWATCH.cyan },
+  pink: { name: "Bloom", shell: SWATCH.pink, trim: tint(SWATCH.warmGrey, 0.6) },
+  purple: { name: "Dusk", shell: SWATCH.purple, trim: SWATCH.periwinkle },
+  "prestige-crown": { name: "Crown", shell: SWATCH.yellow, trim: SWATCH.deepRed },
+  "prestige-halo": { name: "Halo", shell: tint(SWATCH.warmGrey, 0.6), trim: SWATCH.yellow },
+};
+
+/** The garage's preview stand (prompt 21 part B): a backdrop, the turntable and its rim. */
+export const GARAGE = {
+  backdrop: blend(SWATCH.ink, SWATCH.periwinkle, 0.18),
+  floor: blend(SWATCH.ink, SWATCH.warmGrey, 0.14),
+  stand: tint(SWATCH.warmGrey, 0.35),
+  standRim: SWATCH.yellow,
+} as const satisfies Record<string, Hex>;
+
 /** Fixed car colours that are not livery: tyres, trim, glass, chrome. */
 export const CAR_PARTS = {
   trim: shade(SWATCH.ink, 0.3),

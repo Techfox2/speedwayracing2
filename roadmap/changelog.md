@@ -11,6 +11,7 @@ Write entries for players, not developers ("Added night races on all ovals", not
 ### Added
 
 - **Levels and XP:** every race you finish now earns XP: for the time you raced, your finishing position, a clean race, overtakes, laps led and the fastest lap, plus a bonus for your first win of the day. Championship rounds earn a little extra, and the end of a season more. After the race you see where every point came from and watch your bar fill; a level-up gets its own moment. Your level, your XP bar and (one day) your prestige badge sit on a player card on the title screen. Reach level 50 and you can prestige: back to level 1 with a badge, keeping everything you've unlocked. Nothing in the game is locked: levels only add cosmetics. Your progress stays on your computer.
+- **The garage:** make your car your own. Pick a paint, a livery pattern, a number style, a helmet and your sponsor, separately for SRL Stock, SRL Open and each SRL GT make, and watch it turn on the stand. Every level unlocks something new, and level 50 and each prestige rank have their own exclusives. Whatever you choose, your car keeps a yellow **00** plate so you can always find it, and no rival wears your colour. You can also set your name (it shows on the results and championship standings), a title and a badge.
 
 - **Change your controls:** Settings has a new **Controls** tab where you can give every driving and race action your own keys (two each) and gamepad buttons. If the key is already taken, the two swap and the game tells you. **Reset to defaults** brings the usual controls back. Esc always pauses. How to play and the tips in a race show your own keys.
 - **Controller vibration:** your gamepad now rumbles when you touch another car, hit the wall, or run over kerbs and gravel (in browsers and pads that support it). Turn it off in Settings → Controls.
@@ -20,6 +21,7 @@ Write entries for players, not developers ("Added night races on all ovals", not
 
 ### Fixed
 
+- Championship rivals with numbers above 15 no longer carry the player's **00** on their doors and roof: they show their own numbers.
 - No more seeing through the bottom of the world at the edge of a kerb: kerbs are now solid blocks, and the track, kerbs, run-off, oval aprons, infields and pit lanes meet without gaps on every track.
 - The page shown on phones, tablets and browsers without 3D graphics now shows its panel clearly.
 - How to play: the gamepad column for Mute now reads "In Settings".

@@ -2,7 +2,7 @@
 
 > **Status: Draft; the level track is built (prompt 21).** How the separate reward systems fit together without overlapping.
 
-**Built so far (prompt 21, offline):** XP and levels with prestige ([leveling.md](leveling.md)), stored in the local profile. There are **no credits, no purchases and no currency** yet ([economy.md](../game-design/economy.md)); levels unlock cosmetics only and never lock anything playable.
+**Built so far (prompt 21, offline):** XP and levels with prestige ([leveling.md](leveling.md)), stored in the local profile. The garage (part B) shows what the levels unlock: paints, livery patterns, number styles, helmets, sponsor decals, titles and badges, one at every level ([leveling.md](leveling.md#unlocks-per-level)). There are **no credits, no purchases and no currency** yet ([economy.md](../game-design/economy.md)); levels unlock cosmetics only and never lock anything playable.
 
 ## The four progress tracks
 

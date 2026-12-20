@@ -20,7 +20,10 @@ Nodes (the client relies on these names, as for car_stock_01):
 
 Materials (contract with client/src/render/car-model.ts):
   paint      main livery colour: tub, sidepods, engine cover, rear-wing endplates
-  stripe     second livery colour: wings, nose tip, helmet
+  stripe     second livery colour: wings, nose tip
+  helmet     the helmet shell (the client paints it: the second livery colour, or the
+             player's helmet design, prompt 21)
+  helmet_trim  the helmet's chin band (as helmet)
   glass      the helmet visor
   trim, under, tyre, rim, chrome   fixed colours
   taillight  the rain light on the crash structure; glows when the car brakes
@@ -296,8 +299,10 @@ def build_helmet(mb, detailed):
         profile.append((max(r * math.cos(a), 0.0), r * math.sin(a)))
     profile[0] = (0.0, -r)
     profile[-1] = (0.0, r)
-    mats = ["stripe"] * rows
+    # The chin band below the visor is the trim; the crown is the shell.
+    mats = ["helmet_trim"] + ["helmet"] * (rows - 1)
     if detailed:
+        mats[1] = "helmet_trim"
         mats[3] = "glass"
     # lathe revolves about Y: rotate so Y becomes Z (up).
     m = translate(cx, 0, cz) @ rot_x(math.pi / 2)
@@ -450,6 +455,8 @@ def materials():
     m = Materials()
     m.add("paint", 0xFCF551, 0.5)
     m.add("stripe", 0x272931, 0.5)
+    m.add("helmet", 0x272931, 0.5)
+    m.add("helmet_trim", 0x272931, 0.5)
     m.add("trim", 0x1D1E24, 0.6)
     m.add("under", 0x141519, 0.9)
     m.add("glass", 0x354A55, 0.2)

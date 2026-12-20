@@ -54,6 +54,7 @@ Undecided questions that block or shape work. Each has options and who/what deci
 | 16 | Rating algorithm | Weng-Lin (OpenSkill-style) / Glicko-2 | Owner, via ADR | M5 |
 | 17 | Ranked structure | Queue per car class / one class per season. Prompt 17 adds a third series (SRL GT) whose cars come in four makes: a GT queue would also need a rule on makes (free choice / one make per season / rating per make) | Owner | M5 |
 | 18 | Regions at launch | One global / EU + NA / more | Player numbers | M5 |
+| 74 | Player names online (prompt 21 part B) | The player-card name is local today (2–16 letters, digits, spaces and . - _ '; no filter, it never leaves the computer). Once others can see it: A. a word filter in `shared/` plus reporting / B. names from a picked list only / C. account names reviewed by a person. `TODO(open-question #74)` in `shared/src/progress/cosmetics.ts` | Owner | With accounts (M4) |
 
 ## Before PC release (M6)
 

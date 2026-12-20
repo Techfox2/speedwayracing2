@@ -1,5 +1,5 @@
 import { GT_MAKE_IDS, type GtMakeId, LEAGUE, SERIES } from "@game/shared";
-import { CanvasTexture, LinearMipmapLinearFilter, SRGBColorSpace } from "three";
+import { CanvasTexture, LinearMipmapLinearFilter, SRGBColorSpace, type Texture } from "three";
 import makeBrennvikUrl from "../../../assets/export/ui/gt-make-brennvik.svg?url";
 import makeCftUrl from "../../../assets/export/ui/gt-make-cft.svg?url";
 import makeIlvaneUrl from "../../../assets/export/ui/gt-make-ilvane.svg?url";
@@ -14,6 +14,7 @@ import {
   FONT_FALLBACK,
   FONTS,
   PLAYER_NUMBER,
+  PLAYER_PLATE,
   SWATCH,
   shade,
   TINT_WHITE,
@@ -182,6 +183,13 @@ export const CELLS = {
   tail: { x: 512, y: 656, w: 512, h: 64 } as Cell,
   /** Livery sweep (tinted with the second colour), for the left and the right side. */
   swoosh: (side: "l" | "r"): Cell => ({ x: side === "l" ? 0 : 512, y: 816, w: 512, h: 64 }),
+  /**
+   * The player's yellow 00 plate (prompt 21 part B), in its own colours: only the player's
+   * car maps it (roof, or the open car's rear wing). In the free space right of badgeGt.
+   */
+  plate: { x: 324, y: 657, w: 84, h: 63 } as Cell,
+  /** Fully transparent: a number the atlas does not hold maps here (never "00"). */
+  blank: { x: 0, y: 1008, w: 16, h: 16 } as Cell,
   /** Solid white: body faces sample this, so the body and its decals share one texture. */
   white: { x: 1008, y: 1008, w: 16, h: 16 } as Cell,
   tyre: { x: 0, y: 752, w: 1024, h: 48 } as Cell,
@@ -213,9 +221,47 @@ export function cellUv(cell: Cell): { u0: number; v0: number; u1: number; v1: nu
   };
 }
 
+/**
+ * The number each number cell holds now. Cells 1–15 start as 1–15; a race whose cars carry
+ * other numbers (championship rivals: 42, 71…) has them drawn into cells no car of that race
+ * uses (`prepareNumbers`). Cell 0 is always the player's 00.
+ */
+const cellLabels: string[] = [...ATLAS_NUMBERS];
+
 export function numberCell(label: string): Cell {
-  const i = ATLAS_NUMBERS.indexOf(label);
-  return CELLS.number(Math.max(i, 0));
+  const i = cellLabels.indexOf(label);
+  // A number the atlas does not hold shows nothing (before prompt 21 it showed "00", the
+  // player's number, on championship rivals numbered above 15).
+  return i < 0 ? CELLS.blank : CELLS.number(i);
+}
+
+/**
+ * Makes sure the atlas holds every number in `labels` (the AI cars of a race): a missing one
+ * is drawn into a cell whose number this race does not use. Returns the numbers that did not
+ * fit (none while a race has at most 15 AI cars).
+ */
+export function prepareNumbers(atlas: Texture, labels: readonly string[]): string[] {
+  const needed = new Set(labels.filter((l) => l !== PLAYER_NUMBER));
+  const missing = [...needed].filter((l) => !cellLabels.includes(l));
+  if (missing.length === 0) return [];
+  const image = atlas.image as HTMLCanvasElement | undefined;
+  const ctx = typeof image?.getContext === "function" ? image.getContext("2d") : null;
+  const left: string[] = [];
+  for (const label of missing) {
+    const free = cellLabels.findIndex((l, i) => i > 0 && !needed.has(l));
+    if (free < 0) {
+      left.push(label);
+      continue;
+    }
+    cellLabels[free] = label;
+    if (ctx) {
+      const cell = CELLS.number(free);
+      ctx.clearRect(cell.x, cell.y, cell.w, cell.h);
+      drawNumber(ctx, label, cell, displayFont, FONTS.displaySlant);
+    }
+  }
+  atlas.needsUpdate = true;
+  return left;
 }
 
 // --- Drawing -----------------------------------------------------------------------------
@@ -477,7 +523,13 @@ export function drawSponsor(
  * A race number: bold slanted display figures, white fill (tinted per car by the vertex
  * colour) inside a thick ink outline, so it reads at speed on any paint.
  */
-function drawNumber(ctx: Ctx, label: string, cell: Cell, displayFont: FontFn, slant: number) {
+export function drawNumber(
+  ctx: Ctx,
+  label: string,
+  cell: Cell,
+  displayFont: FontFn,
+  slant: number,
+) {
   const { x, y, w, h } = cell;
   ctx.save();
   ctx.beginPath();
@@ -599,8 +651,31 @@ function drawTail(ctx: Ctx, cell: Cell, displayFont: FontFn) {
   fitText(ctx, LEAGUE.name.toUpperCase(), x + w / 2, y + h * 0.27, w * 0.7, h * 0.36, displayFont);
 }
 
+/** The "this is you" plate: a yellow slanted plate, ink edge, ink 00 (its own colours). */
+export function drawPlayerPlate(ctx: Ctx, cell: Cell): void {
+  const { x, y, w, h } = cell;
+  ctx.save();
+  ctx.clearRect(x, y, w, h);
+  const pad = 3;
+  slantedPlate(ctx, x + pad, y + pad, w - pad * 2, h - pad * 2, h * 0.16);
+  ctx.fillStyle = css(PLAYER_PLATE.plate);
+  ctx.fill();
+  ctx.lineWidth = 5;
+  ctx.lineJoin = "round";
+  ctx.strokeStyle = css(PLAYER_PLATE.edge);
+  ctx.stroke();
+  ctx.translate(x + w / 2, y + h * 0.54);
+  ctx.transform(1, 0, -Math.tan((FONTS.displaySlant * Math.PI) / 180), 1, 0, 0);
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.font = displayFont(h * 0.66);
+  ctx.fillStyle = css(PLAYER_PLATE.number);
+  ctx.fillText(PLAYER_NUMBER, 0, 0);
+  ctx.restore();
+}
+
 /** The livery sweep: a band that rises towards the rear (white, tinted per car). */
-function drawSwoosh(ctx: Ctx, cell: Cell, rearOnRight: boolean) {
+export function drawSwoosh(ctx: Ctx, cell: Cell, rearOnRight: boolean) {
   const { x, y, w, h } = cell;
   ctx.save();
   ctx.translate(rearOnRight ? x : x + w, y);
@@ -848,9 +923,10 @@ export function drawAtlas(ctx: Ctx, art: LeagueArt): void {
   const font = displayFont;
   const slant = FONTS.displaySlant;
   ctx.clearRect(0, 0, ATLAS_SIZE, ATLAS_SIZE);
-  ATLAS_NUMBERS.forEach((label, i) => {
+  cellLabels.forEach((label, i) => {
     drawNumber(ctx, label, CELLS.number(i), font, slant);
   });
+  drawPlayerPlate(ctx, CELLS.plate);
   SPONSORS.forEach((s, i) => {
     drawSponsor(ctx, s, CELLS.sponsor(i), font);
   });

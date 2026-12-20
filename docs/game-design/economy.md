@@ -2,7 +2,7 @@
 
 > **Status: Draft.** Must follow design pillar 3: **nothing bought gives a performance edge in ranked.**
 
-**Today (prompt 21): no purchases, no currencies, no credits.** The game is free on the web with no purchases, ads or loot boxes; leveling (XP, levels, prestige, cosmetic unlocks) is the only progress track, and it is earned by playing only. **XP boosts cannot be bought** (open question #10, answered for now). Credits and a garage economy are not built; the tables below stay a draft for a later decision.
+**Today (prompt 21): no purchases, no currencies, no credits.** The game is free on the web with no purchases, ads or loot boxes; leveling (XP, levels, prestige, cosmetic unlocks) is the only progress track, and it is earned by playing only. Every cosmetic in the garage (prompt 21 part B) comes from a level or a prestige rank; none is sold. **XP boosts cannot be bought** (open question #10, answered for now). Credits and a garage economy are not built; the tables below stay a draft for a later decision.
 
 ## Currencies – Draft
 

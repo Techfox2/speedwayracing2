@@ -83,7 +83,7 @@ function fakeGamepad() {
     },
   };
 }
-const PAD = { a: 0, b: 1, down: 13, right: 15 };
+const PAD = { a: 0, b: 1, down: 13, left: 14, right: 15 };
 
 /**
  * In the page: whether the visible menu screen (or the pause menu) fits the window whole.
@@ -118,8 +118,10 @@ async function expectVisible(page, selector, visible, what) {
 }
 
 /** Focuses the start screen's link row (the last row) and its `index`th button. */
-async function toLinks(press, down, right, index) {
+async function toLinks(press, down, right, index, left) {
   for (let i = 0; i < 12; i++) await press(down);
+  // The link row remembers its focused link: back to the first one, then right.
+  for (let i = 0; i < 8; i++) await press(left);
   for (let i = 0; i < index; i++) await press(right);
 }
 
@@ -284,18 +286,30 @@ try {
   }
 
   // --- Part C: how to play, settings, about; hints; retire -------------------------------
+  // Each menu screen and its start-screen link.
   const MENUS = [
-    ["how-to-play", 0],
-    ["settings", 1],
-    ["about", 2],
+    ["how-to-play", "howToPlay"],
+    ["settings", "settings"],
+    ["about", "about"],
   ];
+  // A link's place in the start screen's link row (the garage and challenges links of
+  // prompt 21 come first).
+  const linkIndex = (page, link) =>
+    page.evaluate(
+      (n) =>
+        [...document.querySelectorAll('[data-screen="start"] .link-row button')]
+          .filter((b) => !b.hidden)
+          .findIndex((b) => b.dataset.action === n),
+      link,
+    );
   {
     // Keyboard: ↓ to the link row, → to the link, Enter opens, Esc closes.
     const { context, page, errors } = await openGame(browser);
     await waitForStart(page);
     const key = (k) => page.keyboard.press(k).then(() => page.waitForTimeout(40));
-    for (const [name, index] of MENUS) {
-      await toLinks(key, "ArrowDown", "ArrowRight", index);
+    for (const [name, link] of MENUS) {
+      const index = await linkIndex(page, link);
+      await toLinks(key, "ArrowDown", "ArrowRight", index, "ArrowLeft");
       await key("Enter");
       await expectVisible(page, `[data-screen="${name}"]`, true, `keyboard opens ${name}`);
       if (name === "how-to-play") {
@@ -330,8 +344,9 @@ try {
     await waitForStart(page);
     const pad = (b) =>
       page.evaluate((x) => window.__pad.press(x), b).then(() => page.waitForTimeout(40));
-    for (const [name, index] of MENUS) {
-      await toLinks(pad, PAD.down, PAD.right, index);
+    for (const [name, link] of MENUS) {
+      const index = await linkIndex(page, link);
+      await toLinks(pad, PAD.down, PAD.right, index, PAD.left);
       await pad(PAD.a);
       await expectVisible(page, `[data-screen="${name}"]`, true, `gamepad opens ${name}`);
       await pad(PAD.b);

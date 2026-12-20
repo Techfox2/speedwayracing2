@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
+import { DEFAULT_CARD, DEFAULT_LOADOUT } from "./cosmetics.js";
 import {
   addXp,
   DAYS_KEPT,
   dailyState,
   dayKey,
+  loadoutOf,
   migrateProfile,
   newProfile,
   PROFILE_VERSION,
@@ -12,8 +14,10 @@ import {
   type RaceSummary,
   recordRace,
   serializeProfile,
+  withCard,
+  withLoadout,
 } from "./profile.js";
-import { type RaceXp, raceXp, XP_TO_CAP } from "./xp.js";
+import { type RaceXp, raceXp, XP_TO_CAP, xpForLevel } from "./xp.js";
 
 const SUMMARY: RaceSummary = {
   series: "gt",
@@ -143,6 +147,58 @@ describe("the profile", () => {
   it("migrates older versions step by step to the current one", () => {
     expect(migrateProfile({ xp: 5 }).version).toBe(PROFILE_VERSION);
     expect(parseProfile(JSON.stringify({ xp: 1500 })).profile.xp).toBe(1500);
+  });
+
+  it("migrates a version 1 save (part A) to version 2: garage and card at their defaults", () => {
+    const v1 = {
+      version: 1,
+      xp: 2500,
+      prestige: 0,
+      lifetimeXp: 2500,
+      stats: newProfile().stats,
+      daily: { day: "2026-12-19", shortRaceXp: 0, firstWinDays: ["2026-12-19"] },
+    };
+    const migrated = migrateProfile(v1);
+    expect(migrated.version).toBe(2);
+    expect(migrated.garage).toEqual({});
+    expect(migrated.card).toEqual(DEFAULT_CARD);
+    const loaded = parseProfile(JSON.stringify(v1));
+    expect(loaded.load).toBe("ok");
+    expect(loaded.profile.xp).toBe(2500);
+    expect(loadoutOf(loaded.profile, "stock")).toEqual(DEFAULT_LOADOUT);
+    expect(loaded.profile.card.name).toBe("You");
+  });
+
+  it("saves and loads the garage and the card", () => {
+    let p = addXp(newProfile(), xpForLevel(12)).profile;
+    p = withLoadout(p, "gt:ostvald", { ...DEFAULT_LOADOUT, paint: "teal", pattern: "blocks" });
+    p = withCard(p, { name: "  Kit   Rowan ", title: "regular", badge: "chevron" });
+    const loaded = parseProfile(serializeProfile(p));
+    expect(loaded.load).toBe("ok");
+    expect(loadoutOf(loaded.profile, "gt:ostvald").paint).toBe("teal");
+    expect(loadoutOf(loaded.profile, "gt:cft")).toEqual(DEFAULT_LOADOUT);
+    expect(loaded.profile.card).toEqual({ name: "Kit Rowan", title: "regular", badge: "chevron" });
+  });
+
+  it("never loads a locked item, an unknown slot or a bad name (repaired)", () => {
+    const p = newProfile();
+    const raw = JSON.parse(serializeProfile(p));
+    raw.garage = { stock: { ...DEFAULT_LOADOUT, paint: "fifty" }, moon: DEFAULT_LOADOUT };
+    raw.card = { name: "<b>", title: "prestige-legend", badge: "laurel" };
+    const loaded = parseProfile(JSON.stringify(raw));
+    expect(loaded.load).toBe("repaired");
+    expect(loadoutOf(loaded.profile, "stock").paint).toBe("academy");
+    expect(Object.keys(loaded.profile.garage)).toEqual(["stock"]);
+    expect(loaded.profile.card).toEqual(DEFAULT_CARD);
+  });
+
+  it("keeps the garage after prestige (unlocks stay)", () => {
+    let p = addXp(newProfile(), XP_TO_CAP).profile;
+    p = withLoadout(p, "open", { ...DEFAULT_LOADOUT, paint: "fifty", helmet: "purple" });
+    p = prestige(p);
+    expect(p.prestige).toBe(1);
+    expect(loadoutOf(p, "open").paint).toBe("fifty");
+    expect(loadoutOf(p, "open").helmet).toBe("purple");
   });
 
   it("keeps at most a month of rewarded days", () => {
