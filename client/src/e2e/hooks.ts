@@ -111,6 +111,18 @@ export interface E2EView {
   readonly stepMicroseconds: number;
   /** The player's steering input of the last step, -1..1 (prompt 20: rebinding). */
   readonly steer: number;
+  /** In a time trial (prompt 21 part D): the ghost, and the laps driven so far. */
+  readonly timeTrial?: E2ETimeTrial | undefined;
+}
+
+export interface E2ETimeTrial {
+  /** "shown", "outdated" (driven with other physics) or "none". */
+  readonly ghost: string | undefined;
+  /** The ghost's lap time, s. */
+  readonly ghostSeconds: number | undefined;
+  /** Whether the ghost car is drawn in this frame. */
+  readonly ghostVisible: boolean;
+  readonly laps: readonly { readonly seconds: number; readonly valid: boolean }[];
 }
 
 export interface E2EHost {

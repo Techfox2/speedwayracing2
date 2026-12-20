@@ -23,6 +23,8 @@ import {
   raceXp,
   recordChallengeRace,
   recordRace,
+  recordTimeTrial,
+  type SeriesId,
   seasonEndXp,
   serializeProfile,
   type XpLine,
@@ -90,6 +92,28 @@ export class Progress {
   update(profile: Profile): void {
     this.profile = profile;
     saveProfile(this.store, profile);
+  }
+
+  /** The personal best of a time trial (`timeTrialId`), in steps. */
+  personalBest(id: string): number | undefined {
+    return this.profile.timeTrial.bests[id]?.steps;
+  }
+
+  /**
+   * Records a time-trial lap (part D) and saves the profile if it is a new personal best (its
+   * XP once per track per day, and the challenges it completes).
+   */
+  recordTimeTrialLap(lap: {
+    readonly id: string;
+    readonly trackId: string;
+    readonly series: SeriesId;
+    readonly road: boolean;
+    readonly steps: number;
+    readonly valid: boolean;
+  }): { newBest: boolean; lines: readonly XpLine[]; change: LevelChange } {
+    const recorded = recordTimeTrial(this.profile, localDay(this.now()), lap);
+    if (recorded.newBest) this.update(recorded.profile);
+    return recorded;
   }
 
   /**

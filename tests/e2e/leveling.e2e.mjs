@@ -14,9 +14,10 @@
 // name; in a quick race the player's car wears the Teal paint with its yellow 00 plate, no
 // AI car is teal, and the results name the player.
 //
-// Part C: on a fixed date the Challenges panel lists that day's and week's challenges; a
-// quick race in SRL Stock pays "Finish a race in SRL Stock" on the results, the start
-// screen's button counts it, the panel ticks it off and the profile keeps it paid.
+// Part C: on a fixed date (Thursday 2026-12-17) the Challenges panel lists that day's and
+// week's challenges; a quick race in SRL Stock pays "Finish a race in SRL Stock" on the
+// results, the start screen's button counts it, the panel ticks it off and the profile keeps
+// it paid.
 import { spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -293,7 +294,7 @@ try {
   {
     // Saturday 19 December 2026: the dailies are Finish 3 races, Lead a lap and Finish a race
     // in SRL Stock; the week's are 30 overtakes, 5 clean races and 5 podiums (shared rules).
-    const { page, errors } = await newPage(browser, {}, { time: "2026-12-19T12:00:00" });
+    const { page, errors } = await newPage(browser, {}, { time: "2026-12-17T12:00:00" });
     const button = page.locator('[data-screen="start"] [data-action="challenges"]');
     if ((await button.textContent()) !== "Challenges 0/6")
       fail(`the Challenges button shows "${await button.textContent()}"`);
@@ -304,12 +305,12 @@ try {
       .locator("[data-challenge]")
       .evaluateAll((items) => items.map((li) => li.dataset.challenge));
     const expected = [
-      "d-finish-3",
+      "d-two-tyre",
       "d-lead-lap",
       "d-stock",
       "w-overtakes-30",
       "w-clean-5",
-      "w-podiums-5",
+      "w-tt-pbs-3",
     ];
     if (ids.join() !== expected.join()) fail(`the day's challenges are ${ids.join(", ")}`);
     passed(`the Challenges panel lists today's and this week's: ${ids.join(", ")}`);
@@ -354,7 +355,7 @@ try {
     passed(`back on the start screen: "${count}", SRL Stock ticked off`);
     await page.keyboard.press("Escape");
     const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("profile")));
-    if (!saved.challenges.awarded.includes("daily:2026-12-19:d-stock"))
+    if (!saved.challenges.awarded.includes("daily:2026-12-17:d-stock"))
       fail(`the paid challenge is not saved: ${JSON.stringify(saved.challenges)}`);
     passed("the paid challenge is saved in the profile (never paid again)");
     if (errors.length > 0) fail(`page errors: ${errors.join(" | ")}`);

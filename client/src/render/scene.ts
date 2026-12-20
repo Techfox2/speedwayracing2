@@ -14,8 +14,10 @@ import {
   CylinderGeometry,
   DirectionalLight,
   Fog,
+  FrontSide,
   Group,
   Mesh,
+  MeshBasicMaterial,
   NoToneMapping,
   type Object3D,
   PerspectiveCamera,
@@ -27,7 +29,7 @@ import {
 } from "three";
 import type { CarPose } from "../game/interpolate.js";
 import type { Viewport } from "../platform/platform.js";
-import { ENVIRONMENTS, type EnvironmentColours, GARAGE, LIGHT } from "../theme/tokens.js";
+import { ENVIRONMENTS, type EnvironmentColours, GARAGE, GHOST, LIGHT } from "../theme/tokens.js";
 import { disposeTree } from "./bake.js";
 import { CarKit, type CarVisual, liveryFor } from "./car-model.js";
 import { type CarShape, carShape } from "./car-motion.js";
@@ -191,6 +193,10 @@ export class GameRenderer {
   private playerAtlas: { key: string; texture: Texture } | undefined;
   /** The garage's turning stand, drawn in place of the race scene while it is open. */
   private showcase: Showcase | undefined;
+  /** The time trial's ghost car (prompt 21 part D) and where it is this frame. */
+  private ghost: CarVisual | undefined;
+  private ghostPose: CarPose | undefined;
+  private ghostMaterial: MeshBasicMaterial | undefined;
 
   constructor(
     private readonly track: Track,
@@ -357,6 +363,51 @@ export class GameRenderer {
   }
 
   /**
+   * The time trial's ghost (prompt 21 part D): the player's car of `carClass` (and `make`),
+   * drawn in one see-through colour with no outline (the hull's outline copy is turned
+   * inside out, so a front-side material culls it), casting no shadow. Undefined removes it.
+   */
+  setGhost(carClass: string | undefined, make?: string): void {
+    if (this.ghost) {
+      this.scene.remove(this.ghost.root);
+      this.ghost.dispose();
+      this.ghost = undefined;
+    }
+    this.ghostPose = undefined;
+    if (carClass === undefined) return;
+    const livery = liveryFor(0, true, undefined, carClass, undefined, false, this.style);
+    const ghost = this.kitFor(carClass, make).create(livery, true);
+    this.ghostMaterial ??= new MeshBasicMaterial({
+      color: GHOST.colour,
+      transparent: true,
+      opacity: GHOST.opacity,
+      depthWrite: false,
+      side: FrontSide,
+    });
+    const material = this.ghostMaterial;
+    ghost.root.traverse((node) => {
+      if (node instanceof Mesh) {
+        node.material = material;
+        node.castShadow = false;
+        node.receiveShadow = false;
+      }
+    });
+    ghost.root.visible = false;
+    this.scene.add(ghost.root);
+    this.ghost = ghost;
+  }
+
+  /** Where the ghost is this frame (undefined: not shown, e.g. after its lap ended). */
+  setGhostPose(pose: CarPose | undefined): void {
+    this.ghostPose = pose;
+  }
+
+  /** The ghost is drawn this frame (tests). */
+  get ghostVisible(): boolean {
+    return this.ghost?.root.visible === true;
+  }
+
+  /**
    * Opens the garage's stand (prompt 21 part B) with the player's car of `carClass` (and
    * `make` in SRL GT) in the current style, or closes it (undefined). While it is open,
    * `render` draws the stand in place of the race scene.
@@ -445,6 +496,14 @@ export class GameRenderer {
       }
     });
     this.tyres.finish(frameSeconds);
+    if (this.ghost) {
+      const pose = this.ghostPose;
+      this.ghost.root.visible = pose !== undefined;
+      if (pose) {
+        this.placeCar(this.ghost, pose);
+        this.ghost.animate(pose, frameSeconds);
+      }
+    }
     if (this.shake > 0.001) {
       this.shakeTime += frameSeconds;
       const t = this.shakeTime * 47;
@@ -563,6 +622,8 @@ export class GameRenderer {
 
   dispose(): void {
     for (const car of this.cars) car.dispose();
+    this.ghost?.dispose();
+    this.ghostMaterial?.dispose();
     this.showcase?.dispose();
     this.playerAtlas?.texture.dispose();
     this.kit.dispose();

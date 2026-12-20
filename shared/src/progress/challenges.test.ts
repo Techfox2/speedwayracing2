@@ -35,12 +35,22 @@ const BIG_RACE: ChallengeRace = {
   personalBests: 0,
 };
 
-/** BIG_RACE in every mode, series and kind of track (what a player can race at Easy). */
-const EVERY_RACE: ChallengeRace[] = (["quick", "championship"] as const).flatMap((mode) =>
-  (["stock", "open", "gt"] as const).flatMap((series) =>
-    [false, true].map((road) => ({ ...BIG_RACE, mode, series, road, twoTyreStops: road ? 0 : 1 })),
+/** BIG_RACE in every mode, series and kind of track (what a player can race at Easy), and a time-trial best. */
+const EVERY_RACE: ChallengeRace[] = [
+  ...(["quick", "championship"] as const).flatMap((mode) =>
+    (["stock", "open", "gt"] as const).flatMap((series) =>
+      [false, true].map((road) => ({
+        ...BIG_RACE,
+        mode,
+        series,
+        road,
+        twoTyreStops: road ? 0 : 1,
+      })),
+    ),
   ),
-);
+  // A time-trial personal best (part D).
+  { ...BIG_RACE, mode: "timeTrial", cars: 1, personalBests: 1, distance: 0 },
+];
 
 const NOTHING: ChallengeRace = {
   ...BIG_RACE,

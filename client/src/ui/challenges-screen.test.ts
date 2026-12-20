@@ -13,7 +13,7 @@ describe("the challenges panel (prompt 21 part C)", () => {
   });
 
   it("counts the challenges done for the start screen's button", () => {
-    const day = "2026-12-19";
+    const day = "2026-12-17";
     const today = challengesToday(EMPTY_CHALLENGES, day);
     expect(challengesDone(today)).toBe(0);
     const after = recordChallenges(today, day, {
@@ -32,7 +32,7 @@ describe("the challenges panel (prompt 21 part C)", () => {
       distance: 20_000,
       personalBests: 0,
     }).state;
-    // 2026-12-19: Finish 3 races, Lead a lap, Finish a race in SRL Stock (two of them done).
+    // 2026-12-17: a two-tyre stop, Lead a lap, Finish a race in SRL Stock (two of them done).
     expect(challengesDone(after)).toBe(2);
   });
 });

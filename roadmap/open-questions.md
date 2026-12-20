@@ -55,6 +55,7 @@ Undecided questions that block or shape work. Each has options and who/what deci
 | 17 | Ranked structure | Queue per car class / one class per season. Prompt 17 adds a third series (SRL GT) whose cars come in four makes: a GT queue would also need a rule on makes (free choice / one make per season / rating per make) | Owner | M5 |
 | 18 | Regions at launch | One global / EU + NA / more | Player numbers | M5 |
 | 74 | Player names online (prompt 21 part B) | The player-card name is local today (2–16 letters, digits, spaces and . - _ '; no filter, it never leaves the computer). Once others can see it: A. a word filter in `shared/` plus reporting / B. names from a picked list only / C. account names reviewed by a person. `TODO(open-question #74)` in `shared/src/progress/cosmetics.ts` | Owner | With accounts (M4) |
+| 75 | Time trial: XP and ghosts beyond the first version (prompt 21 part D) | Built: a time trial pays only +50 XP per new personal best (once per track per day) and its two challenges, so lapping alone is no XP farm; the ghost is the player's own best lap, and a first lap from the grid makes a standing-start ghost. Open: A. should time-trial laps also count as time played (a small XP per minute, capped)? / B. a separate flying-lap ghost, or only flying laps counting as bests? / C. ghosts of other players and leaderboards (needs M4 accounts and the server replaying each lap, [anti-cheat.md](../docs/systems/anti-cheat.md)) | Owner, after playtests | M3 playtest / M4 |
 
 ## Before PC release (M6)
 

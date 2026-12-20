@@ -143,6 +143,7 @@ export const CHALLENGES: readonly ChallengeDef[] = [
     one(raced(r) && r.mode === "championship"),
   ),
   def("daily", "d-distance-20", "Drive 20 km in races", 20, km, "km"),
+  def("daily", "d-tt-pb", "Set a time-trial personal best", 1, (r) => one(r.personalBests > 0)),
   // Weekly.
   def("weekly", "w-finish-10", "Finish 10 races", 10, (r) => one(raced(r))),
   def("weekly", "w-distance-150", "Drive 150 km in races", 150, km, "km"),
@@ -161,6 +162,7 @@ export const CHALLENGES: readonly ChallengeDef[] = [
   def("weekly", "w-podiums-5", "Finish on the podium 5 times", 5, (r) =>
     one(raced(r) && r.position <= 3 && r.cars > 3),
   ),
+  def("weekly", "w-tt-pbs-3", "Set 3 time-trial personal bests", 3, (r) => r.personalBests),
 ];
 
 /** Challenges of each period at a time. */

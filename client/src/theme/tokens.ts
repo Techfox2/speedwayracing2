@@ -646,6 +646,15 @@ export const GARAGE = {
   standRim: SWATCH.yellow,
 } as const satisfies Record<string, Hex>;
 
+/**
+ * The time trial's ghost car (prompt 21 part D): one see-through colour, no outline, so it
+ * never looks like a car the player can hit.
+ */
+export const GHOST = {
+  colour: tint(SWATCH.periwinkle, 0.45),
+  opacity: 0.38,
+} as const;
+
 /** Fixed car colours that are not livery: tyres, trim, glass, chrome. */
 export const CAR_PARTS = {
   trim: shade(SWATCH.ink, 0.3),

@@ -128,6 +128,7 @@ export { LEAGUE, SERIES } from "./league.js";
 export * from "./progress/award.js";
 export * from "./progress/challenges.js";
 export * from "./progress/cosmetics.js";
+export * from "./progress/personal-bests.js";
 export * from "./progress/profile.js";
 export * from "./progress/race-tally.js";
 export * from "./progress/xp.js";
@@ -215,6 +216,7 @@ export {
   stepRace,
 } from "./race/race.js";
 export { simulateRace } from "./race/simulate-race.js";
+export * from "./race/time-trial.js";
 export type { TrackLimitState } from "./race/track-limits.js";
 export {
   beyondTrackLimits,

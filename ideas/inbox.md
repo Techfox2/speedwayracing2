@@ -11,7 +11,7 @@ One line per idea: `YYYY-MM-DD – idea – #tags`. Unsorted; anyone can append 
 - 2026-12-08 – *(example)* Weather: rain races with lower grip and spray that hides cars ahead – #tracks #tech
 - 2026-12-08 – *(example)* Ranked seasons with exclusive season cosmetics by peak tier – #ranked #monetisation
 - 2026-12-08 – *(example)* Daily challenges (3 per day, one free reroll) – #leveling — **built in prompt 21 part C (unreleased)**: three a day and three a week, no reroll yet ([leveling.md](../docs/systems/leveling.md#daily-and-weekly-challenges-built-prompt-21-part-c))
-- 2026-12-08 – *(example)* Replay ghosts: race against your best lap or a friend's – #social #tech
+- 2026-12-08 – *(example)* Replay ghosts: race against your best lap or a friend's – #social #tech — **your own best lap built in prompt 21 part D (unreleased)**, in the time trial ([game-modes.md](../docs/game-design/game-modes.md#time-trial)); a friend's ghost needs accounts (open question #75)
 - ~~2026-12-08 – *(example)* Controller vibration on PC for contact, drafting and rumble strips – #pc #ui~~ — **built in prompt 20 part B (unreleased)**: contact, wall hits, kerbs and gravel, web and PC ([controls.md](../docs/game-design/controls.md#rebinding-and-settings)); drafting has no rumble
 - 2026-12-08 – *(example)* Steam achievements tied to milestones (first win, 100 races, Diamond tier) – #pc #leveling
 - 2026-12-08 – *(example)* Photo mode for sharing screenshots of liveries – #social #ui
@@ -20,7 +20,7 @@ One line per idea: `YYYY-MM-DD – idea – #tags`. Unsorted; anyone can append 
 ## New ideas
 - 2026-12-08 – Support gamepads without the standard mapping (common on Linux/Firefox) with a per-pad mapping table – #controls #pc
 - 2026-12-08 – "Lift" coaching hint on the HUD (e.g. a small marker when the car starts sliding in a turn) to teach lifting – #ui #cars
-- 2026-12-08 – Sector times (split each lap at the checkpoint gates) on the HUD and results screen – #ui #tracks
+- 2026-12-08 – Sector times (split each lap at the checkpoint gates) on the HUD and results screen – #ui #tracks — **in the time trial since prompt 21 part D**: the gap to the ghost at each gate on the HUD; not in races or on the results
 - 2026-12-08 – AI defending: move to the inside before a turn when a car has a run (limited, never into a car alongside) – #ai
 - 2026-12-08 – Car-relative radar / "car alongside" indicator on the HUD (like a spotter, but visual) – #ui
 - 2026-12-08 – Qualifying lap or reverse-grid option to choose the starting position instead of always starting at the back – #modes
@@ -36,7 +36,7 @@ One line per idea: `YYYY-MM-DD – idea – #tags`. Unsorted; anyone can append 
 - 2026-12-09 – Cheaper crowd outlines far away (no hull beyond the stands nearest the camera) if High misses 60 fps; keeps the category rule by swapping to a flat crowd impostor at distance – #tech
 - 2026-12-09 – Livery editor: pick main, second and number colours from the palette and a number, previewed on the style-board car (cosmetic only) – #ui #cars
 - 2026-12-09 – Animated "speed strokes" from the SRL wordmark as the loading indicator (respecting reduced motion) – #ui
-- 2026-12-09 – Track records per track on the start screen card (best lap, local first, later server-checked) – #tracks #ui
+- 2026-12-09 – Track records per track on the start screen card (best lap, local first, later server-checked) – #tracks #ui — **time-trial personal bests on the track cards since prompt 21 part D**; race laps do not count
 - 2026-12-09 – TV-style camera for the superspeedway: a high trackside view that follows the pack on the long straights – #ui #tracks
 - 2026-12-09 – Bump-drafting on superspeedways: a light push from behind gives a small speed boost, with a risk of spinning the car ahead in the turns – #cars
 - 2026-12-09 – Weather-free mood touches per venue: heat shimmer on the desert, gulls and surf on the coast, wind-blown grass on the plains (visual only, Low skips them) – #tracks

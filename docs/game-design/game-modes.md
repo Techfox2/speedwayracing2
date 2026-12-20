@@ -5,7 +5,7 @@
 | Mode | Players | Affects level/XP | Affects ranked | Milestone (draft) |
 |---|---|---|---|---|
 | Quick race | 1 + AI | Yes (since prompt 21) | No | M1 |
-| Time trial | 1 (ghosts) | Yes (small) | No; own leaderboards | M2 |
+| Time trial | 1 (ghosts) | Yes (small: personal bests, since prompt 21) | No; own leaderboards (later) | M2 (built offline, prompt 21) |
 | Career / season | 1 + AI | Yes | No | M3 |
 | Casual online | 2–12 online | Yes | No | M4 |
 | Ranked | 2–12 online | Yes | **Yes** | M5 |
@@ -67,6 +67,18 @@ Pick car, track, laps, AI difficulty → race. Default mode for the first sessio
 
 ## Time trial
 Solo laps against the clock and optional ghost replays. Per-track leaderboards; weekly featured track (see ideas inbox). Lap times are validated on the server (see [anti-cheat.md](../systems/anti-cheat.md)).
+
+**Built offline (prompt 21 part D).** Leaderboards and the featured track need accounts and a server (M4, M5) and are not built; everything below is local.
+
+- **The mode:** a third button on the start screen, **Time trial**, beside Quick race and Championship. It uses the start screen's track, series and (in SRL GT) make; laps, opponents, difficulty and tyre wear do not apply. Every track, series and make is open, as in a quick race.
+- **The race behind it** (`timeTrialConfig` in `shared/src/race/time-trial.ts`): an ordinary race with one car and no AI, no tyre wear, a fixed seed, and as many laps as the track's longest quick race in that series. The pit lane and every race rule work as in a quick race; the session ends at the flag, or at any time from the pause menu (**End time trial**), and shows the results: every lap (a cut lap marked not counted), the best, and the XP.
+- **Lap timer and splits:** the HUD's position line reads "Time trial"; the lap line shows the lap being driven; the best line shows the personal best; a **Ghost** line shows the gap to the ghost at the latest checkpoint gate (green ahead, red behind). After each lap a short message: "New personal best", the gap to it ("+0.412 s") or "Lap not counted".
+- **Track limits:** a lap counts only if every checkpoint was passed in order and no track-limit warning was given during it (`timeTrialLapValid`). There are no time penalties in a time trial: a cut lap simply does not count.
+- **The ghost** of the best lap is drawn as a translucent car (`GHOST` in `client/src/theme/tokens.ts`; no outline, no shadow, no collisions) at the same time into its lap as the player. It is stored as **inputs, not positions**: the car's state at the line and each step's steering, throttle and brake, which the deterministic simulation replays. To make that exact, a time trial quantises the inputs to a byte each (steering in 1/127, pedals in 1/255 steps) before they reach the physics. The first counted lap from the grid starts at the green light, so its ghost starts on the grid too.
+- **Outdated ghosts:** a saved ghost is replayed once when the time trial starts. If its replay no longer ends the lap on the same step with the same car state (hash), it was driven with other physics or on a changed track: it is marked **Outdated** on the HUD, not drawn, and the next counted lap replaces it. Its personal best stays.
+- **Storage:** one ghost per track, series and (in SRL GT) make, under `ghost.<track>.<series>[.<make>]` (`ghostKey`), as JSON with the inputs run-length coded per channel and base64'd. Measured with the bench driver: Proving Oval stock 2.1 KB, Larkmoor open 2.8 KB, Copperbeck open 9.3 KB, Fernhallow GT 10.1 KB, Port Vellamy GT 11.5 KB (about 0.6 KB of each is the start state). All 60-odd combinations together stay well under the browser's 5 MB.
+- **Personal bests** (`shared/src/progress/personal-bests.ts`) are kept in the profile (version 4), per track, series and make, with the day they were set. The start screen's track cards show "PB 1:02.345" for the chosen series (and make). A new personal best pays **+50 XP** once per track per day ([leveling.md](../systems/leveling.md)); that is the only XP a time trial gives besides its challenges (no finishing XP, so lapping alone is no XP farm).
+- **Challenges:** "Set a time-trial personal best" (daily) and "Set 3 time-trial personal bests" (weekly) joined the pool.
 
 ## Career / season
 A series of races against AI with points standings, ending in a championship. Gives a structured single-player path and unlocks. The first piece is the championship below (prompt 16); unlocks and XP come later (see [progression.md](../systems/progression.md#championship-and-progression-later)).

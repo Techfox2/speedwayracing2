@@ -22,6 +22,8 @@ export class ResultsScreen {
   private readonly buttons: HTMLButtonElement[];
   private selected = 0;
   private shown = "";
+  /** A time trial (prompt 21 part D): its heading, in place of the finishing place. */
+  private timeTrial: { readonly best: number | undefined } | undefined;
 
   constructor(
     container: HTMLElement,
@@ -73,8 +75,10 @@ export class ResultsScreen {
     player: RaceResult,
     series?: SeriesId,
     award?: RaceAward,
+    options: { timeTrial?: { best: number | undefined } } = {},
   ): void {
     this.shown = "";
+    this.timeTrial = options.timeTrial;
     this.xpSlot.replaceChildren(
       ...(award ? [el("p", "label laps-label", "XP"), xpBreakdown(award)] : []),
     );
@@ -96,9 +100,11 @@ export class ResultsScreen {
     const key = JSON.stringify(rows);
     if (key === this.shown) return;
     this.shown = key;
-    this.heading.textContent = player.dnf
-      ? "Race over"
-      : `You finished ${ordinal(player.position)} of ${rows.length}`;
+    this.heading.textContent = this.timeTrial
+      ? `Time trial · best ${this.timeTrial.best === undefined ? "—" : formatLapTime(this.timeTrial.best)}`
+      : player.dnf
+        ? "Race over"
+        : `You finished ${ordinal(player.position)} of ${rows.length}`;
     this.table.replaceChildren(
       ...rows.map((r) => {
         const tr = el("tr", r.isPlayer ? "player" : "");

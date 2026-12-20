@@ -28,14 +28,20 @@ import {
   resolveLoadout,
   type UnlockState,
 } from "./cosmetics.js";
+import {
+  EMPTY_TIME_TRIAL_RECORDS,
+  parseTimeTrialRecords,
+  recordTimeTrialLap,
+  type TimeTrialRecords,
+} from "./personal-bests.js";
 import { canPrestige, LEVEL_CURVE, levelInfo, type RaceXp, roundXp, type XpLine } from "./xp.js";
 
 /**
  * The profile format written today. 1: prompt 21 part A (XP, stats). 2: part B adds the
  * garage (a loadout per series and SRL GT make) and the player card. 3: part C adds the daily
- * and weekly challenges.
+ * and weekly challenges. 4: part D adds the time trial's personal bests.
  */
-export const PROFILE_VERSION = 3;
+export const PROFILE_VERSION = 4;
 /** The storage key (neutral, never the game's name). */
 export const PROFILE_KEY = "profile";
 /** A second copy, read when the main one is damaged. */
@@ -85,6 +91,8 @@ export interface Profile {
   readonly card: PlayerCardChoice;
   /** Today's and this week's challenges, and the ones already paid (part C). */
   readonly challenges: ChallengeState;
+  /** Time-trial personal bests and the track-days whose best paid XP (part D). */
+  readonly timeTrial: TimeTrialRecords;
 }
 
 /** Days remembered for the first-win and once-per-day rules. */
@@ -115,6 +123,7 @@ export function newProfile(): Profile {
     garage: {},
     card: DEFAULT_CARD,
     challenges: EMPTY_CHALLENGES,
+    timeTrial: EMPTY_TIME_TRIAL_RECORDS,
   };
 }
 
@@ -270,6 +279,56 @@ export function recordChallengeRace(
   return { profile: added.profile, lines, change: added.change };
 }
 
+/**
+ * Records a time-trial lap (part D): a new personal best is kept, pays its XP once per track
+ * per day, and counts towards the challenges. Returns the XP lines it paid (none for a lap
+ * that is not a new best).
+ */
+export function recordTimeTrial(
+  profile: Profile,
+  day: string,
+  lap: {
+    readonly id: string;
+    readonly trackId: string;
+    readonly series: SeriesId;
+    readonly road: boolean;
+    readonly steps: number;
+    readonly valid: boolean;
+  },
+): { profile: Profile; newBest: boolean; lines: readonly XpLine[]; change: LevelChange } {
+  const recorded = recordTimeTrialLap(profile.timeTrial, lap.id, lap.trackId, lap, day);
+  const level = levelInfo(profile.xp).level;
+  const unchanged = { from: level, to: level, xpBefore: profile.xp, xpAfter: profile.xp };
+  if (!recorded.newBest) return { profile, newBest: false, lines: [], change: unchanged };
+  let next: Profile = { ...profile, timeTrial: recorded.records };
+  const lines: XpLine[] = recorded.xp ? [recorded.xp] : [];
+  const added = addXp(next, recorded.xp?.xp ?? 0);
+  next = added.profile;
+  const challenge = recordChallengeRace(next, day, {
+    mode: "timeTrial",
+    series: lap.series,
+    road: lap.road,
+    difficulty: "easy",
+    finished: true,
+    position: 1,
+    cars: 1,
+    clean: true,
+    overtakes: 0,
+    lapsLed: 0,
+    fastestLap: false,
+    twoTyreStops: 0,
+    distance: 0,
+    personalBests: 1,
+  });
+  lines.push(...challenge.lines);
+  return {
+    profile: challenge.profile,
+    newBest: true,
+    lines,
+    change: { ...added.change, to: challenge.change.to, xpAfter: challenge.change.xpAfter },
+  };
+}
+
 // --- Saving and loading ---------------------------------------------------------------
 
 export function serializeProfile(profile: Profile): string {
@@ -343,6 +402,8 @@ export const PROFILE_MIGRATIONS: Readonly<Record<number, (old: Json) => Json>> =
   1: (old) => ({ ...old, garage: {}, card: { ...DEFAULT_CARD } }),
   // 2 → 3 (prompt 21 part C): no challenges yet (today's are picked at the next start).
   2: (old) => ({ ...old, challenges: EMPTY_CHALLENGES }),
+  // 3 → 4 (prompt 21 part D): no personal bests yet.
+  3: (old) => ({ ...old, timeTrial: EMPTY_TIME_TRIAL_RECORDS }),
 };
 
 /** Brings raw JSON of any known version up to `PROFILE_VERSION`. */
@@ -397,6 +458,7 @@ export function parseProfile(text: string | null): { profile: Profile; load: Pro
     garage,
     card,
     challenges: parseChallenges(data.challenges),
+    timeTrial: parseTimeTrialRecords(data.timeTrial),
   };
   const clean =
     xp >= 0 &&
@@ -408,6 +470,7 @@ export function parseProfile(text: string | null): { profile: Profile; load: Pro
     JSON.stringify(parseDaily(data.daily)) === JSON.stringify(data.daily) &&
     JSON.stringify(garage) === JSON.stringify(data.garage) &&
     JSON.stringify(card) === JSON.stringify(data.card) &&
-    JSON.stringify(profile.challenges) === JSON.stringify(data.challenges);
+    JSON.stringify(profile.challenges) === JSON.stringify(data.challenges) &&
+    JSON.stringify(profile.timeTrial) === JSON.stringify(data.timeTrial);
   return { profile, load: clean ? "ok" : "repaired" };
 }

@@ -29,7 +29,7 @@ All from `XP_RULES` in [`shared/src/progress/xp.ts`](../../shared/src/progress/x
 | First win of the day | **+300** | Once per local calendar day; a clock set back to a rewarded day never rewards it again |
 | Championship round | **+50** per round finished, on top of the race XP | A retired round (DNF) gives nothing |
 | Championship season end | **Champion +1000, 2nd +750, 3rd +500, any other position +250** | Given with the last round's XP |
-| Time-trial personal best | **+50** | Once per track per day (prompt 21 part D) |
+| Time-trial personal best | **+50** | Once per track per day (prompt 21 part D; "track" means the track, whichever series or make set it). A time trial pays nothing else but its challenges: no finish, position or racecraft XP, because lapping alone could otherwise be farmed |
 | Daily challenge | **+400** each (3 a day) | Prompt 21 part C |
 | Weekly challenge | **+1500** each (3 a week) | Prompt 21 part C |
 | DNF, retired race | **0** | Nothing at all for a race not finished |
@@ -158,10 +158,11 @@ Three **daily** challenges (**+400 XP** each) and three **weekly** challenges (*
 | Lead a lap | Finish 5 clean races |
 | Set the fastest lap of a race | Finish 5 races on road courses |
 | Finish a race in SRL Stock / SRL Open / SRL GT (three challenges) | Finish on the podium 5 times |
-| Finish a championship round | |
+| Finish a championship round | Set 3 time-trial personal bests (part D) |
 | Drive 20 km in races | |
+| Set a time-trial personal best (part D) | |
 
-A "race" here is a quick race or a championship round against AI that the player finished; the overtakes, laps led and two-tyre stops count as they happen. The time trial (part D) adds its own challenges for personal bests.
+A "race" here is a quick race or a championship round against AI that the player finished; the overtakes, laps led and two-tyre stops count as they happen. The time trial (part D) counts only for its own two challenges (a personal best); its laps are not races for the others.
 
 ## XP boosts
 

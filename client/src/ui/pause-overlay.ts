@@ -8,15 +8,18 @@ export interface PauseActions {
   settings(): void;
   /** Retire from the championship round (prompt 18 part C, #61): a DNF. */
   retire(): void;
+  /** End the time trial (prompt 21 part D): its results; nothing is lost, so no question. */
+  endSession(): void;
 }
 
-type Item = "resume" | "howToPlay" | "settings" | "retire";
+type Item = "resume" | "howToPlay" | "settings" | "retire" | "endSession";
 
 const LABELS: Readonly<Record<Item, string>> = {
   resume: "Resume",
   howToPlay: "How to play",
   settings: "Settings",
   retire: "Retire",
+  endSession: "End time trial",
 };
 
 /**
@@ -95,8 +98,11 @@ export class PauseOverlay {
     return !this.root.hidden;
   }
 
-  /** Opens the menu on "Resume". `retire`: a championship round (the retire item shows). */
-  show(reason?: string, options: { retire?: boolean } = {}): void {
+  /**
+   * Opens the menu on "Resume". `retire`: a championship round (the retire item shows);
+   * `endSession`: a time trial (its end item shows).
+   */
+  show(reason?: string, options: { retire?: boolean; endSession?: boolean } = {}): void {
     this.reason.textContent = reason ?? "";
     setVisible(this.reason, reason !== undefined);
     this.items = [
@@ -104,6 +110,7 @@ export class PauseOverlay {
       "howToPlay",
       "settings",
       ...(options.retire ? ["retire" as const] : []),
+      ...(options.endSession ? ["endSession" as const] : []),
     ];
     for (const [item, b] of this.buttons) setVisible(b, this.items.includes(item));
     this.focused = 0;

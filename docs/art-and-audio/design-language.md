@@ -449,6 +449,12 @@ The leveling screens use the same pieces as the rest of the UI: ink panels, the 
 - **Badges:** flat SVG marks with the ink outline: yellow for level badges (chevron, star, shield, bolt, wing), teal for the level 50 laurel, a purple hexagon with one to three yellow chevrons for prestige badges (no text below 14 px: the rank is on the prestige plate).
 - **Name box:** ink field with the warm-grey outline, yellow outline when typing; Enter keeps the name, Esc puts the old one back; a refusal reads in yellow under it ("At least 2 characters").
 
+### Time trial (prompt 21 part D)
+
+- **The ghost:** the player's car model, drawn in one flat **light periwinkle** (`GHOST` in `client/src/theme/tokens.ts`: periwinkle tinted 45% to white) at 38% opacity, with **no outline**, no toon bands, no shadow, no plate and no number: it reads as "not a real car" from any distance and never looks like an AI car or the player's own. It does not write depth, so it never hides the track or the player's car. Periwinkle because yellow is "you" and the AI liveries never use a single flat tint.
+- **HUD:** the position block reads "Time trial"; a **Ghost** row in the lap panel shows the gap at the latest checkpoint gate in the display font, teal when ahead ("−0.21"), deep red when behind ("+0.41"), "—" before the first gate and "Outdated" in muted grey when the saved ghost no longer replays. A lap's message ("New personal best", "+0.412 s", "Lap not counted") appears in the track-limits slot, a little higher, for 4 s.
+- **Track cards:** a small slanted chip at the card's top right, "PB 1:02.345", on the secondary (ink, warm-grey outline) style, only when a personal best exists for the chosen series and make.
+
 ## Open items
 
 - ~~**Game name and logo**~~: the game is CFT Academy and has its wordmark and icons (prompt 18, [above](#game-logo-and-title-screen-prompt-18)); a formal trademark check before the paid releases is [open question #69](../../roadmap/open-questions.md).

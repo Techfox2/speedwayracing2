@@ -28,6 +28,9 @@ import {
   Surface,
   seasonStandings,
   slotResults,
+  type TimeTrialKey,
+  timeTrialConfig,
+  timeTrialId,
   tyreWearFor,
   unlockState,
 } from "@game/shared";
@@ -41,6 +44,7 @@ import { Progress, type RaceAward } from "./game/progress.js";
 import { RateMeter } from "./game/rate-meter.js";
 import { RaceSession } from "./game/session.js";
 import { carNumber, entrantNames, setPlayerName, towerRows } from "./game/standings.js";
+import { TimeTrialRun } from "./game/time-trial.js";
 import { DebugHud } from "./hud/debug-hud.js";
 import { RaceHud } from "./hud/race-hud.js";
 import { driveKeysText } from "./input/bindings.js";
@@ -175,6 +179,7 @@ const pauseOverlay = new PauseOverlay(platform.root, {
   howToPlay: () => openMenu("howToPlay"),
   settings: () => openMenu("settings"),
   retire: retireFromRound,
+  endSession: endTimeTrial,
 });
 const fps = new RateMeter();
 const stepsPerSecond = new RateMeter();
@@ -252,6 +257,86 @@ function setRaceCars(race: RaceSession): void {
   const profile = loadedProfile();
   if (profile) renderer.setPlayerStyle(playerStyle(loadoutOf(profile, raceGarageKey(race))));
   renderer.setCars(carLooks(race), race.config.carClass);
+  // The time trial's ghost (part D) in the player's car; none in a race.
+  renderer.setGhost(race.timeTrial?.carClass, race.timeTrial?.make);
+}
+
+// --- Time trial (prompt 21 part D) ------------------------------------------------------
+
+/** The time trial being driven, while the session is one. */
+let trial: TimeTrialRun | undefined;
+/** The level the player had when the time trial started (its level-up shows at the end). */
+let trialLevelFrom = 0;
+/** What was unlocked when the time trial started (the level-up lists what is new). */
+let trialUnlocksFrom: ReturnType<typeof unlockState> | undefined;
+
+function activeTrial(): TimeTrialRun | undefined {
+  return session.timeTrial ? trial : undefined;
+}
+
+/** The time trial of the chosen track, series and (in SRL GT) make. */
+function timeTrialKey(c: RaceChoices): TimeTrialKey {
+  return c.series === "gt"
+    ? { trackId: c.trackId, carClass: c.series, make: c.make }
+    : { trackId: c.trackId, carClass: c.series };
+}
+
+/** A personal best for the start screen's track cards, s. */
+function personalBestSeconds(trackId: string, c: RaceChoices): number | undefined {
+  const steps = progress.personalBest(timeTrialId(timeTrialKey({ ...c, trackId })));
+  return steps === undefined ? undefined : steps / STEPS_PER_SECOND;
+}
+
+function startTimeTrial(chosen: RaceChoices): void {
+  applyChoices(chosen);
+  round = undefined;
+  const key = timeTrialKey(choices);
+  session = new RaceSession(
+    timeTrialConfig(key.trackId, key.carClass, key.make),
+    track,
+    params,
+    undefined,
+    key,
+  );
+  trial = new TimeTrialRun(
+    platform.storage,
+    key,
+    track,
+    params,
+    progress.personalBest(timeTrialId(key)),
+  );
+  trialLevelFrom = progress.level.level;
+  trialUnlocksFrom = unlockState(progress.profile);
+  setRaceCars(session);
+  playerContacts = 0;
+  playerOnWall = false;
+  hints.reset();
+  setPaused(false);
+  setScreen("race");
+}
+
+/** Takes the laps the time trial completed: personal bests, their XP and the ghost. */
+function timeTrialLaps(): void {
+  const run = activeTrial();
+  if (!run) return;
+  for (const { lap, cars } of session.takeTimeTrialLaps()) {
+    const recorded = progress.recordTimeTrialLap({
+      id: run.id,
+      trackId: run.key.trackId,
+      series: run.key.carClass as SeriesId,
+      road: track.def.road !== undefined,
+      steps: lap.steps,
+      valid: lap.valid,
+    });
+    run.completeLap(lap, cars, recorded.newBest, recorded.lines, session.race.step);
+  }
+}
+
+/** Ends the time trial from the pause menu: its results (the laps and the XP of its bests). */
+function endTimeTrial(): void {
+  if (!activeTrial()) return;
+  setPaused(false);
+  setScreen("results");
 }
 
 function carLooks(race: RaceSession) {
@@ -345,6 +430,8 @@ const startScreen = new StartScreen(
   (link) => (link === "garage" ? showGarage() : openMenu(link)),
   // Quit (prompt 20): in the PC app only; a browser tab is closed by the browser.
   platform.desktop ? () => platform.desktop?.quit() : undefined,
+  // Time trial (prompt 21 part D): alone on the chosen track, in the chosen car.
+  (chosen) => startTimeTrial(chosen),
 );
 startScreen.setDriveKeys(driveKeysText(settings.bindings));
 
@@ -365,6 +452,8 @@ function refreshPlayerCard(): void {
     "challenges",
     `Challenges ${challengesDone(challenges)}/${challenges.daily.length + challenges.weekly.length}`,
   );
+  // Personal bests (part D) on the track cards.
+  startScreen.setPersonalBests(personalBestSeconds);
 }
 refreshPlayerCard();
 // The cars on the start screen's grid in the player's garage look.
@@ -486,7 +575,11 @@ const championshipScreen = new ChampionshipScreen(
   raceRound,
   showStart,
 );
-const resultsScreen = new ResultsScreen(platform.root, () => startRace(choices), showStart);
+const resultsScreen = new ResultsScreen(
+  platform.root,
+  () => (activeTrial() ? startTimeTrial(choices) : startRace(choices)),
+  showStart,
+);
 
 // The garage (prompt 21 part B): the player's car on a turning stand in place of the race
 // scene, and the player card.
@@ -561,6 +654,17 @@ if (import.meta.env.MODE === "e2e") {
         pit: screen === "race" ? session.hud().pit : undefined,
         stepMicroseconds,
         steer: lastSteer,
+        timeTrial: activeTrial()
+          ? {
+              ghost: activeTrial()?.ghostStatus,
+              ghostSeconds: activeTrial()?.ghostLapSeconds,
+              ghostVisible: renderer.ghostVisible,
+              laps: session.timeTrialLaps.map((l) => ({
+                seconds: l.steps / STEPS_PER_SECOND,
+                valid: l.valid,
+              })),
+            }
+          : undefined,
       }),
       setTimeScale: (scale) => {
         timeScale = scale;
@@ -601,7 +705,9 @@ function setScreen(next: Screen): void {
     raceHud.setSeries(session.config.carClass as SeriesId);
     raceHud.show();
   }
-  if (next === "results") {
+  if (next === "results" && activeTrial()) {
+    showTimeTrialResults();
+  } else if (next === "results") {
     const award = awardRace();
     resultsScreen.show(
       session.classification(),
@@ -612,13 +718,61 @@ function setScreen(next: Screen): void {
   }
 }
 
+/** The time trial's results: its laps (a cut lap not counted) and the XP its bests paid. */
+function showTimeTrialResults(): void {
+  const run = activeTrial();
+  if (!run) return;
+  const laps = session.timeTrialLaps.map((l) => ({
+    seconds: l.steps / STEPS_PER_SECOND,
+    valid: l.valid,
+  }));
+  let best: number | undefined;
+  laps.forEach((l, i) => {
+    if (l.valid && (best === undefined || l.seconds < (laps[best]?.seconds ?? 0))) best = i;
+  });
+  const total = run.lines.reduce((sum, l) => sum + l.xp, 0);
+  const level = progress.level.level;
+  const change = {
+    from: trialLevelFrom,
+    to: level,
+    xpBefore: progress.profile.xp - total,
+    xpAfter: progress.profile.xp,
+  };
+  if (!session.awarded && change.to > change.from) {
+    levelUp.show(
+      change.to,
+      newUnlocks(
+        trialUnlocksFrom ?? unlockState(progress.profile),
+        unlockState(progress.profile),
+      ).map(unlockLabel),
+    );
+  }
+  session.awarded = true;
+  refreshPlayerCard();
+  // The time column has no race time to show: the laps driven instead.
+  const rows = session
+    .classification()
+    .map((r) => ({ ...r, time: `${laps.length} lap${laps.length === 1 ? "" : "s"}` }));
+  resultsScreen.show(
+    rows,
+    { ...session.result(), laps, bestLapIndex: best },
+    session.config.carClass as SeriesId,
+    { lines: run.lines, total, change, none: undefined },
+    { timeTrial: { best: run.hud(session.race.step, []).best } },
+  );
+}
+
 function setPaused(value: boolean, reason?: string): void {
   paused = value;
   input.releaseAll();
   if (value) rumble.stop();
   accumulator = 0;
   // Retire (prompt 18 part C, #61): only in a championship round the player still races.
-  if (value) pauseOverlay.show(reason, { retire: round !== undefined && !session.player.finished });
+  if (value)
+    pauseOverlay.show(reason, {
+      retire: round !== undefined && !session.player.finished,
+      endSession: activeTrial() !== undefined,
+    });
   else pauseOverlay.hide();
 }
 
@@ -765,6 +919,7 @@ function timedStep(): void {
   lastSteer = sampled.steer;
   lastThrottle = sampled.throttle;
   session.step(sampled);
+  timeTrialLaps();
   const micros = (platform.now() - started) * 1000;
   stepMicroseconds =
     stepMicroseconds === 0
@@ -863,13 +1018,14 @@ function frame(): void {
   } else if (screen === "results") {
     resultsScreen.handle(actions);
     // The other cars race on behind the results until they have all taken the flag.
-    if (screen === "results" && session.race.phase !== "finished") {
+    // (A time trial stops at its results: no car races on.)
+    if (screen === "results" && session.race.phase !== "finished" && !activeTrial()) {
       const clock = advanceClock(accumulator, frameSeconds * timeScale);
       accumulator = clock.accumulator;
       alpha = clock.alpha;
       steps = clock.steps;
       for (let i = 0; i < steps; i++) timedStep();
-      resultsScreen.update(session.classification(), session.result());
+      if (!activeTrial()) resultsScreen.update(session.classification(), session.result());
     }
   } else {
     if (actions.has("forcePause")) setPaused(true, "Controller disconnected");
@@ -910,11 +1066,25 @@ function frame(): void {
       series: session.config.carClass as SeriesId,
     });
   }
+  // The time trial's ghost (part D): the best lap's car at the same time into the lap.
+  const run = activeTrial();
+  const lapStart = session.timeTrialLapStart;
+  const ghostStep = session.race.step - (lapStart ?? session.race.step);
+  const ghostNow = lapStart === undefined ? undefined : run?.ghostAt(ghostStep);
+  renderer.setGhostPose(
+    ghostNow ? interpolateCar(run?.ghostAt(ghostStep - 1) ?? ghostNow, ghostNow, alpha) : undefined,
+  );
   renderer.render(poses, session.playerIndex, Math.min(frameSeconds, CAMERA_MAX_FRAME_SECONDS));
   updateAudio(frameSeconds);
   if (screen === "race") {
     const hud = session.hud();
-    raceHud.update(hud, pose.speed, raceSeconds(session.race), session.standings());
+    raceHud.update(
+      hud,
+      pose.speed,
+      raceSeconds(session.race),
+      session.standings(),
+      run?.hud(session.race.step, session.timeTrialSplits),
+    );
     if (!paused && !round?.finishing) {
       const started = hints.update(
         {

@@ -32,6 +32,7 @@
 | Win | +100% |
 | Clean race (no contact) | +10% |
 | Daily challenge | ~3 races' worth (built with XP only, prompt 21 part C: +400 XP, about three races' race XP) |
+| Time-trial personal best | built with XP only (prompt 21 part D: +50 XP once per track per day; the time trial pays nothing else) |
 | Level-up | ~5 races' worth |
 
 Exact numbers belong in a balancing sheet in [`tools/`](../../tools/README.md), later moved to `shared/` as constants.

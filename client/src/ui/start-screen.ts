@@ -18,6 +18,7 @@ import {
   type TyreWearChoice,
   tyreWearFor,
 } from "@game/shared";
+import { formatLapTime } from "../hud/format.js";
 import type { InputAction } from "../input/input-source.js";
 import { LEAGUE_ART_URLS, MAKE_MARK_URLS } from "../render/decals.js";
 import { el, leagueMark, setVisible } from "./dom.js";
@@ -104,7 +105,12 @@ function fillTrackCard(button: HTMLButtonElement, value: Value): void {
   line.setAttribute("x2", map.start.x2.toFixed(1));
   line.setAttribute("y2", map.start.y2.toFixed(1));
   svg.append(path, line);
+  // The time trial's personal best (prompt 21 part D), filled in by `render`.
+  const best = el("span", "track-pb");
+  best.dataset.field = "track-pb";
+  setVisible(best, false);
   button.replaceChildren(
+    best,
     svg,
     el("span", "track-name", data.def.name),
     el("span", "track-fact", facts.type),
@@ -253,6 +259,8 @@ export class StartScreen {
     private readonly onLink?: (link: StartLink) => void,
     /** Quits the game: the PC app only (prompt 20), so a browser shows no Quit button. */
     private readonly onQuit?: () => void,
+    /** Starts a time trial with the chosen track, series and make (prompt 21 part D). */
+    private readonly onTimeTrial?: (choices: RaceChoices) => void,
   ) {
     this.choices = initial;
     this.root = el("div", "screen start-screen");
@@ -296,6 +304,14 @@ export class StartScreen {
       this.modeButtons.push(champ);
       modes.append(champ);
     }
+    if (this.onTimeTrial) {
+      const trial = el("button", "primary trial", "Time trial");
+      trial.type = "button";
+      trial.dataset.action = "time-trial";
+      trial.addEventListener("click", () => this.onTimeTrial?.(this.choices));
+      this.modeButtons.push(trial);
+      modes.append(trial);
+    }
     modes.addEventListener("pointerdown", () => this.focus(ROWS.length));
     this.modeRow = modes;
     // How to play, settings and about: the last focusable row.
@@ -324,6 +340,17 @@ export class StartScreen {
     container.append(this.root);
     this.render();
     setVisible(this.root, false);
+  }
+
+  /**
+   * The time trial's personal best of a track for the chosen series and make, s (prompt 21
+   * part D), shown on the track cards.
+   */
+  private bestOf: (trackId: string, choices: RaceChoices) => number | undefined = () => undefined;
+
+  setPersonalBests(bestOf: (trackId: string, choices: RaceChoices) => number | undefined): void {
+    this.bestOf = bestOf;
+    this.render();
   }
 
   /** Changes a link's text (the Challenges button shows how many are done, prompt 21). */
@@ -388,6 +415,15 @@ export class StartScreen {
     view.built = builtKey(option, values, this.choices);
   }
 
+  private showBest(card: HTMLButtonElement): void {
+    const chip = card.querySelector<HTMLElement>(".track-pb");
+    if (!chip) return;
+    const best = this.bestOf(card.dataset.value ?? "", this.choices);
+    const text = best === undefined ? "" : `PB ${formatLapTime(best)}`;
+    if (chip.textContent !== text) chip.textContent = text;
+    setVisible(chip, best !== undefined);
+  }
+
   private render(): void {
     ROWS.forEach((option, i) => {
       const view = this.rows[i];
@@ -400,6 +436,7 @@ export class StartScreen {
       setVisible(view.row, values.length > 0);
       view.row.classList.toggle("focused", i === this.focusedRow);
       for (const b of view.buttons) {
+        if (option.wide === "tracks") this.showBest(b);
         const on = b.dataset.value === String(this.choices[option.key]);
         b.classList.toggle("selected", on);
         b.setAttribute("aria-checked", String(on));

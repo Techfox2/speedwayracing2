@@ -1,6 +1,7 @@
 import type { SeriesId, TyreWear } from "@game/shared";
 import type { PitHudData, RaceHudData } from "../game/session.js";
 import type { StandingRow } from "../game/standings.js";
+import type { TimeTrialHud } from "../game/time-trial.js";
 import { el, makeMark, seriesTag, setVisible } from "../ui/dom.js";
 import { formatLapTime, speedKmh } from "./format.js";
 
@@ -52,6 +53,9 @@ export class RaceHud {
   private readonly pitTimerFill: HTMLElement;
   private readonly pitTimerText: HTMLElement;
   private readonly boxHint: HTMLElement;
+  /** Time trial (prompt 21 part D): the split against the ghost, and a lap's message. */
+  private readonly split: HTMLElement;
+  private readonly ttMessage: HTMLElement;
   private series: HTMLElement | undefined;
   private standingsKey = "";
   private tyreKey = "";
@@ -80,6 +84,11 @@ export class RaceHud {
     // Shown once the player has a track-limit penalty (road courses).
     this.penalty = row("Penalty", "penalty");
     if (this.penalty.parentElement) setVisible(this.penalty.parentElement, false);
+    // Time trial: the gap to the ghost at the latest checkpoint gate.
+    this.split = row("Ghost", "split");
+    if (this.split.parentElement) setVisible(this.split.parentElement, false);
+    this.ttMessage = el("div", "limits-warning tt-message");
+    this.ttMessage.dataset.field = "tt-message";
     this.speed = el("div", "speedo");
     this.speed.dataset.field = "speed";
     this.speedValue = el("span", "value");
@@ -148,6 +157,7 @@ export class RaceHud {
       this.countdown,
       this.wrongWay,
       this.limits,
+      this.ttMessage,
     );
     container.append(this.root);
     setVisible(this.root, false);
@@ -184,13 +194,16 @@ export class RaceHud {
     speed: number,
     raceSeconds: number,
     standings: readonly StandingRow[],
+    /** In a time trial (part D): its line; the position and lap count then read differently. */
+    timeTrial?: TimeTrialHud,
   ): void {
-    this.position.textContent = `P${data.position} / ${data.cars}`;
-    this.lap.textContent = `${data.lap}/${data.laps}`;
+    this.position.textContent = timeTrial ? "Time trial" : `P${data.position} / ${data.cars}`;
+    this.lap.textContent = timeTrial ? String(data.lap) : `${data.lap}/${data.laps}`;
     this.current.textContent = formatLapTime(data.currentLap);
     this.last.textContent = formatLapTime(data.lastLap);
     this.last.classList.toggle("invalid", !data.lastLapValid);
-    this.best.textContent = formatLapTime(data.bestLap);
+    this.best.textContent = formatLapTime(timeTrial ? timeTrial.best : data.bestLap);
+    this.renderTimeTrial(timeTrial);
     this.speedValue.textContent = String(speedKmh(speed));
     this.draftFill.style.width = `${Math.round(data.draft * 100)}%`;
     this.draft.classList.toggle("active", data.draft > 0.05);
@@ -217,6 +230,28 @@ export class RaceHud {
     setVisible(this.tyrePanel, this.tyresVisible);
     if (this.tyresVisible) this.renderTyres(data.tyres, data.tyreCliff);
     this.renderPit(data.pit);
+  }
+
+  /** The time trial's split against the ghost and its lap message (hidden in a race). */
+  private renderTimeTrial(tt: TimeTrialHud | undefined): void {
+    const row = this.split.parentElement;
+    const split = tt?.split;
+    if (row) setVisible(row, tt !== undefined && tt.ghost !== "none");
+    if (tt && tt.ghost === "outdated") {
+      this.split.textContent = "Outdated";
+      this.split.className = "";
+    } else if (split) {
+      const sign = split.delta < 0 ? "−" : "+";
+      this.split.textContent = `${sign}${Math.abs(split.delta).toFixed(2)}`;
+      this.split.className = split.delta < 0 ? "gain" : "loss";
+    } else if (tt) {
+      this.split.textContent = "—";
+      this.split.className = "";
+    }
+    const message = tt?.message;
+    if (message !== undefined && message !== this.ttMessage.textContent)
+      this.ttMessage.textContent = message;
+    setVisible(this.ttMessage, message !== undefined);
   }
 
   /** Pit panel and the "box this lap?" hint. */

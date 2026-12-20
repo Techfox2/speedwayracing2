@@ -6,6 +6,7 @@ import {
   carWrongWay,
   countdownValue,
   createRace,
+  createRecorder,
   currentLapSeconds,
   EMPTY_TALLY,
   limiterActive,
@@ -21,15 +22,20 @@ import {
   type RaceState,
   type RaceTally,
   raceResults,
+  recordStep as recordTimeTrialStep,
   retireCar,
   rightSideServiceAllowed,
   STEPS_PER_SECOND,
   serviceSecondsLeft,
   stepRace,
+  type TimeTrialKey,
+  type TimeTrialLap,
+  type TimeTrialRecorder,
   TRACK_LIMIT_PENALTY_SECONDS,
   TRACK_LIMIT_WARNINGS_PER_PENALTY,
   type Track,
   type TyreWear,
+  timeTrialInput,
   trackLimitPenaltySeconds,
   updateRaceTally,
 } from "@game/shared";
@@ -118,6 +124,15 @@ export class RaceSession {
   tally: RaceTally = EMPTY_TALLY;
   /** The race's XP has been given (once per race). */
   awarded = false;
+  /**
+   * Time trial (prompt 21 part D): the recorder of the lap being driven, the car on each step
+   * of it (the ghost, if it becomes the best), and the laps completed and not yet taken.
+   */
+  private recorder: TimeTrialRecorder | undefined;
+  private lapCars: CarState[] = [];
+  private readonly completedLaps: { lap: TimeTrialLap; cars: readonly CarState[] }[] = [];
+  /** Every time-trial lap so far, with the time trial's own validity (track limits too). */
+  readonly timeTrialLaps: TimeTrialLap[] = [];
 
   constructor(
     readonly config: RaceConfig,
@@ -125,8 +140,11 @@ export class RaceSession {
     readonly params: CarParams,
     /** Championship drivers by grid slot (prompt 16); none in a quick race. */
     readonly names?: CarNames,
+    /** A time trial (part D): which one (the race is the player alone). */
+    readonly timeTrial?: TimeTrialKey,
   ) {
     this.race = createRace(config, track);
+    if (timeTrial) this.recorder = createRecorder(timeTrial);
     this.playerIndex = playerSlot(config);
     this.cars = this.race.cars.map((c) => c.car);
     this.prevCars = this.cars;
@@ -170,11 +188,48 @@ export class RaceSession {
 
   step(input: CarInput): void {
     this.prevCars = this.cars;
-    const given = { ...input, pitService: input.pitService ?? this.pitService };
+    // A time trial drives with quantised inputs, so its ghost replays exactly (part D).
+    const given = this.recorder
+      ? timeTrialInput(input)
+      : { ...input, pitService: input.pitService ?? this.pitService };
     const before = this.race;
     this.race = stepRace(this.race, [given], this.track, this.params);
     this.tally = updateRaceTally(this.tally, before, this.race, this.track, this.playerIndex);
     this.cars = this.race.cars.map((c) => c.car);
+    if (this.recorder) this.recordTimeTrial(given, before);
+  }
+
+  private recordTimeTrial(given: CarInput, before: RaceState): void {
+    if (!this.recorder) return;
+    const wasRecording = this.recorder.lap !== undefined;
+    const recorded = recordTimeTrialStep(this.recorder, given, before, this.race);
+    this.recorder = recorded.recorder;
+    const car = this.player.car;
+    if (recorded.lap) {
+      this.lapCars.push(car);
+      this.completedLaps.push({ lap: recorded.lap, cars: this.lapCars });
+      this.timeTrialLaps.push(recorded.lap);
+      this.lapCars = [car];
+    } else if (wasRecording) {
+      this.lapCars.push(car);
+    } else if (this.recorder.lap) {
+      this.lapCars = [car];
+    }
+  }
+
+  /** Time trial: the laps completed since the last call, with the car on each step. */
+  takeTimeTrialLaps(): { lap: TimeTrialLap; cars: readonly CarState[] }[] {
+    return this.completedLaps.splice(0);
+  }
+
+  /** Time trial: the race step at which the lap being driven started (undefined before go). */
+  get timeTrialLapStart(): number | undefined {
+    return this.recorder?.lap?.startStep;
+  }
+
+  /** Time trial: the splits of the lap being driven so far, steps from the line. */
+  get timeTrialSplits(): readonly number[] {
+    return this.recorder?.splits ?? [];
   }
 
   /** Seconds since the player finished, or undefined while still racing. */
