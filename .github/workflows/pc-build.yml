@@ -69,10 +69,24 @@ jobs:
         if: matrix.target == 'linux'
         run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
 
+      # GitHub's macOS runners may have no WebGL2 at all (no GPU; run 50457038921): there the
+      # smoke test checks the app itself and warns that the 3D part was not tested (prompt 21
+      # part E). A real Mac still needs the full test before a Mac release (release checklist).
       - name: Smoke test the package
         env:
           NODE_PATH: ${{ runner.temp }}/pw/node_modules
+          SMOKE_ALLOW_NO_WEBGL: ${{ matrix.target == 'mac' && '1' || '0' }}
         run: node tests/e2e/desktop-smoke.mjs
+
+      # The first screen's screenshot, the console and the graphics found, pass or fail.
+      - name: Upload the smoke test's diagnostics
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: smoke-test-${{ matrix.target }}
+          path: tests/e2e/output/desktop-smoke/
+          if-no-files-found: warn
+          retention-days: 30
 
       - name: Upload the packages
         uses: actions/upload-artifact@v7

@@ -59,13 +59,21 @@ export const CONTAINER = process.getuid?.() === 0 ? ["--no-sandbox"] : [];
 /**
  * Launches the app with its own user-data folder. `appArgs` go after the app (e.g.
  * --client-dir); `executablePath` launches a packaged app instead of `electron desktop/`.
- * Collects console errors and page errors of the window in `errors`.
+ * `gl` are the graphics switches (SOFTWARE_GL by default; [] for the machine's own GPU).
+ * Collects console errors and page errors of the window in `errors`, and every console line
+ * in `consoleLog` (for the smoke test's diagnostics).
  */
-export async function launchApp({ userData, appArgs = [], executablePath, scale } = {}) {
+export async function launchApp({
+  userData,
+  appArgs = [],
+  executablePath,
+  scale,
+  gl = SOFTWARE_GL,
+} = {}) {
   const electron = playwrightElectron();
   const switches = [
     ...CONTAINER,
-    ...SOFTWARE_GL,
+    ...gl,
     ...(scale ? [`--force-device-scale-factor=${scale}`] : []),
     `--game-user-data=${userData}`,
     ...appArgs,
@@ -76,15 +84,20 @@ export async function launchApp({ userData, appArgs = [], executablePath, scale 
     env: { ...process.env, ELECTRON_ENABLE_LOGGING: "0" },
   });
   const errors = [];
+  const consoleLog = [];
   const mainLog = [];
   app.process().stdout?.on("data", (d) => mainLog.push(String(d)));
   app.process().stderr?.on("data", (d) => mainLog.push(String(d)));
   const page = await app.firstWindow();
   page.on("console", (msg) => {
+    consoleLog.push(`[${msg.type()}] ${msg.text()}`);
     if (msg.type() === "error") errors.push(msg.text());
   });
-  page.on("pageerror", (err) => errors.push(String(err)));
-  return { app, page, errors, mainLog };
+  page.on("pageerror", (err) => {
+    consoleLog.push(`[pageerror] ${String(err)}`);
+    errors.push(String(err));
+  });
+  return { app, page, errors, consoleLog, mainLog };
 }
 
 /** Waits for the start screen. */

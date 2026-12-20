@@ -12,10 +12,35 @@
 // Settings is written to the save folder; a quick race starts (the race HUD shows and the
 // countdown runs); Esc pauses it; the start screen's Quit ends the app with exit code 0; no
 // console errors.
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+//
+// Diagnostics (prompt 21 part E): whatever happens, the first screen's screenshot, the page's
+// console, the app's own output and the graphics the app found (GPU feature status, WebGL2
+// and its renderer) are written to tests/e2e/output/desktop-smoke/ (the CI workflow uploads
+// them), and the screen that showed is named. If the app shows the "WebGL2 needed" screen with
+// SwiftShader (software graphics), it is launched once more with the machine's own graphics.
+// A runner with no WebGL2 at all (GitHub's macOS runners, CI run 50457038921) can be allowed
+// with SMOKE_ALLOW_NO_WEBGL=1: the app-level checks still run (window, title, bridge, no Node,
+// a clean quit), the 3D ones are reported as not checked, with a warning. Players get exactly
+// the same app either way: only the test's switches differ.
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { launchApp, root, waitForExit, waitForStart, withDisplay } from "./electron-app.mjs";
+import {
+  launchApp,
+  root,
+  SOFTWARE_GL,
+  waitForExit,
+  waitForStart,
+  withDisplay,
+} from "./electron-app.mjs";
 
 withDisplay();
 
@@ -67,17 +92,78 @@ if (!executable || !existsSync(executable)) {
 if (executable.endsWith(".AppImage")) process.env.APPIMAGE_EXTRACT_AND_RUN = "1";
 console.log(`smoke test: ${executable}`);
 
-const userData = mkdtempSync(join(tmpdir(), "desktop-smoke-"));
-let app;
-try {
-  let page;
-  let errors;
-  ({ app, page, errors } = await launchApp({
+/** The screens on show (`data-screen`, with the unsupported screen's reason). */
+function visibleScreens(page) {
+  return page.evaluate(() =>
+    [...document.querySelectorAll("[data-screen]")]
+      .filter((e) => (e.checkVisibility ? e.checkVisibility() : !e.hidden))
+      .map((e) =>
+        e.dataset.reason ? `${e.dataset.screen}:${e.dataset.reason}` : e.dataset.screen,
+      ),
+  );
+}
+
+/** What graphics the app has: Chromium's feature status, WebGL2 and its renderer. */
+async function graphics(app, page) {
+  const gpu = await app
+    .evaluate(async ({ app: electronApp }) => ({
+      featureStatus: electronApp.getGPUFeatureStatus(),
+      info: await electronApp.getGPUInfo("basic").catch((e) => String(e)),
+    }))
+    .catch((e) => ({ error: String(e) }));
+  const webgl2 = await page
+    .evaluate(() => {
+      const gl = document.createElement("canvas").getContext("webgl2");
+      if (!gl) return { available: false };
+      const debug = gl.getExtension("WEBGL_debug_renderer_info");
+      return {
+        available: true,
+        renderer: gl.getParameter(debug ? debug.UNMASKED_RENDERER_WEBGL : gl.RENDERER),
+      };
+    })
+    .catch((e) => ({ error: String(e) }));
+  return { gpu, webgl2 };
+}
+
+/**
+ * Launches the app and waits for its first screen (the start screen, or the "WebGL2 needed"
+ * screen). Saves the diagnostics of the attempt; returns the app, its page and the screens.
+ */
+async function launchAttempt(name, gl, userData, report) {
+  const launched = await launchApp({
     userData,
     executablePath: executable,
     scale: SHOTS ? 2 : undefined,
-  }));
-  await waitForStart(page, 90_000);
+    gl,
+  });
+  const { app: attemptApp, page } = launched;
+  const firstScreen = page.locator('[data-screen="start"], [data-screen="unsupported"]').first();
+  await firstScreen.waitFor({ state: "visible", timeout: 90_000 }).catch(() => {});
+  const screens = await visibleScreens(page).catch((e) => [`(page not readable: ${e})`]);
+  const attempt = {
+    name,
+    switches: gl,
+    screens,
+    title: await page.title().catch(() => ""),
+    graphics: await graphics(attemptApp, page),
+    text: (await page.evaluate(() => document.body.textContent ?? "").catch(() => "")).slice(
+      0,
+      600,
+    ),
+  };
+  report.attempts.push(attempt);
+  await page.screenshot({ path: join(outDir, `first-screen-${name}.png`) }).catch(() => {});
+  writeFileSync(join(outDir, `console-${name}.log`), launched.consoleLog.join("\n"));
+  writeFileSync(join(outDir, `main-${name}.log`), launched.mainLog.join(""));
+  writeFileSync(join(outDir, "diagnostics.json"), `${JSON.stringify(report, null, 2)}\n`);
+  console.log(
+    `${name} graphics: first screen ${screens.join(", ") || "(none)"}; WebGL2 ${JSON.stringify(attempt.graphics.webgl2)}`,
+  );
+  return { ...launched, screens };
+}
+
+/** Checks of the app itself, true on any screen: title, bridge, app:// and no Node. */
+async function checkPage(page, needQuit) {
   if ((await page.title()) !== GAME_NAME) fail(`window title "${await page.title()}"`);
   const bridge = await page.evaluate(() => ({
     bridge: typeof window.desktopBridge === "object",
@@ -85,8 +171,64 @@ try {
     url: location.href,
     quit: document.querySelector('[data-screen="start"] [data-action="quit"]') !== null,
   }));
-  if (!bridge.bridge || bridge.node || !bridge.url.startsWith("app://game/") || !bridge.quit)
+  if (
+    !bridge.bridge ||
+    bridge.node ||
+    !bridge.url.startsWith("app://game/") ||
+    (needQuit && !bridge.quit)
+  )
     fail(`the app's page: ${JSON.stringify(bridge)}`);
+}
+
+const report = {
+  executable,
+  platform: `${process.platform}-${process.arch}`,
+  ci: Boolean(process.env.CI),
+  attempts: [],
+};
+const userData = mkdtempSync(join(tmpdir(), "desktop-smoke-"));
+let app;
+try {
+  let page;
+  let errors;
+  let screens;
+  ({ app, page, errors, screens } = await launchAttempt(
+    "swiftshader",
+    SOFTWARE_GL,
+    userData,
+    report,
+  ));
+  if (!screens.includes("start") && screens.includes("unsupported:webgl2")) {
+    // No WebGL2 with SwiftShader: try the machine's own graphics (Metal on a Mac).
+    await app.close().catch(() => {});
+    ({ app, page, errors, screens } = await launchAttempt("system", [], userData, report));
+  }
+  if (!screens.includes("start")) {
+    if (screens.includes("unsupported:webgl2") && process.env.SMOKE_ALLOW_NO_WEBGL === "1") {
+      // The runner has no WebGL2 at all: check the app itself, and say that 3D was not tested.
+      await checkPage(page, false);
+      passed(
+        `the packaged app opens ("${GAME_NAME}", app://, bridge) on its "WebGL2 needed" screen`,
+      );
+      await app.close();
+      app = undefined;
+      const unexpected = errors.filter((e) => !/webgl|gpu|context/i.test(e));
+      if (unexpected.length) fail(`console errors: ${unexpected.join(" | ")}`);
+      console.log(
+        "::warning title=Desktop smoke test::No WebGL2 on this runner (see the smoke-test " +
+          "artifact): the start screen, a race and Quit were not tested here. Test on a real machine.",
+      );
+      console.log("NOT CHECKED: start screen, settings, a race, Quit (no WebGL2 on this machine)");
+      rmSync(userData, { recursive: true, force: true });
+      process.exit(0);
+    }
+    fail(
+      `the start screen did not show within 90 s; on screen: ${screens.join(", ") || "nothing"} ` +
+        `(diagnostics in ${outDir})`,
+    );
+  }
+  await waitForStart(page, 1000);
+  await checkPage(page, true);
   passed(`the packaged app opens on the start screen ("${GAME_NAME}", app://, bridge, Quit)`);
   if (SHOTS) {
     await page.waitForTimeout(500);
