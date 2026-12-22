@@ -125,7 +125,7 @@
 
 .key-cap {
   min-width: 1.2em;
-  padding: 0 calc(3 * var(--u));
+  padding: 1px max(4px, 4 * var(--u));
   border-radius: calc(3 * var(--u));
   background: var(--ui-text);
   color: var(--ui-text-on-light);

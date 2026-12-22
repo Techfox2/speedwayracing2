@@ -22,6 +22,7 @@ import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
+import { chooseTrack, openMenu, setQuality, toTrackPage } from "./menu.mjs";
 import { startServer } from "./serve.mjs";
 
 const require = createRequire(import.meta.url);
@@ -84,17 +85,15 @@ try {
   });
   page.on("pageerror", (err) => errors.push(String(err)));
   await page.goto(URL);
-  await page.waitForFunction(() => window.__gameE2E !== undefined);
-  await page.locator('[data-screen="start"]').waitFor({ state: "visible", timeout: 60_000 });
+  await openMenu(page);
   await page.evaluate(() => localStorage.clear());
-  await page.click('[data-screen="start"] [data-action="settings"]');
-  await page.click('[data-screen="settings"] [data-option="quality"] [data-value="low"]');
-  await page.click('[data-screen="settings"] [data-action="close"]');
+  await setQuality(page, "low");
   const report = {};
   const started = Date.now();
   for (const [series, id] of TRACKS) {
-    await page.click(`[data-option="series"] [data-value="${series}"]`);
-    await page.click(`[data-option="track"] [data-value="${id}"]`);
+    // The track page shows the real venue behind it.
+    await toTrackPage(page, { series });
+    await chooseTrack(page, id);
     await page.waitForFunction((want) => window.__gameE2E.trackSummary().id === want, id);
     const quality = await page.evaluate(() => window.__gameE2E.renderStats().quality);
     if (quality !== "low") throw new Error(`${id}: drawn on ${quality}, expected low`);

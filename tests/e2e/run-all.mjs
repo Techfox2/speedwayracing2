@@ -28,6 +28,8 @@ const SIDE_BY_SIDE = [
   "driving",
   "leveling",
   "pc-settings",
+  "contrast",
+  "pages",
 ].filter(wanted);
 
 function run(command, args, env = {}) {

@@ -7,6 +7,19 @@ import { mkdirSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import {
+  chooseTrack,
+  onPage,
+  openMenu,
+  setQuality,
+  setStepper,
+  setUpRace,
+  setupValues,
+  skipIntro,
+  startRace,
+  toTrackPage,
+  trackShown,
+} from "./menu.mjs";
 import { startServer } from "./serve.mjs";
 
 const require = createRequire(import.meta.url);
@@ -33,10 +46,10 @@ const TIME_SCALE = 3;
  * the three ovals and, since prompt 14, the Fernhallow Park road course.
  */
 const SRL_TRACKS = [
-  { id: "dustvale-bowl", laps: [6, 12, 20] },
-  { id: "brinecliff-speedway", laps: [3, 6, 10] },
-  { id: "larkmoor-superspeedway", laps: [2, 3, 6] },
-  { id: "fernhallow-park", laps: [1, 3, 4] },
+  { id: "dustvale-bowl", name: "Dustvale Bowl", laps: [6, 12, 20] },
+  { id: "brinecliff-speedway", name: "Brinecliff Speedway", laps: [3, 6, 10] },
+  { id: "larkmoor-superspeedway", name: "Larkmoor Superspeedway", laps: [2, 3, 6] },
+  { id: "fernhallow-park", name: "Fernhallow Park", laps: [1, 3, 4] },
 ];
 
 function fail(message) {
@@ -72,23 +85,23 @@ try {
   page.on("pageerror", (err) => errors.push(String(err)));
 
   await page.goto(URL);
-  await page.waitForFunction(() => window.__gameE2E !== undefined);
-  await page.locator('[data-screen="start"]').waitFor({ state: "visible" });
+  await openMenu(page);
   if (await page.locator('[data-screen="loading"]').isVisible())
     fail("loading screen still shown after the models loaded");
 
   // Graphics quality: both presets build and draw; Low is clearly cheaper than High.
   const statsFor = async (quality) => {
-    // The graphics preset is on the settings screen since prompt 18 part C.
-    await page.click('[data-screen="start"] [data-action="settings"]');
-    await page.click(`[data-screen="settings"] [data-option="quality"] [data-value="${quality}"]`);
-    await page.click('[data-screen="settings"] [data-action="close"]');
-    await page.waitForFunction(
-      (q) => document.querySelector("canvas")?.dataset.quality === q,
-      quality,
-    );
-    await page.waitForTimeout(300);
-    return page.evaluate(() => window.__gameE2E.renderStats());
+    // The graphics preset is on the settings screen since prompt 18 part C. Measured with the
+    // grid of the race setup in the picture.
+    await setQuality(page, quality);
+    await setUpRace(page, { track: "proving-oval" });
+    await page.waitForTimeout(500);
+    const stats = await page.evaluate(() => window.__gameE2E.renderStats());
+    for (const name of ["track", "series", "menu"]) {
+      await page.keyboard.press("Escape");
+      await onPage(page, name);
+    }
+    return stats;
   };
   const low = await statsFor("low");
   const high = await statsFor("high");
@@ -97,36 +110,40 @@ try {
   if (!(low.triangles < high.triangles))
     fail(`Low should draw fewer triangles than High: ${low.triangles} vs ${high.triangles}`);
   console.log(
-    `start screen: Low ${low.drawCalls} draw calls / ${low.triangles} triangles, ` +
+    `race setup: Low ${low.drawCalls} draw calls / ${low.triangles} triangles, ` +
       `High ${high.drawCalls} / ${high.triangles}`,
   );
   // The race below checks the flow, not the picture: on Low it keeps its time on a computer
   // without a graphics card.
-  await statsFor("low");
+  await setQuality(page, "low");
 
-  await page.click(`[data-option="laps"] [data-value="${LAPS}"]`);
-  await page.click(`[data-option="opponents"] [data-value="${OPPONENTS}"]`);
-  await page.click(`[data-option="difficulty"] [data-value="${DIFFICULTY}"]`);
+  await setUpRace(page, {
+    track: "proving-oval",
+    laps: LAPS,
+    opponents: OPPONENTS,
+    difficulty: DIFFICULTY,
+  });
   await page.evaluate((scale) => {
     window.__gameE2E.setAutopilot(true);
     window.__gameE2E.setTimeScale(scale);
   }, TIME_SCALE);
-  await page.click('[data-action="start"]');
+  // Every change of the start lights' text is kept from before the race, because the clock runs
+  // fast here and a look from outside can come a whole second late.
+  await page.evaluate(() => {
+    window.__countdown = [];
+    const digits = document.querySelector('[data-field="countdown"]');
+    new MutationObserver(() => {
+      const text = digits.textContent.trim();
+      if (text && window.__countdown.at(-1) !== text) window.__countdown.push(text);
+    }).observe(digits, { childList: true, characterData: true, subtree: true });
+  });
+  await startRace(page);
 
-  // Countdown: 3, 2, 1 shown in turn, and the car does not move while it runs.
-  const countdown = page.locator('[data-field="countdown"]');
-  const seen = [];
-  const deadline = Date.now() + 10_000;
-  while (Date.now() < deadline) {
-    const text = (await countdown.textContent())?.trim() ?? "";
-    if (text && seen[seen.length - 1] !== text) seen.push(text);
-    if (
-      text === "GO!" ||
-      (await page.evaluate(() => window.__gameE2E.view().phase)) !== "countdown"
-    )
-      break;
-    await page.waitForTimeout(25);
-  }
+  // Countdown: 3, 2, 1 shown in turn.
+  await page.waitForFunction(() => window.__gameE2E.view().phase !== "countdown", null, {
+    timeout: 20_000,
+  });
+  const seen = await page.evaluate(() => window.__countdown);
   for (const n of ["3", "2", "1"])
     if (!seen.includes(n)) fail(`countdown never showed ${n}: ${seen}`);
   console.log(`countdown seen: ${seen.join(" ")}`);
@@ -195,51 +212,67 @@ try {
 
   // Step time with 12 cars: back to start, 11 opponents, run for a few seconds.
   await page.goto(URL);
-  await page.waitForFunction(() => window.__gameE2E !== undefined);
-  await page.click('[data-option="opponents"] [data-value="11"]');
-  await page.click(`[data-option="difficulty"] [data-value="${DIFFICULTY}"]`);
+  await openMenu(page);
+  await setUpRace(page, { opponents: 11, difficulty: DIFFICULTY });
   await page.evaluate(() => {
     window.__gameE2E.setAutopilot(true);
   });
-  await page.click('[data-action="start"]');
+  await startRace(page);
   await page.waitForTimeout(9000);
   const twelve = await page.evaluate(() => window.__gameE2E.view());
   if (twelve.cars !== 12) fail(`expected 12 cars, got ${twelve.cars}`);
   console.log(`browser step time, 12 cars: ${twelve.stepMicroseconds.toFixed(0)} µs`);
 
-  // Track select: the track row has focus first; ← moves to the next SRL Stock track.
+  // Track page: ← moves to the previous SRL Stock track, from the first one to the last.
   await page.goto(URL);
-  await page.waitForFunction(() => window.__gameE2E !== undefined);
-  await page.click('[data-option="track"] [data-value="proving-oval"]');
+  await openMenu(page);
+  await toTrackPage(page);
+  await chooseTrack(page, "proving-oval");
   await page.keyboard.press("ArrowLeft");
-  const keyed = await page.getAttribute('[data-option="track"] button.selected', "data-value");
-  if (keyed !== SRL_TRACKS[SRL_TRACKS.length - 1].id)
-    fail(`← on the track row selected "${keyed}"`);
-  // The choice is remembered: after a reload the same track and its lap choices are shown.
+  await page.waitForFunction(
+    () => document.querySelector('[data-option="track"]')?.dataset.value !== "proving-oval",
+  );
+  const keyed = await trackShown(page);
+  const last = SRL_TRACKS[SRL_TRACKS.length - 1];
+  if (keyed !== last.id) fail(`← on the track page shows "${keyed}"`);
+  // The choice is remembered: raced once, a reload offers the same track again, two presses
+  // from the main menu to the grid (prompt 22), and a new race starts from it.
+  await page.keyboard.press("Enter");
+  await onPage(page, "setup");
+  await page.keyboard.press("Enter");
+  await skipIntro(page);
   await page.reload();
-  await page.waitForFunction(() => window.__gameE2E !== undefined);
-  await page.locator('[data-screen="start"]').waitFor({ state: "visible" });
-  const kept = await page.getAttribute('[data-option="track"] button.selected', "data-value");
+  await openMenu(page);
+  const offer = await page.locator('[data-field="menu-line"]').textContent();
+  if (!offer?.startsWith("Race again: SRL Stock") || !offer.includes(last.name))
+    fail(`the main menu offers "${offer}"`);
+  await page.keyboard.press("Enter");
+  await onPage(page, "race-entry");
+  await page.keyboard.press("Enter");
+  await skipIntro(page);
+  const twoPresses = await page.evaluate(() => window.__gameE2E.view());
+  if (twoPresses.trackId !== keyed) fail(`Race again drives on ${twoPresses.trackId}`);
+  console.log(`"${offer}": two presses from the main menu to the grid`);
+  await page.reload();
+  await openMenu(page);
+  await toTrackPage(page);
+  const kept = await trackShown(page);
   if (kept !== keyed) fail(`after a reload the track is "${kept}", expected "${keyed}"`);
 
   // A short race on each SRL Stock track: AI field, the autopilot to the flag, results checked.
   for (const t of SRL_TRACKS) {
     await page.goto(URL);
-    await page.waitForFunction(() => window.__gameE2E !== undefined);
-    await page.click(`[data-option="track"] [data-value="${t.id}"]`);
-    const lapValues = await page
-      .locator('[data-option="laps"] button')
-      .evaluateAll((bs) => bs.map((b) => Number(b.dataset.value)));
+    await openMenu(page);
+    await setUpRace(page, { track: t.id, opponents: OPPONENTS, difficulty: DIFFICULTY });
+    const lapValues = await setupValues(page, "laps");
     if (lapValues.join(",") !== t.laps.join(","))
       fail(`${t.id}: lap choices ${lapValues}, expected ${t.laps}`);
-    await page.click(`[data-option="laps"] [data-value="${t.laps[0]}"]`);
-    await page.click(`[data-option="opponents"] [data-value="${OPPONENTS}"]`);
-    await page.click(`[data-option="difficulty"] [data-value="${DIFFICULTY}"]`);
+    await setStepper(page, "laps", "first");
     await page.evaluate((scale) => {
       window.__gameE2E.setAutopilot(true);
       window.__gameE2E.setTimeScale(scale);
     }, TIME_SCALE);
-    await page.click('[data-action="start"]');
+    await startRace(page);
     // The camera looks at the sky meanwhile so software rendering keeps up with the clock.
     await page.evaluate(() =>
       window.__gameE2E.setCamera({ position: [0, 400, 0], target: [0, 800, 1] }),

@@ -223,7 +223,7 @@ Two original courses built with the builder (`shared/src/track/specs/fernhallow-
 - **Street circuit** (`environment: "city"`): city blocks (`city_block_low/mid/tall`, eight light tints from `CITY_TINTS`) along the streets, each with a shop front showing one of 16 made-up shop names (`SHOP_NAMES` in `signage.ts`, an atlas texture), a grid of blocks filling the rest of the view, and catch fences (3.2 m) along every barrier closer than 5 m to the road.
 - Every prop is placed clear of the track and apart from the others (exact rectangle overlap, `road-venue-layout.test.ts`); the ovals' venues are unchanged.
 
-**Start screen**: the track cards show both road courses, filtered by series (Port Vellamy only under SRL Open), with the map drawn from the track data and the type ("Road course", "Street circuit") and facts ("11 corners · 9 m climb", "9 corners · flat"). Five cards now share one row and shrink to fit it; in a window under 700 px tall the maps and padding get smaller, so the start screen still fits 800 × 600 without scrolling (hud-slant e2e checks this).
+**Track page**: both road courses can be chosen, filtered by series (Port Vellamy only under SRL Open and SRL GT), with the map drawn from the track data and the type ("Road course", "Street circuit") and facts ("11 corners · 9 m climb", "9 corners · flat").
 
 **Track limits in the HUD**: a corner cut shows a yellow banner, "⚠ TRACK LIMITS · WARNING 1/3", for 3 s (`TRACK_LIMIT_BANNER_SECONDS`), or "⚠ TRACK LIMITS · +3 S PENALTY" when the third warning adds the penalty; the HUD's timing panel then shows a "Penalty" row with the seconds added.
 
@@ -234,7 +234,7 @@ SRL GT's home track: an original road course through wooded hills (made-up name;
 | | Copperbeck Ridge |
 |---|---|
 | Length | **4.28 km** (2.66 mi), 13 m wide, kerbs 1.5 m |
-| Corners | 15 turns in nine named corners (Millrace, Beckside, Ridge Sweepers, Ridge Esses, Quarry Hairpin, Keeper's Twist, Beck Bends, Copper Corner, Valley Bend); the start screen counts 8 corners (it leaves out the flat-out bends) |
+| Corners | 15 turns in nine named corners (Millrace, Beckside, Ridge Sweepers, Ridge Esses, Quarry Hairpin, Keeper's Twist, Beck Bends, Copper Corner, Valley Bend); the track page counts 8 corners (it leaves out the flat-out bends) |
 | Elevation | **30 m** from the valley to the ridge; at most a 4.7% grade, no crest tighter than 1500 m |
 | Fast section | the climb through Beckside (about 215 km/h in a stock car's terms) and the **Ridge Sweepers**, three long bends at 240–290 km/h; the **Beck Bends** down the hill are flat out |
 | Slow technical section | **Quarry Hairpin** (22 m, about 85 km/h, the slowest corner) dropping into the old quarry, then **Keeper's Twist**, a tight right-left (50 m, about 130 km/h) |
@@ -300,7 +300,7 @@ Every track has a pit lane: **track data** (`TrackDef.pit`, a `PitLaneDef`, buil
   The right-side stop is always exactly 4 s cheaper (the service time). "In the lane" is entry to exit including the service; the rest of the lane time is what racing those metres would take anyway.
 - **When a stop pays** (P3/P4, the test driver, 10 laps, `shared/src/testing/pit-stops.test.ts`): on the **Proving Oval at High wear** no stop takes 275.1 s; a four-tyre stop after lap 3/4/5/6/7 changes that by +5.7 / +0.4 / **−1.3** / −0.6 / +3.4 s, right side only +6.7 / +3.0 / +0.8 / +0.4 / +2.7 s (late in the race the right-side stop is as good as four tyres, P4). On **Brinecliff at High wear** (its surface wears 1.8× faster) a stop after lap 3/4/5 saves 14 / 26 / 29 s, the right side only after lap 4 about 10 s; the test driver, which does not slow for worn tyres, cannot finish stops after lap 5. At **Normal wear** every stop costs 17–23 s on both (no stop ever pays).
 - **Fernhallow Park at High wear** (measurement only, the longest races): with the stock car (4 laps) no stop takes 289.1 s and a stop after lap 1/2/3 costs 20.5 / 19.5 / 20.4 s, so no stop is faster. With the open car (5 laps) the test driver cannot finish without a stop (it spins on the worn rears and stops, it does not slow for them); with one stop after lap 2 or 3 it finishes in 335.8 s (310.1 s at Normal wear, no stop). On Port Vellamy (open, 5 laps, High wear) a stop after lap 3 saves 47.5 s (449.2 s without). Whether High wear should mean the same on every track was open question #59; prompt 16 answered it per track (below).
-- **High wear per track (prompt 16, open question #59).** High wear should make a stop worth considering in each track's longest race, and the surfaces wear differently, so a track may set its own High multiplier (`TrackData.highTyreWear`, read with `tyreWearFor(choice, trackId)`; the start screen shows the track's number on the High button). Normal stays 1× everywhere.
+- **High wear per track (prompt 16, open question #59).** High wear should make a stop worth considering in each track's longest race, and the surfaces wear differently, so a track may set its own High multiplier (`TrackData.highTyreWear`, read with `tyreWearFor(choice, trackId)`; the race setup shows the track's number on the High button). Normal stays 1× everywhere.
 
   | Track (longest race) | High | What it means (test driver, P3) |
   |---|---|---|

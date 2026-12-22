@@ -1,5 +1,5 @@
 /**
- * What the player picks on the start screen, and saving it between visits (prompt 08; the
+ * What the player picks on the way into a race, and saving it between visits (prompt 08; the
  * series since prompt 10). Saving is optional: anything missing, unreadable or no longer
  * valid (a track removed, a track that does not host the series, a lap count that track does
  * not offer) falls back to the defaults, value by value.
@@ -59,7 +59,7 @@ export function tracksFor(series: SeriesId): readonly string[] {
 }
 
 /**
- * Every series with at least one track, in the order the start screen shows them (a series
+ * Every series with at least one track, in the order the series page shows them (a series
  * whose tracks are not in the game yet is not offered).
  */
 export const SERIES_CHOICES = (Object.keys(SERIES) as SeriesId[]).filter(

@@ -16,6 +16,18 @@ import {
   seasonKey,
   TRACK_LIST,
 } from "../../shared/dist/index.js";
+import {
+  newRace,
+  onPage,
+  openChampionship,
+  openMenu,
+  setStepper,
+  setUpRace,
+  setupValues,
+  startRace,
+  toTrackPage,
+  trackList,
+} from "./menu.mjs";
 import { startServer } from "./serve.mjs";
 
 const require = createRequire(import.meta.url);
@@ -77,73 +89,78 @@ try {
   page.on("pageerror", (err) => errors.push(String(err)));
   const open = async () => {
     await page.goto(URL);
-    await page.waitForFunction(() => window.__gameE2E !== undefined);
-    await page.locator('[data-screen="start"]').waitFor({ state: "visible" });
+    await openMenu(page);
   };
-  const makeRow = page.locator('[data-option="make"]');
+  const carPage = page.locator('[data-screen="car"]');
 
-  // The make row: hidden for SRL Stock, the four makes for SRL GT; the choice survives a
-  // reload.
+  // The car page: only on the way into an SRL GT race, its four makes with their numbers; the
+  // choice survives a reload.
   await open();
   await page.evaluate(() => localStorage.clear());
   await open();
-  await page.click('[data-option="series"] [data-value="stock"]');
-  if (await makeRow.isVisible()) fail("the make row shows for SRL Stock");
+  await toTrackPage(page, { series: "stock" });
+  if (await carPage.isVisible()) fail("the car page shows for SRL Stock");
+  await page.keyboard.press("Escape");
+  await onPage(page, "series");
   await page.click('[data-option="series"] [data-value="gt"]');
-  await makeRow.waitFor({ state: "visible" });
-  const makes = await makeRow
-    .locator("button")
+  await onPage(page, "car");
+  const makes = await carPage
+    .locator(".car-plate")
     .evaluateAll((bs) => bs.map((b) => [b.dataset.value, b.textContent ?? ""]));
   if (makes.map(([m]) => m).join(",") !== GT_MAKE_IDS.join(","))
     fail(`make cards: ${makes.map(([m]) => m)}`);
   for (const [m, text] of makes) {
     if (!text.trim()) fail(`make card ${m} has no name`);
   }
-  if ((await makeRow.locator("img.make-badge").count()) !== GT_MAKE_IDS.length)
-    fail("a make card has no badge");
-  const tracks = await page
-    .locator('[data-option="track"] button')
-    .evaluateAll((bs) => bs.map((b) => b.dataset.value));
+  if ((await carPage.locator("img.car-mark").count()) !== GT_MAKE_IDS.length)
+    fail("a make has no mark");
+  if ((await carPage.locator(".car-plate.focused .car-stat").count()) !== 4)
+    fail("the focused make does not show its four bars");
+  await page.click(`[data-screen="car"] [data-value="${MAKE}"]`);
+  await onPage(page, "track");
+  const tracks = await trackList(page);
   const expected = GT_TRACKS.map((t) => t.id);
   if ([...tracks].sort().join(",") !== [...expected].sort().join(","))
-    fail(`SRL GT track cards: ${tracks}, expected ${expected}`);
-  await page.click(`[data-option="make"] [data-value="${MAKE}"]`);
-  await page.reload();
-  await page.waitForFunction(() => window.__gameE2E !== undefined);
-  await page.locator('[data-screen="start"]').waitFor({ state: "visible" });
-  const series = await page.getAttribute('[data-option="series"] button.selected', "data-value");
-  const make = await page.getAttribute('[data-option="make"] button.selected', "data-value");
+    fail(`SRL GT tracks: ${tracks}, expected ${expected}`);
+  await page.click('[data-screen="track"] [data-option="track"]');
+  await startRace(page);
+  await open();
+  await newRace(page);
+  const series = await page.getAttribute('[data-option="series"] .focused', "data-value");
+  await page.keyboard.press("Enter");
+  await onPage(page, "car");
+  const make = await page.getAttribute('[data-option="make"] .focused', "data-value");
   if (series !== "gt" || make !== MAKE) fail(`after a reload: series "${series}", make "${make}"`);
   console.log(`make choice: SRL GT, ${MAKE} kept after a reload`);
   await page.screenshot({ path: join(outDir, "start-srl-gt.png") });
-  // At 800 × 600 the start screen scrolls in its own area, never the page.
+  // At 800 × 600 the window itself never scrolls.
   await page.setViewportSize({ width: 800, height: 600 });
   await page.waitForTimeout(100);
   const scrolls = await page.evaluate(
     () => document.documentElement.scrollHeight > window.innerHeight + 1,
   );
-  if (scrolls) fail("the SRL GT start screen scrolls at 800 × 600");
+  if (scrolls) fail("the SRL GT car page scrolls the window at 800 × 600");
   await page.screenshot({ path: join(outDir, "start-srl-gt-800.png") });
   await page.setViewportSize({ width: 1280, height: 720 });
 
   // An SRL GT race with mixed makes on each GT track, the autopilot to the flag.
   for (const t of GT_TRACKS) {
     await open();
-    await page.click('[data-option="series"] [data-value="gt"]');
-    await page.click(`[data-option="track"] [data-value="${t.id}"]`);
-    const lapValues = await page
-      .locator('[data-option="laps"] button')
-      .evaluateAll((bs) => bs.map((b) => Number(b.dataset.value)));
+    await setUpRace(page, {
+      series: "gt",
+      track: t.id,
+      opponents: OPPONENTS,
+      difficulty: DIFFICULTY,
+    });
+    const lapValues = await setupValues(page, "laps");
     if (lapValues.join(",") !== t.laps.join(","))
       fail(`${t.id}: GT lap choices ${lapValues}, expected ${t.laps}`);
-    await page.click(`[data-option="laps"] [data-value="${t.laps[0]}"]`);
-    await page.click(`[data-option="opponents"] [data-value="${OPPONENTS}"]`);
-    await page.click(`[data-option="difficulty"] [data-value="${DIFFICULTY}"]`);
+    await setStepper(page, "laps", "first");
     await page.evaluate((scale) => {
       window.__gameE2E.setAutopilot(true);
       window.__gameE2E.setTimeScale(scale);
     }, TIME_SCALE);
-    await page.click('[data-action="start"]');
+    await startRace(page);
     const badge = await page.getAttribute('[data-field="series"]', "data-series");
     if (badge !== "gt") fail(`${t.id}: HUD series badge "${badge}"`);
     const start = await page.evaluate(() => window.__gameE2E.view());
@@ -210,9 +227,7 @@ try {
   const champ = page.locator('[data-screen="championship"]');
   const panel = champ.locator(".panel");
   await open();
-  await page.click('[data-option="series"] [data-value="gt"]');
-  await page.click('[data-action="championship"]');
-  await champ.waitFor({ state: "visible" });
+  await openChampionship(page, "gt");
   await page.click('[data-action="make-ostvald"]');
   await page.click('[data-action="difficulty-easy"]');
   await page.click('[data-action="start-season"]');

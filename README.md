@@ -2,7 +2,7 @@
 
 ![The CFT Academy wordmark](assets/source/ui/game-wordmark.svg)
 
-> **The game's name is CFT Academy** (the owner's decision, 2026-12-14). In code the name is written in **one place only**, the constant `GAME_NAME` in [`shared/src/game-info.ts`](shared/src/game-info.ts); the page title, the start screen, the about screen and the logo all read it from there. Package names (`@game/…`), storage keys and file names stay neutral. A formal trademark check before the paid PC and iPhone versions is still to do ([open question #69](roadmap/open-questions.md)).
+> **The game's name is CFT Academy** (the owner's decision, 2026-12-14). In code the name is written in **one place only**, the constant `GAME_NAME` in [`shared/src/game-info.ts`](shared/src/game-info.ts); the page title, the title screen, the about screen and the logo all read it from there. Package names (`@game/…`), storage keys and file names stay neutral. A formal trademark check before the paid PC and iPhone versions is still to do ([open question #69](roadmap/open-questions.md)).
 
 An original arcade **oval / speedway racing game** for the **web browser** and **PC** (Windows first, then macOS and Linux). Short, readable races on ovals and short tracks, with ongoing content updates, a **player leveling system** (rewards time played) and a separate **ranked system** (measures skill).
 
@@ -36,7 +36,7 @@ corepack enable
 pnpm install
 ```
 
-4. Start the game in a browser (drive with W/A/S/D, the arrow keys or a gamepad; Esc/P/Start to pause; M mutes; How to play on the start screen lists every control):
+4. Start the game in a browser (drive with W/A/S/D, the arrow keys or a gamepad; Esc/P/Start to pause; M mutes; How to play on the main menu lists every control):
 
 ```bash
 pnpm dev

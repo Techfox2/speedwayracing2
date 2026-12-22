@@ -50,7 +50,7 @@
   transition: width 0.9s ease-out;
 }
 
-/* The player card in the start screen's head. */
+/* The player card in the corner of the main menu. */
 .player-card {
   display: grid;
   flex: none;
@@ -59,7 +59,7 @@
   text-align: left;
 }
 
-/* Kept low, so the head line is no taller than the wordmark (the start screen fits 600 px). */
+/* Kept low: it stands beside the wordmark. */
 .player-card .level-plate {
   line-height: 1.05;
 }

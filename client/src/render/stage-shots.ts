@@ -123,7 +123,7 @@ export interface LineUp {
 }
 
 /** Space between two cars of a row, m, and the closest the camera comes. */
-const ROW_SPACING = 3.5;
+const ROW_SPACING = 4.2;
 const ROW_FOV = 30;
 const ROW_MIN_DISTANCE = 11;
 
@@ -147,7 +147,8 @@ export function lineUp(count: number, aspect: number): LineUp {
       y: 0.9,
       fov: ROW_FOV,
       right: 0,
-      up: 0.02,
+      // Four plates carry stat bars: the cars stand higher in the picture.
+      up: count > 3 ? 0.13 : 0.03,
       turn: 270,
     },
   };

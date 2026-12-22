@@ -23,6 +23,7 @@
 // with SMOKE_ALLOW_NO_WEBGL=1: the app-level checks still run (window, title, bridge, no Node,
 // a clean quit), the 3D ones are reported as not checked, with a warning. Players get exactly
 // the same app either way: only the test's switches differ.
+
 import {
   existsSync,
   mkdirSync,
@@ -39,9 +40,10 @@ import {
   root,
   SOFTWARE_GL,
   waitForExit,
-  waitForStart,
+  waitForMenu,
   withDisplay,
 } from "./electron-app.mjs";
+import { setUpRace } from "./menu.mjs";
 
 withDisplay();
 
@@ -138,7 +140,7 @@ async function launchAttempt(name, gl, userData, report) {
     gl,
   });
   const { app: attemptApp, page } = launched;
-  const firstScreen = page.locator('[data-screen="start"], [data-screen="unsupported"]').first();
+  const firstScreen = page.locator('[data-screen="title"], [data-screen="unsupported"]').first();
   await firstScreen.waitFor({ state: "visible", timeout: 90_000 }).catch(() => {});
   const screens = await visibleScreens(page).catch((e) => [`(page not readable: ${e})`]);
   const attempt = {
@@ -170,7 +172,7 @@ async function checkPage(page, needQuit) {
     bridge: typeof window.desktopBridge === "object",
     node: typeof window.require !== "undefined" || typeof window.process !== "undefined",
     url: location.href,
-    quit: document.querySelector('[data-screen="start"] [data-action="quit"]') !== null,
+    quit: document.querySelector('[data-screen="menu"] [data-action="quit"]') !== null,
   }));
   if (
     !bridge.bridge ||
@@ -228,7 +230,7 @@ try {
         `(diagnostics in ${outDir})`,
     );
   }
-  await waitForStart(page, 1000);
+  await waitForMenu(page, 1000);
   await checkPage(page, true);
   passed(`the packaged app opens on the start screen ("${GAME_NAME}", app://, bridge, Quit)`);
   if (SHOTS) {
@@ -248,10 +250,10 @@ try {
     );
   const key = (k) => page.keyboard.press(k).then(() => frames(3));
 
-  await page.click('[data-screen="start"] [data-action="howToPlay"]');
+  await page.click('[data-screen="menu"] [data-action="howToPlay"]');
   await page.locator('[data-screen="how-to-play"]').waitFor({ state: "visible", timeout: 5000 });
   await key("Escape");
-  await page.click('[data-screen="start"] [data-action="settings"]');
+  await page.click('[data-screen="menu"] [data-action="settings"]');
   await page.locator('[data-screen="settings"]').waitFor({ state: "visible", timeout: 5000 });
   await key("ArrowLeft"); // master volume 80% → 70%
   await key("Escape");
@@ -261,17 +263,18 @@ try {
   if (Math.abs(saved.masterVolume - 0.7) > 1e-9) fail(`saved settings ${JSON.stringify(saved)}`);
   passed("How to play and Settings open; a setting is saved to the save folder");
 
-  await page.click('[data-screen="start"] [data-action="start"]');
-  await page.locator('[data-screen="start"]').waitFor({ state: "hidden", timeout: 10_000 });
+  await setUpRace(page);
+  await page.click('[data-screen="setup"] [data-action="start"]');
+  await page.locator('[data-screen="intro"]').waitFor({ state: "hidden", timeout: 30_000 });
   await page.locator(".race-hud").first().waitFor({ state: "visible", timeout: 30_000 });
   await page.waitForTimeout(2000);
   await key("Escape");
   await page.locator('[data-screen="pause"]').waitFor({ state: "visible", timeout: 10_000 });
   passed("a quick race starts and Esc pauses it");
-  // Back to the start screen (a reload is how a quick race is left) and Quit.
+  // Back to the title (a reload is how a quick race is left) and Quit.
   await page.reload();
-  await waitForStart(page, 60_000);
-  await page.click('[data-screen="start"] [data-action="quit"]');
+  await waitForMenu(page, 60_000);
+  await page.click('[data-screen="menu"] [data-action="quit"]');
   const code = await waitForExit(app);
   if (code !== 0) fail(`Quit ended the app with code ${code}`);
   passed("Quit ends the app (exit code 0)");

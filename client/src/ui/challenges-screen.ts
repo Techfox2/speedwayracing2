@@ -24,7 +24,7 @@ export function progressText(p: ChallengeProgress): string {
   return `${Math.floor(p.progress * 10) / 10} / ${def.target}${unit}`;
 }
 
-/** Challenges done of the six (for the start screen's button). */
+/** Challenges done of the six (for the main menu's line). */
 export function challengesDone(state: ChallengeState): number {
   return [...state.daily, ...state.weekly].filter((p) => p.done).length;
 }

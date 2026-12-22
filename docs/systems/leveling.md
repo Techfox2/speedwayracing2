@@ -135,11 +135,11 @@ So **about 46–54 hours of racing alone, or about 32–35 hours for someone who
 | 9 | Prestige IX badge, Orbitoast sponsor decal |
 | 10 | Prestige X badge, Nova paint, Head of the Academy title |
 
-**Player card** (start screen, garage): the name (default "You"; 2–16 letters, digits, spaces and . - _ '; kept on this computer, shown on the results and the championship standings), a title and a badge from the unlocked ones, the level and the prestige rank. The HUD keeps "You" for the player's row. A word filter for names waits for online play (open question #74).
+**Player card** (main menu, garage): the name (default "You"; 2–16 letters, digits, spaces and . - _ '; kept on this computer, shown on the results and the championship standings), a title and a badge from the unlocked ones, the level and the prestige rank. The HUD keeps "You" for the player's row. A word filter for names waits for online play (open question #74).
 
 ## Daily and weekly challenges (built, prompt 21 part C)
 
-Three **daily** challenges (**+400 XP** each) and three **weekly** challenges (**+1500 XP** each), on the start screen's **Challenges** button (it counts the ones done, "Challenges 2/6") and its panel, which shows each one's progress and ticks it off after the race that completes it; the results list its XP as "Challenge · …". Rules and pool: `shared/src/progress/challenges.ts`.
+Three **daily** challenges (**+400 XP** each) and three **weekly** challenges (**+1500 XP** each), under **Challenges** on the main menu (its line counts the ones done, "2 of 6 done"), which shows each one's progress and ticks it off after the race that completes it; the results list its XP as "Challenge · …". Rules and pool: `shared/src/progress/challenges.ts`.
 
 - **Picked by the date alone:** the local calendar day for the dailies, the Monday that starts the week for the weeklies. A small generator seeded from "daily:2026-12-19" (or "weekly:2026-12-14") picks three of the period's pool, so every player has the same challenges on the same day and a server can pick them the same way later. Dates are counted in whole days with integer arithmetic (no time zones in the rules: the client passes its local date).
 - **Resets:** the dailies at local midnight, the weeklies on Monday (local). Progress of an old day or week is dropped when the new one starts.

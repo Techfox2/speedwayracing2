@@ -239,6 +239,8 @@ export class GameRenderer {
   readonly followed = { x: 0, y: 0, z: 0, heading: 0 };
   /** The player's garage look (prompt 21 part B). */
   private style: PlayerStyle = DEFAULT_PLAYER_STYLE;
+  /** The cars show (not on the track page, which is about the place). */
+  showCars = true;
   /** Draw the menu stage (prompt 22) in place of the venue. */
   onStage = false;
   readonly graphics: Graphics;
@@ -470,6 +472,7 @@ export class GameRenderer {
     poses.forEach((pose, i) => {
       const car = this.cars[i];
       if (car === undefined) return;
+      car.root.visible = this.showCars;
       const roll = this.placeCar(car, pose);
       car.animate(pose, frameSeconds);
       this.tyres.emit(i, car.body, pose.lateralSpeed, frameSeconds);

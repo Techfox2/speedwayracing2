@@ -34,7 +34,7 @@ flowchart LR
 
 1. Load page → short loading → race starts against easy AI (controls shown on screen).
 2. Results → first level-up → first unlock shown.
-3. Main menu introduced: Quick Race, Time Trial, Garage. Ranked locked until a minimum level (see [ranked.md](../systems/ranked.md)).
+3. Main menu introduced: Race, Championship, Time trial, Garage, Challenges. Ranked locked until a minimum level (see [ranked.md](../systems/ranked.md)).
 
 ## Open questions
 

@@ -14,6 +14,7 @@ import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
+import { openMenu, setQuality, setUpRace, startRace } from "./menu.mjs";
 
 const require = createRequire(import.meta.url);
 let chromium;
@@ -135,28 +136,21 @@ try {
   });
   page.on("pageerror", (err) => console.error(String(err)));
   await page.goto(URL);
-  await page.waitForFunction(() => window.__gameE2E !== undefined);
-  await page.locator('[data-screen="start"]').waitFor({ state: "visible", timeout: 60_000 });
-  await page.click(`[data-option="series"] [data-value="${args.series}"]`);
-  await page.click(`[data-option="track"] [data-value="${args.track}"]`);
-  await page.click(`[data-option="opponents"] [data-value="${OPPONENTS}"]`);
+  await openMenu(page);
+  if (args.quality) await setQuality(page, args.quality);
   // The shortest race the track offers.
-  await page.locator('[data-option="laps"] button').first().click();
-  if (args.quality) {
-    // The graphics preset is on the settings screen since prompt 18 part C.
-    await page.click('[data-screen="start"] [data-action="settings"]');
-    await page.click(
-      `[data-screen="settings"] [data-option="quality"] [data-value="${args.quality}"]`,
-    );
-    await page.click('[data-screen="settings"] [data-action="close"]');
-  }
+  await setUpRace(page, {
+    series: args.series,
+    track: args.track,
+    opponents: OPPONENTS,
+    laps: "first",
+  });
   await page.waitForTimeout(800);
-  await page.screenshot({ path: join(outDir, "0-start-screen.png") });
-  console.log("  0-start-screen.png");
+  await page.screenshot({ path: join(outDir, "0-race-setup.png") });
+  console.log("  0-race-setup.png");
   // Freeze the clock so the cars stay on the grid during the countdown.
   await page.evaluate(() => window.__gameE2E.setTimeScale(0));
-  await page.click('[data-action="start"]');
-  await page.locator('[data-screen="start"]').waitFor({ state: "hidden" });
+  await startRace(page);
   await page.waitForTimeout(500);
   // Hide the HUD so only the 3D scene is in the pictures.
   const hideHud = await page.addStyleTag({

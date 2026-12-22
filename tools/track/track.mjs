@@ -40,6 +40,7 @@ import {
   roadSummary,
   trackMapSvg,
 } from "../../shared/dist/testing/track-check.js";
+import { openMenu, setQuality, setUpRace, startRace } from "../../tests/e2e/menu.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, "..", "..");
@@ -340,21 +341,13 @@ async function renderViews(list) {
       const errors = [];
       page.on("pageerror", (err) => errors.push(String(err)));
       await page.goto(URL);
-      await page.waitForFunction(() => window.__gameE2E !== undefined);
-      await page.locator('[data-screen="start"]').waitFor({ state: "visible", timeout: 60_000 });
-      const series = r.spec.series === "stock" || r.spec.series === "practice" ? "stock" : "open";
-      await page.click(`[data-option="series"] [data-value="${series}"]`);
-      await page.click(`[data-option="track"] [data-value="${r.spec.id}"]`);
-      await page.click('[data-option="opponents"] [data-value="11"]');
+      await openMenu(page);
       // The graphics preset is on the settings screen since prompt 18 part C.
-      await page.click('[data-screen="start"] [data-action="settings"]');
-      await page.click(
-        `[data-screen="settings"] [data-option="quality"] [data-value="${args.quality}"]`,
-      );
-      await page.click('[data-screen="settings"] [data-action="close"]');
+      await setQuality(page, args.quality);
+      const series = r.spec.series === "stock" || r.spec.series === "practice" ? "stock" : "open";
+      await setUpRace(page, { series, track: r.spec.id, opponents: 11 });
       await page.evaluate(() => window.__gameE2E.setTimeScale(0));
-      await page.click('[data-action="start"]');
-      await page.locator('[data-screen="start"]').waitFor({ state: "hidden" });
+      await startRace(page);
       // The views show the track only: no HUD, and no tip block (first-race hints and the
       // "running slowly" tip, prompt 18 parts C and D).
       await page.addStyleTag({

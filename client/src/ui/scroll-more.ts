@@ -8,6 +8,8 @@ import { el } from "./dom.js";
 
 /** How far from an edge still counts as at the edge, px. */
 const EDGE = 2;
+/** Heights are whole pixels: one more than the room may only be rounding. */
+const ROUNDING = 1;
 
 export function watchScroll(area: HTMLElement): void {
   const sign = el("div", "scroll-sign");
@@ -21,7 +23,7 @@ export function watchScroll(area: HTMLElement): void {
     // Measured without the sign's own room, so the sign can't be the reason it is needed.
     const top = area.scrollTop;
     area.classList.remove("scrolls");
-    const scrolls = area.clientHeight > 0 && area.scrollHeight > area.clientHeight + EDGE;
+    const scrolls = area.clientHeight > 0 && area.scrollHeight > area.clientHeight + ROUNDING;
     area.classList.toggle("scrolls", scrolls);
     if (scrolls) area.scrollTop = top;
     sign.hidden = !scrolls;

@@ -126,7 +126,7 @@ export interface E2ETimeTrial {
 }
 
 export interface E2EHost {
-  /** The current track and car (they change with the start-screen track choice). */
+  /** The current track and car (they change with the track choice). */
   track(): Track;
   params(): CarParams;
   car(): CarState | undefined;

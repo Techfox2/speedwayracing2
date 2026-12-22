@@ -3,25 +3,26 @@
 //   node tests/e2e/leveling.e2e.mjs [--shots]
 // --shots saves the review screenshots at device scale factor 2 to e2e/output/leveling/.
 //
-// Part A: the start screen shows the player card (level, bar); a profile saved just short of
+// Part A: the main menu shows the player card (level, bar); a profile saved just short of
 // level 2 levels up after a quick race driven by the autopilot: the results show the XP
 // breakdown (every line, the total, the bar), the level-up banner shows and closes on Enter,
 // the profile is saved (stats, XP) and the player card shows level 2. A damaged main save
 // falls back to its backup copy.
 //
 // Part B: at level 12 the garage changes the stock car's paint (Teal), pattern and number
-// style and the player's name; the profile keeps them; the start screen's card shows the
+// style and the player's name; the profile keeps them; the main menu's card shows the
 // name; in a quick race the player's car wears the Teal paint with its yellow 00 plate, no
 // AI car is teal, and the results name the player.
 //
 // Part C: on a fixed date (Thursday 2026-12-17) the Challenges panel lists that day's and
 // week's challenges; a quick race in SRL Stock pays "Finish a race in SRL Stock" on the
-// results, the start screen's button counts it, the panel ticks it off and the profile keeps
+// results, the main menu's button counts it, the panel ticks it off and the profile keeps
 // it paid.
 import { mkdirSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { menuItem, openMenu, setUpRace, startRace } from "./menu.mjs";
 import { startServer } from "./serve.mjs";
 
 const require = createRequire(import.meta.url);
@@ -96,8 +97,7 @@ async function newPage(browser, storage = {}, { time } = {}) {
     for (const [key, value] of Object.entries(values)) localStorage.setItem(key, value);
   }, storage);
   await page.goto(URL);
-  await page.waitForFunction(() => window.__gameE2E !== undefined);
-  await page.locator('[data-screen="start"]').waitFor({ state: "visible" });
+  await openMenu(page);
   return { page, errors };
 }
 
@@ -107,15 +107,12 @@ async function shot(page, name) {
 
 /** Drives a quick race with the autopilot (Proving Oval, shortest race) to the results. */
 async function quickRace(page) {
-  await page.click('[data-option="series"] [data-value="stock"]');
-  await page.click('[data-option="track"] [data-value="proving-oval"]');
-  await page.click('[data-option="laps"] [data-value="3"]');
-  await page.click('[data-option="opponents"] [data-value="5"]');
+  await setUpRace(page, { track: "proving-oval", laps: 3, opponents: 5 });
   await page.evaluate((scale) => {
     window.__gameE2E.setAutopilot(true);
     window.__gameE2E.setTimeScale(scale);
   }, TIME_SCALE);
-  await page.click('[data-action="start"]');
+  await startRace(page);
   await page.locator('[data-screen="results"]').waitFor({ state: "visible", timeout: 180_000 });
 }
 
@@ -136,12 +133,12 @@ try {
       { profile: JSON.stringify(NEAR_LEVEL_2) },
       { time: "2026-12-24T12:00:00" },
     );
-    const card = page.locator('[data-screen="start"] [data-field="player-card"]');
-    if (!(await card.isVisible())) fail("no player card on the start screen");
+    const card = page.locator('[data-screen="menu"] [data-field="player-card"]');
+    if (!(await card.isVisible())) fail("no player card on the main menu");
     if ((await card.locator('[data-field="level"]').textContent()) !== "1")
       fail("the player card should show level 1");
     await shot(page, "start-player-card");
-    passed("the start screen shows the player card at level 1");
+    passed("the main menu shows the player card at level 1");
 
     await quickRace(page);
     const xp = page.locator('[data-screen="results"] [data-field="xp"]');
@@ -177,10 +174,10 @@ try {
     passed(`the profile is saved: ${saved.xp} XP, ${saved.stats.races} races`);
 
     await page.click('[data-screen="results"] [data-action="back"]');
-    await page.locator('[data-screen="start"]').waitFor({ state: "visible" });
+    await page.locator('[data-screen="menu"]').waitFor({ state: "visible" });
     if ((await card.locator('[data-field="level"]').textContent()) !== "2")
       fail("the player card should show level 2 after the race");
-    passed("the player card shows level 2 back on the start screen");
+    passed("the player card shows level 2 back on the main menu");
     if (errors.length > 0) fail(`page errors: ${errors.join(" | ")}`);
     await page.close();
   }
@@ -192,7 +189,7 @@ try {
       "profile.backup": JSON.stringify({ ...NEAR_LEVEL_2, xp: 1500, lifetimeXp: 1500 }),
     });
     const level = await page
-      .locator('[data-screen="start"] [data-field="player-card"] [data-field="level"]')
+      .locator('[data-screen="menu"] [data-field="player-card"] [data-field="level"]')
       .textContent();
     if (level !== "2") fail(`a damaged save should fall back to the backup (level 2): ${level}`);
     passed("a damaged main save falls back to its backup copy");
@@ -208,8 +205,7 @@ try {
     const { page, errors } = await newPage(browser, {
       profile: JSON.stringify({ ...NEAR_LEVEL_2, xp, lifetimeXp: xp }),
     });
-    await page.click('[data-option="series"] [data-value="stock"]');
-    await page.click('[data-screen="start"] [data-action="garage"]');
+    await menuItem(page, "garage");
     const garage = page.locator('[data-screen="garage"]');
     await garage.waitFor({ state: "visible" });
     await page.evaluate(() => window.__gameE2E.settleStage());
@@ -243,18 +239,15 @@ try {
     passed("the garage puts Teal paint, Twin stripes and the Block number on, and saves the name");
 
     await garage.locator('[data-action="back"]').click();
-    await page.locator('[data-screen="start"]').waitFor({ state: "visible" });
+    await page.locator('[data-screen="menu"]').waitFor({ state: "visible" });
     const name = await page
-      .locator('[data-screen="start"] [data-field="player-name"]')
+      .locator('[data-screen="menu"] [data-field="player-name"]')
       .textContent();
     if (name !== "Kit Rowan") fail(`the player card should show the name: ${name}`);
     passed("the player card shows the new name");
 
-    await page.click('[data-option="track"] [data-value="proving-oval"]');
-    await page.click('[data-option="laps"] [data-value="3"]');
-    await page.click('[data-option="opponents"] [data-value="11"]');
-    await page.click('[data-action="start"]');
-    await page.waitForFunction(() => window.__gameE2E.view().screen === "race");
+    await setUpRace(page, { track: "proving-oval", laps: 3, opponents: 11 });
+    await startRace(page);
     const looks = await page.evaluate(() => {
       const view = window.__gameE2E.view();
       return window.__gameE2E
@@ -290,9 +283,11 @@ try {
     // Saturday 19 December 2026: the dailies are Finish 3 races, Lead a lap and Finish a race
     // in SRL Stock; the week's are 30 overtakes, 5 clean races and 5 podiums (shared rules).
     const { page, errors } = await newPage(browser, {}, { time: "2026-12-17T12:00:00" });
-    const button = page.locator('[data-screen="start"] [data-action="challenges"]');
-    if ((await button.textContent()) !== "Challenges 0/6")
-      fail(`the Challenges button shows "${await button.textContent()}"`);
+    const button = page.locator('[data-screen="menu"] [data-action="challenges"]');
+    const line = page.locator('[data-field="menu-line"]');
+    await button.hover();
+    if ((await line.textContent()) !== "0 of 6 done")
+      fail(`the menu says "${await line.textContent()}" about the challenges`);
     await button.click();
     const panel = page.locator('[data-screen="challenges"]');
     await panel.waitFor({ state: "visible" });
@@ -337,17 +332,17 @@ try {
       await banner.waitFor({ state: "hidden", timeout: 2000 });
     }
     await page.click('[data-screen="results"] [data-action="back"]');
-    await page.locator('[data-screen="start"]').waitFor({ state: "visible" });
-    const count = await button.textContent();
-    if (!/^Challenges [1-6]\/6$/.test(count ?? ""))
-      fail(`the button shows "${count}" after the race`);
+    await page.locator('[data-screen="menu"]').waitFor({ state: "visible" });
+    await button.hover();
+    await line.filter({ hasText: /^[1-6] of 6 done$/ }).waitFor({ timeout: 5000 });
+    const count = await line.textContent();
     await shot(page, "start-challenges");
     await button.click();
     await panel.waitFor({ state: "visible" });
     if (!(await panel.locator('[data-challenge="d-stock"].done').isVisible()))
       fail("the SRL Stock challenge is not ticked off");
     await shot(page, "challenges-panel");
-    passed(`back on the start screen: "${count}", SRL Stock ticked off`);
+    passed(`back on the main menu: "${count}", SRL Stock ticked off`);
     await page.keyboard.press("Escape");
     const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("profile")));
     if (!saved.challenges.awarded.includes("daily:2026-12-17:d-stock"))

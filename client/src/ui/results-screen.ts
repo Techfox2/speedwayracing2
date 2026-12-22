@@ -51,7 +51,7 @@ export class ResultsScreen extends Page {
     const again = el("button", "primary", "Race again");
     again.dataset.action = "again";
     again.addEventListener("click", () => this.onRaceAgain());
-    const back = el("button", "secondary", "Back to start");
+    const back = el("button", "secondary", "Main menu");
     back.dataset.action = "back";
     back.addEventListener("click", () => this.onLeave());
     this.buttons = [again, back];

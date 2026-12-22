@@ -28,7 +28,7 @@ Electron downloads its runtime (about 110 MB) the first time it runs. In a Linux
 
 **Where saves live:** the app's user-data folder, named after the game: `%APPDATA%\CFT Academy\saves\` on Windows, `~/Library/Application Support/CFT Academy/saves/` on macOS, `~/.config/CFT Academy/saves/` on Linux (the window state in `window\` beside it). Copy the `saves` folder to back up settings and championships.
 
-**Keys:** F11 and Alt+Enter toggle fullscreen (also ⌃⌘F on macOS); the start screen has **Quit**.
+**Keys:** F11 and Alt+Enter toggle fullscreen (also ⌃⌘F on macOS); the main menu has **Quit**.
 
 **Display settings (prompt 20 part B):** Settings → Display, in the app only: Window (fullscreen or windowed), Render scale (50–200%), Frame rate (30, 60, 120, 144, Display, No cap) and Vsync. Vsync is a Chromium switch set at launch (`--disable-gpu-vsync` and `--disable-frame-rate-limit` when off), so a change applies at the next start; the choice is kept with the window state. The rest are game settings, saved with the others ([controls.md](../docs/game-design/controls.md#pc-app-prompt-20)).
 

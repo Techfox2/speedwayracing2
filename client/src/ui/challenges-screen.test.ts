@@ -12,7 +12,7 @@ describe("the challenges panel (prompt 21 part C)", () => {
     expect(progressText({ id: "no-such-challenge", progress: 1, done: false })).toBe("");
   });
 
-  it("counts the challenges done for the start screen's button", () => {
+  it("counts the challenges done for the main menu's line", () => {
     const day = "2026-12-17";
     const today = challengesToday(EMPTY_CHALLENGES, day);
     expect(challengesDone(today)).toBe(0);

@@ -6,7 +6,7 @@
 //
 // - Rebinding: Settings → Controls, steer left rebound from A to J with the keyboard (the
 //   screen mid-rebind is a screenshot); the binding is saved; J steers left in a race and A
-//   does not; How to play and the start screen show J; Esc still pauses. A swap and a refused
+//   does not; How to play shows J; Esc still pauses. A swap and a refused
 //   key say so; Reset to defaults brings A back. The Controls tab fits 1280 × 720 and 800 × 600.
 // - Ultra: chosen in Settings, a race starts and runs on it (screenshot).
 // - Vibration: a fake pad with a vibration spy drives into the wall: the spy is called with
@@ -15,6 +15,7 @@ import { mkdirSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { openMenu, setQuality, setUpRace, startRace } from "./menu.mjs";
 import { startServer } from "./serve.mjs";
 
 const require = createRequire(import.meta.url);
@@ -125,8 +126,7 @@ async function openGame(browser, { viewport = { width: 1280, height: 720 }, init
   page.on("pageerror", (err) => errors.push(String(err)));
   if (init) await page.addInitScript(init);
   await page.goto(URL);
-  await page.waitForFunction(() => window.__gameE2E !== undefined, null, { timeout: 60_000 });
-  await page.locator('[data-screen="start"]').waitFor({ state: "visible", timeout: 60_000 });
+  await openMenu(page);
   return { context, page, errors };
 }
 
@@ -145,12 +145,8 @@ function frames(page, n = 3) {
 
 /** A short race on the proving oval: one opponent, the fewest laps. */
 async function quickRace(page) {
-  await page.click('[data-option="series"] [data-value="stock"]');
-  await page.click('[data-option="track"] [data-value="proving-oval"]');
-  await page.locator('[data-option="opponents"] button').first().click();
-  await page.locator('[data-option="laps"] button').first().click();
-  await page.click('[data-action="start"]');
-  await page.locator('[data-screen="start"]').waitFor({ state: "hidden" });
+  await setUpRace(page, { track: "proving-oval", opponents: "first", laps: "first" });
+  await startRace(page);
   await page.waitForFunction(() => window.__gameE2E.view().phase === "racing", null, {
     timeout: 60_000,
   });
@@ -174,7 +170,7 @@ try {
       await page.keyboard.press(k);
       await frames(page);
     };
-    await page.click('[data-screen="start"] [data-action="settings"]');
+    await page.click('[data-screen="menu"] [data-action="settings"]');
     await page.locator('[data-screen="settings"]').waitFor({ state: "visible" });
     // ↑ from the first row reaches the tabs; → switches to Controls (General, Controls on
     // the web).
@@ -240,16 +236,14 @@ try {
 
     await key("Escape");
     await page.locator('[data-screen="settings"]').waitFor({ state: "hidden" });
-    const hint = await page.locator('[data-screen="start"] .hint').textContent();
-    if (!hint?.includes("W J S D or arrows")) fail(`start-screen hint "${hint}"`);
-    await page.click('[data-screen="start"] [data-action="howToPlay"]');
+    await page.click('[data-screen="menu"] [data-action="howToPlay"]');
     const steerRow = await page
       .locator('[data-screen="how-to-play"] .controls-table tbody tr')
       .first()
       .textContent();
     if (!steerRow?.includes("J / D")) fail(`How to play's steering row "${steerRow}"`);
     await key("Escape");
-    passed("How to play and the start screen show the player's own keys");
+    passed("How to play shows the player's own keys");
 
     // Drive with it: J steers left, A does nothing.
     await quickRace(page);
@@ -284,9 +278,7 @@ try {
   // --- Ultra ---------------------------------------------------------------------------
   {
     const { context, page, errors } = await openGame(browser);
-    await page.click('[data-screen="start"] [data-action="settings"]');
-    await page.click('[data-screen="settings"] [data-option="quality"] [data-value="ultra"]');
-    await page.click('[data-screen="settings"] [data-action="close"]');
+    await setQuality(page, "ultra");
     await quickRace(page);
     await page.evaluate(() => window.__gameE2E.setAutopilot(true));
     await page.waitForFunction(() => (window.__gameE2E.playerCar()?.speed ?? 0) > 20, null, {
@@ -311,7 +303,7 @@ try {
   for (const enabled of [true, false]) {
     const { context, page, errors } = await openGame(browser, { init: fakeRumblePad });
     if (!enabled) {
-      await page.click('[data-screen="start"] [data-action="settings"]');
+      await page.click('[data-screen="menu"] [data-action="settings"]');
       await page.click('[data-screen="settings"] [data-tab="controls"]');
       await page.click('[data-screen="settings"] [data-option="vibration"] [data-value="false"]');
       await page.click('[data-screen="settings"] [data-action="close"]');

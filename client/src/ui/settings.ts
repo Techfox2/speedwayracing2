@@ -1,6 +1,6 @@
 /**
  * The player's settings (prompt 18): volumes, mute and first-race hints, saved between visits
- * through the platform's storage. Like the start-screen choices, every value is checked on
+ * through the platform's storage. Like the race choices, every value is checked on
  * load and anything missing or invalid falls back to its default on its own; if the browser
  * keeps nothing, the settings last for the session. Prompt 20 part B adds controller
  * vibration and the key and button bindings (web and PC), and the render scale and frame-rate

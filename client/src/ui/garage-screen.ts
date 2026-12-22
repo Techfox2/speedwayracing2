@@ -171,7 +171,7 @@ export class GarageScreen extends Page {
     return [HINTS.move, HINTS.change];
   }
 
-  /** Opens on the slot of the series (and make) chosen on the start screen. */
+  /** Opens on the slot of the series (and make) of the last race. */
   show(profile: Profile, key: GarageKey): void {
     this.profile = profile;
     this.key = key;

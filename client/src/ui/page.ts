@@ -58,12 +58,20 @@ export type Backdrop =
   | { readonly kind: "race" };
 
 const DIRECTIONS: readonly Direction[] = ["up", "down", "left", "right"];
+const OPPOSITE: Readonly<Record<Direction, Direction>> = {
+  up: "down",
+  down: "up",
+  left: "right",
+  right: "left",
+};
 
 export abstract class Page {
   readonly root: HTMLElement;
   /** Set while the page is in a stack. */
   protected host: PageHost | undefined;
   private focusKey: string | undefined;
+  /** The last step of the focus: pressing the other way straight after goes back along it. */
+  private lastStep: { from: string; to: string; direction: Direction } | undefined;
   private readonly steppers = new WeakMap<HTMLElement, (by: number) => boolean>();
 
   constructor(readonly name: string) {
@@ -168,10 +176,22 @@ export abstract class Page {
       return;
     }
     const controls = this.controls();
-    const boxes: Box[] = controls.map((c) => c.getBoundingClientRect());
-    const next = nextInDirection(boxes, controls.indexOf(from), direction);
+    const last = this.lastStep;
+    let next: string | undefined;
+    if (
+      last?.to === from.dataset.nav &&
+      last?.direction === OPPOSITE[direction] &&
+      controls.some((c) => c.dataset.nav === last?.from)
+    )
+      next = last?.from;
+    else {
+      const boxes: Box[] = controls.map((c) => c.getBoundingClientRect());
+      const i = nextInDirection(boxes, controls.indexOf(from), direction);
+      next = i === undefined ? undefined : controls[i]?.dataset.nav;
+    }
     if (next === undefined) return;
-    this.focus(controls[next]?.dataset.nav, false);
+    this.lastStep = { from: from.dataset.nav ?? "", to: next, direction };
+    this.focus(next, false);
   }
 
   /** Each frame while the page is on top (`seconds` since the last). */

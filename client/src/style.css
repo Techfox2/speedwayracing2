@@ -5,7 +5,8 @@
 @import "./styles/base.css";
 @import "./styles/page.css";
 @import "./styles/loading.css";
-@import "./styles/start.css";
+@import "./styles/menu.css";
+@import "./styles/race.css";
 @import "./styles/championship.css";
 @import "./styles/garage.css";
 @import "./styles/challenges.css";

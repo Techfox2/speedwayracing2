@@ -25,7 +25,7 @@ export interface DesktopBridge {
   setVsync(on: boolean): void;
   /** Refresh rate of the display the window is on, Hz (0 if unknown). */
   displayRefreshRate(): number;
-  /** Closes the app (the start screen's Quit). */
+  /** Closes the app (the main menu's Quit). */
   quit(): void;
 }
 

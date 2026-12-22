@@ -10,7 +10,7 @@ import type { DesktopOs } from "./desktop-bridge.js";
 
 /**
  * What only the PC app has (prompt 20): its window and Quit. Undefined in a browser, so the
- * game shows the PC-only settings (Display) and the start screen's Quit only in the app.
+ * game shows the PC-only settings (Display) and the main menu's Quit only in the app.
  */
 export interface DesktopWindow {
   readonly os: DesktopOs;
@@ -112,7 +112,7 @@ export interface Platform {
   reload(): void;
   /** The player asked their system for less motion (`prefers-reduced-motion`), read live. */
   reducedMotion(): boolean;
-  /** Settings storage (start-screen choices, settings, championship saves). */
+  /** Settings storage (race choices, settings, championship saves). */
   readonly storage: KeyValueStore;
   /**
    * A new AudioContext, or undefined if the browser has no Web Audio. Browsers only let it

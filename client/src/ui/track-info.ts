@@ -1,5 +1,5 @@
 /**
- * What the start screen shows about a track, all derived from its data (prompt 08): type,
+ * What the track page shows about a track, all derived from its data (prompt 08): type,
  * length, turn banking (a road course: its corners and climb, prompt 14) and a small map.
  * Pure but for `trackMapSvg`, which draws the map.
  */

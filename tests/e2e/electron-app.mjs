@@ -100,9 +100,13 @@ export async function launchApp({
   return { app, page, errors, consoleLog, mainLog };
 }
 
-/** Waits for the start screen. */
-export async function waitForStart(page, timeout = 60_000) {
-  await page.locator('[data-screen="start"]').waitFor({ state: "visible", timeout });
+/** Waits for the title and goes on to the main menu. */
+export async function waitForMenu(page, timeout = 60_000) {
+  const title = page.locator('[data-screen="title"]');
+  await title.waitFor({ state: "visible", timeout });
+  await page.keyboard.press("Enter");
+  await title.waitFor({ state: "hidden", timeout });
+  await page.locator('[data-screen="menu"]').waitFor({ state: "visible", timeout });
 }
 
 /** Resolves when the app's process has ended (or rejects after `timeout`). */

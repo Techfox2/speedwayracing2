@@ -1,6 +1,8 @@
 import {
   axleSlipAngles,
   axleWearGrip,
+  CALENDARS,
+  calendarOf,
   carCount,
   DEFAULT_RACE_CONFIG,
   distanceAlongTrack,
@@ -13,15 +15,18 @@ import {
   isSeasonOver,
   loadoutOf,
   newUnlocks,
+  nextRound,
   PLAYER_ENTRANT_ID,
   type Profile,
   playerSlot,
+  projectToTrack,
   type RoundSetup,
   raceSeconds,
   recordRound,
   resolveRaceConfig,
   resolveRound,
   roundSetup,
+  SERIES,
   type Season,
   type SeriesId,
   STEPS_PER_SECOND,
@@ -29,6 +34,7 @@ import {
   seasonStandings,
   slotResults,
   type TimeTrialKey,
+  TRACK_DATA,
   timeTrialConfig,
   timeTrialId,
   tyreWearFor,
@@ -45,8 +51,9 @@ import { type RaceHudData, RaceSession } from "./game/session.js";
 import { carNumber, entrantNames, setPlayerName, towerRows } from "./game/standings.js";
 import { TimeTrialRun } from "./game/time-trial.js";
 import { DebugHud } from "./hud/debug-hud.js";
+import { formatLapTime, ordinal } from "./hud/format.js";
 import { RaceHud } from "./hud/race-hud.js";
-import { driveKeysText } from "./input/bindings.js";
+import { RaceIntro } from "./hud/race-intro.js";
 import { createGamepadInput, GAMEPAD_SETTINGS } from "./input/gamepad.js";
 import { combineInputs, type InputAction, type InputSource } from "./input/input-source.js";
 import { createKeyboardInput } from "./input/keyboard.js";
@@ -59,22 +66,50 @@ import { type GameModels, loadGameModels } from "./render/models.js";
 import { playerStyle } from "./render/player-look.js";
 import { defaultQuality, type Quality } from "./render/quality.js";
 import { GameRenderer, Graphics, type LookAssets } from "./render/scene.js";
+import {
+  ATTRACT_SHOT_SECONDS,
+  attractView,
+  gridView,
+  introView,
+  venueView,
+} from "./render/venue-shots.js";
 import { refreshUnits, setUiScale } from "./theme/css.js";
 import { PLAYER_NUMBER } from "./theme/tokens.js";
 import { AboutScreen } from "./ui/about-screen.js";
 import { ChallengesScreen, challengesDone } from "./ui/challenges-screen.js";
-import { ChampionshipScreen, saveSeason } from "./ui/championship-screen.js";
+import { ChampionshipScreen, loadSeason, saveSeason } from "./ui/championship-screen.js";
 import { FirstRaceHints, HintToast, loadSeenHints, saveSeenHints } from "./ui/first-race-hints.js";
 import { GarageScreen, slotCar } from "./ui/garage-screen.js";
 import { HowToPlayScreen } from "./ui/how-to-play.js";
 import { LoadingOverlay } from "./ui/loading-overlay.js";
-import { PageStack } from "./ui/page.js";
+import { MainMenu, type MenuItem, type MenuLink } from "./ui/main-menu.js";
+import { type Backdrop, PageStack } from "./ui/page.js";
 import { PauseOverlay } from "./ui/pause-overlay.js";
-import { defaultChoices, loadChoices, type RaceChoices, saveChoices } from "./ui/race-choices.js";
+import {
+  defaultChoices,
+  lastRace,
+  loadChoices,
+  type RaceChoices,
+  SERIES_CHOICES,
+  saveChoices,
+  TIME_TRIAL_CHOICES_KEY,
+  withSeries,
+} from "./ui/race-choices.js";
+import {
+  CarPage,
+  lapsText,
+  type RaceDraft,
+  RaceEntryPage,
+  type RaceMode,
+  raceSummary,
+  SeriesPage,
+  SetupPage,
+  TrackPage,
+} from "./ui/race-pages.js";
 import { ResultsScreen } from "./ui/results-screen.js";
 import { type GameSettings, loadSettings, saveSettings } from "./ui/settings.js";
 import { SettingsScreen, type SettingsValues } from "./ui/settings-screen.js";
-import { type StartLink, StartScreen } from "./ui/start-screen.js";
+import { TitlePage } from "./ui/title-page.js";
 import { showUnsupported } from "./ui/unsupported-screen.js";
 import { LevelUpBanner, PlayerCard, unlockLabel } from "./ui/xp-panel.js";
 import "./style.css";
@@ -154,17 +189,17 @@ function applySettings(next: GameSettings): void {
   if (next.renderScale !== before.renderScale) resizeRenderer();
   if (next.uiScale !== before.uiScale) setUiScale(platform.documentRoot, next.uiScale);
   if (next.frameCap !== before.frameCap) setFrameCap();
-  if (next.bindings !== before.bindings) startScreen?.setDriveKeys(driveKeysText(next.bindings));
   if (!next.vibration) rumble?.stop();
   if (settingsScreen) settingsScreen.update(settingsValues());
 }
 
-// The start-screen choices from the last visit, if the browser kept them (else defaults).
+// The race choices from the last visit, if the browser kept them (else defaults).
 let choices: RaceChoices = loadChoices(
   platform.storage,
   defaultChoices(defaultQuality(platform.hardware())),
 );
-/** The track and car of the chosen race (the track changes on the start screen). */
+/** The last race driven ("Race again"); undefined for a player who has not raced yet. */
+let last: RaceChoices | undefined = lastRace(platform.storage, choices);
 /** The track and car of a set of choices (the lap count must be one the track offers). */
 function resolveChoices(c: RaceChoices) {
   return resolveRaceConfig({
@@ -274,7 +309,7 @@ function raceGarageKey(race: RaceSession): GarageKey {
 /**
  * Puts a race's cars on the track, the player's car in its garage look (prompt 21 part B).
  * `progress` is read lazily: the first session is made before the profile is loaded, and
- * then wears the default look until the start screen shows.
+ * then wears the default look until the game shows.
  */
 function setRaceCars(race: RaceSession): void {
   const profile = loadedProfile();
@@ -304,14 +339,16 @@ function timeTrialKey(c: RaceChoices): TimeTrialKey {
     : { trackId: c.trackId, carClass: c.series };
 }
 
-/** A personal best for the start screen's track cards, s. */
+/** A personal best for the track page, s. */
 function personalBestSeconds(trackId: string, c: RaceChoices): number | undefined {
   const steps = progress.personalBest(timeTrialId(timeTrialKey({ ...c, trackId })));
   return steps === undefined ? undefined : steps / STEPS_PER_SECOND;
 }
 
 function startTimeTrial(chosen: RaceChoices): void {
+  applyDraftAt = undefined;
   applyChoices(chosen);
+  saveChoices(platform.storage, choices, { key: TIME_TRIAL_CHOICES_KEY });
   round = undefined;
   const key = timeTrialKey(choices);
   session = new RaceSession(
@@ -387,10 +424,9 @@ function carLooks(race: RaceSession) {
 }
 
 /**
- * Applies new start-screen choices: another track rebuilds the venue and puts a new grid on
- * it. The choices are remembered for the next visit. The graphics preset is not the start
- * screen's any more (the settings screen sets it since prompt 18 part C, `setQuality`), so the
- * one in force is kept: the start screen's copy of the choices may hold an older one.
+ * Applies the choices of the race pages: another track rebuilds the venue and puts a new grid
+ * on it. The graphics preset is the settings screen's (`setQuality`), so the one in force is
+ * kept: a page's copy of the choices may hold an older one.
  */
 function applyChoices(fromScreen: RaceChoices): void {
   const chosen: RaceChoices = { ...fromScreen, quality: choices.quality };
@@ -398,13 +434,13 @@ function applyChoices(fromScreen: RaceChoices): void {
   const seriesChanged = chosen.series !== choices.series;
   // SRL GT: another make puts a new grid on the track (the player's car changes).
   const makeChanged = chosen.make !== choices.make && chosen.series === "gt";
+  const fieldChanged = chosen.opponents !== choices.opponents;
   choices = chosen;
-  saveChoices(platform.storage, chosen);
   if (trackChanged || seriesChanged) {
     ({ track, params } = resolveChoices(chosen));
   }
   if (trackChanged) rebuildRenderer(chosen.quality);
-  if (trackChanged || seriesChanged || makeChanged) session = newSession();
+  if (trackChanged || seriesChanged || makeChanged || fieldChanged) session = newSession();
 }
 
 function rebuildRenderer(quality: Quality): void {
@@ -445,46 +481,25 @@ setFrameCap();
 function setQuality(quality: Quality): void {
   if (quality === choices.quality) return;
   choices = { ...choices, quality };
-  saveChoices(platform.storage, choices);
+  draft = { ...draft, quality };
+  if (last) last = { ...last, quality };
+  saveChoices(platform.storage, last ?? choices, { raced: last !== undefined });
   if (renderer.quality !== quality) rebuildRenderer(quality);
 }
 
-const startScreen = new StartScreen(
-  GAME_NAME,
-  choices,
-  startRace,
-  applyChoices,
-  showChampionship,
-  (link) => (link === "garage" ? showGarage() : openMenu(link)),
-  // Quit (prompt 20): in the PC app only; a browser tab is closed by the browser.
-  platform.desktop ? () => platform.desktop?.quit() : undefined,
-  // Time trial (prompt 21 part D): alone on the chosen track, in the chosen car.
-  (chosen) => startTimeTrial(chosen),
-);
-startScreen.setDriveKeys(driveKeysText(settings.bindings));
-
-// Leveling (prompt 21): the local profile, the player card on the start screen and the
+// Leveling (prompt 21): the local profile, the player card on the main menu and the
 // level-up banner after a race.
 const progress = new Progress(platform.storage);
 const playerCard = new PlayerCard();
-startScreen.addToHead(playerCard.root);
 const levelUp = new LevelUpBanner(platform.root);
 
 function refreshPlayerCard(): void {
   carsProfile = progress.profile;
   playerCard.update(progress.profile);
   setPlayerName(progress.profile.card.name);
-  // Today's challenges (part C): the button shows how many of the six are done.
-  const challenges = progress.challenges();
-  startScreen.setLinkText(
-    "challenges",
-    `Challenges ${challengesDone(challenges)}/${challenges.daily.length + challenges.weekly.length}`,
-  );
-  // Personal bests (part D) on the track cards.
-  startScreen.setPersonalBests(personalBestSeconds);
 }
 refreshPlayerCard();
-// The cars on the start screen's grid in the player's garage look.
+// The cars on the grid in the player's garage look.
 setRaceCars(session);
 
 /**
@@ -504,7 +519,7 @@ function awardRace(options: { championshipRound?: boolean; seasonEnd?: number } 
   return award;
 }
 
-// How to play, settings and about (prompt 18 part C): opened from the start screen or the
+// How to play, settings and about (prompt 18 part C): opened from the main menu or the
 // pause menu, over it; while one is open it takes the menu input.
 const howToPlay = new HowToPlayScreen();
 /** Rebinding (prompt 20 part B): the Controls tab waits here for the next key or button. */
@@ -528,16 +543,13 @@ function settingsValues(): SettingsValues {
   return { settings, quality: choices.quality };
 }
 
-function openMenu(link: Exclude<StartLink, "garage">): void {
+function openMenu(link: Exclude<MenuLink, "quit">): void {
   if (link === "howToPlay") {
     howToPlay.prepare(settings.bindings);
     pages.open(howToPlay);
   } else if (link === "settings") {
     settingsScreen.prepare(settingsValues());
     pages.open(settingsScreen);
-  } else if (link === "challenges") {
-    challengesScreen.update(progress.challenges());
-    pages.open(challengesScreen);
   } else {
     pages.open(aboutScreen);
   }
@@ -557,9 +569,9 @@ const SLOW_FPS = 40;
 const SLOW_SECONDS = 10;
 const SLOW_NOTICE_SECONDS = 8;
 const SLOW_NOTICE: Readonly<Record<"high" | "ultra", string>> = {
-  high: "Running slowly? Graphics: Low is much lighter (Settings, in the pause menu or on the start screen)",
+  high: "Running slowly? Graphics: Low is much lighter (Settings, in the pause menu or on the main menu)",
   ultra:
-    "Running slowly? Graphics: High or Low is much lighter (Settings, in the pause menu or on the start screen)",
+    "Running slowly? Graphics: High or Low is much lighter (Settings, in the pause menu or on the main menu)",
 };
 const slowNotice = new HintToast(raceHud.messages, "performance-hint");
 let slowFor = 0;
@@ -588,7 +600,7 @@ function suggestLowGraphics(racing: boolean, frameSeconds: number): void {
 const championshipScreen = new ChampionshipScreen(platform.storage, newSeed, raceRound);
 const resultsScreen = new ResultsScreen(
   () => (activeTrial() ? startTimeTrial(choices) : startRace(choices)),
-  showStart,
+  showMenu,
 );
 
 // The garage (prompt 21 part B): the player's car on a turning stand in place of the race
@@ -612,9 +624,143 @@ function showChosenCar(): void {
 }
 
 function showGarage(): void {
-  applyChoices(startScreen.current);
   garageScreen.show(progress.profile, garageKey(choices.series, choices.make));
   pages.open(garageScreen);
+}
+
+// --- The way into a race (prompt 22) -------------------------------------------------------
+
+/**
+ * The race being set up. It runs ahead of `choices`: the pages show a change at once, and the
+ * venue behind them follows when the player stops at a track for a moment, so stepping
+ * through the tracks never waits for one to be built.
+ */
+let draft: RaceChoices = choices;
+let draftMode: RaceMode = "race";
+/** When the venue follows the draft, ms (undefined: it does already). */
+let applyDraftAt: number | undefined;
+const APPLY_DRAFT_MS = 180;
+const raceDraft: RaceDraft = {
+  get choices() {
+    return draft;
+  },
+  get mode() {
+    return draftMode;
+  },
+  change(next) {
+    draft = next;
+    applyDraftAt = platform.now() + APPLY_DRAFT_MS;
+  },
+};
+
+function setDraft(next: RaceChoices, mode: RaceMode): void {
+  draft = next;
+  draftMode = mode;
+  applyDraftAt = platform.now() + APPLY_DRAFT_MS;
+}
+
+const titlePage = new TitlePage(() => {
+  anyKey = true;
+});
+const raceEntry = new RaceEntryPage({
+  onAgain: () => startRace(last ?? draft),
+  onNew: () => pages.open(seriesPage),
+});
+const seriesPage = new SeriesPage(
+  raceDraft,
+  () => {
+    if (draftMode === "championship") showChampionship(draft.series);
+    else pages.open(draft.series === "gt" ? carPage : trackPage);
+  },
+  (series) => {
+    const line = seasonLine(series);
+    return line[0]?.toUpperCase() + line.slice(1);
+  },
+);
+const carPage = new CarPage(raceDraft, () => pages.open(trackPage));
+const trackPage = new TrackPage(
+  raceDraft,
+  () => (draftMode === "timeTrial" ? startTimeTrial(draft) : pages.open(setupPage)),
+  (c) => personalBestSeconds(c.trackId, c),
+);
+const setupPage = new SetupPage(raceDraft, () => startRace(draft));
+
+const mainMenu = new MainMenu({
+  onItem: openItem,
+  onLink: (link) => (link === "quit" ? platform.desktop?.quit() : openMenu(link)),
+  line: menuLine,
+  // Quit (prompt 20): in the PC app only; a browser tab is closed by the browser.
+  quit: platform.desktop !== undefined,
+  card: playerCard.root,
+});
+
+function openItem(item: MenuItem): void {
+  if (item === "race") {
+    setDraft(last ?? choices, "race");
+    if (last) {
+      raceEntry.prepare(last);
+      pages.open(raceEntry);
+    } else pages.open(seriesPage);
+  } else if (item === "timeTrial") {
+    setDraft(loadChoices(platform.storage, choices, TIME_TRIAL_CHOICES_KEY), "timeTrial");
+    pages.open(seriesPage);
+  } else if (item === "championship") {
+    setDraft(withSeries(choices, championshipSeries()), "championship");
+    pages.open(seriesPage);
+  } else if (item === "garage") {
+    showGarage();
+  } else {
+    challengesScreen.update(progress.challenges());
+    pages.open(challengesScreen);
+  }
+}
+
+const CHAMPIONSHIP_KEY = "championship.series.v1";
+
+/** The series whose championship was open last (a new player's: the last race's). */
+function championshipSeries(): SeriesId {
+  let saved: string | null = null;
+  try {
+    saved = platform.storage.get(CHAMPIONSHIP_KEY);
+  } catch {
+    // Storage blocked: as for a new player.
+  }
+  return SERIES_CHOICES.find((s) => s === saved) ?? choices.series;
+}
+
+/** Where a series' championship stands: "round 3 of 5 · you're 2nd". */
+function seasonLine(series: SeriesId): string {
+  const season = loadSeason(platform.storage, series);
+  const rounds = CALENDARS[series].rounds.length;
+  if (!season) return `a new season of ${rounds} rounds`;
+  const rank = seasonStandings(season).find((r) => r.entrant === PLAYER_ENTRANT_ID)?.rank ?? 1;
+  if (isSeasonOver(season)) return `season over, you finished ${ordinal(rank)}`;
+  const raced = nextRound(season);
+  return raced === 0
+    ? `round 1 of ${rounds} is next`
+    : `round ${raced + 1} of ${rounds} · you're ${ordinal(rank)}`;
+}
+
+/** The main menu's one line about an item, as things stand now. */
+function menuLine(item: MenuItem): string {
+  if (item === "race")
+    return last ? `Race again: ${raceSummary(last)}` : "Pick a series and a track, and go";
+  if (item === "championship") {
+    const series = championshipSeries();
+    return `${SERIES[series].short}: ${seasonLine(series)}`;
+  }
+  if (item === "timeTrial") {
+    const c = loadChoices(platform.storage, choices, TIME_TRIAL_CHOICES_KEY);
+    const best = personalBestSeconds(c.trackId, c);
+    const name = TRACK_DATA[c.trackId]?.def.name ?? "";
+    return best === undefined
+      ? "Alone against the clock, then against your ghost"
+      : `Your best at ${name}: ${formatLapTime(best)}`;
+  }
+  if (item === "garage") return "Paint, number, helmet and driver card";
+  const challenges = progress.challenges();
+  const all = challenges.daily.length + challenges.weekly.length;
+  return `${challengesDone(challenges)} of ${all} done`;
 }
 
 // --- Pages (prompt 22) -------------------------------------------------------------------
@@ -638,6 +784,43 @@ function applyBackdrop(cut = false): void {
     // The garage sets its own car (the slot being painted).
     if (page !== garageScreen) showChosenCar();
     graphics.stage.show(backdrop.shot, cut || appears);
+  } else if (backdrop.kind === "lineUp") {
+    const cars = backdrop.cars.map((key) => ({
+      ...slotCar(key),
+      style: playerStyle(loadoutOf(progress.profile, key)),
+    }));
+    graphics.stage.setLineUp(cars, backdrop.focused);
+  }
+  if (backdrop.kind !== backdropKind) {
+    // Another picture of the venue starts from its beginning; the race has its own camera.
+    backdropKind = backdrop.kind;
+    backdropSeconds = 0;
+    renderer.setCameraOverride(undefined);
+  }
+  renderer.showCars = backdrop.kind !== "venue";
+}
+
+let backdropKind: Backdrop["kind"] = "stage";
+let backdropSeconds = 0;
+/** Where the title race's leader was when the camera now on it took over, m. */
+let attractFrom = { shot: -1, s: 0 };
+
+/** The slow cameras over the venue behind the title, the track page and the race setup. */
+function moveVenueCamera(seconds: number): void {
+  const still = platform.reducedMotion();
+  backdropSeconds += still ? 0 : Math.min(seconds, 0.1);
+  if (backdropKind === "venue") renderer.setCameraOverride(venueView(track, backdropSeconds));
+  if (backdropKind === "grid")
+    renderer.setCameraOverride(gridView(track, session.current, backdropSeconds));
+  if (backdropKind === "attract") {
+    const lead = session.standings()[0];
+    const car = session.cars[lead?.carId ?? 0] ?? session.current;
+    const { s, lateral } = projectToTrack(track, car.x, car.y);
+    const shot = Math.floor(backdropSeconds / ATTRACT_SHOT_SECONDS);
+    if (shot !== attractFrom.shot) attractFrom = { shot, s };
+    renderer.setCameraOverride(
+      attractView(track, { s, lateral, speed: car.speed }, backdropSeconds, attractFrom.s),
+    );
   }
 }
 
@@ -747,15 +930,46 @@ function inRace(): boolean {
   return pages.top === undefined || pages.has(pauseMenu);
 }
 
+/** The grid shot with the race's title, before the start lights (prompt 22). */
+const intro = new RaceIntro(platform.root);
+/** A key or a click arrived since the last frame: the title and the race's intro end on any. */
+let anyKey = false;
+platform.inputTarget.addEventListener("keydown", (event) => {
+  const { key, repeat } = event as KeyboardEvent;
+  // Not the keys that do something of their own (F3, F11) or that only modify others.
+  if (!repeat && !/^(F\d+|Alt|Control|Meta|Shift|OS)$/.test(key)) anyKey = true;
+});
+platform.inputTarget.addEventListener("pointerdown", () => {
+  if (intro.running) anyKey = true;
+});
+
 /** Clears the pages away and starts the race just set up. */
 function enterRace(): void {
+  const laps = lapsText(session.config.laps);
+  intro.start(
+    track.def.name,
+    session.config.carClass as SeriesId,
+    activeTrial()
+      ? "Time trial"
+      : round
+        ? `Round ${round.setup.round + 1} of ${calendarOf(round.season).rounds.length} · ${laps}`
+        : laps,
+  );
+  anyKey = false;
   playerContacts = 0;
   playerOnWall = false;
   hints.reset();
   setPaused(false);
   raceHud.setSeries(session.config.carClass as SeriesId);
-  raceHud.show();
+  raceHud.hide();
   pages.reset();
+}
+
+/** The title over the grid ends: the race's own camera and the start lights. */
+function endIntro(): void {
+  intro.stop();
+  renderer.setCameraOverride(undefined);
+  raceHud.show();
 }
 
 /** The results of the race (or the time trial) just driven. */
@@ -826,38 +1040,79 @@ function setPaused(value: boolean, reason?: string): void {
   accumulator = 0;
   if (value) {
     // Retire (prompt 18 part C, #61): only in a championship round the player still races.
-    pauseMenu.prepare(reason, {
+    raceHud.hide();
+    pauseMenu.prepare(pauseLine(), reason, {
       retire: round !== undefined && !session.player.finished,
       endSession: activeTrial() !== undefined,
     });
     pages.reset(pauseMenu);
-  } else if (pages.has(pauseMenu)) pages.reset();
+  } else if (pages.has(pauseMenu)) {
+    raceHud.show();
+    pages.reset();
+  }
+}
+
+/** Where the race stands, for the pause menu: the HUD is hidden behind it. */
+function pauseLine(): string {
+  const hud = session.hud();
+  if (activeTrial()) return `Time trial · ${track.def.name}`;
+  return `P${hud.position} of ${hud.cars} · lap ${Math.min(hud.lap, hud.laps)} of ${hud.laps}`;
 }
 
 function startRace(chosen: RaceChoices): void {
+  applyDraftAt = undefined;
   applyChoices(chosen);
+  last = choices;
+  saveChoices(platform.storage, choices);
   session = newSession();
   enterRace();
 }
 
-function showStart(): void {
-  if (round !== undefined) {
-    // Back from a championship: the start screen's track again.
-    ({ track, params } = resolveChoices(choices));
-    rebuildRenderer(choices.quality);
-  }
+/** The choices' own track again after a championship round on another one. */
+function leaveRound(): void {
+  if (round === undefined) return;
+  round = undefined;
+  ({ track, params } = resolveChoices(choices));
+  rebuildRenderer(choices.quality);
+}
+
+/** The main menu, coming back from a race. */
+function showMenu(): void {
+  leaveRound();
   session = newSession();
   setPaused(false);
   raceHud.hide();
   refreshPlayerCard();
-  pages.reset(startScreen);
+  pages.reset(mainMenu);
 }
 
-/** The championship hub of the chosen series (prompt 16 part C). */
-function showChampionship(chosen: RaceChoices): void {
-  applyChoices(chosen);
+/** The title: a race of the computer drivers on the last track (the player's car stays in). */
+function showTitle(): void {
+  startAttractRace();
+  refreshPlayerCard();
+  pages.reset(titlePage);
+}
+
+/** Seconds of the title's race driven before it shows: past the lights and the first corner. */
+const ATTRACT_HEAD_START = 9;
+
+function startAttractRace(): void {
+  session = newSession();
+  session.retire();
+  for (let i = 0; i < ATTRACT_HEAD_START * STEPS_PER_SECOND; i++) timedStep();
+  backdropSeconds = 0;
+  attractFrom = { shot: -1, s: 0 };
+}
+
+/** The championship hub of a series (prompt 16 part C). */
+function showChampionship(series: SeriesId): void {
+  try {
+    platform.storage.set(CHAMPIONSHIP_KEY, series);
+  } catch {
+    // Storage full or blocked: only the menu's next line is about another series.
+  }
   championshipScreen.setPlayerName(progress.profile.card.name);
-  championshipScreen.showHub(chosen.series, chosen.make);
+  championshipScreen.showHub(series, choices.make);
   pages.open(championshipScreen);
 }
 
@@ -913,13 +1168,16 @@ function finishRound(): void {
   raceHud.hide();
   championshipScreen.setPlayerName(progress.profile.card.name);
   championshipScreen.showRound(season, award);
-  pages.reset(startScreen, championshipScreen);
+  pages.reset(mainMenu, championshipScreen);
 }
 
 resizeRenderer();
 platform.onResize(resizeRenderer);
 platform.onVisibilityChange((hidden) => {
-  if (hidden && pages.top === undefined) setPaused(true);
+  if (hidden && pages.top === undefined) {
+    if (intro.running) endIntro();
+    setPaused(true);
+  }
   audio.setHidden(hidden);
 });
 platform.onBlur(() => input.releaseAll());
@@ -1032,6 +1290,25 @@ function frame(): void {
     // screens behind it run on without input.
     actions = NO_ACTIONS;
   }
+  const pressed = anyKey || actions.size > 0;
+  anyKey = false;
+  // The title and the race's intro take whatever is pressed, and nothing else sees it.
+  const holding = inRace() && !paused && intro.running;
+  if (holding) {
+    if (pressed) actions = NO_ACTIONS;
+    if (!intro.update(frameSeconds * Math.min(1, timeScale), pressed)) endIntro();
+    else renderer.setCameraOverride(introView(track, intro.seconds));
+  }
+  if (pages.top === titlePage && pressed) {
+    actions = NO_ACTIONS;
+    audio.ui("confirm");
+    session = newSession();
+    pages.reset(mainMenu);
+  }
+  if (applyDraftAt !== undefined && now >= applyDraftAt) {
+    applyDraftAt = undefined;
+    applyChoices(draft);
+  }
   const top = pages.top;
   if (top) {
     // P and Start resume, as they paused (Esc is Back, which resumes too).
@@ -1054,7 +1331,14 @@ function frame(): void {
       for (let i = 0; i < steps; i++) timedStep();
       if (!activeTrial()) resultsScreen.update(session.classification(), session.result());
     }
-  } else if (top === undefined && pages.top === undefined) {
+  } else if (top === titlePage) {
+    if (session.race.phase === "finished") startAttractRace();
+    const clock = advanceClock(accumulator, frameSeconds * timeScale);
+    accumulator = clock.accumulator;
+    alpha = clock.alpha;
+    steps = clock.steps;
+    for (let i = 0; i < steps; i++) timedStep();
+  } else if (top === undefined && pages.top === undefined && !holding) {
     if (actions.has("forcePause")) setPaused(true, "Controller disconnected");
     else if (actions.has("pause")) {
       audio.ui("toggle");
@@ -1103,6 +1387,7 @@ function frame(): void {
   renderer.setGhostPose(
     ghostNow ? interpolateCar(run?.ghostAt(ghostStep - 1) ?? ghostNow, ghostNow, alpha) : undefined,
   );
+  if (backdropKind !== "race") moveVenueCamera(frameSeconds);
   if (testing.drawing)
     renderer.render(poses, session.playerIndex, Math.min(frameSeconds, CAMERA_MAX_FRAME_SECONDS));
   updateAudio(frameSeconds);
@@ -1115,7 +1400,7 @@ function frame(): void {
       session.standings(),
       run?.hud(session.race.step, session.timeTrialSplits),
     );
-    if (!paused && !round?.finishing) {
+    if (!paused && !round?.finishing && !holding) {
       const started = hints.update(
         {
           raceSeconds: raceSeconds(session.race),
@@ -1157,5 +1442,5 @@ function frame(): void {
   platform.requestFrame(frame);
 }
 
-showStart();
+showTitle();
 platform.requestFrame(frame);

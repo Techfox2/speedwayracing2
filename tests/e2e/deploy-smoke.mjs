@@ -105,26 +105,30 @@ try {
   if (title !== GAME_NAME) problems.push(`title "${title}", expected "${GAME_NAME}"`);
   if (version !== GAME_VERSION) problems.push(`version ${version}, expected ${GAME_VERSION}`);
 
-  await page.locator('[data-screen="start"]').waitFor({ state: "visible", timeout: 60_000 });
+  await page.locator('[data-screen="title"]').waitFor({ state: "visible", timeout: 60_000 });
   const webgl2 = await page.evaluate(() => {
     const canvas = document.querySelector("canvas");
     return !!canvas && canvas.getContext("webgl2") !== null;
   });
   if (!webgl2) problems.push("no WebGL2 canvas");
 
-  // The first key press starts the audio (the browser's autoplay rule).
+  // The first key press starts the audio (the browser's autoplay rule) and opens the menu.
   await page.keyboard.press("ArrowDown");
   await page.waitForTimeout(500);
   const audio = await page.evaluate(() => window.__audio.map((c) => c.state));
   console.log(`audio contexts after the first key: ${audio.join(", ") || "none"}`);
   if (!audio.includes("running")) problems.push("audio did not start after a key press");
 
-  await page.locator('[data-screen="start"] [data-action="about"]').click();
+  await page.locator('[data-screen="menu"] [data-action="about"]').click();
   const about = await page.locator('[data-screen="about"]').textContent();
   if (!about?.includes(`Version ${GAME_VERSION}`)) problems.push("About does not show the version");
   await page.locator('[data-screen="about"] [data-action="close"]').click();
 
-  await page.locator('[data-screen="start"] [data-action="start"]').click();
+  // Race → series → track → setup → Start, as a new player goes.
+  await page.locator('[data-screen="menu"] [data-action="race"]').click();
+  await page.locator('[data-screen="series"] [data-value="stock"]').click();
+  await page.locator('[data-screen="track"] [data-option="track"]').click();
+  await page.locator('[data-screen="setup"] [data-action="start"]').click();
   await page.locator('[data-screen="loading"]').waitFor({ state: "hidden", timeout: 60_000 });
   await page.locator('[data-field="lap"]').waitFor({ state: "visible", timeout: 60_000 });
   await page.keyboard.down("ArrowUp");

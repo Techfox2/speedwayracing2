@@ -1,5 +1,5 @@
 /**
- * Settings (prompt 18 part C; tabs since prompt 20 part B). Opened from the start screen and
+ * Settings (prompt 18 part C; tabs since prompt 20 part B). Opened from the main menu and
  * the pause menu. Three tabs:
  *
  * - **General**: the four volumes, mute, the graphics preset (Low, High, Ultra) and the

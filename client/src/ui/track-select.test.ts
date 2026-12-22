@@ -22,17 +22,19 @@ import { memoryStore } from "../platform/platform.js";
 import {
   CHOICES_KEY,
   defaultChoices,
+  lastRace,
   loadChoices,
   parseChoices,
   SERIES_CHOICES,
   saveChoices,
+  TIME_TRIAL_CHOICES_KEY,
   tracksFor,
   withSeries,
   withTrack,
 } from "./race-choices.js";
 import { trackFacts, trackMap } from "./track-info.js";
 
-describe("track facts on the start screen", () => {
+describe("track facts", () => {
   it("come from the track data", () => {
     const short = trackFacts(DUSTVALE_BOWL_DATA, buildTrack(DUSTVALE_BOWL_DATA.def));
     expect(short.type).toBe("Short oval");
@@ -94,7 +96,7 @@ describe("track facts on the start screen", () => {
   });
 });
 
-describe("start-screen choices", () => {
+describe("race choices", () => {
   const fallback = defaultChoices("high");
 
   it("default to the default race's track and its default lap count", () => {
@@ -118,6 +120,28 @@ describe("start-screen choices", () => {
     };
     saveChoices(store, chosen);
     expect(loadChoices(store, fallback)).toEqual(chosen);
+  });
+
+  it("offer the last race again only once one was driven (prompt 22)", () => {
+    const store = memoryStore();
+    expect(lastRace(store, fallback)).toBeUndefined();
+    // A graphics preset chosen before the first race is kept, and is not a race.
+    saveChoices(store, { ...fallback, quality: "low" }, { raced: false });
+    expect(lastRace(store, fallback)).toBeUndefined();
+    expect(loadChoices(store, fallback).quality).toBe("low");
+    const raced = { ...withTrack(fallback, "larkmoor-superspeedway"), laps: 6 };
+    saveChoices(store, raced);
+    expect(lastRace(store, fallback)).toEqual(raced);
+    // The time trial remembers its own series and track.
+    saveChoices(store, fallback, { key: TIME_TRIAL_CHOICES_KEY });
+    expect(lastRace(store, fallback)).toEqual(raced);
+    expect(loadChoices(store, raced, TIME_TRIAL_CHOICES_KEY)).toEqual(fallback);
+  });
+
+  it("take choices saved before prompt 22 as the last race", () => {
+    const store = memoryStore();
+    store.set("race-choices.v1", JSON.stringify({ ...fallback, laps: 5 }));
+    expect(lastRace(store, fallback)?.laps).toBe(5);
   });
 
   it("remember the tyre-wear choice (prompt 15); old saves and nonsense read as Normal", () => {

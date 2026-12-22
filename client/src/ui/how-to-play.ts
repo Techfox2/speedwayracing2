@@ -2,7 +2,7 @@
  * How to play (prompt 18 part C): the controls on keyboard and gamepad, then the race craft
  * (tap steering, drafting, tyre wear, pit stops, track limits) and the championship's points,
  * on four short pages so each fits a 1280 × 720 and an 800 × 600 window without scrolling.
- * Opened from the start screen and the pause menu. ←/→ (or the D-pad) turn the pages; Enter,
+ * Opened from the main menu and the pause menu. ←/→ (or the D-pad) turn the pages; Enter,
  * Esc, Ⓐ or Ⓑ close it. The keys and buttons shown are the player's own (rebinding, prompt 20
  * part B): the pages are rebuilt each time the screen opens.
  */

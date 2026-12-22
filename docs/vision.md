@@ -8,7 +8,7 @@
 
 ## The name and the world: CFT Academy and the SRL
 
-The game is called **CFT Academy** (owner, 2026-12-14). **You are a driver from the CFT Academy**, a racing school that puts its drivers into the SRL's series, and you race to show what the academy taught you. That is all the story there is: it frames the start screen and the about screen in a line, and there is no story mode.
+The game is called **CFT Academy** (owner, 2026-12-14). **You are a driver from the CFT Academy**, a racing school that puts its drivers into the SRL's series, and you race to show what the academy taught you. That is all the story there is: it frames the title and the about screen in a line, and there is no story mode.
 
 The races belong to a made-up league, the **Simulated Racing League (SRL)**: the brand on the cars, signs and menus. It runs three series: **SRL Stock** (heavy stock cars pack-racing on ovals), **SRL Open** (light open-wheel cars) and **SRL GT** (four GT makes, one of them **CFT Racing**, a make in the league, not the academy). The league is the game's world, not its name. Look and identity: [design-language.md](art-and-audio/design-language.md); series and tracks: [the SRL backlog idea](../ideas/backlog/2026-12-08-srl-series-and-track-roster.md).
 

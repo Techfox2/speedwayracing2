@@ -1,7 +1,11 @@
-import type { InputAction } from "../input/input-source.js";
+/**
+ * The pause menu (prompt 22; before, a panel over the race): the frozen race fills the screen
+ * and the items stand in a slanted column at the left. Resume, how to play, settings and, in a
+ * championship round, retire, which asks once more before it counts; in a time trial, its end.
+ * Esc and Ⓑ resume (or back out of the retire question); P and Start resume too (main.ts).
+ */
 import { el, setVisible } from "./dom.js";
 import { type Backdrop, Page } from "./page.js";
-import { watchScroll } from "./scroll-more.js";
 
 /** What the pause menu can do (main.ts carries them out). */
 export interface PauseActions {
@@ -24,65 +28,50 @@ const LABELS: Readonly<Record<Item, string>> = {
   endSession: "End time trial",
 };
 
-/**
- * The pause menu (prompt 18 part C; before, a plain "Paused" panel): resume, how to play,
- * settings and, in a championship round, retire, which asks once more before it counts.
- * ↑/↓ choose, Enter / Ⓐ select, Ⓑ resumes (or backs out of the retire question); Esc, P and
- * Start resume (main.ts).
- */
+function item(action: string, text: string, i: number, onClick: () => void): HTMLButtonElement {
+  const b = el("button", "item");
+  b.type = "button";
+  b.dataset.nav = action;
+  b.dataset.action = action;
+  b.style.setProperty("--i", String(i));
+  b.append(el("span", "item-text", text));
+  b.addEventListener("click", onClick);
+  return b;
+}
+
 export class PauseOverlay extends Page {
-  private readonly reason: HTMLElement;
-  private readonly menu: HTMLElement;
-  private readonly buttons: ReadonlyMap<Item, HTMLButtonElement>;
-  private readonly question: HTMLElement;
-  private readonly answers: readonly HTMLButtonElement[];
-  private items: Item[] = [];
-  private picked = 0;
+  private readonly state = el("p", "pause-state");
+  private readonly reason = el("p", "pause-state reason");
+  private readonly menu = el("nav", "menu-column pause-column");
+  private readonly buttons = new Map<Item, HTMLButtonElement>();
+  private readonly question = el("div", "menu-column pause-column retire-question");
   private asking = false;
-  /** In the retire question: 0 = keep racing, 1 = retire. */
-  private answer = 0;
 
   constructor(private readonly actions: PauseActions) {
     super("pause");
-    this.root.classList.add("sheet");
-    const box = el("div", "panel pause");
-    this.reason = el("p", "reason");
-    this.menu = el("div", "menu-list");
-    const buttons = new Map<Item, HTMLButtonElement>();
-    for (const item of Object.keys(LABELS) as Item[]) {
-      const b = el("button", item === "resume" ? "primary" : "secondary", LABELS[item]);
-      b.type = "button";
-      b.dataset.action = item;
-      b.addEventListener("click", () => this.select(item));
-      buttons.set(item, b);
+    for (const name of Object.keys(LABELS) as Item[]) {
+      const b = item(name, LABELS[name], this.buttons.size, () => {
+        if (name === "retire") this.ask(true);
+        else this.actions[name]();
+      });
+      this.buttons.set(name, b);
       this.menu.append(b);
     }
-    this.buttons = buttons;
     // The retire question (#61): a second step, so a stray Enter never ends a round.
-    this.question = el("div", "retire-question");
     this.question.dataset.field = "retire-question";
-    const keep = el("button", "secondary", "Keep racing");
-    keep.type = "button";
-    keep.dataset.action = "keep-racing";
-    keep.addEventListener("click", () => this.ask(false));
-    const retire = el("button", "primary", "Retire");
-    retire.type = "button";
-    retire.dataset.action = "confirm-retire";
-    retire.addEventListener("click", () => this.actions.retire());
-    this.answers = [keep, retire];
-    const answers = el("div", "buttons");
-    answers.append(keep, retire);
     this.question.append(
       el(
         "p",
-        "",
+        "pause-state",
         "Retire from this round? You are classified as not finished (no points) and the field races on to the flag.",
       ),
-      answers,
+      item("keep-racing", "Keep racing", 1, () => this.ask(false)),
+      item("confirm-retire", "Retire", 2, () => this.actions.retire()),
     );
-    box.append(el("h2", "title", "Paused"), this.reason, this.menu, this.question);
-    this.root.append(box);
-    watchScroll(box);
+    const head = el("div", "pause-head");
+    this.state.dataset.field = "pause-state";
+    head.append(el("h2", "pause-title", "Paused"), this.reason, this.state);
+    this.root.append(head, this.menu, this.question);
   }
 
   override backdrop(): Backdrop {
@@ -100,71 +89,37 @@ export class PauseOverlay extends Page {
   }
 
   /**
-   * Sets the menu to "Resume". `retire`: a championship round (the retire item shows);
-   * `endSession`: a time trial (its end item shows).
+   * Sets the menu to "Resume". `state`: where the race stands, in one line; `reason`: why it
+   * paused by itself; `retire`: a championship round; `endSession`: a time trial.
    */
-  prepare(reason?: string, options: { retire?: boolean; endSession?: boolean } = {}): void {
+  prepare(
+    state: string,
+    reason?: string,
+    options: { retire?: boolean; endSession?: boolean } = {},
+  ): void {
+    this.state.textContent = state;
     this.reason.textContent = reason ?? "";
     setVisible(this.reason, reason !== undefined);
-    this.items = [
-      "resume",
-      "howToPlay",
-      "settings",
-      ...(options.retire ? ["retire" as const] : []),
-      ...(options.endSession ? ["endSession" as const] : []),
-    ];
-    for (const [item, b] of this.buttons) setVisible(b, this.items.includes(item));
-    this.picked = 0;
+    for (const [name, b] of this.buttons) {
+      setVisible(
+        b,
+        name === "retire"
+          ? options.retire === true
+          : name === "endSession"
+            ? options.endSession === true
+            : true,
+      );
+    }
     this.ask(false);
-  }
-
-  private select(item: Item): void {
-    if (item === "retire") this.ask(true);
-    else this.actions[item]();
+    this.focus("resume");
   }
 
   private ask(on: boolean): void {
+    const was = this.asking;
     this.asking = on;
-    this.answer = 0;
     setVisible(this.question, on);
     setVisible(this.menu, !on);
-    this.render();
-  }
-
-  private render(): void {
-    this.items.forEach((item, i) => {
-      this.buttons.get(item)?.classList.toggle("focused", !this.asking && i === this.picked);
-    });
-    this.answers.forEach((b, i) => {
-      b.classList.toggle("focused", this.asking && i === this.answer);
-    });
-  }
-
-  /** Menu input while paused (main.ts handles pause / resume itself). */
-  override handle(actions: ReadonlySet<InputAction>): void {
-    if (this.asking) {
-      if (actions.has("back")) {
-        this.ask(false);
-        return;
-      }
-      const step = (actions.has("right") ? 1 : 0) - (actions.has("left") ? 1 : 0);
-      if (step !== 0) {
-        this.answer = Math.max(0, Math.min(1, this.answer + step));
-        this.render();
-      }
-      if (actions.has("confirm")) this.answers[this.answer]?.click();
-      return;
-    }
-    if (actions.has("back")) {
-      this.actions.resume();
-      return;
-    }
-    const step = (actions.has("down") ? 1 : 0) - (actions.has("up") ? 1 : 0);
-    if (step !== 0) {
-      this.picked = Math.max(0, Math.min(this.items.length - 1, this.picked + step));
-      this.render();
-    }
-    const item = this.items[this.picked];
-    if (actions.has("confirm") && item) this.select(item);
+    if (on) this.focus("keep-racing");
+    else if (was) this.focus("retire");
   }
 }

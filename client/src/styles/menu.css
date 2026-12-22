@@ -1,0 +1,220 @@
+/*
+ * The title and the main menu, and the big slanted items the pages share
+ * (docs/art-and-audio/design-language.md, "Pages"). Sizes are in UI units (--u).
+ */
+
+/* A large item: display type on a slanted ink block; focused it turns yellow, grows and moves
+   out of the column. */
+.item,
+.small-item {
+  display: flex;
+  position: relative;
+  z-index: 0;
+  flex-direction: column;
+  align-items: flex-start;
+  border: 0;
+  background: none;
+  color: var(--ui-text);
+  font-family: var(--font-display);
+  font-weight: var(--font-display-weight);
+  letter-spacing: var(--font-display-tracking);
+  text-align: left;
+  text-transform: uppercase;
+  transition: transform var(--motion-fast) ease-out;
+  transform-origin: left center;
+}
+
+.item {
+  padding: calc(5 * var(--u)) calc(38 * var(--u)) calc(6 * var(--u)) calc(28 * var(--u));
+  font-size: max(20px, calc(38 * var(--u)));
+  line-height: 1.12;
+}
+
+.item::before,
+.small-item::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--ui-panel);
+  transform: skewX(var(--size-slant));
+}
+
+.item .item-sub {
+  font-family: var(--font-text);
+  font-size: var(--size-text);
+  font-weight: 700;
+  letter-spacing: 0;
+  line-height: 1.3;
+  text-transform: none;
+}
+
+.item.focused {
+  color: var(--ui-text-on-light);
+  transform: translateX(calc(16 * var(--u))) scale(1.1);
+}
+
+.item.focused::before {
+  background: var(--ui-accent);
+  box-shadow: calc(5 * var(--u)) calc(5 * var(--u)) 0 var(--ui-secondary);
+}
+
+.small-item {
+  padding: calc(4 * var(--u)) calc(16 * var(--u));
+  font-size: var(--size-text);
+}
+
+.small-item.focused {
+  color: var(--ui-text-on-light);
+  transform: scale(1.12);
+  transform-origin: center;
+}
+
+.small-item.focused::before {
+  background: var(--ui-accent);
+  box-shadow: calc(3 * var(--u)) calc(3 * var(--u)) 0 var(--ui-secondary);
+}
+
+/* A column of items leans like every block: each stands a little further left than the one
+   above. */
+.menu-column {
+  display: flex;
+  position: absolute;
+  left: calc(44 * var(--u));
+  flex-direction: column;
+  align-items: flex-start;
+  gap: calc(8px + 11 * var(--u));
+}
+
+.menu-column > * {
+  margin-left: calc((4 - var(--i)) * 9 * var(--u));
+}
+
+/* --- Main menu --- */
+.page-menu .logo {
+  position: absolute;
+  top: calc(26 * var(--u));
+  left: calc(44 * var(--u));
+  margin: 0;
+  line-height: 0;
+}
+
+.page-menu .wordmark {
+  height: calc(66 * var(--u));
+}
+
+.page-menu .menu-column {
+  top: min(122 * var(--u), 19.5vh);
+  gap: min(8px + 11 * var(--u), 2.6vh);
+}
+
+/* The one line about the focused item, on a block of its own under the column. */
+.menu-line {
+  position: relative;
+  z-index: 0;
+  max-width: calc(100vw - 560 * var(--u));
+  box-sizing: border-box;
+  margin-top: 0;
+  margin-bottom: 0;
+  padding: calc(5 * var(--u)) calc(18 * var(--u));
+  font-size: var(--size-text);
+  font-weight: 700;
+}
+
+.menu-line::before,
+.menu-card::before,
+.page-heading::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--ui-panel);
+  transform: skewX(var(--size-slant));
+}
+
+.menu-card {
+  position: absolute;
+  top: calc(26 * var(--u));
+  right: calc(34 * var(--u));
+  z-index: 0;
+  padding: calc(10 * var(--u)) calc(24 * var(--u)) calc(11 * var(--u));
+}
+
+.menu-card .player-card {
+  width: auto;
+  min-width: calc(210 * var(--u));
+}
+
+.menu-links {
+  display: flex;
+  position: absolute;
+  right: calc(34 * var(--u));
+  bottom: calc(var(--keybar) + 6 * var(--u));
+  gap: calc(8px + 6 * var(--u));
+}
+
+/* --- Title --- */
+
+.page[data-screen="title"] {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-end;
+  padding: 0 calc(64 * var(--u)) calc(64 * var(--u));
+  cursor: pointer;
+}
+
+.page[data-screen="title"] .logo {
+  margin: 0;
+  line-height: 0;
+}
+
+.page[data-screen="title"] .wordmark {
+  height: auto;
+  width: min(calc(760 * var(--u)), calc(100vw - 128 * var(--u)));
+}
+
+.title-line,
+.title-enter {
+  position: relative;
+  z-index: 0;
+  margin: calc(18 * var(--u)) 0 0;
+  padding: calc(6 * var(--u)) calc(20 * var(--u));
+  border: 0;
+  background: none;
+  color: var(--ui-text);
+  font-size: var(--size-text);
+  font-weight: 700;
+}
+
+.title-enter {
+  color: var(--ui-text-on-light);
+  font-family: var(--font-display);
+  font-size: var(--size-heading);
+  font-weight: var(--font-display-weight);
+  letter-spacing: var(--font-display-tracking);
+  text-transform: uppercase;
+  animation: title-beat 1.6s ease-in-out infinite;
+  transform-origin: left center;
+}
+
+.title-line::before,
+.title-enter::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--ui-panel);
+  transform: skewX(var(--size-slant));
+}
+
+.title-enter::before {
+  background: var(--ui-accent);
+  box-shadow: calc(5 * var(--u)) calc(5 * var(--u)) 0 var(--ui-secondary);
+}
+
+@keyframes title-beat {
+  50% {
+    transform: scale(1.05);
+  }
+}

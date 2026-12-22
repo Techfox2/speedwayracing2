@@ -1,0 +1,473 @@
+/*
+ * The way into a race: race again, series, car, track and race setup, and the title over the
+ * grid (docs/art-and-audio/design-language.md, "Pages"). Sizes are in UI units (--u).
+ */
+
+/* What a page is for, top left. */
+.page-heading {
+  display: flex;
+  position: absolute;
+  top: calc(26 * var(--u));
+  left: calc(36 * var(--u));
+  z-index: 1;
+  align-items: center;
+  gap: calc(16 * var(--u));
+  margin: 0;
+  padding: calc(6 * var(--u)) calc(24 * var(--u)) calc(7 * var(--u));
+  color: var(--ui-accent);
+  font-family: var(--font-display);
+  font-size: var(--size-heading);
+  font-weight: var(--font-display-weight);
+  letter-spacing: var(--font-display-tracking);
+  line-height: 1.15;
+  text-transform: uppercase;
+}
+
+.page-heading .series-tag {
+  color: var(--ui-text);
+  font-family: var(--font-text);
+  font-size: var(--size-text);
+  letter-spacing: 0;
+  text-transform: none;
+  white-space: nowrap;
+}
+
+.entry-column {
+  bottom: calc(var(--keybar) + 60 * var(--u));
+}
+
+.entry-column .item {
+  font-size: max(24px, calc(52 * var(--u)));
+}
+
+/* --- Cars side by side: each column of the page holds one car of the 3D line-up --- */
+.car-columns {
+  display: flex;
+  position: absolute;
+  inset: 0;
+}
+
+.car-column {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 0;
+  padding: 0 calc(8px + 6 * var(--u)) calc(var(--keybar) + 26 * var(--u));
+  cursor: pointer;
+}
+
+.car-plate {
+  display: flex;
+  position: relative;
+  z-index: 0;
+  flex-direction: column;
+  align-items: center;
+  box-sizing: border-box;
+  max-width: 100%;
+  padding: calc(8 * var(--u)) calc(26 * var(--u)) calc(9 * var(--u));
+  border: 0;
+  background: none;
+  color: var(--ui-text);
+  transition: transform var(--motion-fast) ease-out;
+}
+
+.car-plate::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--ui-panel);
+  transform: skewX(var(--size-slant));
+}
+
+.car-name {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(8 * var(--u));
+  font-family: var(--font-display);
+  font-size: max(18px, min(34 * var(--u), 2.7vw));
+  font-weight: var(--font-display-weight);
+  letter-spacing: var(--font-display-tracking);
+  line-height: 1.15;
+  text-transform: uppercase;
+}
+
+.car-mark {
+  width: 1.05em;
+  height: 1.05em;
+}
+
+.car-line {
+  font-weight: 700;
+  text-wrap: balance;
+}
+
+.car-stats {
+  display: grid;
+  gap: calc(5 * var(--u));
+  width: max(172px, calc(236 * var(--u)));
+  max-width: calc(100% - 16px);
+  margin-top: calc(6 * var(--u));
+}
+
+/* Four columns leave less room than three. */
+.page-car .car-columns {
+  inset-inline: calc(14 * var(--u));
+}
+
+.page-car .car-plate {
+  padding-inline: calc(14 * var(--u));
+}
+
+.car-plate:not(.focused) .car-line,
+.car-plate:not(.focused) .car-stats {
+  display: none;
+}
+
+.car-plate.focused {
+  color: var(--ui-text-on-light);
+  transform: translateY(calc(-12 * var(--u)));
+}
+
+.car-plate.focused::before {
+  background: var(--ui-accent);
+  box-shadow: calc(5 * var(--u)) calc(5 * var(--u)) 0 var(--ui-secondary);
+}
+
+.car-plate.focused .car-name {
+  font-size: max(20px, min(42 * var(--u), 3.3vw));
+}
+
+.page-car .car-plate.focused .car-name {
+  font-size: max(19px, min(36 * var(--u), 2.85vw));
+}
+
+.car-stat {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 calc(8 * var(--u));
+  font-size: var(--size-text-small);
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.stat-bar {
+  flex: 1 0 100%;
+  height: calc(9 * var(--u));
+  background: var(--ui-text);
+  transform: skewX(var(--size-slant));
+}
+
+.stat-fill {
+  display: block;
+  height: 100%;
+  background: var(--ui-panel);
+}
+
+/* --- The track --- */
+.track-foot {
+  display: flex;
+  position: absolute;
+  bottom: calc(var(--keybar) + 22 * var(--u));
+  left: calc(84 * var(--u));
+  flex-direction: column;
+  align-items: flex-start;
+  max-width: calc(100vw - 168 * var(--u));
+}
+
+.track-choice {
+  position: relative;
+  z-index: 0;
+  padding: calc(2 * var(--u)) calc(38 * var(--u)) calc(6 * var(--u)) calc(30 * var(--u));
+  border: 0;
+  background: none;
+  color: var(--ui-text-on-light);
+  text-align: left;
+}
+
+.track-choice::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--ui-accent);
+  transform: skewX(var(--size-slant));
+  box-shadow: calc(6 * var(--u)) calc(6 * var(--u)) 0 var(--ui-secondary);
+}
+
+.track-big-name {
+  font-family: var(--font-display);
+  font-size: max(30px, min(84 * var(--u), 6vw));
+  font-weight: var(--font-display-weight);
+  letter-spacing: var(--font-display-tracking);
+  line-height: 1;
+  text-transform: uppercase;
+}
+
+.track-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(8 * var(--u)) calc(10 * var(--u));
+  margin: calc(18 * var(--u)) 0 0;
+}
+
+.track-facts .fact,
+.track-best,
+.track-dots {
+  position: relative;
+  z-index: 0;
+  margin: 0;
+  padding: calc(4 * var(--u)) calc(16 * var(--u));
+  color: var(--ui-text);
+  font-size: var(--size-text);
+  font-weight: 700;
+}
+
+.track-facts .fact::before,
+.track-best::before,
+.track-dots::before,
+.track-big-map::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--ui-panel);
+  transform: skewX(var(--size-slant));
+}
+
+.track-best {
+  margin-bottom: calc(10 * var(--u));
+  color: var(--ui-gain);
+}
+
+.track-dots {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  display: none;
+}
+
+.track-big-map {
+  position: absolute;
+  top: calc(26 * var(--u));
+  right: calc(56 * var(--u));
+  z-index: 0;
+  width: min(330 * var(--u), 25.8vw);
+  aspect-ratio: 330 / 210;
+  padding: calc(8 * var(--u)) calc(22 * var(--u));
+}
+
+.track-map {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.track-map path {
+  fill: none;
+  stroke: var(--ui-accent);
+  stroke-width: 9;
+  stroke-linejoin: round;
+}
+
+.track-map line {
+  stroke: var(--ui-text);
+  stroke-width: 6;
+}
+
+.track-arrow {
+  position: absolute;
+  top: calc(50% - 44 * var(--u));
+  z-index: 0;
+  width: max(32px, calc(46 * var(--u)));
+  height: max(48px, calc(72 * var(--u)));
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ui-text);
+  font-size: var(--size-heading);
+}
+
+.track-arrow::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--ui-panel);
+  transform: skewX(var(--size-slant));
+}
+
+.track-arrow:hover {
+  color: var(--ui-text-on-light);
+}
+
+.track-arrow:hover::before {
+  background: var(--ui-accent);
+}
+
+.track-arrow.previous {
+  left: calc(22 * var(--u));
+}
+
+.track-arrow.next {
+  right: calc(22 * var(--u));
+}
+
+/* --- Race setup: four steppers and Start race, down the left --- */
+.setup-column {
+  display: flex;
+  position: absolute;
+  top: calc(100 * var(--u));
+  left: calc(44 * var(--u));
+  flex-direction: column;
+  align-items: flex-start;
+  gap: calc(8px + 6 * var(--u));
+}
+
+.stepper {
+  display: flex;
+  position: relative;
+  z-index: 0;
+  align-items: center;
+  width: calc(330 * var(--u));
+  margin-left: calc((4 - var(--i)) * 11 * var(--u));
+  padding: calc(5 * var(--u)) calc(14 * var(--u)) calc(6 * var(--u));
+  box-sizing: border-box;
+  cursor: pointer;
+  transition: transform var(--motion-fast) ease-out;
+  transform-origin: left center;
+}
+
+.stepper::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--ui-panel);
+  transform: skewX(var(--size-slant));
+}
+
+.stepper-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+}
+
+.stepper-label {
+  position: relative;
+  z-index: 1;
+  font-size: var(--size-text-small);
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.stepper-value {
+  font-family: var(--font-display);
+  font-size: max(20px, calc(34 * var(--u)));
+  font-weight: var(--font-display-weight);
+  letter-spacing: var(--font-display-tracking);
+  line-height: 1.1;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.stepper-arrow {
+  width: max(24px, calc(36 * var(--u)));
+  height: max(28px, calc(44 * var(--u)));
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-size: var(--size-text-large);
+}
+
+.stepper.at-first .stepper-arrow:first-child,
+.stepper.at-last .stepper-arrow:last-child {
+  visibility: hidden;
+}
+
+.stepper.focused {
+  color: var(--ui-text-on-light);
+  transform: translateX(calc(16 * var(--u))) scale(1.08);
+}
+
+.stepper.focused::before {
+  background: var(--ui-accent);
+  box-shadow: calc(5 * var(--u)) calc(5 * var(--u)) 0 var(--ui-secondary);
+}
+
+.start-item {
+  margin-top: calc(8 * var(--u));
+  margin-left: calc(4 * var(--u));
+  font-size: max(26px, calc(56 * var(--u)));
+}
+
+/* --- The race's title over the grid --- */
+.race-intro {
+  position: absolute;
+  bottom: calc(70 * var(--u));
+  left: calc(64 * var(--u));
+  max-width: calc(100vw - 128 * var(--u));
+  color: var(--ui-text);
+  pointer-events: none;
+}
+
+.intro-track,
+.intro-line {
+  position: relative;
+  z-index: 0;
+  width: fit-content;
+  margin: 0;
+  animation: intro-in 260ms ease-out both;
+}
+
+.intro-track {
+  padding: calc(4 * var(--u)) calc(44 * var(--u)) calc(8 * var(--u)) calc(34 * var(--u));
+  color: var(--ui-text-on-light);
+  font-family: var(--font-display);
+  font-size: max(30px, calc(84 * var(--u)));
+  font-weight: var(--font-display-weight);
+  letter-spacing: var(--font-display-tracking);
+  line-height: 1;
+  text-transform: uppercase;
+}
+
+.intro-line {
+  display: flex;
+  align-items: center;
+  gap: calc(14 * var(--u));
+  margin-top: max(7px, 8 * var(--u));
+  padding: calc(6 * var(--u)) calc(28 * var(--u));
+  font-size: var(--size-text-large);
+  font-weight: 700;
+  animation-delay: 120ms;
+}
+
+.intro-line .series-tag {
+  font-size: var(--size-text-large);
+}
+
+.intro-track::before,
+.intro-line::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--ui-panel);
+  transform: skewX(var(--size-slant));
+}
+
+.intro-track::before {
+  background: var(--ui-accent);
+}
+
+@keyframes intro-in {
+  from {
+    opacity: 0;
+    transform: translateX(calc(-60 * var(--u)));
+  }
+}

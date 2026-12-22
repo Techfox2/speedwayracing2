@@ -13,6 +13,7 @@ import { mkdirSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
+import { openMenu, setUpRace, startRace } from "./menu.mjs";
 import { startServer } from "./serve.mjs";
 
 const require = createRequire(import.meta.url);
@@ -184,14 +185,11 @@ try {
     const errors = [];
     page.on("pageerror", (err) => errors.push(String(err)));
     await page.goto(URL);
-    await page.waitForFunction(() => window.__gameE2E !== undefined);
-    await page.locator('[data-screen="start"]').waitFor({ state: "visible", timeout: 60_000 });
-    await page.click(`[data-option="opponents"] [data-value="${opponents}"]`);
-    await page.locator('[data-option="laps"] button').first().click();
+    await openMenu(page);
+    await setUpRace(page, { opponents, laps: "first" });
     // Frozen clock: the field stays on the grid and the standings stop changing.
     await page.evaluate(() => window.__gameE2E.setTimeScale(0));
-    await page.click('[data-action="start"]');
-    await page.locator('[data-screen="start"]').waitFor({ state: "hidden" });
+    await startRace(page);
     await page.waitForFunction(
       (n) => document.querySelectorAll('[data-field="standings"] li').length === n,
       cars,

@@ -20,6 +20,16 @@ import { mkdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { fakeGamepad, PAD } from "./gamepad.mjs";
+import {
+  onPage,
+  openChampionship,
+  openMenu,
+  setQuality,
+  setUpRace,
+  skipIntro,
+  startRace,
+} from "./menu.mjs";
 import { startServer } from "./serve.mjs";
 
 const require = createRequire(import.meta.url);
@@ -49,42 +59,8 @@ function fail(message) {
   throw new Error(message);
 }
 
-/** Smallest text on the menus, px (the start screen's minimum, hud-slant.e2e.mjs). */
+/** Smallest text on the menus, px (the UI unit's floor, client/src/theme/css.ts). */
 const MIN_TEXT_PX = 14;
-
-/**
- * A fake standard-mapping gamepad, installed before the game's scripts:
- * `await window.__pad.press(button)` holds a button for 3 animation frames, then lets go for
- * 3 more, so the game's per-frame poll sees both the press and the release however slow the
- * frames are (a fixed time can fall between two frames on a loaded machine).
- */
-function fakeGamepad() {
-  const buttons = Array.from({ length: 17 }, () => ({ pressed: false, value: 0 }));
-  const pad = {
-    index: 0,
-    id: "e2e pad",
-    connected: true,
-    mapping: "standard",
-    axes: [0, 0, 0, 0],
-    buttons,
-  };
-  navigator.getGamepads = () => [pad];
-  window.__pad = {
-    press(button) {
-      const frames = (n) =>
-        new Promise((resolve) => {
-          const tick = () => (--n > 0 ? requestAnimationFrame(tick) : resolve());
-          requestAnimationFrame(tick);
-        });
-      buttons[button] = { pressed: true, value: 1 };
-      return frames(3).then(() => {
-        buttons[button] = { pressed: false, value: 0 };
-        return frames(3);
-      });
-    },
-  };
-}
-const PAD = { a: 0, b: 1, down: 13, left: 14, right: 15 };
 
 /**
  * In the page: whether the visible menu screen (or the pause menu) fits the window whole.
@@ -120,12 +96,19 @@ async function expectVisible(page, selector, visible, what) {
     .catch(() => fail(`${what}: expected ${selector} ${visible ? "shown" : "hidden"}`));
 }
 
-/** Focuses the start screen's link row (the last row) and its `index`th button. */
-async function toLinks(press, down, right, index, left) {
-  for (let i = 0; i < 12; i++) await press(down);
-  // The link row remembers its focused link: back to the first one, then right.
-  for (let i = 0; i < 8; i++) await press(left);
-  for (let i = 0; i < index; i++) await press(right);
+/** The focused control of the page in front. */
+const focusedAction = (page) =>
+  page.evaluate(
+    () => document.querySelector(".page:not([hidden]):not(.leaving) .focused")?.dataset.action,
+  );
+
+/** Moves the main menu's focus to one of its small links: down the column, then along them. */
+async function toLink(page, press, { up, down, right }, link) {
+  // From the first item (the menu remembers its focus), ↓ past the last one is the first link.
+  for (let i = 0; i < 6; i++) await press(up);
+  for (let i = 0; i < 6; i++) await press(down);
+  for (let i = 0; i < 6 && (await focusedAction(page)) !== link; i++) await press(right);
+  if ((await focusedAction(page)) !== link) fail(`the focus never reaches "${link}"`);
 }
 
 async function waitForServer(url, timeoutMs = 30_000) {
@@ -153,9 +136,18 @@ async function openGame(browser, { viewport = { width: 1280, height: 720 }, init
   return { context, page, errors };
 }
 
-async function waitForStart(page) {
+/** Waits for the title, the first screen. */
+async function waitForTitle(page) {
   await page.waitForFunction(() => window.__gameE2E !== undefined, null, { timeout: 60_000 });
-  await page.locator('[data-screen="start"]').waitFor({ state: "visible", timeout: 60_000 });
+  await onPage(page, "title", 60_000);
+}
+
+/** Main menu → the last race again: two presses. */
+async function raceAgain(page) {
+  await page.keyboard.press("Enter");
+  await onPage(page, "race-entry");
+  await page.keyboard.press("Enter");
+  await skipIntro(page);
 }
 
 const checks = [];
@@ -180,10 +172,10 @@ try {
     const html = await (await fetch(URL)).text();
     if (!html.includes(`<title>${GAME_NAME}</title>`))
       fail(`index.html's <title> is not "${GAME_NAME}" before any script runs`);
-    await waitForStart(page);
+    await waitForTitle(page);
     if ((await page.title()) !== GAME_NAME) fail(`page title "${await page.title()}"`);
     const logo = await page.evaluate(() => {
-      const img = document.querySelector('[data-screen="start"] h1.logo img.wordmark');
+      const img = document.querySelector('[data-screen="title"] h1.logo img.wordmark');
       if (!img) return undefined;
       const r = img.getBoundingClientRect();
       return {
@@ -193,11 +185,11 @@ try {
         h: r.height,
       };
     });
-    if (!logo) fail("no wordmark on the start screen");
+    if (!logo) fail("no wordmark on the title");
     if (logo.alt !== GAME_NAME) fail(`wordmark named "${logo.alt}", not "${GAME_NAME}"`);
     if (!logo.loaded || logo.h < 30) fail(`wordmark not drawn: ${JSON.stringify(logo)}`);
-    const intro = (await page.locator('[data-screen="start"] .intro').textContent()) ?? "";
-    if (!intro.includes(GAME_NAME)) fail(`start-screen framing line "${intro}"`);
+    const intro = (await page.locator('[data-screen="title"] .title-line').textContent()) ?? "";
+    if (!intro.includes(GAME_NAME)) fail(`the title's framing line "${intro}"`);
     for (const icon of ["favicon.ico", "favicon.svg", "apple-touch-icon.png"]) {
       const res = await fetch(`${URL}${icon}`);
       if (!res.ok) fail(`${icon}: HTTP ${res.status}`);
@@ -211,12 +203,12 @@ try {
   // --- Part B: audio -------------------------------------------------------------------
   {
     const { context, page, errors } = await openGame(browser);
-    await waitForStart(page);
+    await waitForTitle(page);
     const audio = () => page.evaluate(() => window.__gameE2E.audio());
     await page.waitForTimeout(500);
     let a = await audio();
     if (a.context !== "none") fail(`audio started before any input: ${JSON.stringify(a)}`);
-    // The first key press (↓ moves the start-screen focus; nothing else happens).
+    // The first key press opens the main menu.
     await page.keyboard.press("ArrowDown");
     await page.waitForFunction(() => window.__gameE2E.audio().context === "running", null, {
       timeout: 10_000,
@@ -240,10 +232,8 @@ try {
     passed("M mutes (context suspended, master gain 0, saved) and unmutes");
 
     // A quick race: the race sounds and the engine voices (the grid is all close by).
-    await page.locator('[data-screen="start"] button.primary').first().click();
-    await page.waitForFunction(() => window.__gameE2E.view().screen === "race", null, {
-      timeout: 30_000,
-    });
+    await setUpRace(page);
+    await startRace(page);
     await page.waitForFunction(() => window.__gameE2E.audio().voices > 1, null, {
       timeout: 10_000,
     });
@@ -285,30 +275,19 @@ try {
   }
 
   // --- Part C: how to play, settings, about; hints; retire -------------------------------
-  // Each menu screen and its start-screen link.
+  // Each menu screen and its link on the main menu.
   const MENUS = [
     ["how-to-play", "howToPlay"],
     ["settings", "settings"],
     ["about", "about"],
   ];
-  // A link's place in the start screen's link row (the garage and challenges links of
-  // prompt 21 come first).
-  const linkIndex = (page, link) =>
-    page.evaluate(
-      (n) =>
-        [...document.querySelectorAll('[data-screen="start"] .link-row button')]
-          .filter((b) => !b.hidden)
-          .findIndex((b) => b.dataset.action === n),
-      link,
-    );
   {
-    // Keyboard: ↓ to the link row, → to the link, Enter opens, Esc closes.
+    // Keyboard: ↓ to the links, → to the link, Enter opens, Esc closes.
     const { context, page, errors } = await openGame(browser);
-    await waitForStart(page);
+    await openMenu(page);
     const key = (k) => page.keyboard.press(k).then(() => page.waitForTimeout(40));
     for (const [name, link] of MENUS) {
-      const index = await linkIndex(page, link);
-      await toLinks(key, "ArrowDown", "ArrowRight", index, "ArrowLeft");
+      await toLink(page, key, { up: "ArrowUp", down: "ArrowDown", right: "ArrowRight" }, link);
       await key("Enter");
       await expectVisible(page, `[data-screen="${name}"]`, true, `keyboard opens ${name}`);
       if (name === "how-to-play") {
@@ -331,21 +310,21 @@ try {
       }
       await key("Escape");
       await expectVisible(page, `[data-screen="${name}"]`, false, `Esc closes ${name}`);
-      await expectVisible(page, '[data-screen="start"]', true, `start screen after ${name}`);
+      await expectVisible(page, '[data-screen="menu"]', true, `main menu after ${name}`);
+      if ((await focusedAction(page)) !== link) fail(`the menu forgot its focus after ${name}`);
     }
     passed("how to play, settings and about open and close with the keyboard");
     if (errors.length) fail(`console errors in the menus: ${errors.join(" | ")}`);
     await context.close();
   }
   {
-    // Gamepad: D-pad down to the link row, right to the link, Ⓐ opens, Ⓑ closes.
+    // Gamepad: D-pad down to the links, right to the link, Ⓐ opens, Ⓑ closes.
     const { context, page, errors } = await openGame(browser, { init: fakeGamepad });
-    await waitForStart(page);
+    await openMenu(page);
     const pad = (b) =>
       page.evaluate((x) => window.__pad.press(x), b).then(() => page.waitForTimeout(40));
     for (const [name, link] of MENUS) {
-      const index = await linkIndex(page, link);
-      await toLinks(pad, PAD.down, PAD.right, index, PAD.left);
+      await toLink(page, pad, PAD, link);
       await pad(PAD.a);
       await expectVisible(page, `[data-screen="${name}"]`, true, `gamepad opens ${name}`);
       await pad(PAD.b);
@@ -362,11 +341,11 @@ try {
     // Readable: every menu screen (each how-to-play page) fits the window, or scrolls
     // with a sign that there is more.
     const { context, page } = await openGame(browser, { viewport });
-    await waitForStart(page);
+    await openMenu(page);
     const size = `${viewport.width}×${viewport.height}`;
     for (const [name] of MENUS) {
       await page.click(
-        `[data-screen="start"] [data-action="${name === "how-to-play" ? "howToPlay" : name}"]`,
+        `[data-screen="menu"] [data-action="${name === "how-to-play" ? "howToPlay" : name}"]`,
       );
       const pages = name === "how-to-play" ? 4 : 1;
       for (let i = 0; i < pages; i++) {
@@ -385,9 +364,9 @@ try {
   {
     // First-race hints: "Tap to steer" shows in the first race, once; never again after.
     const { context, page, errors } = await openGame(browser);
-    await waitForStart(page);
-    await page.click('[data-screen="start"] [data-action="start"]');
-    await page.waitForFunction(() => window.__gameE2E.view().screen === "race");
+    await openMenu(page);
+    await setUpRace(page);
+    await startRace(page);
     await page
       .locator('[data-field="first-race-hint"][data-hint="steer"]')
       .waitFor({ state: "visible", timeout: 15_000 })
@@ -397,9 +376,8 @@ try {
     const seen = await page.evaluate(() => localStorage.getItem("hints.v1"));
     if (!seen?.includes("steer")) fail(`hint not remembered: ${seen}`);
     await page.reload();
-    await waitForStart(page);
-    await page.click('[data-screen="start"] [data-action="start"]');
-    await page.waitForFunction(() => window.__gameE2E.view().screen === "race");
+    await openMenu(page);
+    await raceAgain(page);
     await page.waitForTimeout(6000);
     if (await page.locator('[data-field="first-race-hint"][data-hint="steer"]').isVisible())
       fail("the 'Tap to steer' hint showed a second time");
@@ -410,9 +388,8 @@ try {
       localStorage.setItem("settings.v1", JSON.stringify({ ...s, hints: false }));
     });
     await page.reload();
-    await waitForStart(page);
-    await page.click('[data-screen="start"] [data-action="start"]');
-    await page.waitForFunction(() => window.__gameE2E.view().screen === "race");
+    await openMenu(page);
+    await raceAgain(page);
     await page.waitForTimeout(6000);
     if (await page.locator('[data-field="first-race-hint"]').isVisible())
       fail("a hint showed with the hints switched off");
@@ -429,28 +406,25 @@ try {
   {
     // Retire (#61): in a championship round, pause → Retire → Retire: a DNF, round recorded.
     const { context, page, errors } = await openGame(browser);
-    await waitForStart(page);
-    await page.click('[data-option="series"] [data-value="stock"]');
-    await page.click('[data-action="championship"]');
-    await page.locator('[data-screen="championship"]').waitFor({ state: "visible" });
+    await openMenu(page);
+    await openChampionship(page, "stock");
     await page.click('[data-action="difficulty-easy"]');
     await page.click('[data-action="start-season"]');
     await page.click('[data-action="race-round"]');
-    await page.waitForFunction(() => window.__gameE2E.view().screen === "race");
+    await skipIntro(page);
     await page.evaluate(() => window.__gameE2E.setAutopilot(true));
     await page.waitForTimeout(5000);
     // A quick race has no Retire; a round does.
     await page.keyboard.press("Escape");
     await expectVisible(page, '[data-screen="pause"]', true, "pause menu");
     if (SHOTS) await page.screenshot({ path: join(outDir, "pause-menu.png") });
-    const problems = await page.evaluate(measureMenu, ['[data-screen="pause"]', MIN_TEXT_PX]);
-    if (problems.length) fail(`pause menu: ${problems.join("; ")}`);
+    // (Its layout is checked at every window size by the layout test.)
     if (!(await page.locator('[data-screen="pause"] [data-action="retire"]').isVisible()))
       fail("no Retire in the pause menu of a championship round");
     for (let i = 0; i < 3; i++) await page.keyboard.press("ArrowDown");
     await page.keyboard.press("Enter");
     await expectVisible(page, '[data-field="retire-question"]', true, "retire question");
-    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("ArrowDown");
     await page.keyboard.press("Enter");
     await page.waitForFunction(() => window.__gameE2E.view().screen === "championship", null, {
       timeout: 300_000,
@@ -467,19 +441,17 @@ try {
   }
 
   {
-    // The graphics preset chosen in Settings holds into a race and after a reload (the start
-    // screen keeps the race choices, but no longer the graphics).
+    // The graphics preset chosen in Settings holds into a race and after a reload (the race
+    // choices do not decide the graphics).
     const { context, page, errors } = await openGame(browser);
-    await waitForStart(page);
-    await page.click('[data-screen="start"] [data-action="settings"]');
-    await page.click('[data-screen="settings"] [data-option="quality"] [data-value="high"]');
-    await page.click('[data-screen="settings"] [data-action="close"]');
-    await page.click('[data-screen="start"] [data-action="start"]');
-    await page.waitForFunction(() => window.__gameE2E.view().screen === "race");
+    await openMenu(page);
+    await setQuality(page, "high");
+    await setUpRace(page);
+    await startRace(page);
     const inRace = await page.evaluate(() => window.__gameE2E.renderStats().quality);
     if (inRace !== "high") fail(`High chosen in Settings, but the race runs on ${inRace}`);
     await page.reload();
-    await waitForStart(page);
+    await openMenu(page);
     const reloaded = await page.evaluate(() => window.__gameE2E.renderStats().quality);
     if (reloaded !== "high") fail(`High chosen in Settings, but ${reloaded} after a reload`);
     if (errors.length) fail(`console errors with High graphics: ${errors.join(" | ")}`);
@@ -506,8 +478,7 @@ try {
       "an iPhone version is planned",
     ])
       if (!text.includes(want)) fail(`unsupported screen (no WebGL2) lacks "${want}": ${text}`);
-    if (await page.locator('[data-screen="start"]').isVisible())
-      fail("the start screen shows without WebGL2");
+    if (await page.locator('[data-screen="title"]').count()) fail("the title shows without WebGL2");
     const problems = await page.evaluate(measureMenu, ['[data-screen="unsupported"]', MIN_TEXT_PX]);
     if (problems.length) fail(`unsupported screen: ${problems.join("; ")}`);
     if (SHOTS) await page.screenshot({ path: join(outDir, "unsupported.png") });
@@ -530,7 +501,7 @@ try {
     if (SHOTS) await page.screenshot({ path: join(outDir, "unsupported-phone.png") });
     // "Play anyway" (for a tablet with a keyboard or gamepad) goes on to the game.
     await screen.locator('[data-action="play-anyway"]').click();
-    await page.locator('[data-screen="start"]').waitFor({ state: "visible", timeout: 60_000 });
+    await page.locator('[data-screen="title"]').waitFor({ state: "visible", timeout: 60_000 });
     if (errors.length) fail(`page errors on a phone: ${errors.join(" | ")}`);
     await context.close();
     passed("on a phone the unsupported-device screen shows, and Play anyway opens the game");
@@ -549,7 +520,7 @@ try {
     const errors = [];
     page.on("pageerror", (err) => errors.push(String(err)));
     await page.goto(URL);
-    await page.locator('[data-screen="start"]').waitFor({ state: "visible", timeout: 60_000 });
+    await page.locator('[data-screen="title"]').waitFor({ state: "visible", timeout: 60_000 });
     if (await page.locator('[data-screen="unsupported"]').count())
       fail("a Windows touch device got the unsupported-device screen");
     if (errors.length) fail(`page errors on a Windows touch device: ${errors.join(" | ")}`);
@@ -559,12 +530,10 @@ try {
   {
     // Running slowly on High: after 10 s under 40 fps, the suggestion to try Low shows.
     const { context, page, errors } = await openGame(browser);
-    await waitForStart(page);
-    await page.click('[data-screen="start"] [data-action="settings"]');
-    await page.click('[data-screen="settings"] [data-option="quality"] [data-value="high"]');
-    await page.click('[data-screen="settings"] [data-action="close"]');
-    await page.click('[data-screen="start"] [data-action="start"]');
-    await page.waitForFunction(() => window.__gameE2E.view().screen === "race");
+    await openMenu(page);
+    await setQuality(page, "high");
+    await setUpRace(page);
+    await startRace(page);
     // Make sure the frame rate is low, whatever this machine manages (software rendering).
     const cdp = await context.newCDPSession(page);
     await cdp.send("Emulation.setCPUThrottlingRate", { rate: 6 });

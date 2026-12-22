@@ -15,6 +15,18 @@ import {
   TRACK_LIST,
   timeTrialId,
 } from "../../shared/dist/index.js";
+import {
+  chooseTrack,
+  menuItem,
+  newRace,
+  onPage,
+  openChampionship,
+  openMenu,
+  setStepper,
+  skipIntro,
+  startTimeTrial,
+  trackList,
+} from "./menu.mjs";
 
 // --- Saved data ------------------------------------------------------------------------
 
@@ -118,11 +130,18 @@ function fakeDesktop() {
   };
 }
 
+/** The main menu's "Race again": the race in the saved choices. */
+async function raceAgain(page) {
+  await menuItem(page, "race");
+  await onPage(page, "race-entry");
+  await click(page, `${S("race-entry")} [data-action="again"]`);
+}
+
 /** Starts the race with the autopilot and runs it `seconds` on. */
 async function race(page, start, seconds) {
   await page.evaluate(() => window.__gameE2E.setAutopilot(true));
   await start();
-  await page.waitForFunction(() => window.__gameE2E.view().screen === "race");
+  await skipIntro(page);
   if (seconds > 0) await page.evaluate((s) => window.__gameE2E.fastForward(s), seconds);
 }
 
@@ -173,35 +192,69 @@ export const scenarios = [];
 
 for (const [who, saved] of Object.entries(PROFILES)) {
   scenarios.push({
-    name: `start, ${who}`,
-    storage: { profile: saved },
+    name: `title and main menu, ${who}`,
+    storage: {
+      profile: saved,
+      // The longest race line: SRL GT, the longest make and track name.
+      ...(who === "level 1"
+        ? {}
+        : { "race-choices.v1": choices({ series: "gt", trackId: "copperbeck-ridge" }) }),
+    },
+    async run({ page, check, ready }) {
+      await ready({ title: true });
+      await check("title", S("title"));
+      await openMenu(page);
+      for (const item of ["race", "championship", "timeTrial", "garage", "challenges", "about"]) {
+        await page.hover(`${S("menu")} [data-action="${item}"]`);
+        await check(`${item} focused`, S("menu"));
+      }
+      if (who === "level 1") return;
+      await menuItem(page, "race");
+      await onPage(page, "race-entry");
+      await check("race again", S("race-entry"));
+      await page.keyboard.press("ArrowDown");
+      await check("new race", S("race-entry"));
+    },
+  });
+}
+
+for (const series of ["stock", "open", "gt"]) {
+  scenarios.push({
+    name: `the way into a race, ${series}`,
+    storage: { profile: MAX_PROFILE },
     async run({ page, check, ready }) {
       await ready();
-      for (const series of ["stock", "open", "gt"]) {
-        await click(page, `[data-option="series"] [data-value="${series}"]`);
-        const tracks = await page
-          .locator('[data-option="track"] button')
-          .evaluateAll((bs) => bs.map((b) => b.dataset.value));
-        for (const t of [tracks[0], tracks.at(-1)]) {
-          await click(page, `[data-option="track"] [data-value="${t}"]`);
-          await check(`${series}, ${t}`, S("start"));
+      await newRace(page);
+      await page.hover(`${S("series")} [data-value="${series}"]`);
+      await check("series", S("series"));
+      await page.click(`${S("series")} [data-value="${series}"]`);
+      if (series === "gt") {
+        await onPage(page, "car");
+        for (const make of GT_MAKE_IDS) {
+          await page.hover(`${S("car")} [data-value="${make}"]`);
+          await check(`car ${make}`, S("car"));
         }
-        // The mode buttons focused, then the links (their focus grows the shadow).
-        for (let i = 0; i < 8; i++)
-          await page.keyboard.press("ArrowDown").then(() => page.waitForTimeout(40));
-        await check(`${series}, links focused`, S("start"));
-        await page.keyboard.press("ArrowUp");
-        await check(`${series}, modes focused`, S("start"));
+        await page.click(`${S("car")} [data-value="brennvik"]`);
       }
-      for (const make of GT_MAKE_IDS)
-        await click(page, `[data-option="make"] [data-value="${make}"]`);
-      await check("gt, last make", S("start"));
+      await onPage(page, "track");
+      for (const t of await trackList(page)) {
+        await chooseTrack(page, t);
+        await check(`track ${t}`, S("track"));
+      }
+      await page.click(`${S("track")} [data-option="track"]`);
+      await onPage(page, "setup");
+      await check("setup", S("setup"));
+      for (const option of ["laps", "opponents", "difficulty", "tyreWear"]) {
+        await setStepper(page, option, "last");
+        await page.hover(`${S("setup")} [data-option="${option}"]`);
+        await check(`setup, ${option}`, S("setup"));
+      }
     },
   });
 }
 
 scenarios.push({
-  name: "start and settings, PC app",
+  name: "menu and settings, PC app",
   storage: {
     profile: MAX_PROFILE,
     "race-choices.v1": choices({ series: "gt", trackId: "copperbeck-ridge" }),
@@ -209,8 +262,8 @@ scenarios.push({
   init: fakeDesktop,
   async run({ page, check, ready }) {
     await ready();
-    await check("gt with Quit", S("start"));
-    await click(page, `${S("start")} [data-action="settings"]`);
+    await check("menu with Quit", S("menu"));
+    await click(page, `${S("menu")} [data-action="settings"]`);
     await click(page, `${S("settings")} [data-tab="display"]`);
     await check("Display", S("settings"));
     await click(page, `${S("settings")} [data-option="vsync"] [data-value="true"]`);
@@ -224,7 +277,7 @@ for (const [who, saved] of Object.entries({ ...PROFILES, "can prestige": PRESTIG
     storage: { profile: saved },
     async run({ page, check, ready }) {
       await ready();
-      await click(page, `${S("start")} [data-action="garage"]`);
+      await click(page, `${S("menu")} [data-action="garage"]`);
       const row = (id) => `${S("garage")} [data-row="${id}"]`;
       for (const key of GARAGE_KEYS) {
         await page.waitForFunction(
@@ -262,7 +315,7 @@ scenarios.push({
   storage: { profile: MAX_PROFILE },
   async run({ page, check, ready }) {
     await ready();
-    await click(page, `${S("start")} [data-action="challenges"]`);
+    await click(page, `${S("menu")} [data-action="challenges"]`);
     await check("today", S("challenges"));
   },
 });
@@ -272,7 +325,7 @@ scenarios.push({
   storage: { profile: MAX_PROFILE },
   async run({ page, check, ready, frames }) {
     await ready();
-    await click(page, `${S("start")} [data-action="settings"]`);
+    await click(page, `${S("menu")} [data-action="settings"]`);
     await check("General", S("settings"));
     await click(page, `${S("settings")} [data-tab="controls"]`);
     await check("Controls", S("settings"));
@@ -297,13 +350,13 @@ scenarios.push({
   storage: { profile: MAX_PROFILE },
   async run({ page, check, ready }) {
     await ready();
-    await click(page, `${S("start")} [data-action="howToPlay"]`);
+    await click(page, `${S("menu")} [data-action="howToPlay"]`);
     for (let i = 0; i < 4; i++) {
       await click(page, `${S("how-to-play")} [data-page="${i}"]`);
       await check(`how to play, page ${i + 1}`, S("how-to-play"));
     }
     await page.keyboard.press("Escape");
-    await click(page, `${S("start")} [data-action="about"]`);
+    await click(page, `${S("menu")} [data-action="about"]`);
     await check("about", S("about"));
   },
 });
@@ -322,7 +375,7 @@ for (const series of ["stock", "open", "gt"]) {
       const C = S("championship");
       const open = async () => {
         await ready();
-        await click(page, `${S("start")} [data-action="championship"]`);
+        await openChampionship(page, series);
       };
       const load = async (saved) => {
         await page.evaluate(
@@ -387,7 +440,16 @@ for (const series of ["stock", "open", "gt"]) {
     },
     async run({ page, check, ready }) {
       await ready();
-      await race(page, () => click(page, `${S("start")} [data-action="start"]`), 0);
+      // The title over the grid, held while it is measured.
+      await page.evaluate(() => window.__gameE2E.setTimeScale(0));
+      await raceAgain(page);
+      await page.locator(S("intro")).waitFor({ state: "visible" });
+      await check("intro", S("intro"));
+      await page.evaluate(() => {
+        window.__gameE2E.setTimeScale(1);
+        window.__gameE2E.setAutopilot(true);
+      });
+      await skipIntro(page);
       await check("on the grid", ".race-hud", '[data-field="first-race-hint"]');
       await page.evaluate(() => window.__gameE2E.fastForward(20));
       for (const [state, values] of HUD_STATES) {
@@ -429,8 +491,9 @@ scenarios.push({
   },
   async run({ page, check, ready }) {
     await ready();
-    await race(page, () => click(page, `${S("start")} [data-action="time-trial"]`), 60);
-    await setHud(page, FULL_HUD);
+    await race(page, () => startTimeTrial(page, { series: "gt", make: "brennvik" }), 60);
+    // Alone on the track: no standings.
+    await setHud(page, { ...FULL_HUD, position: 1, cars: 1 });
     await check("race HUD: everything", ".race-hud", '[data-field="first-race-hint"]');
     await setHud(page, null);
     await page.keyboard.press("Escape");

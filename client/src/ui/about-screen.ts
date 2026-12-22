@@ -1,7 +1,7 @@
 /**
  * About (prompt 18 part C): the game's name and version, the credits with their licences,
  * the note that the league and everything in it is made up, and the privacy note. Opened from
- * the start screen. Enter, Esc, Ⓐ or Ⓑ close it.
+ * the main menu. Enter, Esc, Ⓐ or Ⓑ close it.
  */
 import { GAME_NAME, GAME_VERSION, LEAGUE } from "@game/shared";
 import type { InputAction } from "../input/input-source.js";

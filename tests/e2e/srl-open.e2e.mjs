@@ -6,6 +6,19 @@ import { mkdirSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import {
+  chooseTrack,
+  newRace,
+  onPage,
+  openMenu,
+  setStepper,
+  setUpRace,
+  setupValues,
+  startRace,
+  toTrackPage,
+  trackList,
+  trackShown,
+} from "./menu.mjs";
 import { startServer } from "./serve.mjs";
 
 const require = createRequire(import.meta.url);
@@ -68,29 +81,29 @@ try {
   page.on("pageerror", (err) => errors.push(String(err)));
   const open = async () => {
     await page.goto(URL);
-    await page.waitForFunction(() => window.__gameE2E !== undefined);
-    await page.locator('[data-screen="start"]').waitFor({ state: "visible" });
+    await openMenu(page);
   };
 
   // Series choice: SRL Open shows only its tracks, and the choice survives a reload.
   await open();
   await page.evaluate(() => localStorage.clear());
   await open();
-  await page.click('[data-option="series"] [data-value="open"]');
-  const tracks = await page
-    .locator('[data-option="track"] button')
-    .evaluateAll((bs) => bs.map((b) => b.dataset.value));
+  await toTrackPage(page, { series: "open" });
+  const tracks = await trackList(page);
   const expected = OPEN_TRACKS.map((t) => t.id);
   if ([...tracks].sort().join(",") !== [...expected].sort().join(","))
-    fail(`SRL Open track cards: ${tracks}, expected ${expected}`);
-  const label = (await page.locator('[data-option="track"] .label').textContent()) ?? "";
-  if (!/Open/.test(label)) fail(`track row label does not name the series: "${label}"`);
-  await page.click('[data-option="track"] [data-value="larkmoor-superspeedway"]');
-  await page.reload();
-  await page.waitForFunction(() => window.__gameE2E !== undefined);
-  await page.locator('[data-screen="start"]').waitFor({ state: "visible" });
-  const series = await page.getAttribute('[data-option="series"] button.selected', "data-value");
-  const track = await page.getAttribute('[data-option="track"] button.selected', "data-value");
+    fail(`SRL Open tracks: ${tracks}, expected ${expected}`);
+  const label = (await page.locator('[data-screen="track"] .page-heading').textContent()) ?? "";
+  if (!/Open/.test(label)) fail(`the track page does not name the series: "${label}"`);
+  await chooseTrack(page, "larkmoor-superspeedway");
+  await page.click('[data-screen="track"] [data-option="track"]');
+  await startRace(page);
+  await open();
+  await newRace(page);
+  const series = await page.getAttribute('[data-option="series"] .focused', "data-value");
+  await page.keyboard.press("Enter");
+  await onPage(page, "track");
+  const track = await trackShown(page);
   if (series !== "open" || track !== "larkmoor-superspeedway")
     fail(`after a reload: series "${series}", track "${track}"`);
   console.log("series choice: SRL Open kept after a reload");
@@ -99,21 +112,21 @@ try {
   // An SRL Open race on each of its tracks, the autopilot to the flag.
   for (const t of OPEN_TRACKS) {
     await open();
-    await page.click('[data-option="series"] [data-value="open"]');
-    await page.click(`[data-option="track"] [data-value="${t.id}"]`);
-    const lapValues = await page
-      .locator('[data-option="laps"] button')
-      .evaluateAll((bs) => bs.map((b) => Number(b.dataset.value)));
+    await setUpRace(page, {
+      series: "open",
+      track: t.id,
+      opponents: OPPONENTS,
+      difficulty: DIFFICULTY,
+    });
+    const lapValues = await setupValues(page, "laps");
     if (lapValues.join(",") !== t.laps.join(","))
       fail(`${t.id}: open lap choices ${lapValues}, expected ${t.laps}`);
-    await page.click(`[data-option="laps"] [data-value="${t.laps[0]}"]`);
-    await page.click(`[data-option="opponents"] [data-value="${OPPONENTS}"]`);
-    await page.click(`[data-option="difficulty"] [data-value="${DIFFICULTY}"]`);
+    await setStepper(page, "laps", "first");
     await page.evaluate((scale) => {
       window.__gameE2E.setAutopilot(true);
       window.__gameE2E.setTimeScale(scale);
     }, TIME_SCALE);
-    await page.click('[data-action="start"]');
+    await startRace(page);
     const badge = await page.getAttribute('[data-field="series"]', "data-series");
     if (badge !== "open") fail(`${t.id}: HUD series badge "${badge}"`);
     await page.evaluate(() =>

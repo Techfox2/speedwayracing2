@@ -1,7 +1,7 @@
 /**
  * Leveling on screen (prompt 21 part A, design-language.md "Leveling"): the XP breakdown
  * after a race with its bar filling, the short level-up moment, and the player card on the
- * start screen. Text only through `el` (never HTML); every colour from the theme's CSS
+ * main menu. Text only through `el` (never HTML); every colour from the theme's CSS
  * variables.
  */
 import { type Cosmetic, cosmetic, LEVEL_CURVE, levelInfo, type Profile } from "@game/shared";
@@ -180,7 +180,7 @@ export class LevelUpBanner {
 }
 
 /**
- * The player card on the start screen: the level plate, the bar to the next level, the
+ * The player card on the main menu: the level plate, the bar to the next level, the
  * prestige badge and the player's name and title.
  */
 export class PlayerCard {

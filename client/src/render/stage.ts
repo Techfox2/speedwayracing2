@@ -207,16 +207,13 @@ function buildRoom(): { floor: Blocks; walls: Blocks } {
   tyres(8.2, 1.4, 3);
   w.box(0.9, 0.6, 0.9, 12.6, 0, -2.4, STAGE.crate);
   w.box(0.7, 0.5, 0.7, 12.7, 0.6, -2.4, STAGE.cabinet);
-  // The helmet's pedestal.
-  w.box(0.62, HELMET.y - 0.24, 0.62, HELMET.x, 0, HELMET.z, STAGE.pedestal);
-  w.box(0.74, 0.07, 0.74, HELMET.x, HELMET.y - 0.24, HELMET.z, STAGE.standRim);
   // The pit wall outside.
   w.box(160, 1, 0.3, 0, -0.04, BACK - 13.4, ENV.concreteLight);
   w.box(160, 0.16, 0.36, 0, 0.96, BACK - 13.4, SWATCH.yellow);
   return { floor, walls: w };
 }
 
-/** A driver's helmet in the design's shell and trim colours, on its pedestal. */
+/** A pedestal with a driver's helmet in the design's shell and trim colours. */
 function buildHelmet(style: PlayerStyle, material: MeshToonMaterial): Mesh {
   const shell = style.helmet?.shell ?? CAR_PARTS.helmet;
   const trim = style.helmet?.trim ?? STAGE.wall;
@@ -229,6 +226,8 @@ function buildHelmet(style: PlayerStyle, material: MeshToonMaterial): Mesh {
     );
   const half = Math.PI / 2;
   const blocks = new Blocks();
+  blocks.box(0.62, HELMET.y - 0.24, 0.62, HELMET.x, 0, HELMET.z, STAGE.pedestal);
+  blocks.box(0.74, 0.07, 0.74, HELMET.x, HELMET.y - 0.24, HELMET.z, STAGE.standRim);
   // The visor faces +z; the trim runs over the top from front to back.
   blocks
     .add(new SphereGeometry(0.3, 28, 18), shell, at(0.92, 1, 1.08))
@@ -341,6 +340,7 @@ export class MenuStage {
   /** The player's car on the stand (and their helmet), in place of any line-up. */
   setCar(car: StageCar): void {
     this.clearRow();
+    if (this.helmet) this.helmet.visible = true;
     if (this.car && sameCar(this.car.shown, car)) {
       this.car.visual.root.visible = true;
       return;
@@ -373,6 +373,7 @@ export class MenuStage {
     }
     this.row.focused = focused;
     if (this.car) this.car.visual.root.visible = false;
+    if (this.helmet) this.helmet.visible = false;
     this.go(lineUp(cars.length, this.aspect).shot);
   }
 
@@ -453,7 +454,7 @@ export class MenuStage {
       const speed = dt > 0 && !this.still ? (out - before) / dt : 0;
       car.root.position.set(xs[k] ?? 0, 0, out - DRIVE_FORWARD / 2);
       // Nose towards the camera, a little to the side, so the number shows.
-      car.root.rotation.y = ((270 - 28) * Math.PI) / 180;
+      car.root.rotation.y = ((270 - 16) * Math.PI) / 180;
       car.animate({ ...PARKED, speed }, dt);
     });
   }

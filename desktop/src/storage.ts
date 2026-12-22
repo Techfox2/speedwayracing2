@@ -1,6 +1,6 @@
 /**
  * Saves as files (prompt 20 part A): the PC app keeps the same key/value pairs the web version
- * keeps in localStorage (settings, start-screen choices, seen hints, championship seasons), one
+ * keeps in localStorage (settings, race choices, seen hints, championship seasons), one
  * JSON file per key in a `saves` folder of the app's user-data folder, so the formats match
  * the web storage exactly and a player can back them up (or Steam Cloud can carry them later).
  *

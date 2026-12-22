@@ -24,6 +24,7 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { LIMITS, measureLayout } from "./layout-measure.mjs";
 import { scenarios } from "./layout-scenarios.mjs";
+import { openMenu } from "./menu.mjs";
 import { startServer } from "./serve.mjs";
 
 const require = createRequire(import.meta.url);
@@ -86,6 +87,11 @@ const ALL_SIZES = [
   zoomed(1920, 1080, 1.5),
   plain(1280, 720, 1.5),
   plain(1280, 720, 2),
+  // The setting "Text and buttons" at its ends (prompt 22 part B).
+  { ...plain(1280, 720), name: "1280×720 UI 80%", ui: 0.8 },
+  { ...plain(1280, 720), name: "1280×720 UI 130%", ui: 1.3 },
+  { ...plain(800, 600), name: "800×600 UI 130%", ui: 1.3 },
+  { ...plain(1920, 1080), name: "1920×1080 UI 130%", ui: 1.3 },
 ];
 const SIZES = args.sizes
   ? ALL_SIZES.filter((s) => args.sizes.split(",").some((t) => s.name.includes(t)))
@@ -143,13 +149,18 @@ async function runScenario(browser, scenario, fonts) {
         }),
       n,
     );
-  const setSize = (size) =>
-    cdp.send("Emulation.setDeviceMetricsOverride", {
+  const setSize = async (size) => {
+    await cdp.send("Emulation.setDeviceMetricsOverride", {
       width: size.width,
       height: size.height,
       deviceScaleFactor: size.scale,
       mobile: false,
     });
+    await page.evaluate(
+      (ui) => document.documentElement.style.setProperty("--ui-scale", String(ui)),
+      size.ui ?? 1,
+    );
+  };
   /** Measures the screens `roots` in the state shown now, at every size. */
   const check = async (state, ...roots) => {
     checked.states.add(`${scenario.name}: ${state}`);
@@ -160,7 +171,11 @@ async function runScenario(browser, scenario, fonts) {
         [size.width, size.height],
       );
       await frames(3);
-      const list = await page.evaluate(measureLayout, { roots, limits: LIMITS });
+      // The key bar stands under every menu page.
+      const list = await page.evaluate(measureLayout, {
+        roots: [...roots, '[data-field="keybar"]'],
+        limits: LIMITS,
+      });
       checked.measures++;
       for (const f of list)
         findings.push({ scenario: scenario.name, state, size: size.name, fonts, ...f });
@@ -175,7 +190,8 @@ async function runScenario(browser, scenario, fonts) {
     await setSize({ width: 1280, height: 720, scale: 1 });
     await frames(2);
   };
-  const ready = async () => {
+  /** The game is loaded and held for measuring; past the title unless `title` is wanted. */
+  const ready = async ({ title = false } = {}) => {
     await page.waitForFunction(() => window.__gameE2E !== undefined, null, { timeout: 90_000 });
     await page.evaluate(async () => {
       window.__gameE2E.setDrawing(false);
@@ -186,6 +202,7 @@ async function runScenario(browser, scenario, fonts) {
       content:
         "*, *::before, *::after { pointer-events: auto !important; transition: none !important; }",
     });
+    if (!title) await openMenu(page);
     await frames(3);
   };
   try {

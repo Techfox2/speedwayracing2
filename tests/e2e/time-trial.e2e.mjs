@@ -13,6 +13,7 @@ import { mkdirSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { chooseTrack, onPage, openMenu, skipIntro, startTimeTrial, toTrackPage } from "./menu.mjs";
 import { startServer } from "./serve.mjs";
 
 const require = createRequire(import.meta.url);
@@ -70,8 +71,7 @@ async function newPage(browser, storage = {}) {
     for (const [key, value] of Object.entries(values)) localStorage.setItem(key, value);
   }, storage);
   await page.goto(URL);
-  await page.waitForFunction(() => window.__gameE2E !== undefined);
-  await page.locator('[data-screen="start"]').waitFor({ state: "visible" });
+  await openMenu(page);
   return { page, errors };
 }
 
@@ -81,10 +81,8 @@ async function shot(page, name) {
 
 const view = (page) => page.evaluate(() => window.__gameE2E.view());
 
-async function chooseOval(page) {
-  await page.click('[data-option="series"] [data-value="stock"]');
-  await page.click('[data-option="track"] [data-value="proving-oval"]');
-}
+/** Main menu → a time trial in SRL Stock on the Proving Oval. */
+const ovalTrial = (page) => startTimeTrial(page, { track: "proving-oval" });
 
 const server = startServer();
 let browser;
@@ -96,19 +94,16 @@ try {
 
   {
     const { page, errors } = await newPage(browser);
-    await chooseOval(page);
-    const mode = page.locator('[data-screen="start"] [data-action="time-trial"]');
-    if (!(await mode.isVisible())) fail("no Time trial button beside Quick race");
-    const pb = page.locator(
-      '[data-option="track"] [data-value="proving-oval"] [data-field="track-pb"]',
-    );
+    await toTrackPage(page, { mode: "timeTrial" });
+    await chooseTrack(page, "proving-oval");
+    const pb = page.locator('[data-screen="track"] [data-field="track-pb"]');
     if (await pb.isVisible()) fail("a personal best shows before any time trial");
     await page.evaluate((scale) => {
       window.__gameE2E.setAutopilot(true);
       window.__gameE2E.setTimeScale(scale);
     }, TIME_SCALE);
-    await mode.click();
-    await page.waitForFunction(() => window.__gameE2E.view().screen === "race");
+    await page.click('[data-screen="track"] [data-option="track"]');
+    await skipIntro(page);
     let v = await view(page);
     if (v.cars !== 1) fail(`a time trial has ${v.cars} cars, not 1`);
     if (v.timeTrial?.ghost !== "none")
@@ -181,7 +176,7 @@ try {
     // Race again: the time trial restarts with the ghost; the player waits on the line.
     await page.evaluate(() => window.__gameE2E.setAutopilot(false));
     await results.locator('[data-action="again"]').click();
-    await page.waitForFunction(() => window.__gameE2E.view().screen === "race");
+    await skipIntro(page);
     v = await view(page);
     if (v.timeTrial?.ghost !== "shown")
       fail(`after a restart the ghost is "${v.timeTrial?.ghost}"`);
@@ -206,16 +201,17 @@ try {
     await shot(page, "time-trial-ghost");
     passed("after Race again the ghost of the best lap is loaded and drawn, driving away");
 
-    // Back at the start screen: the track card shows the personal best.
+    // Back at the main menu: the track page shows the personal best.
     await page.keyboard.press("Escape");
     await page.locator('[data-screen="pause"] [data-action="endSession"]').click();
     await results.waitFor({ state: "visible" });
     await results.locator('[data-action="back"]').click();
-    await page.locator('[data-screen="start"]').waitFor({ state: "visible" });
+    await onPage(page, "menu");
+    await toTrackPage(page, { mode: "timeTrial" });
     await pb.waitFor({ state: "visible" });
     const pbText = await pb.textContent();
-    if (!pbText?.startsWith("PB ")) fail(`the track card shows "${pbText}"`);
-    passed(`the track card shows the personal best: ${pbText}`);
+    if (!pbText?.startsWith("Your best ")) fail(`the track page shows "${pbText}"`);
+    passed(`the track page shows the personal best: ${pbText}`);
     await shot(page, "start-pb");
     if (errors.length > 0) fail(`page errors: ${errors.join(" | ")}`);
     await page.close();
@@ -226,12 +222,11 @@ try {
     const ghost = JSON.parse(
       await (async () => {
         const { page } = await newPage(browser);
-        await chooseOval(page);
         await page.evaluate((scale) => {
           window.__gameE2E.setAutopilot(true);
           window.__gameE2E.setTimeScale(scale);
         }, TIME_SCALE);
-        await page.click('[data-action="time-trial"]');
+        await ovalTrial(page);
         await page.waitForFunction(
           () => (window.__gameE2E.view().timeTrial?.laps.length ?? 0) >= 1,
           null,
@@ -245,9 +240,7 @@ try {
     const { page, errors } = await newPage(browser, {
       [`ghost.${ID}`]: JSON.stringify({ ...ghost, finalHash: "00000000" }),
     });
-    await chooseOval(page);
-    await page.click('[data-action="time-trial"]');
-    await page.waitForFunction(() => window.__gameE2E.view().screen === "race");
+    await ovalTrial(page);
     const v = await view(page);
     if (v.timeTrial?.ghost !== "outdated") fail(`a changed ghost is "${v.timeTrial?.ghost}"`);
     await page.waitForTimeout(500);

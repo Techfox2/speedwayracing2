@@ -12,6 +12,7 @@ import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
+import { openMenu, setQuality, setUpRace, startRace } from "./menu.mjs";
 
 const require = createRequire(import.meta.url);
 let chromium;
@@ -76,17 +77,10 @@ try {
     });
     page.on("pageerror", (err) => console.error(String(err)));
     await page.goto(URL);
-    await page.waitForFunction(() => window.__gameE2E !== undefined);
-    await page.locator('[data-screen="start"]').waitFor({ state: "visible", timeout: 60_000 });
-    await page.click(`[data-option="series"] [data-value="${args.series}"]`);
-    await page.click(`[data-option="track"] [data-value="${trackId}"]`);
-    await page.click(`[data-option="opponents"] [data-value="${OPPONENTS}"]`);
-    // The graphics preset is on the settings screen since prompt 18 part C.
-    await page.click('[data-screen="start"] [data-action="settings"]');
-    await page.click(`[data-screen="settings"] [data-option="quality"] [data-value="${quality}"]`);
-    await page.click('[data-screen="settings"] [data-action="close"]');
-    await page.click('[data-action="start"]');
-    await page.locator('[data-screen="start"]').waitFor({ state: "hidden" });
+    await openMenu(page);
+    await setQuality(page, quality);
+    await setUpRace(page, { series: args.series, track: trackId, opponents: OPPONENTS });
+    await startRace(page);
     await page.evaluate(() => {
       window.__gameE2E.setCamera(null);
       window.__gameE2E.setAutopilot(true);

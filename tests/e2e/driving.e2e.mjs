@@ -7,6 +7,7 @@ import { mkdirSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { openMenu, setUpRace, startRace } from "./menu.mjs";
 import { startServer } from "./serve.mjs";
 
 const require = createRequire(import.meta.url);
@@ -64,15 +65,10 @@ try {
   });
   page.on("pageerror", (err) => errors.push(String(err)));
   await page.goto(URL);
-  await page.waitForFunction(() => window.__gameE2E !== undefined);
-  await page.locator('[data-screen="start"]').waitFor({ state: "visible", timeout: 60_000 });
+  await openMenu(page);
   await page.evaluate(() => localStorage.clear());
-  await page.click('[data-option="series"] [data-value="stock"]');
-  await page.click('[data-option="track"] [data-value="proving-oval"]');
-  await page.locator('[data-option="opponents"] button').first().click();
-  await page.locator('[data-option="laps"] button').first().click();
-  await page.click('[data-action="start"]');
-  await page.locator('[data-screen="start"]').waitFor({ state: "hidden" });
+  await setUpRace(page, { track: "proving-oval", opponents: "first", laps: "first" });
+  await startRace(page);
   await page.waitForFunction(() => window.__gameE2E.view().phase !== "countdown", null, {
     timeout: 30_000,
   });

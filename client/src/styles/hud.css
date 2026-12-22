@@ -384,6 +384,23 @@
   transform: translateX(-50%);
 }
 
+/* In a narrow window the standings are the wider side: the column stands in the middle of the
+   room that is left. */
+@media (max-width: 1100px) {
+  .hud-messages {
+    left: 53%;
+  }
+
+  /* No standings (a time trial, or hidden): the room is on the other side. */
+  .standings[hidden] ~ .hud-messages {
+    left: 46%;
+  }
+
+  .hud-messages > * {
+    max-width: 34vw;
+  }
+}
+
 .wrong-way {
   position: relative;
   padding: calc(10 * var(--u)) calc(30 * var(--u));
@@ -465,7 +482,7 @@
   display: flex;
   gap: calc(10 * var(--u));
   align-items: center;
-  max-width: min(calc(580 * var(--u)), 36vw);
+  max-width: min(calc(580 * var(--u)), 38vw);
   padding: calc(8 * var(--u)) calc(18 * var(--u));
   font-weight: 700;
   isolation: isolate;

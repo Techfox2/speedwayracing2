@@ -7,6 +7,7 @@ import { mkdirSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { openMenu, setStepper, setUpRace, setupValue, setupValues, startRace } from "./menu.mjs";
 import { startServer } from "./serve.mjs";
 
 const require = createRequire(import.meta.url);
@@ -64,37 +65,36 @@ try {
   page.on("pageerror", (err) => errors.push(String(err)));
   const open = async () => {
     await page.goto(URL);
-    await page.waitForFunction(() => window.__gameE2E !== undefined);
-    await page.locator('[data-screen="start"]').waitFor({ state: "visible" });
+    await openMenu(page);
   };
 
   // Tyre-wear choice: High is kept after a reload (open question #49, answered).
   await open();
   await page.evaluate(() => localStorage.clear());
   await open();
-  const first = await page.getAttribute('[data-option="tyreWear"] button.selected', "data-value");
+  await setUpRace(page);
+  const first = await setupValue(page, "tyreWear");
   if (first !== "normal") fail(`default tyre wear "${first}", expected "normal"`);
-  await page.click('[data-option="tyreWear"] [data-value="high"]');
-  await page.reload();
-  await page.waitForFunction(() => window.__gameE2E !== undefined);
-  await page.locator('[data-screen="start"]').waitFor({ state: "visible" });
-  const kept = await page.getAttribute('[data-option="tyreWear"] button.selected', "data-value");
+  await setStepper(page, "tyreWear", "high");
+  await startRace(page);
+  await open();
+  await setUpRace(page);
+  const kept = await setupValue(page, "tyreWear");
   if (kept !== "high") fail(`after a reload: tyre wear "${kept}", expected "high"`);
   console.log("tyre-wear choice: High kept after a reload");
   await page.screenshot({ path: join(outDir, "start-tyre-wear.png") });
 
   for (const r of RACES) {
     await open();
-    await page.click('[data-option="series"] [data-value="stock"]');
-    await page.click(`[data-option="track"] [data-value="${r.id}"]`);
-    const lapValues = await page
-      .locator('[data-option="laps"] button')
-      .evaluateAll((bs) => bs.map((b) => Number(b.dataset.value)));
+    await setUpRace(page, {
+      track: r.id,
+      opponents: OPPONENTS,
+      difficulty: "medium",
+      tyreWear: "high",
+    });
+    const lapValues = (await setupValues(page, "laps")).map(Number);
     const laps = lapValues.find((n) => n > r.pitLap) ?? fail(`${r.id}: no lap choice > pit lap`);
-    await page.click(`[data-option="laps"] [data-value="${laps}"]`);
-    await page.click(`[data-option="opponents"] [data-value="${OPPONENTS}"]`);
-    await page.click('[data-option="difficulty"] [data-value="medium"]');
-    await page.click('[data-option="tyreWear"] [data-value="high"]');
+    await setStepper(page, "laps", laps);
     await page.evaluate(
       ([scale, lap, service]) => {
         window.__gameE2E.setAutopilot(true);
@@ -103,7 +103,7 @@ try {
       },
       [TIME_SCALE, r.pitLap, r.service],
     );
-    await page.click('[data-action="start"]');
+    await startRace(page);
     console.log(`${r.id}: High wear, ${laps} laps, autopilot boxes on lap ${r.pitLap}`);
 
     // The stop: the HUD shows the pit panel with the limiter and then the service timer.

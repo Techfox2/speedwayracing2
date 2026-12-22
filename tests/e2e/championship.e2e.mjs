@@ -20,6 +20,7 @@ import {
   seasonStandings,
   serializeSeason,
 } from "../../shared/dist/index.js";
+import { openChampionship, openMenu, skipIntro } from "./menu.mjs";
 import { startServer } from "./serve.mjs";
 
 const require = createRequire(import.meta.url);
@@ -93,8 +94,7 @@ try {
   page.on("pageerror", (err) => errors.push(String(err)));
   const open = async () => {
     await page.goto(URL);
-    await page.waitForFunction(() => window.__gameE2E !== undefined);
-    await page.locator('[data-screen="start"]').waitFor({ state: "visible" });
+    await openMenu(page);
   };
   const champ = page.locator('[data-screen="championship"]');
   const panel = champ.locator(".panel");
@@ -117,13 +117,11 @@ try {
     await page.waitForTimeout(100);
   };
 
-  // A new SRL Stock season from the start screen (Easy AI).
+  // A new SRL Stock season from the main menu (Easy AI).
   await open();
   await page.evaluate(() => localStorage.clear());
   await open();
-  await page.click('[data-option="series"] [data-value="stock"]');
-  await page.click('[data-action="championship"]');
-  await champ.waitFor({ state: "visible" });
+  await openChampionship(page, "stock");
   await page.click('[data-action="difficulty-easy"]');
   await page.click('[data-action="start-season"]');
   const status = await champ.locator('[data-field="status"]').textContent();
@@ -142,7 +140,7 @@ try {
     window.__gameE2E.setTimeScale(scale);
   }, TIME_SCALE);
   await page.click('[data-action="race-round"]');
-  await page.waitForFunction(() => window.__gameE2E.view().screen === "race");
+  await skipIntro(page);
   const raced = await page.evaluate(() => window.__gameE2E.view());
   const first = CALENDARS.stock.rounds[0];
   if (raced.trackId !== first.trackId || raced.laps !== first.laps || raced.cars !== 12)
@@ -199,14 +197,13 @@ try {
     window.__gameE2E.setTimeScale(1);
   });
   await open();
-  await page.click('[data-action="championship"]');
-  await champ.waitFor({ state: "visible" });
+  await openChampionship(page, "stock");
   const resumed = await champ.locator('[data-field="status"]').textContent();
   if (!/Round 2 of 5/.test(resumed ?? "")) fail(`after a reload: "${resumed}"`);
   const done = await champ.locator('[data-field="calendar"] .round[data-state="done"]').count();
   if (done !== 1) fail(`after a reload: ${done} rounds done`);
   await page.click('[data-action="race-round"]');
-  await page.waitForFunction(() => window.__gameE2E.view().screen === "race");
+  await skipIntro(page);
   const second = await page.evaluate(() => window.__gameE2E.view());
   const next = CALENDARS.stock.rounds[1];
   if (second.trackId !== next.trackId || second.laps !== next.laps)
@@ -215,8 +212,7 @@ try {
 
   // Starting over asks first; keeping the season keeps it.
   await open();
-  await page.click('[data-action="championship"]');
-  await champ.waitFor({ state: "visible" });
+  await openChampionship(page, "stock");
   await page.click('[data-action="new-season"]');
   const ask = await champ.locator('[data-field="confirm"]').textContent();
   if (!/1 of 5 rounds raced/.test(ask ?? "")) fail(`new-season confirmation: "${ask}"`);
@@ -232,9 +228,7 @@ try {
     [seasonKey("open"), serializeSeason(final)],
   );
   await open();
-  await page.click('[data-option="series"] [data-value="open"]');
-  await page.click('[data-action="championship"]');
-  await champ.waitFor({ state: "visible" });
+  await openChampionship(page, "open");
   await page.click('[data-action="final"]');
   const heading = await champ.locator('[data-field="heading"]').textContent();
   const champion = seasonStandings(final)[0];

@@ -8,7 +8,6 @@
  */
 import {
   DEFAULT_RACE_CONFIG,
-  GAME_NAME,
   GT_MAKE_IDS,
   GT_MAKES,
   LEAGUE,
@@ -54,8 +53,9 @@ import {
 } from "../theme/tokens.js";
 import { el } from "../ui/dom.js";
 import type { Page } from "../ui/page.js";
+import type { RaceChoices } from "../ui/race-choices.js";
+import { SetupPage } from "../ui/race-pages.js";
 import { ResultsScreen } from "../ui/results-screen.js";
-import { StartScreen } from "../ui/start-screen.js";
 import "../style.css";
 import "./styleboard.css";
 
@@ -517,23 +517,21 @@ function showPage(inner: HTMLElement, page: Page): void {
 
 {
   const row = el("div", "mock-row");
-  const start = frame("Start screen", gridShot);
+  const start = frame("Race setup", gridShot);
   const startInner = start.querySelector<HTMLElement>(".mock-inner");
   if (startInner) {
-    const page = new StartScreen(
-      GAME_NAME,
-      {
-        series: "stock",
-        make: "cft",
-        trackId: track.def.id,
-        laps: 3,
-        opponents,
-        difficulty: "medium",
-        tyreWear: "high",
-        quality: "high",
-      },
-      () => {},
-    );
+    const choices: RaceChoices = {
+      series: "stock",
+      make: "cft",
+      trackId: track.def.id,
+      laps: 3,
+      opponents,
+      difficulty: "medium",
+      tyreWear: "high",
+      quality: "high",
+    };
+    const page = new SetupPage({ choices, mode: "race", change: () => {} }, () => {});
+    page.shown();
     showPage(startInner, page);
   }
   const hud = frame("Race HUD", chase);

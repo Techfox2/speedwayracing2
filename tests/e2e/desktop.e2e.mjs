@@ -7,7 +7,7 @@
 // screen (with Quit) and the Display settings at device scale factor 2 to
 // e2e/output/desktop/.
 //
-// Checks: the app reaches the start screen with the desktop bridge, Quit and no device page;
+// Checks: the app reaches the main menu with the desktop bridge, Quit and no device page;
 // the menu music starts without a key press; a quick race starts and the car drives; a setting
 // changed in the app is written to its save file, kept after Quit (the start screen's button)
 // and a relaunch; the Display tab (prompt 20 part B) changes the render scale, the frame-rate
@@ -16,7 +16,8 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { launchApp, root, waitForExit, waitForStart, withDisplay } from "./electron-app.mjs";
+import { launchApp, root, waitForExit, waitForMenu, withDisplay } from "./electron-app.mjs";
+import { setUpRace } from "./menu.mjs";
 
 withDisplay();
 
@@ -56,7 +57,7 @@ try {
   let mainLog;
   ({ app, page, errors, mainLog } = await launch({ scale: SHOTS ? 2 : undefined }));
   await page.waitForFunction(() => window.__gameE2E !== undefined, null, { timeout: 60_000 });
-  await waitForStart(page);
+  await waitForMenu(page);
   if ((await page.title()) !== GAME_NAME) fail(`window title "${await page.title()}"`);
   const bridge = await page.evaluate(() => ({
     present: typeof window.desktopBridge === "object",
@@ -80,10 +81,10 @@ try {
   ];
   if (JSON.stringify(bridge.keys) !== JSON.stringify(expected))
     fail(`bridge API is not the minimal one: ${bridge.keys.join(", ")}`);
-  await page.locator('[data-screen="start"] [data-action="quit"]').waitFor({ timeout: 5000 });
+  await page.locator('[data-screen="menu"] [data-action="quit"]').waitFor({ timeout: 5000 });
   if (await page.locator('[data-screen="unsupported"]').count())
     fail("the unsupported-device page shows in the app");
-  passed(`the app reaches the start screen ("${GAME_NAME}", the bridge, Quit, no device page)`);
+  passed(`the app reaches the main menu ("${GAME_NAME}", the bridge, Quit, no device page)`);
 
   // Sound with no key press: a desktop app has no autoplay rule.
   await page.waitForFunction(() => window.__gameE2E.audio().context === "running", null, {
@@ -97,7 +98,7 @@ try {
   }
 
   // A setting: master volume 80% → 70% in Settings (keyboard), written to its file.
-  await page.click('[data-screen="start"] [data-action="settings"]');
+  await page.click('[data-screen="menu"] [data-action="settings"]');
   await page.locator('[data-screen="settings"]').waitFor({ state: "visible", timeout: 5000 });
   // One key per few frames: the game reads keys once a frame, and software rendering in a
   // container makes frames slow (two presses in one frame count once; back wins over left).
@@ -144,7 +145,8 @@ try {
   await page.locator('[data-screen="settings"]').waitFor({ state: "hidden", timeout: 5000 });
 
   // A quick race: the autopilot drives for a few seconds.
-  await page.click('[data-screen="start"] [data-action="start"]');
+  await setUpRace(page);
+  await page.click('[data-screen="setup"] [data-action="start"]');
   await page.waitForFunction(() => window.__gameE2E.view().screen === "race", null, {
     timeout: 30_000,
   });
@@ -154,11 +156,18 @@ try {
   });
   const lap = await page.evaluate(() => window.__gameE2E.trackSummary().length);
   const s0 = await page.evaluate(() => window.__gameE2E.player().s);
-  await page.waitForTimeout(4000);
-  const s1 = await page.evaluate(() => window.__gameE2E.player().s);
-  const driven = (((s1 - s0) % lap) + lap) % lap;
-  if (!(driven > 20)) fail(`the car did not drive in the app (${s0} → ${s1} m)`);
-  passed(`a quick race runs in the app (the car drove ${driven.toFixed(0)} m in 4 s)`);
+  // (Time enough for a computer without a graphics card, where the game runs slowly.)
+  await page
+    .waitForFunction(
+      ([from, length]) => (((window.__gameE2E.player().s - from) % length) + length) % length > 20,
+      [s0, lap],
+      { timeout: 60_000 },
+    )
+    .catch(async () => {
+      const s1 = await page.evaluate(() => window.__gameE2E.player().s);
+      fail(`the car did not drive in the app (${s0} → ${s1} m)`);
+    });
+  passed("a quick race runs in the app (the car drove more than 20 m)");
 
   const saveFile = join(userData, "saves", "settings.v1.json");
   await page.waitForTimeout(300);
@@ -174,7 +183,7 @@ try {
   // --- Second launch: the setting is kept; fullscreen; Quit ---------------------------------
   ({ app, page, errors, mainLog } = await launch());
   await page.waitForFunction(() => window.__gameE2E !== undefined, null, { timeout: 60_000 });
-  await waitForStart(page);
+  await waitForMenu(page);
   const kept = await page.evaluate(() => window.__gameE2E.audio().master);
   const keptSettings = await page.evaluate(() =>
     JSON.parse(window.desktopBridge.loadSaves()["settings.v1"]),
@@ -222,30 +231,30 @@ try {
   const full = await page.evaluate(() => [...window.__largestSize, screen.width, screen.height]);
   if (full[0] <= before[0] && full[1] <= before[1])
     fail(`fullscreen window is no larger: ${before} → ${full}`);
-  // Enter alone (with Alt) must not also confirm a menu choice: still on the start screen.
+  // Enter alone (with Alt) must not also confirm a menu choice: still on the main menu.
   await page.keyboard.press("Alt+Enter");
   await waitFullscreen(false, "Alt+Enter");
-  if ((await page.evaluate(() => window.__gameE2E.view().screen)) !== "start")
+  if ((await page.evaluate(() => window.__gameE2E.view().screen)) !== "menu")
     fail("Alt+Enter also started a race");
   await page.keyboard.press("Alt+Enter");
   await waitFullscreen(true, "Alt+Enter again");
   passed(`F11 and Alt+Enter toggle fullscreen (${before.join("×")} → ${full[0]}×${full[1]})`);
 
-  // Quit from the start screen: the app ends (and remembers fullscreen).
-  await page.click('[data-screen="start"] [data-action="quit"]');
+  // Quit from the main menu: the app ends (and remembers fullscreen).
+  await page.click('[data-screen="menu"] [data-action="quit"]');
   const code = await waitForExit(app);
-  passed(`Quit on the start screen ends the app (exit code ${code})`);
+  passed(`Quit on the main menu ends the app (exit code ${code})`);
   allErrors.push(...errors);
   const windowFile = JSON.parse(readFileSync(join(userData, "window", "window.v1.json"), "utf8"));
   if (windowFile.fullscreen !== true) fail(`window state not saved: ${JSON.stringify(windowFile)}`);
 
   // --- Third launch: fullscreen remembered; nothing requested from outside ---------------
   ({ app, page, errors, mainLog } = await launch());
-  await waitForStart(page);
+  await waitForMenu(page);
   await waitFullscreen(true, "relaunch");
   passed("the app relaunches fullscreen, as it was left");
   // Display → Window shows fullscreen and switches the window both ways.
-  await page.click('[data-screen="start"] [data-action="settings"]');
+  await page.click('[data-screen="menu"] [data-action="settings"]');
   await page.click('[data-screen="settings"] [data-tab="display"]');
   const windowRow = '[data-screen="settings"] [data-option="window"]';
   const shown = await page.locator(`${windowRow} .selected`).textContent();
