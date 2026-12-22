@@ -36,12 +36,15 @@ export interface TrackFacts {
   readonly banking: string;
 }
 
+/** A number and its unit, which a line break never separates (prompt 22). */
+export const withUnit = (value: string | number, unit: string) => `${value}\u00a0${unit}`;
+
 export function trackFacts(data: TrackData, track: Track): TrackFacts {
   const miles = track.length / METRES_PER_MILE;
   const metres =
     track.length >= 1000
-      ? `${(track.length / 1000).toFixed(2)} km`
-      : `${Math.round(track.length)} m`;
+      ? withUnit((track.length / 1000).toFixed(2), "km")
+      : withUnit(Math.round(track.length), "m");
   if (track.def.road) {
     let low = Number.POSITIVE_INFINITY;
     let high = Number.NEGATIVE_INFINITY;
@@ -53,8 +56,8 @@ export function trackFacts(data: TrackData, track: Track): TrackFacts {
     const climb = Math.round(high - low);
     return {
       type: TRACK_TYPE_LABELS[data.type],
-      length: `${miles.toFixed(2)} mi · ${metres}`,
-      banking: `${roadCorners(track).length} corners · ${climb > 0 ? `${climb} m climb` : "flat"}`,
+      length: `${withUnit(miles.toFixed(2), "mi")} · ${metres}`,
+      banking: `${withUnit(roadCorners(track).length, "corners")} · ${climb > 0 ? withUnit(withUnit(climb, "m"), "climb") : "flat"}`,
     };
   }
   let turns = 0;
@@ -67,8 +70,8 @@ export function trackFacts(data: TrackData, track: Track): TrackFacts {
   const deg = (a: number) => `${Math.round(a * DEG)}°`;
   return {
     type: TRACK_TYPE_LABELS[data.type],
-    length: `${miles.toFixed(2)} mi · ${metres}`,
-    banking: kink > 0 ? `${deg(turns)} turns · ${deg(kink)} kink` : `${deg(turns)} turns`,
+    length: `${withUnit(miles.toFixed(2), "mi")} · ${metres}`,
+    banking: withUnit(deg(turns), "turns") + (kink > 0 ? ` · ${withUnit(deg(kink), "kink")}` : ""),
   };
 }
 

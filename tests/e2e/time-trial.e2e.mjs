@@ -9,11 +9,11 @@
 // and the personal-best XP, and the track card shows the PB. Race again restarts the time
 // trial with the ghost loaded; with the player held on the line the translucent ghost drives
 // away. A ghost saved with other physics is marked outdated and not drawn.
-import { spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { startServer } from "./serve.mjs";
 
 const require = createRequire(import.meta.url);
 let chromium;
@@ -25,7 +25,6 @@ try {
 }
 
 const here = dirname(fileURLToPath(import.meta.url));
-const root = join(here, "..", "..");
 const outDir = join(here, "output", "time-trial");
 mkdirSync(outDir, { recursive: true });
 const SHOTS = process.argv.includes("--shots");
@@ -87,11 +86,7 @@ async function chooseOval(page) {
   await page.click('[data-option="track"] [data-value="proving-oval"]');
 }
 
-const server = spawn("pnpm", ["--filter", "@game/client", "preview:e2e"], {
-  cwd: root,
-  stdio: "ignore",
-  detached: true,
-});
+const server = startServer();
 let browser;
 try {
   await waitForServer(URL);
@@ -118,10 +113,11 @@ try {
     if (v.cars !== 1) fail(`a time trial has ${v.cars} cars, not 1`);
     if (v.timeTrial?.ghost !== "none")
       fail(`the first time trial has a ghost: ${v.timeTrial?.ghost}`);
-    if (
-      !(await page.locator('[data-field="position"]').first().textContent())?.includes("Time trial")
-    )
-      fail("the HUD does not say Time trial");
+    // (The HUD's text follows on the race's first frame.)
+    await page
+      .locator('[data-field="position"]', { hasText: "Time trial" })
+      .waitFor({ timeout: 30_000 })
+      .catch(() => fail("the HUD does not say Time trial"));
     passed("a time trial starts alone on the track (1 car), with no ghost yet");
 
     await page.waitForFunction(
@@ -266,7 +262,5 @@ try {
   console.log("time-trial e2e: all checks passed");
 } finally {
   await browser?.close();
-  try {
-    process.kill(-server.pid);
-  } catch {}
+  server.stop();
 }

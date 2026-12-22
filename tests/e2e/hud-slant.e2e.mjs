@@ -12,12 +12,11 @@
 // --shots saves the race HUD at device scale factor 2 for each field size (the player's
 // highlight moved to the middle of the list) and the start screen at 1280×720 for each
 // series; --results also races to the results screen.
-import { spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import { createRequire } from "node:module";
-import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
+import { startServer } from "./serve.mjs";
 
 const require = createRequire(import.meta.url);
 let chromium;
@@ -28,8 +27,6 @@ try {
   process.exit(1);
 }
 
-const here = dirname(fileURLToPath(import.meta.url));
-const root = join(here, "..", "..");
 const { values: args } = parseArgs({
   options: {
     shots: { type: "string" },
@@ -94,7 +91,7 @@ function measure({ blocks, minGap }) {
   );
   const tan = Math.tan((slantDeg * Math.PI) / 180);
   const outline = Number.parseFloat(
-    getComputedStyle(document.documentElement).getPropertyValue("--outline"),
+    getComputedStyle(document.querySelector(".hud-panel"), "::before").borderLeftWidth,
   );
   /** Layout box (before transforms) in page coordinates. */
   const layoutBox = (el) => {
@@ -112,10 +109,13 @@ function measure({ blocks, minGap }) {
     const el = document.querySelector(block);
     if (!el || el.offsetParent === null) continue;
     const box = layoutBox(el);
-    // A block's own translation (e.g. the centred wrong-way warning) moves its outline too.
+    // A translation (e.g. of the centred column the warnings stand in) moves its outline too.
     const own = new DOMMatrix(getComputedStyle(el).transform);
-    box.x += own.e;
-    box.y += own.f;
+    for (let n = el; n; n = n.offsetParent) {
+      const moved = new DOMMatrix(getComputedStyle(n).transform);
+      box.x += moved.e;
+      box.y += moved.f;
+    }
     // The slant is a skewX about the block's transform origin (on the block or, for short
     // blocks, on its ::before layer of the same size): it moves a point at height y
     // sideways by (y - oy)·tan.
@@ -187,11 +187,16 @@ function measureStart(minText) {
   const screen = document.querySelector('[data-screen="start"]');
   const panel = screen.querySelector(".panel.start");
   const p = panel.getBoundingClientRect();
-  if (screen.scrollHeight > screen.clientHeight + 1 || screen.scrollWidth > screen.clientWidth + 1)
+  // It may scroll since prompt 22, with a sign that there is more; never sideways.
+  const scrolls = screen.scrollHeight > screen.clientHeight + 1;
+  if (
+    (scrolls && screen.nextElementSibling?.className !== "scroll-sign") ||
+    screen.scrollWidth > screen.clientWidth + 1
+  )
     out.push(
       `scrolls (${screen.scrollWidth}×${screen.scrollHeight} in ${screen.clientWidth}×${screen.clientHeight})`,
     );
-  if (p.top < 0 || p.left < 0 || p.bottom > innerHeight || p.right > innerWidth)
+  if (p.left < 0 || p.right > innerWidth || (!scrolls && (p.top < 0 || p.bottom > innerHeight)))
     out.push(
       `panel leaves the window (${p.left.toFixed(0)},${p.top.toFixed(0)}–${p.right.toFixed(0)},${p.bottom.toFixed(0)})`,
     );
@@ -230,11 +235,7 @@ function measureStart(minText) {
   return { problems: out, height: p.height };
 }
 
-const server = spawn("pnpm", ["--filter", "@game/client", "preview:e2e"], {
-  cwd: root,
-  stdio: "ignore",
-  detached: true,
-});
+const server = startServer();
 let browser;
 try {
   await waitForServer(URL);
@@ -366,7 +367,5 @@ try {
   process.exitCode = 1;
 } finally {
   await browser?.close();
-  try {
-    process.kill(-server.pid);
-  } catch {}
+  server.stop();
 }

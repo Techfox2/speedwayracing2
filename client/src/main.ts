@@ -42,7 +42,7 @@ import { FrameLimiter } from "./game/frame-cap.js";
 import { interpolateCar } from "./game/interpolate.js";
 import { Progress, type RaceAward } from "./game/progress.js";
 import { RateMeter } from "./game/rate-meter.js";
-import { RaceSession } from "./game/session.js";
+import { type RaceHudData, RaceSession } from "./game/session.js";
 import { carNumber, entrantNames, setPlayerName, towerRows } from "./game/standings.js";
 import { TimeTrialRun } from "./game/time-trial.js";
 import { DebugHud } from "./hud/debug-hud.js";
@@ -169,6 +169,15 @@ function resolveChoices(c: RaceChoices) {
     laps: c.laps,
   });
 }
+
+/**
+ * What the layout test sets (prompt 22, e2e build only): the 3D drawing off (it measures the
+ * HTML, at many window sizes) and values put over the HUD's own (every panel at once).
+ */
+const testing: { drawing: boolean; hud: Partial<RaceHudData> | undefined } = {
+  drawing: true,
+  hud: undefined,
+};
 
 let { track, params } = resolveChoices(choices);
 let renderer = new GameRenderer(track, platform.root, models, choices.quality, look);
@@ -395,6 +404,7 @@ function rebuildRenderer(quality: Quality): void {
 
 /** Sizes the picture to the window, at the render scale of the Display settings (prompt 20). */
 function resizeRenderer(): void {
+  if (!testing.drawing) return;
   renderer.resize(platform.viewport(), settings.renderScale);
 }
 
@@ -528,7 +538,7 @@ function openMenu(link: Exclude<StartLink, "garage">): void {
 
 // First-race hints (prompt 18 part C): each shows once, remembered in the browser.
 const hints = new FirstRaceHints(loadSeenHints(platform.storage));
-const hintToast = new HintToast(platform.root);
+const hintToast = new HintToast(raceHud.messages);
 let hintShown: string | undefined;
 
 /**
@@ -544,7 +554,7 @@ const SLOW_NOTICE: Readonly<Record<"high" | "ultra", string>> = {
   ultra:
     "Running slowly? Graphics: High or Low is much lighter (Settings, in the pause menu or on the start screen)",
 };
-const slowNotice = new HintToast(platform.root, "performance-hint");
+const slowNotice = new HintToast(raceHud.messages, "performance-hint");
 let slowFor = 0;
 let slowLeft = 0;
 let slowSuggested = false;
@@ -685,6 +695,23 @@ if (import.meta.env.MODE === "e2e") {
       renderStats: () => ({ ...renderer.stats(), quality: renderer.quality }),
       audio: () => ({ ...audio.state(), updateMicroseconds: audioMicroseconds }),
       renderer: () => renderer,
+      setDrawing: (on) => {
+        testing.drawing = on;
+        if (on) resizeRenderer();
+      },
+      overrideHud: (values) => {
+        testing.hud = values ?? undefined;
+      },
+      fastForward: (seconds) => {
+        const until = session.race.step + seconds * STEPS_PER_SECOND;
+        while (
+          session.race.step < until &&
+          session.race.phase !== "finished" &&
+          !session.player.finished
+        )
+          timedStep();
+        return session.player.finished || session.race.phase === "finished";
+      },
     }),
   );
 }
@@ -1074,10 +1101,11 @@ function frame(): void {
   renderer.setGhostPose(
     ghostNow ? interpolateCar(run?.ghostAt(ghostStep - 1) ?? ghostNow, ghostNow, alpha) : undefined,
   );
-  renderer.render(poses, session.playerIndex, Math.min(frameSeconds, CAMERA_MAX_FRAME_SECONDS));
+  if (testing.drawing)
+    renderer.render(poses, session.playerIndex, Math.min(frameSeconds, CAMERA_MAX_FRAME_SECONDS));
   updateAudio(frameSeconds);
   if (screen === "race") {
-    const hud = session.hud();
+    const hud = testing.hud ? { ...session.hud(), ...testing.hud } : session.hud();
     raceHud.update(
       hud,
       pose.speed,

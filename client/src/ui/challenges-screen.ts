@@ -12,6 +12,7 @@ import {
 } from "@game/shared";
 import type { InputAction } from "../input/input-source.js";
 import { el, setVisible } from "./dom.js";
+import { watchScroll } from "./scroll-more.js";
 
 /** "12 / 20 km", "2 / 3", or "Done". */
 export function progressText(p: ChallengeProgress): string {
@@ -58,6 +59,7 @@ export class ChallengesScreen {
     );
     this.root.append(panel);
     container.append(this.root);
+    watchScroll(this.root);
     setVisible(this.root, false);
   }
 

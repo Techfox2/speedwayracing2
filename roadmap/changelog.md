@@ -23,6 +23,8 @@ Write entries for players, not developers ("Added night races on all ovals", not
 
 ### Fixed
 
+- Buttons, their shadows and the text around them no longer overlap on any screen, at any window size or browser zoom. Track facts keep each number with its unit, long names wrap instead of being cut off, and warnings and tips in a race never cover each other.
+- In a small window, a page that doesn't fit now scrolls and says that there's more.
 - The race HUD no longer shows an empty **Penalty** line when you have no penalty.
 - Championship rivals with numbers above 15 no longer carry the player's **00** on their doors and roof: they show their own numbers.
 - No more seeing through the bottom of the world at the edge of a kerb: kerbs are now solid blocks, and the track, kerbs, run-off, oval aprons, infields and pit lanes meet without gaps on every track.

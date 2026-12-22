@@ -7,6 +7,7 @@ import { GAME_NAME, GAME_VERSION, LEAGUE } from "@game/shared";
 import type { InputAction } from "../input/input-source.js";
 import { el, setVisible } from "./dom.js";
 import { gameLogo } from "./logo.js";
+import { watchScroll } from "./scroll-more.js";
 
 /** Third-party work in the game, with its licence (assets/CREDITS.md). */
 export const ABOUT_CREDITS: readonly { readonly what: string; readonly credit: string }[] = [
@@ -67,6 +68,7 @@ export class AboutScreen {
     );
     this.root.append(panel);
     container.append(this.root);
+    watchScroll(this.root);
     setVisible(this.root, false);
   }
 

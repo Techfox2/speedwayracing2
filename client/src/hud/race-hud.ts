@@ -28,6 +28,11 @@ export const PIT_SERVICE_LABELS = { four: "4 tyres", right: "Right side" } as co
  */
 export class RaceHud {
   private readonly root: HTMLElement;
+  /**
+   * The messages in the middle (warnings, tips): one column between the side blocks, so two
+   * at once stand under each other and never on each other (prompt 22).
+   */
+  readonly messages: HTMLElement;
   private readonly position: HTMLElement;
   private readonly lap: HTMLElement;
   private readonly current: HTMLElement;
@@ -146,6 +151,8 @@ export class RaceHud {
     );
     this.boxHint = el("div", "box-hint");
     this.boxHint.dataset.field = "box-hint";
+    this.messages = el("div", "hud-messages");
+    this.messages.append(this.wrongWay, this.limits, this.ttMessage);
     this.root.append(
       this.pitPanel,
       this.boxHint,
@@ -155,9 +162,7 @@ export class RaceHud {
       this.draft,
       this.speed,
       this.countdown,
-      this.wrongWay,
-      this.limits,
-      this.ttMessage,
+      this.messages,
     );
     container.append(this.root);
     setVisible(this.root, false);

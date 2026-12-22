@@ -34,6 +34,7 @@ import type { InputAction } from "../input/input-source.js";
 import type { CapturedPress, RebindCapture } from "../input/rebind-capture.js";
 import { QUALITY_CHOICES, QUALITY_LABELS, type Quality } from "../render/quality.js";
 import { el, setVisible } from "./dom.js";
+import { watchScroll } from "./scroll-more.js";
 import { type GameSettings, RENDER_SCALES } from "./settings.js";
 
 /** A volume moves in steps of 10%. */
@@ -166,6 +167,7 @@ export class SettingsScreen {
     panel.append(this.status, buttons, this.hint);
     this.root.append(panel);
     container.append(this.root);
+    watchScroll(this.root);
     this.showTab("general");
     setVisible(this.root, false);
   }

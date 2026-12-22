@@ -36,32 +36,32 @@ describe("track facts on the start screen", () => {
   it("come from the track data", () => {
     const short = trackFacts(DUSTVALE_BOWL_DATA, buildTrack(DUSTVALE_BOWL_DATA.def));
     expect(short.type).toBe("Short oval");
-    expect(short.length).toMatch(/^0\.5\d mi · 8\d\d m$/);
-    expect(short.banking).toBe("26° turns");
+    expect(short.length).toMatch(/^0\.5\d\u00a0mi · 8\d\d\u00a0m$/);
+    expect(short.banking).toBe("26°\u00a0turns");
     const tri = trackFacts(BRINECLIFF_SPEEDWAY_DATA, buildTrack(BRINECLIFF_SPEEDWAY_DATA.def));
     expect(tri.type).toBe("Tri-oval");
-    expect(tri.length).toMatch(/^1\.\d\d mi · 2\.\d\d km$/);
-    expect(tri.banking).toBe("22° turns · 8° kink");
+    expect(tri.length).toMatch(/^1\.\d\d\u00a0mi · 2\.\d\d\u00a0km$/);
+    expect(tri.banking).toBe("22°\u00a0turns · 8°\u00a0kink");
     const big = trackFacts(
       LARKMOOR_SUPERSPEEDWAY_DATA,
       buildTrack(LARKMOOR_SUPERSPEEDWAY_DATA.def),
     );
-    expect(big.banking).toBe("31° turns · 9° kink");
+    expect(big.banking).toBe("31°\u00a0turns · 9°\u00a0kink");
   });
 
   it("show a road course's corners and climb, and a street circuit's type", () => {
     const road = trackFacts(FERNHALLOW_PARK_DATA, buildTrack(FERNHALLOW_PARK_DATA.def));
     expect(road.type).toBe("Road course");
-    expect(road.length).toMatch(/^2\.\d\d mi · 4\.\d\d km$/);
-    expect(road.banking).toBe("11 corners · 9 m climb");
+    expect(road.length).toMatch(/^2\.\d\d\u00a0mi · 4\.\d\d\u00a0km$/);
+    expect(road.banking).toBe("11\u00a0corners · 9\u00a0m\u00a0climb");
     const street = trackFacts(PORT_VELLAMY_DATA, buildTrack(PORT_VELLAMY_DATA.def));
     expect(street.type).toBe("Street circuit");
-    expect(street.banking).toBe("9 corners · flat");
+    expect(street.banking).toBe("9\u00a0corners · flat");
     // Prompt 17: the hill road course, 30 m from the valley to the ridge.
     const hill = trackFacts(COPPERBECK_RIDGE_DATA, buildTrack(COPPERBECK_RIDGE_DATA.def));
     expect(hill.type).toBe("Road course");
-    expect(hill.length).toMatch(/^2\.\d\d mi · 4\.\d\d km$/);
-    expect(hill.banking).toMatch(/^\d+ corners · 30 m climb$/);
+    expect(hill.length).toMatch(/^2\.\d\d\u00a0mi · 4\.\d\d\u00a0km$/);
+    expect(hill.banking).toMatch(/^\d+\u00a0corners · 30\u00a0m\u00a0climb$/);
   });
 
   it("the map fits its box and closes, with the start line across the track", () => {

@@ -24,6 +24,7 @@ import { LEAGUE_ART_URLS, MAKE_MARK_URLS } from "../render/decals.js";
 import { el, leagueMark, setVisible } from "./dom.js";
 import { framingLine, gameLogo } from "./logo.js";
 import { type RaceChoices, SERIES_CHOICES, withSeries, withTrack } from "./race-choices.js";
+import { watchScroll } from "./scroll-more.js";
 import { trackFacts, trackMap } from "./track-info.js";
 
 export type { RaceChoices } from "./race-choices.js";
@@ -338,6 +339,7 @@ export class StartScreen {
     panel.append(modes, links, this.hint);
     this.root.append(panel);
     container.append(this.root);
+    watchScroll(this.root);
     this.render();
     setVisible(this.root, false);
   }

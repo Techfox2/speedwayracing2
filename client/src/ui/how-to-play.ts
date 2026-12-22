@@ -23,6 +23,7 @@ import {
 } from "../input/bindings.js";
 import type { InputAction } from "../input/input-source.js";
 import { el, setVisible } from "./dom.js";
+import { watchScroll } from "./scroll-more.js";
 
 /** One control: what it does, its keys and its gamepad button. */
 export interface ControlRow {
@@ -236,6 +237,7 @@ export class HowToPlayScreen {
     );
     this.root.append(panel);
     container.append(this.root);
+    watchScroll(this.root);
     this.show(0);
     setVisible(this.root, false);
   }

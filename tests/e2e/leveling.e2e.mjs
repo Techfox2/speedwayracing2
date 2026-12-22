@@ -18,11 +18,11 @@
 // week's challenges; a quick race in SRL Stock pays "Finish a race in SRL Stock" on the
 // results, the start screen's button counts it, the panel ticks it off and the profile keeps
 // it paid.
-import { spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { startServer } from "./serve.mjs";
 
 const require = createRequire(import.meta.url);
 let chromium;
@@ -34,7 +34,6 @@ try {
 }
 
 const here = dirname(fileURLToPath(import.meta.url));
-const root = join(here, "..", "..");
 const outDir = join(here, "output", "leveling");
 mkdirSync(outDir, { recursive: true });
 const SHOTS = process.argv.includes("--shots");
@@ -120,11 +119,7 @@ async function quickRace(page) {
   await page.locator('[data-screen="results"]').waitFor({ state: "visible", timeout: 180_000 });
 }
 
-const server = spawn("pnpm", ["--filter", "@game/client", "preview:e2e"], {
-  cwd: root,
-  stdio: "ignore",
-  detached: true,
-});
+const server = startServer();
 let browser;
 try {
   await waitForServer(URL);
@@ -365,7 +360,5 @@ try {
   console.log("leveling e2e: all checks passed");
 } finally {
   await browser?.close();
-  try {
-    process.kill(-server.pid);
-  } catch {}
+  server.stop();
 }

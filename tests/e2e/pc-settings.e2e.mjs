@@ -11,11 +11,11 @@
 // - Ultra: chosen in Settings, a race starts and runs on it (screenshot).
 // - Vibration: a fake pad with a vibration spy drives into the wall: the spy is called with
 //   vibration on, and not at all with it off.
-import { spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { startServer } from "./serve.mjs";
 
 const require = createRequire(import.meta.url);
 let chromium;
@@ -27,7 +27,6 @@ try {
 }
 
 const here = dirname(fileURLToPath(import.meta.url));
-const root = join(here, "..", "..");
 const outDir = join(here, "output", "pc-settings");
 mkdirSync(outDir, { recursive: true });
 const SHOTS = process.argv.includes("--shots");
@@ -99,9 +98,11 @@ function measureMenu([selector, minText]) {
   const panel = screen?.querySelector(".panel");
   if (!screen || !panel || screen.hidden) return [`${selector} not shown`];
   const p = panel.getBoundingClientRect();
-  if (screen.scrollHeight > screen.clientHeight + 1)
-    out.push(`scrolls (${screen.scrollHeight} in ${screen.clientHeight})`);
-  if (p.top < 0 || p.left < 0 || p.bottom > innerHeight || p.right > innerWidth)
+  // A page may scroll since prompt 22, with a sign that there is more.
+  const scrolls = screen.scrollHeight > screen.clientHeight + 1;
+  if (scrolls && screen.nextElementSibling?.className !== "scroll-sign")
+    out.push(`scrolls without a sign (${screen.scrollHeight} in ${screen.clientHeight})`);
+  if (p.left < 0 || p.right > innerWidth || (!scrolls && (p.top < 0 || p.bottom > innerHeight)))
     out.push(
       `panel leaves the window (${p.left.toFixed(0)},${p.top.toFixed(0)}–${p.right.toFixed(0)},${p.bottom.toFixed(0)})`,
     );
@@ -158,11 +159,7 @@ async function quickRace(page) {
 const savedSettings = (page) =>
   page.evaluate(() => JSON.parse(localStorage.getItem("settings.v1") ?? "{}"));
 
-const server = spawn("pnpm", ["--filter", "@game/client", "preview:e2e"], {
-  cwd: root,
-  stdio: "ignore",
-  detached: true,
-});
+const server = startServer();
 let browser;
 try {
   await waitForServer(URL);
@@ -351,7 +348,5 @@ try {
   process.exitCode = 1;
 } finally {
   await browser?.close();
-  try {
-    process.kill(-server.pid);
-  } catch {}
+  server.stop();
 }

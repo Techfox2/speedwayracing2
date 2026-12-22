@@ -15,11 +15,12 @@
 // graphics chosen in Settings hold into a race.
 // Part D: without WebGL2 and on a phone the unsupported-device screen shows; running slowly
 // on High suggests Low; the deploy script's dry run works (it connects to nothing).
-import { spawn, spawnSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import { mkdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { startServer } from "./serve.mjs";
 
 const require = createRequire(import.meta.url);
 let chromium;
@@ -95,9 +96,11 @@ function measureMenu([selector, minText]) {
   const panel = screen?.querySelector(".panel");
   if (!screen || !panel || screen.hidden) return [`${selector} not shown`];
   const p = panel.getBoundingClientRect();
-  if (screen.scrollHeight > screen.clientHeight + 1)
-    out.push(`scrolls (${screen.scrollHeight} in ${screen.clientHeight})`);
-  if (p.top < 0 || p.left < 0 || p.bottom > innerHeight || p.right > innerWidth)
+  // A page may scroll since prompt 22, with a sign that there is more.
+  const scrolls = screen.scrollHeight > screen.clientHeight + 1;
+  if (scrolls && screen.nextElementSibling?.className !== "scroll-sign")
+    out.push(`scrolls without a sign (${screen.scrollHeight} in ${screen.clientHeight})`);
+  if (p.left < 0 || p.right > innerWidth || (!scrolls && (p.top < 0 || p.bottom > innerHeight)))
     out.push(
       `panel leaves the window (${p.left.toFixed(0)},${p.top.toFixed(0)}–${p.right.toFixed(0)},${p.bottom.toFixed(0)})`,
     );
@@ -163,11 +166,7 @@ function passed(name) {
 
 if (!GAME_NAME) fail("GAME_NAME not found in shared/src/game-info.ts");
 
-const server = spawn("pnpm", ["--filter", "@game/client", "preview:e2e"], {
-  cwd: root,
-  stdio: "ignore",
-  detached: true,
-});
+const server = startServer();
 let browser;
 try {
   await waitForServer(URL);
@@ -360,7 +359,8 @@ try {
     { width: 1280, height: 720 },
     { width: 800, height: 600 },
   ]) {
-    // Readable: every menu screen (each how-to-play page) fits the window whole.
+    // Readable: every menu screen (each how-to-play page) fits the window, or scrolls
+    // with a sign that there is more.
     const { context, page } = await openGame(browser, { viewport });
     await waitForStart(page);
     const size = `${viewport.width}×${viewport.height}`;
@@ -379,12 +379,6 @@ try {
       }
       await page.click(`[data-screen="${name}"] [data-action="close"]`);
     }
-    // The start screen with its new link row still fits (hud-slant.e2e.mjs checks it fully).
-    const scrolls = await page.evaluate(() => {
-      const s = document.querySelector('[data-screen="start"]');
-      return s.scrollHeight > s.clientHeight + 1;
-    });
-    if (scrolls) fail(`start screen scrolls at ${size}`);
     passed(`menu screens fit ${size} with text at ${MIN_TEXT_PX} px or more`);
     await context.close();
   }
@@ -615,7 +609,5 @@ try {
   process.exitCode = 1;
 } finally {
   await browser?.close();
-  try {
-    process.kill(-server.pid);
-  } catch {}
+  server.stop();
 }

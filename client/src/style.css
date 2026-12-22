@@ -30,6 +30,24 @@ button {
   cursor: pointer;
 }
 
+/* A page longer than its window scrolls (ui/scroll-more.ts) and ends above a strip that says
+   there is more. */
+.scroll-sign {
+  position: absolute;
+  inset: auto 0 0;
+  height: 28px;
+  background: var(--ui-panel);
+  color: var(--ui-accent);
+  font-size: var(--size-text-small);
+  font-weight: 700;
+  line-height: 28px;
+  text-align: center;
+}
+
+.screen.scrolls {
+  bottom: 28px;
+}
+
 /* --- Shared shapes -------------------------------------------------------------------- */
 
 /* A slanted block: the fill, outline and hard shadow sit on a skewed layer behind the
@@ -107,8 +125,9 @@ button {
   position: absolute;
   inset: 0;
   display: flex;
-  align-items: center;
+  align-items: safe center;
   justify-content: center;
+  overflow-y: auto;
   background: var(--ui-scrim-alpha);
   color: var(--ui-text);
 }
@@ -187,8 +206,8 @@ button {
 .choices {
   display: flex;
   justify-content: center;
-  gap: 10px;
-  margin-bottom: 14px;
+  gap: var(--control-gap);
+  margin-bottom: var(--control-gap);
 }
 
 .choice {
@@ -225,18 +244,20 @@ button {
 
 .panel.start {
   display: grid;
-  max-width: 720px;
+  max-width: min(1100px, calc(100vw - 24px));
+  box-sizing: border-box;
   grid-template-columns: 1fr 1fr;
-  column-gap: 12px;
+  gap: 6px 12px;
   margin: 8px 0;
   padding: 14px 36px 16px;
 }
 
 .start-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: 16px;
+  gap: 8px 20px;
   margin-bottom: 2px;
 }
 
@@ -289,17 +310,12 @@ button {
   grid-column: 1 / -1;
 }
 
-.choices.tracks,
-.choices.series {
-  gap: 12px;
-}
-
 /* Start screen: series cards (badge and name) above the track cards. */
 .choice.series-card {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 4px 14px 4px 6px;
+  padding: 4px 16px 4px 12px;
 }
 
 .series-card .series-badge {
@@ -314,29 +330,25 @@ button {
 /* The track cards share one row (prompt 14: five tracks per series no longer fit at 148 px,
    and a second row made the start screen scroll at 800 × 600). */
 .choices.tracks {
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
 }
 
 .choice.track-card {
   display: flex;
   position: relative;
-  flex: 1 1 0;
+  flex: 1 1 174px;
   min-width: 0;
-  max-width: 148px;
+  max-width: 200px;
   flex-direction: column;
   align-items: center;
   gap: 2px;
-  padding: 8px 8px 10px;
+  /* The slant takes 14% of the height off each corner's room. */
+  padding: 8px 14px 10px;
   font-size: var(--size-text);
 }
 
-/* The time trial's personal best (prompt 21 part D): a small chip in the card's top corner,
-   over the map's edge, so the cards keep their height (the start screen fits 800 × 600). */
+/* The time trial's personal best (prompt 21 part D): a small chip over the map. */
 .track-card .track-pb {
-  position: absolute;
-  top: -8px;
-  right: -4px;
-  z-index: 1;
   padding: 0 6px;
   border: var(--outline) solid var(--ui-panel);
   background: var(--ui-secondary);
@@ -380,31 +392,6 @@ button {
   opacity: 0.85;
 }
 
-/* In a short window (800 × 600) the five track cards with two-line names made the start
-   screen scroll (prompt 14, part 4): smaller maps and padding keep it inside the window.
-   Prompt 15's tyre-wear row added a line of small rows: there the graphics row shares its
-   line with Start. */
-@media (max-height: 700px) {
-  .choice.track-card {
-    padding: 6px 6px 6px;
-  }
-
-  .track-card .track-map {
-    height: 34px;
-    margin-bottom: 0;
-  }
-
-  .panel.start > .mode-row {
-    grid-column: auto;
-    align-self: center;
-    justify-self: center;
-  }
-
-  .panel.start .hint {
-    margin-top: 4px;
-  }
-}
-
 /* Tyre-wear buttons (prompt 15): the multiplier in small type after the name, one line. */
 .choice .wear-factor {
   font-family: var(--font-text);
@@ -414,8 +401,9 @@ button {
 }
 
 .option-row {
-  margin: 0 -16px 6px;
-  padding: 8px 16px 2px;
+  margin: 0;
+  /* Room for the slanted cards' corners and their shadows. */
+  padding: 6px 20px 12px;
   border-left: var(--size-focus-ring) solid transparent;
 }
 
@@ -429,13 +417,8 @@ button {
   color: var(--ui-accent);
 }
 
-.panel.start .option-row {
-  margin-bottom: 4px;
-  padding-top: 4px;
-}
-
 .panel.start .choices {
-  margin-bottom: 4px;
+  margin-bottom: 0;
 }
 
 /* The four small rows: label beside the choices, two rows to a line. */
@@ -445,8 +428,7 @@ button {
   grid-column: auto;
   align-items: center;
   gap: 8px;
-  margin: 0 0 4px;
-  padding: 4px 8px;
+  padding: 8px 14px 12px 8px;
 }
 
 .panel.start
@@ -463,8 +445,8 @@ button {
   > .option-row:not([data-option="track"], [data-option="series"], [data-option="make"])
   .choices {
   flex: 1;
+  flex-wrap: wrap;
   justify-content: flex-start;
-  gap: 8px;
   margin: 0;
 }
 
@@ -513,10 +495,15 @@ button {
     var(--ui-secondary);
 }
 
+.panel .hint + .primary {
+  margin-top: 16px;
+}
+
 .buttons {
   display: flex;
+  flex-wrap: wrap;
   justify-content: center;
-  gap: 16px;
+  gap: var(--control-gap);
   margin-top: 20px;
 }
 
@@ -588,8 +575,6 @@ button {
   margin: 0;
   padding: 0;
   list-style: none;
-  max-height: 22vh;
-  overflow-y: auto;
 }
 
 .laps .lap {
@@ -736,7 +721,7 @@ button {
 .draft-meter {
   position: absolute;
   right: 22px;
-  bottom: 76px;
+  bottom: 90px;
   display: flex;
   gap: 10px;
   align-items: center;
@@ -773,7 +758,7 @@ button {
 .tyre-panel {
   position: absolute;
   right: 22px;
-  bottom: 124px;
+  bottom: 138px;
   display: flex;
   gap: 10px;
   align-items: center;
@@ -834,8 +819,8 @@ button {
 .box-hint {
   position: absolute;
   right: 22px;
-  /* Clear of the tyre panel below (124 px up, about 56 px tall) with a gap. */
-  bottom: 192px;
+  /* Clear of the tyre panel below (138 px up, about 56 px tall) with a gap. */
+  bottom: 210px;
   display: flex;
   gap: 10px;
   align-items: center;
@@ -941,17 +926,28 @@ button {
   }
 }
 
-.wrong-way {
+/* The messages' column: between the side blocks (each at most 250 px wide), a gap apart that
+   counts their shadows. */
+.hud-messages {
   position: absolute;
-  top: 18%;
+  top: 16%;
   left: 50%;
+  display: flex;
+  flex-direction: column;
+  gap: var(--control-gap);
+  align-items: center;
+  width: calc(100vw - 520px);
+  transform: translateX(-50%);
+}
+
+.wrong-way {
+  position: relative;
   padding: 10px 30px;
   color: var(--ui-text-on-dark);
   font-family: var(--font-display);
   font-size: var(--size-heading);
   font-weight: var(--font-display-weight);
   letter-spacing: 0.08em;
-  transform: translateX(-50%);
 }
 
 .wrong-way::before {
@@ -963,17 +959,15 @@ button {
 /* Track limits (prompt 14): the same block in the attention colour, ink text, where the
    wrong-way warning would be (they never show together). */
 .limits-warning {
-  position: absolute;
-  top: 18%;
-  left: 50%;
+  position: relative;
   padding: 8px 26px;
   color: var(--ui-text-on-light);
   font-family: var(--font-display);
   font-size: var(--size-text-large);
   font-weight: var(--font-display-weight);
   letter-spacing: 0.06em;
-  white-space: nowrap;
-  transform: translateX(-50%);
+  text-align: center;
+  text-wrap: balance;
 }
 
 .limits-warning::before {
@@ -991,6 +985,7 @@ button {
   }
 
   .limits-warning {
+    max-width: 25vw;
     padding: 6px 16px;
     font-size: var(--size-text);
   }
@@ -1066,13 +1061,15 @@ button {
    start screen's last focusable row. */
 .mode-row {
   display: flex;
+  flex-wrap: wrap;
   justify-content: center;
-  gap: 14px;
-  padding: 4px 0;
+  gap: var(--control-gap);
+  padding: 4px 0 12px;
 }
 
 .panel.start > .mode-row > .primary {
   padding: 10px 22px;
+  white-space: nowrap;
 }
 
 /* Championship screens (prompt 16 part C, design-language.md "Championship screens"): the
@@ -1084,7 +1081,8 @@ button {
 }
 
 .panel.championship {
-  max-width: 760px;
+  max-width: min(960px, calc(100vw - 24px));
+  box-sizing: border-box;
   margin: 8px 0;
   padding: 14px 32px 16px;
 }
@@ -1110,8 +1108,8 @@ button {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 10px;
-  margin: 8px 0 4px;
+  gap: var(--control-gap);
+  margin: 10px 0;
 }
 
 .champ-tabs .secondary,
@@ -1210,10 +1208,8 @@ button {
   white-space: nowrap;
 }
 
-.champ-columns .classification td.car {
-  overflow: hidden;
-  max-width: 11em;
-  text-overflow: ellipsis;
+.panel.championship .champ-columns .classification td.car {
+  white-space: normal;
 }
 
 /* Points just gained: a teal tag with a plus sign. */
@@ -1258,47 +1254,6 @@ button {
   margin-top: 10px;
 }
 
-@media (max-height: 700px) {
-  .calendar .round {
-    padding: 2px 6px;
-  }
-
-  .panel.championship .champ-columns .classification td {
-    padding: 1px 6px;
-  }
-
-  .panel.championship .buttons {
-    margin-top: 8px;
-  }
-
-  /* A round result with its XP (prompt 21): the tables' rows, the XP line and the button
-     close up, so even a round with every XP source fits 800 × 600. */
-  .panel.championship[data-view="round"]:has(.xp-breakdown) .champ-columns .classification td {
-    padding: 0 6px;
-  }
-
-  .panel.championship[data-view="round"] .xp-breakdown.compact {
-    gap: 2px 14px;
-    margin-top: 4px;
-  }
-
-  .panel.championship[data-view="round"]:has(.xp-breakdown) .buttons {
-    margin-top: 4px;
-  }
-
-  .panel.championship[data-view="round"]:has(.xp-breakdown) .buttons .primary {
-    padding: 6px 20px;
-  }
-
-  .panel.championship[data-view="round"]:has(.xp-breakdown) .hint {
-    margin-top: 4px;
-  }
-
-  .panel.championship[data-view="round"]:has(.xp-breakdown) .subtitle {
-    margin: 2px 0 4px;
-  }
-}
-
 /* --- SRL GT makes (prompt 17) ------------------------------------------------------- */
 
 /* A make's mark beside a driver: HUD standings, results, championship tables. */
@@ -1321,18 +1276,14 @@ td .make-mark {
   min-width: 0;
   flex-direction: column;
   align-items: flex-start;
-  line-height: 1.1;
+  gap: 2px;
+  line-height: 1.25;
 }
 
 .choice.series-card .make-strengths {
-  max-width: 100%;
   letter-spacing: 0;
-  overflow: hidden;
   font-size: var(--size-text-small);
   font-weight: 400;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  opacity: 0.85;
 }
 
 /* The start screen's make row: its label beside the cards, like the small rows, so the
@@ -1343,8 +1294,7 @@ td .make-mark {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-bottom: 2px;
-  padding: 2px 8px;
+  padding: 8px 14px 12px 8px;
 }
 
 .panel.start > .option-row[data-option="make"] .label {
@@ -1357,18 +1307,17 @@ td .make-mark {
 
 .panel.start > .option-row[data-option="make"] .choices {
   flex: 1;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   justify-content: flex-start;
-  gap: 8px;
   margin: 0;
 }
 
 .panel.start > .option-row[data-option="make"] .choice.series-card {
-  flex: 1 1 0;
+  flex: 1 1 150px;
   min-width: 0;
-  max-width: 200px;
-  gap: 6px;
-  padding: 3px 6px 3px 4px;
+  max-width: 260px;
+  gap: 8px;
+  padding: 5px 14px 5px 10px;
   text-align: left;
 }
 
@@ -1383,7 +1332,7 @@ td .make-mark {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 4px 8px;
+  padding: 8px 14px 12px 8px;
 }
 
 .panel.start > .option-row[data-option="series"] .label {
@@ -1395,6 +1344,7 @@ td .make-mark {
 
 .panel.start > .option-row[data-option="series"] .choices {
   flex: 1;
+  flex-wrap: wrap;
   justify-content: flex-start;
   margin: 0;
 }
@@ -1405,8 +1355,8 @@ td .make-mark {
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: 3px;
-  margin-top: 4px;
+  gap: var(--control-gap);
+  margin: 8px 0;
 }
 
 .champ-left .champ-makes {
@@ -1425,71 +1375,15 @@ td .make-mark {
   text-align: left;
 }
 
-/* In a short window with SRL GT's make row showing, the track cards are a little shorter
-   still (smaller maps, less padding), so the screen fits 800 × 600 like the other series. */
-@media (max-height: 700px) {
-  .panel.start:has(> .option-row[data-option="make"]:not([hidden])) .choice.track-card {
-    padding: 3px 6px;
-  }
-
-  .panel.start:has(> .option-row[data-option="make"]:not([hidden])) .track-card .track-map {
-    height: 24px;
-  }
-}
-
 /* --- Menus: how to play, settings, about, pause (prompt 18 part C) -------------------- */
 
 /* The start screen's small buttons under the modes. */
 .link-row {
   display: flex;
+  flex-wrap: wrap;
   grid-column: 1 / -1;
   justify-content: center;
-  gap: 12px;
-  margin-top: 10px;
-}
-
-/* In a short window (800 × 600) the panel's padding is a little tighter, so the start screen
-   still fits whole with the SRL GT make row. Since prompt 21 (three modes, the garage and
-   challenges links) the modes and the links each have a line of their own again, made up for
-   with lower mode buttons, lower choice buttons in the small rows and tighter margins. */
-@media (max-height: 700px) {
-  .panel.start {
-    margin: 4px 0;
-    padding-top: 10px;
-    padding-bottom: 10px;
-  }
-
-  .panel.start > .mode-row {
-    grid-column: 1 / -1;
-    justify-self: center;
-    padding: 0;
-  }
-
-  .panel.start > .mode-row > .primary {
-    padding: 5px 18px;
-  }
-
-  .panel.start > .link-row {
-    grid-column: 1 / -1;
-    justify-self: center;
-    gap: 8px;
-    margin-top: 2px;
-  }
-
-  .panel.start > .link-row .small {
-    padding: 3px 12px;
-  }
-
-  .panel.start > .hint {
-    margin-top: 2px;
-  }
-
-  .panel.start
-    > .option-row:not([data-option="track"]):not([data-option="series"]):not([data-option="make"])
-    .choice {
-    padding-top: 4px;
-    padding-bottom: 4px;
-  }
+  gap: var(--control-gap);
 }
 
 .primary.small,
@@ -1522,9 +1416,10 @@ td .make-mark {
 
 .tabs {
   display: flex;
+  flex-wrap: wrap;
   justify-content: center;
-  gap: 8px;
-  margin-bottom: 12px;
+  gap: var(--control-gap);
+  margin-bottom: var(--control-gap);
 }
 
 .choice.tab {
@@ -1580,36 +1475,13 @@ td .make-mark {
   line-height: 1.35;
 }
 
-/* Short windows (800 × 600): tighter spacing, so every page fits without scrolling. */
-@media (max-height: 640px) {
-  .panel.menu {
-    padding: 12px 28px 12px;
-  }
-
-  .panel.menu .buttons {
-    margin-top: 8px;
-  }
-
-  .panel.menu .hint {
-    margin-top: 6px;
-  }
-
-  .tabs {
-    margin-bottom: 8px;
-  }
-
-  .help-text .help-heading {
-    margin-top: 6px;
-  }
-}
-
 /* Settings: label, then the choices or the volume blocks, then the value. */
 .option-row.setting {
   display: flex;
   align-items: center;
   gap: 12px;
-  margin: 0 -16px 4px;
-  padding: 5px 16px;
+  margin: 0 -16px;
+  padding: 7px 16px;
 }
 
 .setting .setting-label {
@@ -1632,7 +1504,7 @@ td .make-mark {
 .volume-bar {
   display: flex;
   flex: 1;
-  gap: 4px;
+  gap: 9px;
 }
 
 .volume-step {
@@ -1696,9 +1568,9 @@ td .make-mark {
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: 10px;
+  gap: var(--control-gap);
   margin: 8px auto 0;
-  width: 240px;
+  width: 260px;
 }
 
 .panel.pause .menu-list .primary,
@@ -1714,16 +1586,13 @@ td .make-mark {
 
 /* First-race hints: a slanted tip block under the warnings' place, the tag in the accent. */
 .first-race-hint {
-  position: absolute;
-  top: 27%;
-  left: 50%;
+  position: relative;
   display: flex;
   gap: 10px;
   align-items: center;
-  max-width: min(620px, calc(100vw - 80px));
+  max-width: 580px;
   padding: 8px 18px;
   font-weight: 700;
-  transform: translateX(-50%);
   isolation: isolate;
 }
 
@@ -1748,11 +1617,6 @@ td .make-mark {
   font-family: var(--font-display);
   font-weight: var(--font-display-weight);
   text-transform: uppercase;
-}
-
-/* The "running slowly" suggestion (prompt 18 part D): the tip block, a little lower. */
-.first-race-hint[data-field="performance-hint"] {
-  top: 36%;
 }
 
 /* The unsupported-device screen (prompt 18 part D). No game scene lies behind it, so an ink
@@ -1801,7 +1665,6 @@ td .make-mark {
 
 .settings .setting .setting-choices {
   flex-wrap: wrap;
-  gap: 6px;
 }
 
 .settings .setting .setting-choice {
@@ -1822,9 +1685,9 @@ td .make-mark {
   display: grid;
   grid-template-columns: 9.5em 1fr 1fr 1fr;
   align-items: center;
-  gap: 6px;
-  margin: 0 -16px 1px;
-  padding: 1px 16px;
+  gap: 10px;
+  margin: 0 -16px;
+  padding: 5px 16px;
   border-left: var(--size-focus-ring) solid transparent;
 }
 
@@ -1853,7 +1716,7 @@ td .make-mark {
 
 .binding-key {
   min-width: 0;
-  padding: 1px 8px;
+  padding: 3px 10px;
   border: var(--outline) solid var(--ui-panel);
   border-radius: var(--size-radius);
   background: var(--ui-panel-raised);
@@ -1893,12 +1756,6 @@ td .make-mark {
   margin: 6px 0 0;
   color: var(--ui-accent);
   font-size: var(--size-text-small);
-}
-
-@media (max-height: 640px) {
-  .settings .setting-status {
-    margin-top: 2px;
-  }
 }
 
 /* --- Leveling (prompt 21 part A, design-language.md "Leveling") -------------------------- */
@@ -1955,8 +1812,8 @@ td .make-mark {
 .player-card {
   display: grid;
   flex: none;
-  gap: 2px;
-  width: 150px;
+  gap: 6px;
+  width: 210px;
   text-align: left;
 }
 
@@ -2008,18 +1865,6 @@ td .make-mark {
 .results-laps .lap {
   gap: 8px;
   white-space: nowrap;
-}
-
-/* Short windows: the XP lines close up so the results still fit 800 × 600. */
-@media (max-height: 700px) {
-  .xp-line {
-    padding: 0 4px;
-    font-size: var(--size-text-small);
-  }
-
-  .xp-foot .xp-total {
-    font-size: var(--size-text);
-  }
 }
 
 .xp-lines {
@@ -2202,9 +2047,10 @@ td .make-mark {
 
 .panel.garage {
   display: grid;
-  gap: 2px;
-  width: 400px;
+  gap: 0;
+  width: 480px;
   min-width: 0;
+  box-sizing: border-box;
   max-width: calc(100vw - 24px);
   margin: 8px 0;
   padding: 12px 24px 12px;
@@ -2222,10 +2068,11 @@ td .make-mark {
 
 .garage-row {
   display: grid;
-  grid-template-columns: 112px 1fr;
+  /* The arrows' shadows and the name box's outline stay inside the row. */
+  grid-template-columns: 108px minmax(0, 1fr);
   align-items: center;
-  column-gap: 8px;
-  padding: 2px 6px;
+  gap: var(--control-gap) 10px;
+  padding: 6px 14px 7px 6px;
   border-left: var(--size-focus-ring) solid transparent;
 }
 
@@ -2253,7 +2100,7 @@ td .make-mark {
 .garage-row[data-row="actions"] {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--control-gap);
   justify-content: flex-end;
   margin-top: 4px;
 }
@@ -2265,7 +2112,7 @@ td .make-mark {
 .cycler {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--control-gap);
   min-width: 0;
 }
 
@@ -2284,10 +2131,9 @@ td .make-mark {
 }
 
 .garage-value .item-name {
-  overflow: hidden;
+  min-width: 0;
   font-weight: 700;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.15;
 }
 
 .garage-value.locked {
@@ -2311,6 +2157,7 @@ td .make-mark {
 .name-input {
   width: 100%;
   min-width: 0;
+  box-sizing: border-box;
   padding: 3px 8px;
   border: var(--outline) solid var(--ui-text-muted);
   background: var(--ui-panel);
@@ -2359,20 +2206,6 @@ td .make-mark {
   opacity: 0.45;
 }
 
-@media (max-height: 640px) {
-  .panel.garage {
-    padding: 8px 20px;
-  }
-
-  .garage-row .garage-note {
-    display: none;
-  }
-
-  .garage-row.focused .garage-note {
-    display: block;
-  }
-}
-
 /* Challenges (prompt 21 part C): today's three and this week's three, done ones ticked. */
 .challenge-list {
   display: grid;
@@ -2414,15 +2247,11 @@ td .make-mark {
 }
 
 /* Time trial (prompt 21 part D): the split against the ghost (ahead green, behind red) and a
-   lap's message, below where the track-limits banner shows. */
+   lap's message in the messages' column. */
 .hud-panel b.gain {
   color: var(--ui-gain);
 }
 
 .hud-panel b.loss {
   color: var(--ui-loss);
-}
-
-.limits-warning.tt-message {
-  top: 28%;
 }

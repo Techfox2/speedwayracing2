@@ -13,7 +13,7 @@ import {
   type Track,
 } from "@game/shared";
 import type { AudioState } from "../audio/audio.js";
-import type { PitHudData } from "../game/session.js";
+import type { PitHudData, RaceHudData } from "../game/session.js";
 import type { ClassificationRow } from "../game/standings.js";
 import type { InputSource } from "../input/input-source.js";
 import { roadCorners } from "../render/road-venue-layout.js";
@@ -151,6 +151,12 @@ export interface E2EHost {
   audio(): E2EAudio;
   /** The current renderer (the gap test draws single frames with it, prompt 19). */
   renderer(): GameRenderer;
+  /** Layout test (prompt 22): the 3D drawing on or off (the menus and the race run on). */
+  setDrawing(on: boolean): void;
+  /** Layout test: values put over the HUD's own, or null for the race's. */
+  overrideHud(values: Partial<RaceHudData> | null): void;
+  /** Runs the race `seconds` on at once (or to the player's finish); true once finished. */
+  fastForward(seconds: number): boolean;
 }
 
 /** What the e2e tests can see of the audio (prompt 18): its state, never its sound. */
@@ -247,6 +253,12 @@ declare global {
       gapShot(index: number): string;
       /** Draws the scene from `view` and returns the frame as a PNG data URL. */
       stillShot(view: CameraView): string;
+      /** Layout test (prompt 22): the 3D drawing on or off; the menus and the race run on. */
+      setDrawing(on: boolean): void;
+      /** Layout test: values put over the HUD's own, or null for the race's. */
+      overrideHud(values: Partial<RaceHudData> | null): void;
+      /** Runs the race `seconds` on at once (or to the player's finish); true once finished. */
+      fastForward(seconds: number): boolean;
       /** Test-colour pixels anywhere in a normal frame from `view` (the colour must be unused). */
       colourCheck(view: CameraView): number;
     };
@@ -346,6 +358,9 @@ export function installE2EHooks(host: E2EHost): InputSource {
       const view = gapViews(host.track())[index];
       return view ? stillShot(host.renderer(), view) : "";
     },
+    setDrawing: (on) => host.setDrawing(on),
+    overrideHud: (values) => host.overrideHud(values),
+    fastForward: (seconds) => host.fastForward(seconds),
     stillShot: (view) => stillShot(host.renderer(), view),
     colourCheck: (view) => {
       const frame = host.renderer().renderStill(view);

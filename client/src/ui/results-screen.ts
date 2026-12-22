@@ -4,6 +4,7 @@ import type { ClassificationRow } from "../game/standings.js";
 import { formatLapTime, ordinal } from "../hud/format.js";
 import type { InputAction } from "../input/input-source.js";
 import { el, makeMark, seriesTag, setVisible } from "./dom.js";
+import { watchScroll } from "./scroll-more.js";
 import { xpBreakdown } from "./xp-panel.js";
 
 /**
@@ -67,6 +68,7 @@ export class ResultsScreen {
     panel.append(this.heading, table, columns, row, hint);
     this.root.append(panel);
     container.append(this.root);
+    watchScroll(this.root);
     setVisible(this.root, false);
   }
 

@@ -5,7 +5,6 @@
 // screen must have no console errors. Saves screenshots at deviceScaleFactor 2 of the start
 // screen with the make row, a GT race and the GT championship. Run from the repo root with
 // `pnpm e2e` (after race-flow.e2e.mjs, which builds the client).
-import { spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
@@ -17,6 +16,7 @@ import {
   seasonKey,
   TRACK_LIST,
 } from "../../shared/dist/index.js";
+import { startServer } from "./serve.mjs";
 
 const require = createRequire(import.meta.url);
 let chromium;
@@ -28,7 +28,6 @@ try {
 }
 
 const here = dirname(fileURLToPath(import.meta.url));
-const root = join(here, "..", "..");
 const outDir = join(here, "output");
 mkdirSync(outDir, { recursive: true });
 const PORT = 4173;
@@ -60,11 +59,7 @@ async function waitForServer(url, timeoutMs = 30_000) {
   fail(`preview server did not start at ${url}`);
 }
 
-const server = spawn("pnpm", ["--filter", "@game/client", "preview:e2e"], {
-  cwd: root,
-  stdio: "ignore",
-  detached: true,
-});
+const server = startServer();
 let browser;
 try {
   await waitForServer(URL);
@@ -121,7 +116,7 @@ try {
   if (series !== "gt" || make !== MAKE) fail(`after a reload: series "${series}", make "${make}"`);
   console.log(`make choice: SRL GT, ${MAKE} kept after a reload`);
   await page.screenshot({ path: join(outDir, "start-srl-gt.png") });
-  // Fits 800 × 600 without scrolling, like the rest of the start screen.
+  // At 800 × 600 the start screen scrolls in its own area, never the page.
   await page.setViewportSize({ width: 800, height: 600 });
   await page.waitForTimeout(100);
   const scrolls = await page.evaluate(
@@ -235,7 +230,8 @@ try {
     await page.setViewportSize(size);
     await page.waitForTimeout(100);
     const box = await panel.boundingBox();
-    if (!box || box.y < 0 || box.y + box.height > size.height + 1)
+    // Too tall for the window, it scrolls (the layout test checks its sign).
+    if (!box || box.x < 0 || box.x + box.width > size.width + 1)
       fail(
         `GT championship panel ${JSON.stringify(box)} does not fit ${size.width}×${size.height}`,
       );
@@ -289,7 +285,5 @@ try {
   process.exitCode = 1;
 } finally {
   await browser?.close();
-  try {
-    process.kill(-server.pid);
-  } catch {}
+  server.stop();
 }

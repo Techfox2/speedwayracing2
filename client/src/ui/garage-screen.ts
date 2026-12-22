@@ -34,6 +34,7 @@ import { css } from "../theme/colour.js";
 import { PLAYER_HELMETS, PLAYER_PAINTS } from "../theme/tokens.js";
 import { badgeIcon } from "./badges.js";
 import { el, setVisible } from "./dom.js";
+import { watchScroll } from "./scroll-more.js";
 
 /** The rows of the garage, top to bottom. */
 type RowId = "slot" | GarageKind | "name" | "title" | "badge" | "actions";
@@ -170,6 +171,7 @@ export class GarageScreen {
     panel.append(el("p", "hint", "↑ ↓ choose · ← → change · Esc / Ⓑ back"));
     this.root.append(panel);
     container.append(this.root);
+    watchScroll(this.root);
     setVisible(this.root, false);
   }
 

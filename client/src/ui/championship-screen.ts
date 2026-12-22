@@ -42,6 +42,7 @@ import type { InputAction } from "../input/input-source.js";
 import type { KeyValueStore } from "../platform/platform.js";
 import { el, makeMark, seriesTag, setVisible } from "./dom.js";
 import { SERIES_CHOICES } from "./race-choices.js";
+import { watchScroll } from "./scroll-more.js";
 import { xpBreakdown } from "./xp-panel.js";
 
 type View = "hub" | "confirm" | "round" | "final";
@@ -100,6 +101,7 @@ export class ChampionshipScreen {
     this.panel = el("div", "panel wide championship");
     this.root.append(this.panel);
     container.append(this.root);
+    watchScroll(this.root);
     setVisible(this.root, false);
   }
 

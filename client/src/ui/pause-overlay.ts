@@ -1,5 +1,6 @@
 import type { InputAction } from "../input/input-source.js";
 import { el, setVisible } from "./dom.js";
+import { watchScroll } from "./scroll-more.js";
 
 /** What the pause menu can do (main.ts carries them out). */
 export interface PauseActions {
@@ -91,6 +92,7 @@ export class PauseOverlay {
     );
     this.root.append(box);
     container.append(this.root);
+    watchScroll(this.root);
     setVisible(this.root, false);
   }
 

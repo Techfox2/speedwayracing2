@@ -1,5 +1,6 @@
 import { el, setVisible } from "./dom.js";
 import { gameLogo } from "./logo.js";
+import { watchScroll } from "./scroll-more.js";
 
 /**
  * Shown while the 3D models load. If a model is missing or broken it turns into an error
@@ -22,6 +23,7 @@ export class LoadingOverlay {
     this.panel.append(gameLogo(gameName), this.status, track);
     this.root.append(this.panel);
     container.append(this.root);
+    watchScroll(this.root);
   }
 
   progress(fraction: number): void {

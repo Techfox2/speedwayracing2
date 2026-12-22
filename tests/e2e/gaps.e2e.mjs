@@ -17,12 +17,12 @@
 // `pnpm --filter @game/client build:e2e`:
 // `node tests/e2e/gaps.e2e.mjs [--track <id>] [--shots <n>] [--no-fail]`. The worst failing
 // views of each track go to tests/e2e/output/gaps/ (git-ignored), with report.json.
-import { spawn } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
+import { startServer } from "./serve.mjs";
 
 const require = createRequire(import.meta.url);
 let chromium;
@@ -34,7 +34,6 @@ try {
 }
 
 const here = dirname(fileURLToPath(import.meta.url));
-const root = join(here, "..", "..");
 const { values: args } = parseArgs({
   options: {
     track: { type: "string" },
@@ -70,11 +69,7 @@ async function waitForServer(url, timeoutMs = 30_000) {
   throw new Error(`preview server did not start at ${url}`);
 }
 
-const server = spawn("pnpm", ["--filter", "@game/client", "preview:e2e"], {
-  cwd: root,
-  stdio: "ignore",
-  detached: true,
-});
+const server = startServer();
 let browser;
 let failed = 0;
 try {
@@ -159,7 +154,5 @@ try {
   console.log(failed > 0 ? "gap test: gaps found (--no-fail)" : "gap test passed");
 } finally {
   await browser?.close();
-  try {
-    process.kill(-server.pid, "SIGTERM");
-  } catch {}
+  server.stop();
 }

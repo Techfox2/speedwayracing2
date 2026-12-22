@@ -3,11 +3,11 @@
 // runs to the flag with the autopilot making one pit stop (limiter, service timer, results
 // stop count), every lap valid and no console errors. Run from the repo root with
 // `pnpm e2e` (after race-flow.e2e.mjs, which shares the build).
-import { spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { startServer } from "./serve.mjs";
 
 const require = createRequire(import.meta.url);
 let chromium;
@@ -19,7 +19,6 @@ try {
 }
 
 const here = dirname(fileURLToPath(import.meta.url));
-const root = join(here, "..", "..");
 const outDir = join(here, "output");
 mkdirSync(outDir, { recursive: true });
 const PORT = 4173;
@@ -50,11 +49,7 @@ async function waitForServer(url, timeoutMs = 30_000) {
   fail(`preview server did not start at ${url}`);
 }
 
-const server = spawn("pnpm", ["--filter", "@game/client", "preview:e2e"], {
-  cwd: root,
-  stdio: "ignore",
-  detached: true,
-});
+const server = startServer();
 let browser;
 try {
   await waitForServer(URL);
@@ -182,7 +177,5 @@ try {
   process.exitCode = 1;
 } finally {
   await browser?.close();
-  try {
-    process.kill(-server.pid);
-  } catch {}
+  server.stop();
 }
