@@ -97,6 +97,10 @@ const SIZES = args.sizes
   ? ALL_SIZES.filter((s) => args.sizes.split(",").some((t) => s.name.includes(t)))
   : ALL_SIZES;
 const FONTS = args.fonts ? [args.fonts] : ["real", "blocked"];
+if (!FONTS.every((fonts) => fonts === "real" || fonts === "blocked")) {
+  console.error(`--fonts is "real" or "blocked", not "${args.fonts}"`);
+  process.exit(1);
+}
 
 function fail(message) {
   throw new Error(message);

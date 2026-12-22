@@ -4,15 +4,17 @@
   text-align: left;
 }
 
+/* The controls: what a key does, and the key as a cap. */
 .controls-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: var(--size-text-small);
+  font-size: var(--size-text);
 }
 
 .controls-table .ct-head {
   padding: 0 calc(8 * var(--u)) calc(4 * var(--u));
   color: var(--ui-text-muted);
+  font-size: var(--size-text-small);
   font-weight: 700;
   letter-spacing: 0.08em;
   text-align: left;
@@ -20,8 +22,8 @@
 }
 
 .controls-table .ct-cell {
-  padding: calc(4 * var(--u)) calc(8 * var(--u));
-  border-top: calc(1 * var(--u)) solid var(--ui-panel-raised);
+  padding: calc(6 * var(--u)) calc(8 * var(--u));
+  border-top: calc(1 * var(--u)) solid var(--ui-rule);
   line-height: 1.5;
 }
 
@@ -30,8 +32,36 @@
   font-weight: 700;
 }
 
+.help-key {
+  display: inline-block;
+  padding: 3px max(5px, 8 * var(--u));
+  background: var(--ui-text);
+  color: var(--ui-text-on-light);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.help-word {
+  margin: 0 2px;
+  white-space: pre-wrap;
+}
+
+/* The rules: a picture each, its line beside or under it. */
+.help-cards {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: calc(18 * var(--u)) calc(26 * var(--u));
+}
+
+.help-art {
+  display: block;
+  width: 100%;
+  height: calc(150 * var(--u));
+  background: var(--ui-panel-raised);
+}
+
 .help-text .help-heading {
-  margin: calc(10 * var(--u)) 0 calc(2 * var(--u));
+  margin: calc(6 * var(--u)) 0 calc(2 * var(--u));
   color: var(--ui-accent);
   font-family: var(--font-display);
   font-size: var(--size-text-large);
@@ -39,30 +69,212 @@
   letter-spacing: var(--font-display-tracking);
 }
 
-.help-text .help-heading:first-child {
-  margin-top: 0;
-}
-
 .help-text p {
   margin: 0;
   line-height: 1.35;
 }
 
+/* The pictures' colours. */
+.ha-ground {
+  fill: var(--swatch-teal);
+}
+
+.ha-plain {
+  fill: var(--ui-panel-raised);
+}
+
+.ha-road {
+  fill: var(--ui-panel);
+}
+
+.ha-line {
+  fill: var(--ui-text);
+}
+
+.ha-line-stroke,
+.ha-kerb,
+.ha-trace {
+  fill: none;
+  stroke: var(--ui-text);
+  stroke-width: 3;
+}
+
+.ha-kerb {
+  stroke: var(--ui-loss);
+  stroke-dasharray: 6 4;
+  stroke-width: 7;
+}
+
+.ha-trace {
+  stroke: var(--ui-accent);
+  stroke-dasharray: 5 5;
+}
+
+.ha-trace.ha-bad {
+  stroke: var(--ui-loss);
+}
+
+.ha-body {
+  fill: var(--ui-text-muted);
+  stroke: var(--ui-panel);
+  stroke-linejoin: round;
+  stroke-width: 1.6;
+}
+
+.ha-body.ha-you {
+  fill: var(--ui-accent);
+}
+
+.ha-body.ha-rival {
+  fill: var(--ui-secondary);
+}
+
+.ha-glass,
+.ha-tyre,
+.ha-tyre-big,
+.ha-ink {
+  fill: var(--swatch-ink);
+}
+
+.ha-tyre-big {
+  stroke: var(--ui-text-muted);
+  stroke-width: 2;
+}
+
+.ha-mark,
+.ha-warn,
+.ha-star,
+.ha-new,
+.ha-good {
+  fill: var(--ui-accent);
+  stroke: var(--ui-panel);
+  stroke-width: 1.6;
+}
+
+.ha-dim {
+  opacity: 0.45;
+}
+
+.ha-new,
+.ha-good {
+  fill: var(--ui-gain);
+}
+
+.ha-worn {
+  fill: var(--ui-accent);
+}
+
+.ha-gone,
+.ha-light {
+  fill: var(--ui-loss);
+}
+
+.ha-brake-zone {
+  fill: var(--ui-loss);
+  opacity: 0.6;
+}
+
+.ha-wake {
+  fill: var(--swatch-cyan);
+  opacity: 0.35;
+}
+
+.ha-box {
+  fill: none;
+  stroke: var(--ui-accent);
+  stroke-width: 3;
+}
+
+.ha-poster,
+.ha-step {
+  fill: var(--ui-secondary);
+}
+
+.ha-done {
+  fill: var(--ui-gain);
+}
+
+.ha-next,
+.ha-first {
+  fill: var(--ui-accent);
+}
+
+/* Short live demos: the car sways to the taps, is drawn up to the one ahead, stops in its box. */
+.ha-sway {
+  animation: ha-sway 2.4s ease-in-out infinite;
+}
+
+.ha-tow {
+  animation: ha-tow 3s ease-in-out infinite;
+}
+
+.ha-stop {
+  animation: ha-stop 4s ease-in-out infinite;
+}
+
+@keyframes ha-sway {
+  0%,
+  100% {
+    transform: translateY(8px);
+  }
+
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+@keyframes ha-tow {
+  0% {
+    transform: translateX(-24px);
+  }
+
+  80%,
+  100% {
+    transform: translateX(14px);
+  }
+}
+
+@keyframes ha-stop {
+  0% {
+    transform: translateX(-44px);
+  }
+
+  30%,
+  75% {
+    transform: translateX(0);
+  }
+
+  100% {
+    transform: translateX(44px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ha-sway,
+  .ha-tow,
+  .ha-stop {
+    animation: none;
+  }
+}
+
 /* About. */
+.panel.about .title.logo {
+  text-align: left;
+}
+
 .panel.about .title.logo .wordmark {
-  height: calc(48 * var(--u));
+  height: calc(72 * var(--u));
 }
 
 .panel.about .version {
-  margin: calc(4 * var(--u)) 0 calc(12 * var(--u));
+  margin: calc(6 * var(--u)) 0 calc(18 * var(--u));
+  font-size: var(--size-text-large);
 }
 
 .credits {
   display: grid;
-  grid-template-columns: auto 1fr;
-  gap: calc(4 * var(--u)) calc(14 * var(--u));
-  margin: 0 0 calc(12 * var(--u));
-  font-size: var(--size-text-small);
+  gap: calc(1 * var(--u)) calc(14 * var(--u));
+  margin: 0 0 calc(18 * var(--u));
   text-align: left;
 }
 
@@ -71,13 +283,13 @@
 }
 
 .credits dd {
-  margin: 0;
+  margin: 0 0 calc(8 * var(--u));
   color: var(--ui-text-muted);
+  font-size: var(--size-text-small);
 }
 
 .panel.about .note {
-  margin: 0 0 calc(8 * var(--u));
-  font-size: var(--size-text-small);
-  line-height: 1.35;
+  margin: 0 0 calc(10 * var(--u));
+  line-height: 1.4;
   text-align: left;
 }

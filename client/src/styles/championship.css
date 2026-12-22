@@ -1,188 +1,296 @@
-/* Championship (docs/art-and-audio/design-language.md). Sizes are in UI units (--u). */
+/*
+ * The championship's pages (docs/art-and-audio/design-language.md, "Pages"). Sizes are in UI
+ * units (--u).
+ */
 
-/* Championship screens (prompt 16 part C, design-language.md "Championship screens"): the
-   series tag and heading on one line, the calendar beside the standings, the buttons below.
-   Fit a 1280 × 720 and an 800 × 600 window whole; smaller ones scroll. */
-.championship-screen {
-  overflow-y: auto;
-  align-items: safe center;
+/* One line under the heading: where the season stands. */
+.champ-status {
+  position: absolute;
+  top: calc(26 * var(--u) + max(50px, 62 * var(--u)));
+  left: calc(38 * var(--u));
+  z-index: 0;
+  max-width: min(460 * var(--u), 44vw);
+  margin: 0;
+  padding: calc(4 * var(--u)) calc(20 * var(--u));
+  font-size: var(--size-text);
+  font-weight: 700;
 }
 
-.panel.championship {
-  max-width: min(calc(960 * var(--u)), calc(100vw - calc(24 * var(--u))));
-  box-sizing: border-box;
-  margin: calc(4 * var(--u)) 0;
-  padding: calc(12 * var(--u)) calc(32 * var(--u)) calc(14 * var(--u));
+.champ-status::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--ui-panel);
+  transform: skewX(var(--size-slant));
 }
 
+/* --- The rounds as posters: the next one biggest --- */
+.posters {
+  display: flex;
+  position: absolute;
+  right: min(56 * var(--u), 3.2vw);
+  bottom: calc(var(--keybar) + max(92px, min(100 * var(--u), 16.6vh)));
+  left: min(56 * var(--u), 3.2vw);
+  align-items: flex-end;
+  justify-content: center;
+  gap: min(8px + 14 * var(--u), 1.7vw);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.round {
+  display: flex;
+  position: relative;
+  z-index: 0;
+  flex: 0 1 calc(196 * var(--u));
+  flex-direction: column;
+  justify-content: flex-end;
+  min-width: 0;
+  height: max(150px, min(206 * var(--u), 28vh));
+}
+
+.round[data-state="next"] {
+  flex-basis: calc(262 * var(--u));
+  height: min(290 * var(--u), 34.5vh);
+}
+
+/* The poster itself: an ink frame, the next round's in yellow. */
+.round::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  background: var(--ui-panel);
+  transform: skewX(var(--size-slant));
+}
+
+.round[data-state="next"]::before {
+  background: var(--ui-accent);
+  box-shadow: calc(6 * var(--u)) calc(6 * var(--u)) 0 var(--ui-secondary);
+}
+
+.poster-art {
+  position: absolute;
+  inset: calc(5 * var(--u));
+  z-index: -1;
+  overflow: hidden;
+  transform: skewX(var(--size-slant));
+}
+
+.poster-venue {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.poster-art .track-map {
+  position: absolute;
+  inset: 14% 12% auto;
+  width: 76%;
+  height: 40%;
+  overflow: visible;
+}
+
+/* The map's own ink outline, so it reads on every sky. */
+.poster-art .track-map path {
+  stroke-width: 12;
+  filter: drop-shadow(0 0 0.1px var(--ui-panel)) drop-shadow(0 2px 0 var(--ui-panel))
+    drop-shadow(0 -2px 0 var(--ui-panel)) drop-shadow(2px 0 0 var(--ui-panel))
+    drop-shadow(-2px 0 0 var(--ui-panel));
+}
+
+.round-no {
+  position: absolute;
+  top: calc(-7 * var(--u));
+  left: calc(20 * var(--u));
+  padding: calc(1 * var(--u)) calc(10 * var(--u));
+  background: var(--ui-panel);
+  font-family: var(--font-display);
+  font-size: var(--size-text-large);
+  font-weight: var(--font-display-weight);
+  line-height: 1.2;
+}
+
+.round[data-state="next"] .round-no {
+  background: var(--ui-accent);
+  color: var(--ui-text-on-light);
+}
+
+.round[data-state="done"] .round-no {
+  background: var(--ui-gain);
+  color: var(--ui-text-on-light);
+}
+
+.round[data-state="done"] .round-no::before {
+  content: "✓ ";
+}
+
+.poster-text {
+  display: flex;
+  position: relative;
+  z-index: 0;
+  flex-direction: column;
+  align-items: flex-start;
+  margin: 0 min(12 * var(--u), 0.2vw) calc(12 * var(--u)) min(6 * var(--u), 0.5vw);
+  padding: calc(4 * var(--u)) max(11px, min(12 * var(--u), 1vw)) calc(5 * var(--u));
+}
+
+.poster-text::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--ui-panel);
+  transform: skewX(var(--size-slant));
+}
+
+.round-track {
+  font-family: var(--font-display);
+  font-size: max(14px, min(19 * var(--u), 1.5vw));
+  font-weight: var(--font-display-weight);
+  letter-spacing: var(--font-display-tracking);
+  line-height: 1.05;
+  text-transform: uppercase;
+}
+
+/* A long name wraps, and in a wider substitute font it may break inside a word. */
+.poster-text > * {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.round[data-state="next"] .round-track {
+  font-size: max(17px, min(28 * var(--u), 2.2vw));
+}
+
+.round-laps,
+.round-winner {
+  font-size: var(--size-text-small);
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.round-winner {
+  color: var(--ui-gain);
+}
+
+/* --- The short standings, top right --- */
+.champ-short {
+  position: absolute;
+  top: min(26 * var(--u), 2.4vh);
+  right: calc(44 * var(--u));
+  z-index: 0;
+  min-width: calc(270 * var(--u));
+  padding: calc(8 * var(--u)) calc(30 * var(--u));
+}
+
+.champ-short::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--ui-panel);
+  transform: skewX(var(--size-slant));
+}
+
+.standings-table.short {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--size-text);
+  font-weight: 700;
+}
+
+.standings-table.short td {
+  padding: calc(2 * var(--u)) calc(6 * var(--u));
+  text-align: left;
+  white-space: nowrap;
+}
+
+.standings-table.short td.pos {
+  font-family: var(--font-display);
+}
+
+.standings-table.short td.pts {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.standings-table.short tr.after-gap td {
+  border-top: calc(3 * var(--u)) dotted var(--ui-text-muted);
+}
+
+.standings-table.short tr.player td {
+  background: var(--ui-accent);
+  color: var(--ui-text-on-light);
+}
+
+.standings-table .make-mark {
+  margin-right: 0.4em;
+}
+
+/* --- What to do next: three ways on beside each other, also at the largest UI size --- */
+.champ-actions .item {
+  font-size: max(20px, min(38 * var(--u), 3vw));
+}
+
+.champ-actions .item.lesser {
+  font-size: max(17px, min(25 * var(--u), 2vw));
+}
+
+.champ-actions .stepper {
+  width: calc(270 * var(--u));
+  margin: 0;
+}
+
+.champ-confirm {
+  top: calc(190 * var(--u));
+}
+
+/* --- The full table, and the end of the season --- */
 .champ-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: center;
-  gap: calc(14 * var(--u));
+  gap: calc(4 * var(--u)) calc(14 * var(--u));
+  margin-bottom: calc(8 * var(--u));
 }
 
 .panel.championship .champ-head .title {
   margin: 0;
-  font-size: var(--size-text-large);
 }
 
-.panel.championship .subtitle {
-  margin: calc(4 * var(--u)) 0 calc(8 * var(--u));
-}
+.panel.championship .classification {
+  --cell: calc(5 * var(--u)) calc(8 * var(--u));
 
-.champ-tabs,
-.champ-difficulty {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--control-gap);
-  margin: max(14px, calc(12 * var(--u))) 0;
-}
-
-.champ-tabs .secondary,
-.champ-difficulty .secondary {
-  padding: calc(6 * var(--u)) calc(16 * var(--u));
-  font-size: var(--size-text);
-}
-
-.champ-tabs .selected,
-.champ-difficulty .selected {
-  background: var(--ui-accent);
-  color: var(--ui-text-on-light);
-}
-
-.panel.championship .champ-difficulty .champ-label {
   margin: 0;
 }
 
-.champ-columns {
-  display: grid;
-  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
-  gap: calc(20 * var(--u));
-  text-align: left;
+.champ-label {
+  margin: calc(18 * var(--u)) 0 calc(4 * var(--u));
+  font-size: var(--size-text-large);
 }
 
-/* The round result: two tables side by side, kept apart so their columns never run together. */
-.panel.championship[data-view="round"] .champ-columns {
-  column-gap: calc(36 * var(--u));
-}
-
-.champ-result .classification th:last-child,
-.champ-result .classification td.pts {
-  text-align: right;
-}
-
-.champ-columns.single {
-  grid-template-columns: minmax(0, 1fr);
-}
-
-.panel.championship .champ-columns .champ-label {
-  margin: calc(6 * var(--u)) 0 0;
-}
-
-.calendar {
-  margin: calc(8 * var(--u)) 0 0;
-  padding: 0;
-  list-style: none;
-  font-size: var(--size-text);
-}
-
-.calendar .round {
-  display: grid;
-  grid-template-columns: 2.4em 1fr auto;
-  column-gap: calc(8 * var(--u));
-  padding: calc(4 * var(--u)) calc(8 * var(--u));
-  border-top: calc(1 * var(--u)) solid var(--ui-rule);
-}
-
-.calendar .round-no {
-  grid-row: span 2;
-  align-self: center;
-  font-family: var(--font-display);
-}
-
-.calendar .round-laps,
-.calendar .round-status {
-  color: var(--ui-text-muted);
-  font-family: var(--font-text);
-  font-size: var(--size-text-small);
-  font-weight: 700;
-  letter-spacing: 0;
-}
-
-.calendar .round-status {
-  grid-column: 2 / -1;
-}
-
-/* The next round: the accent block, ink text (with "▶ Next", never colour alone). */
-.calendar .round[data-state="next"] {
-  background: var(--ui-accent);
-  color: var(--ui-text-on-light);
-}
-
-.calendar .round[data-state="next"] .round-laps,
-.calendar .round[data-state="next"] .round-status {
-  color: var(--ui-text-on-light);
-}
-
-.champ-columns .classification {
-  margin-top: calc(8 * var(--u));
-  font-size: var(--size-text-small);
-}
-
-.panel.championship .champ-columns .classification td {
-  padding: calc(2 * var(--u)) calc(6 * var(--u));
-  white-space: nowrap;
-}
-
-.panel.championship .champ-columns .classification td.car {
-  white-space: normal;
-}
-
-.panel.championship .buttons {
+.champ-summary {
+  display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  margin-top: calc(12 * var(--u));
+  gap: calc(8 * var(--u)) calc(22 * var(--u));
+  margin: calc(4 * var(--u)) 0 calc(14 * var(--u));
 }
 
-.panel.championship .buttons .primary,
-.panel.championship .buttons .secondary {
-  padding: calc(10 * var(--u)) calc(20 * var(--u));
-}
-
-.panel.championship .summary {
-  grid-template-columns: repeat(6, auto);
-  margin: calc(8 * var(--u)) 0;
-  font-size: var(--size-text);
-}
-
-.panel.championship .hint {
-  margin-top: calc(10 * var(--u));
-}
-
-/* SRL GT championship: before a season the four makes as a list under the calendar, once
-   it runs the makes' table there. */
-.champ-make {
+.summary-cell {
   display: flex;
   flex-direction: column;
-  align-items: stretch;
-  gap: var(--control-gap);
-  margin: max(14px, calc(12 * var(--u))) 0;
+  font-size: var(--size-text-small);
+  font-weight: 700;
 }
 
-.champ-left .champ-makes {
-  margin-top: calc(6 * var(--u));
-}
-
-.champ-make .make-mark {
-  margin-right: 0.4em;
-}
-
-.panel.championship .champ-make > button.choice[data-action] {
-  min-height: 0;
-  justify-content: flex-start;
-  padding: calc(2 * var(--u)) calc(10 * var(--u));
-  font-size: var(--size-text);
-  text-align: left;
+.summary-cell b {
+  color: var(--ui-accent);
+  font-family: var(--font-display);
+  font-size: var(--size-heading);
+  line-height: 1.1;
 }

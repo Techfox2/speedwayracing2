@@ -60,7 +60,7 @@ export const TYRE_WEAR_LABELS: Readonly<Record<TyreWearChoice, string>> = {
 };
 
 export const lapsText = (laps: number) => `${laps}\u00a0lap${laps === 1 ? "" : "s"}`;
-const trackName = (id: string) => TRACK_DATA[id]?.def.name ?? id;
+export const trackName = (id: string) => TRACK_DATA[id]?.def.name ?? id;
 
 /** "SRL Stock · Proving Oval · 3 laps": a race in one line. */
 export function raceSummary(c: RaceChoices): string {
@@ -69,7 +69,7 @@ export function raceSummary(c: RaceChoices): string {
 }
 
 /** A big slanted item: its text, and a smaller line under it. */
-function bigItem(nav: string, text: string, sub?: string): HTMLButtonElement {
+export function bigItem(nav: string, text: string, sub?: string): HTMLButtonElement {
   const b = el("button", "item");
   b.type = "button";
   b.dataset.nav = nav;
@@ -78,6 +78,53 @@ function bigItem(nav: string, text: string, sub?: string): HTMLButtonElement {
   b.append(label);
   if (sub !== undefined) b.append(el("span", "item-sub", sub));
   return b;
+}
+
+/**
+ * A large value between two arrows: `◀ Easy ▶`. The arrows call `step` with −1 or +1; a click
+ * on the value (or Enter) asks for the next one, from the last round to the first. The page
+ * registers the row with `stepper` for left and right.
+ */
+export function stepperRow(
+  key: string,
+  label: string,
+  step: (by: number, round: boolean) => void,
+): { readonly row: HTMLElement; readonly value: HTMLElement } {
+  const row = el("div", "stepper");
+  row.dataset.nav = key;
+  row.dataset.option = key;
+  row.dataset.sound = "none";
+  row.setAttribute("role", "spinbutton");
+  row.setAttribute("aria-label", label);
+  const value = el("span", "stepper-value");
+  const arrow = (by: number, text: string) => {
+    const b = el("button", "stepper-arrow", text);
+    b.type = "button";
+    b.tabIndex = -1;
+    b.dataset.step = String(by);
+    // The step itself makes the sound.
+    b.dataset.sound = "none";
+    b.setAttribute("aria-label", `${label} ${by < 0 ? "down" : "up"}`);
+    b.addEventListener("click", (e) => {
+      e.stopPropagation();
+      step(by, false);
+    });
+    return b;
+  };
+  const text = el("span", "stepper-text");
+  text.append(el("span", "stepper-label", label), value);
+  row.append(arrow(-1, "◀"), text, arrow(1, "▶"));
+  row.addEventListener("click", () => step(1, true));
+  return { row, value };
+}
+
+/** Shows the value `index` of a stepper with `count` of them. */
+export function showStep(row: HTMLElement, value: string, index: number, count: number): void {
+  const text = row.querySelector(".stepper-value");
+  if (text) text.textContent = value;
+  row.setAttribute("aria-valuetext", value);
+  row.classList.toggle("at-first", index <= 0);
+  row.classList.toggle("at-last", index >= count - 1);
 }
 
 /** Race again as last time, or a new race. Only a player who has raced sees this page. */
@@ -406,38 +453,13 @@ export class SetupPage extends Page {
     super("setup");
     const column = el("div", "setup-column");
     STEPPERS.forEach((s, i) => {
-      const row = el("div", "stepper");
-      row.dataset.nav = s.key;
-      row.dataset.option = s.key;
-      row.dataset.sound = "none";
-      row.setAttribute("role", "spinbutton");
-      row.setAttribute("aria-label", s.label);
-      row.style.setProperty("--i", String(i));
-      const value = el("span", "stepper-value");
-      this.values.set(s.key, value);
-      const arrow = (by: number, text: string) => {
-        const b = el("button", "stepper-arrow", text);
-        b.type = "button";
-        b.tabIndex = -1;
-        b.dataset.step = String(by);
-        b.dataset.sound = "move";
-        b.setAttribute("aria-label", `${s.label} ${by < 0 ? "down" : "up"}`);
-        b.addEventListener("click", (e) => {
-          e.stopPropagation();
-          this.step(s, by);
-          this.host?.sound("move");
-        });
-        return b;
-      };
-      const text = el("span", "stepper-text");
-      text.append(el("span", "stepper-label", s.label), value);
-      row.append(arrow(-1, "◀"), text, arrow(1, "▶"));
-      this.stepper(row, (by) => this.step(s, by));
-      // Enter on a stepper takes its next value, from the last back to the first.
-      row.addEventListener("click", () => {
-        this.step(s, 1, true);
-        this.host?.sound("move");
+      const { row, value } = stepperRow(s.key, s.label, (by, round) => {
+        const changed = this.step(s, by, round);
+        if (changed) this.host?.sound("move");
       });
+      row.style.setProperty("--i", String(i));
+      this.values.set(s.key, value);
+      this.stepper(row, (by) => this.step(s, by));
       column.append(row);
     });
     const start = bigItem("start", "Start race");
@@ -485,14 +507,10 @@ export class SetupPage extends Page {
       if (!value) continue;
       const now = choices[s.key];
       const values = s.values(choices);
-      value.textContent = s.text(now, choices);
       const row = value.closest<HTMLElement>(".stepper");
       if (!row) continue;
       row.dataset.value = String(now);
-      row.setAttribute("aria-valuetext", value.textContent);
-      const i = values.indexOf(now);
-      row.classList.toggle("at-first", i <= 0);
-      row.classList.toggle("at-last", i >= values.length - 1);
+      showStep(row, s.text(now, choices), values.indexOf(now), values.length);
     }
   }
 }

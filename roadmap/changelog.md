@@ -27,6 +27,11 @@ Write entries for players, not developers ("Added night races on all ovals", not
 - **Your race gets a title:** a short shot of the grid with the track, the series and the distance before the start lights. Any key skips it.
 - **The pause menu leaves the race in view** and tells you your position and lap.
 - **Championship asks for the series first** and shows where each of your seasons stands.
+- **The garage is all about your car:** it fills the screen, and every paint, pattern, number, helmet and decal is a picture tile. Move over one and your car tries it on, even one you haven't unlocked yet; the tile says which level unlocks it.
+- **A season you can see:** the five rounds of a championship are five posters, each with its track and, once raced, its winner. The standings show the leaders and the drivers around you, with the full table one press away.
+- **Results one step at a time:** your place over your own car, then the finishing order, then your XP counting up, and on a level-up your car wearing what you just unlocked. Press to skip ahead.
+- **Challenges as cards** that turn teal when you've done them.
+- **How to play in pictures:** small drawings and demos for steering, the draft, dirty air, pit stops and points, and your own keys as key caps.
 - **Bigger text and buttons on bigger screens:** the whole interface now grows with your window. Settings has a new **Text and buttons** choice, from 80% to 130%.
 - **One bar of keys at the bottom:** it shows what the keys or buttons do on this page, for the keyboard, the gamepad or the mouse, whichever you used last. Esc or Ⓑ always goes back exactly one page.
 

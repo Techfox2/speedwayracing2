@@ -7,7 +7,15 @@ import { mkdirSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { openMenu, setStepper, setUpRace, setupValue, setupValues, startRace } from "./menu.mjs";
+import {
+  openMenu,
+  resultStage,
+  setStepper,
+  setUpRace,
+  setupValue,
+  setupValues,
+  startRace,
+} from "./menu.mjs";
 import { startServer } from "./serve.mjs";
 
 const require = createRequire(import.meta.url);
@@ -158,6 +166,7 @@ try {
     }
     const mine = v.result ?? fail(`${r.id}: no player result`);
     if (mine.pitStops !== 1) fail(`${r.id}: the player made ${mine.pitStops} pit stops`);
+    await resultStage(page, "order");
     await page.screenshot({ path: join(outDir, `results-pit-${r.id}.png`) });
     console.log(
       `${r.id}: player P${mine.position} of ${res.length}, 1 stop, ` +

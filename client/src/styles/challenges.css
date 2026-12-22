@@ -1,41 +1,121 @@
-/* Challenges (docs/art-and-audio/design-language.md). Sizes are in UI units (--u). */
+/* Challenges (docs/art-and-audio/design-language.md, "Pages"). Sizes are in UI units (--u). */
 
-/* Challenges (prompt 21 part C): today's three and this week's three, done ones ticked. */
+/* Six cards under the player's car: today's three, this week's three. */
+.challenge-board {
+  display: grid;
+  position: absolute;
+  right: calc(56 * var(--u));
+  bottom: calc(var(--keybar) + 18 * var(--u));
+  left: calc(56 * var(--u));
+  gap: calc(16 * var(--u));
+}
+
+.challenge-heading {
+  position: relative;
+  z-index: 0;
+  width: fit-content;
+  margin: 0 0 calc(8px + 2 * var(--u)) calc(22 * var(--u));
+  padding: calc(2px + 1 * var(--u)) calc(16 * var(--u)) calc(2px + 2 * var(--u));
+  font-family: var(--font-display);
+  font-size: var(--size-text-large);
+  font-weight: var(--font-display-weight);
+  letter-spacing: var(--font-display-tracking);
+  text-transform: uppercase;
+}
+
+.challenge-note {
+  margin-left: 0.5em;
+  font-family: var(--font-text);
+  font-size: var(--size-text-small);
+  letter-spacing: 0;
+  text-transform: none;
+}
+
 .challenge-list {
   display: grid;
-  gap: calc(6 * var(--u));
-  margin: 0 0 calc(12 * var(--u));
+  grid-template-columns: repeat(3, 1fr);
+  gap: calc(8px + 14 * var(--u));
+  margin: 0;
   padding: 0;
   list-style: none;
-  text-align: left;
+}
+
+.challenge-row:last-child .challenge-list,
+.challenge-row:last-child .challenge-heading {
+  transform: translateX(calc(-16 * var(--u)));
 }
 
 .challenge {
-  display: grid;
-  grid-template-columns: calc(22 * var(--u)) 1fr auto;
-  align-items: center;
-  gap: calc(10 * var(--u));
-  padding: calc(6 * var(--u)) calc(12 * var(--u));
-  border-left: calc(4 * var(--u)) solid var(--ui-rule);
-  background: var(--ui-panel-raised);
+  display: flex;
+  position: relative;
+  z-index: 0;
+  flex-direction: column;
+  gap: calc(6 * var(--u));
+  min-width: 0;
+  min-height: calc(108 * var(--u));
+  box-sizing: border-box;
+  padding: calc(9 * var(--u)) calc(30 * var(--u)) calc(9 * var(--u)) calc(28 * var(--u));
 }
 
+.challenge::before,
+.challenge-heading::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--ui-panel);
+  transform: skewX(var(--size-slant));
+}
+
+/* Done: the whole card in the colour of a gain. */
 .challenge.done {
-  border-left-color: var(--ui-gain);
+  color: var(--ui-text-on-light);
 }
 
-.challenge-tick {
-  color: var(--ui-gain);
+.challenge.done::before {
+  background: var(--ui-gain);
+}
+
+.challenge-text {
+  font-size: max(15px, calc(18 * var(--u)));
   font-weight: 700;
-  text-align: center;
+  line-height: 1.2;
 }
 
-.challenge-progress {
-  color: var(--ui-text-muted);
-  font-size: var(--size-text-small);
+.challenge-bar {
+  height: calc(12 * var(--u));
+  margin-top: auto;
+  background: var(--ui-rule);
+  transform: skewX(var(--size-slant));
+}
+
+.challenge-fill {
+  display: block;
+  height: 100%;
+  background: var(--ui-accent);
+}
+
+.challenge.done .challenge-bar,
+.challenge.done .challenge-fill {
+  background: var(--ui-panel);
+}
+
+.challenge-foot {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: calc(8 * var(--u));
+  font-weight: 700;
   white-space: nowrap;
 }
 
-.challenge.done .challenge-progress {
-  color: var(--ui-gain);
+.challenge-reward {
+  color: var(--ui-accent);
+  font-family: var(--font-display);
+  font-size: max(17px, calc(24 * var(--u)));
+  line-height: 1.1;
+}
+
+.challenge.done .challenge-reward {
+  color: inherit;
 }

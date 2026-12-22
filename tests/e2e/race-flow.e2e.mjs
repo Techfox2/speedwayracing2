@@ -11,6 +11,7 @@ import {
   chooseTrack,
   onPage,
   openMenu,
+  resultStage,
   setQuality,
   setStepper,
   setUpRace,
@@ -193,6 +194,7 @@ try {
     fail("player lap list incomplete");
   if ((await page.locator('[data-field="laps"] li.best').count()) !== 1)
     fail("best lap not highlighted");
+  await resultStage(page, "order");
   await page.screenshot({ path: join(outDir, "results.png") });
   console.log(
     `results: player P${result.position} of ${cars}, total ${result.totalSeconds.toFixed(3)} s, ` +
@@ -204,6 +206,7 @@ try {
   );
 
   // "Race again" restarts with a fresh countdown, the same settings and a new seed.
+  await resultStage(page, "last");
   await page.click('[data-action="again"]');
   await page.waitForFunction(() => window.__gameE2E.view().phase === "countdown");
   const again = await page.evaluate(() => window.__gameE2E.view());

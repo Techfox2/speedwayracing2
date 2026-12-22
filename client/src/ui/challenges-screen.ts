@@ -1,8 +1,8 @@
 /**
- * Challenges (prompt 21 part C): today's three daily and this week's three weekly
- * challenges, with the progress made and a tick on each one done. Opened from the start
- * screen's Challenges button (which shows how many are done). The rules, the pool and the
- * picking by date are in @game/shared (`challenges.ts`). Enter, Esc, Ⓐ or Ⓑ close it.
+ * Challenges (prompt 21 part C, redesigned in prompt 22): today's three daily and this week's
+ * three weekly challenges as six cards over the player's car, each with its bar, its reward and
+ * a clear "done". The rules, the pool and the picking by date are in @game/shared
+ * (`challenges.ts`).
  */
 import {
   type ChallengeProgress,
@@ -12,8 +12,8 @@ import {
 } from "@game/shared";
 import type { InputAction } from "../input/input-source.js";
 import { el } from "./dom.js";
-import { Page } from "./page.js";
-import { watchScroll } from "./scroll-more.js";
+import { type Backdrop, type KeyHint, Page } from "./page.js";
+import { formatXp } from "./xp-panel.js";
 
 /** "12 / 20 km", "2 / 3", or "Done". */
 export function progressText(p: ChallengeProgress): string {
@@ -29,58 +29,58 @@ export function challengesDone(state: ChallengeState): number {
   return [...state.daily, ...state.weekly].filter((p) => p.done).length;
 }
 
+function card(p: ChallengeProgress): HTMLElement {
+  const def = challengeDef(p.id);
+  const li = el("li", p.done ? "challenge done" : "challenge");
+  li.dataset.challenge = p.id;
+  const share = p.done ? 1 : Math.min(1, p.progress / (def?.target ?? 1));
+  const bar = el("span", "challenge-bar");
+  const fill = el("span", "challenge-fill");
+  fill.style.width = `${Math.round(share * 100)}%`;
+  bar.append(fill);
+  const status = el("span", "challenge-progress", p.done ? "✓ Done" : progressText(p));
+  status.dataset.field = "challenge-progress";
+  const foot = el("span", "challenge-foot");
+  foot.append(status);
+  if (def) foot.append(el("b", "challenge-reward", `${formatXp(challengeXp(def.period))}\u00a0XP`));
+  li.append(el("span", "challenge-text", def?.text ?? p.id), bar, foot);
+  return li;
+}
+
 export class ChallengesScreen extends Page {
   private readonly lists: { daily: HTMLElement; weekly: HTMLElement };
 
   constructor() {
     super("challenges");
-    this.root.classList.add("sheet");
-    const panel = el("div", "panel wide menu challenges");
-    const daily = el("ul", "challenge-list");
-    daily.dataset.field = "daily";
-    const weekly = el("ul", "challenge-list");
-    weekly.dataset.field = "weekly";
-    this.lists = { daily, weekly };
-    const close = el("button", "primary focused", "Close");
-    close.type = "button";
-    close.dataset.action = "close";
-    close.addEventListener("click", () => this.host?.back());
-    const row = el("div", "buttons");
-    row.append(close);
-    panel.append(
-      el("h2", "", "Challenges"),
-      el("p", "label", "Today · new at midnight"),
-      daily,
-      el("p", "label", "This week · new on Monday"),
-      weekly,
-      row,
-    );
-    this.root.append(panel);
-    watchScroll(panel);
+    const row = (field: "daily" | "weekly", title: string, note: string) => {
+      const box = el("section", "challenge-row");
+      const heading = el("h3", "challenge-heading", title);
+      heading.append(" ", el("span", "challenge-note", note));
+      const list = el("ul", "challenge-list");
+      list.dataset.field = field;
+      box.append(heading, list);
+      return { box, list };
+    };
+    const daily = row("daily", "Today", "new at midnight");
+    const weekly = row("weekly", "This week", "new on Monday");
+    this.lists = { daily: daily.list, weekly: weekly.list };
+    const board = el("div", "challenge-board");
+    board.append(daily.box, weekly.box);
+    this.root.append(el("h2", "page-heading", "Challenges"), board);
+  }
+
+  override backdrop(): Backdrop {
+    return { kind: "stage", shot: "season" };
+  }
+
+  override hints(): readonly KeyHint[] {
+    return [];
   }
 
   /** Shows the challenges of `state` (already brought to today). */
   update(state: ChallengeState): void {
-    const fill = (list: HTMLElement, items: readonly ChallengeProgress[]) => {
-      list.replaceChildren(
-        ...items.map((p) => {
-          const def = challengeDef(p.id);
-          const li = el("li", p.done ? "challenge done" : "challenge");
-          li.dataset.challenge = p.id;
-          const tick = el("span", "challenge-tick", p.done ? "✓" : "");
-          tick.setAttribute("aria-hidden", "true");
-          const text = el("span", "challenge-text", def?.text ?? p.id);
-          const xp = def ? `+${challengeXp(def.period)} XP` : "";
-          const status = el("span", "challenge-progress", `${progressText(p)} · ${xp}`);
-          status.dataset.field = "challenge-progress";
-          li.append(tick, text, status);
-          li.setAttribute("aria-label", `${def?.text ?? p.id}: ${progressText(p)}`);
-          return li;
-        }),
-      );
-    };
-    fill(this.lists.daily, state.daily);
-    fill(this.lists.weekly, state.weekly);
+    this.lists.daily.replaceChildren(...state.daily.map(card));
+    this.lists.weekly.replaceChildren(...state.weekly.map(card));
   }
 
   override handle(actions: ReadonlySet<InputAction>): void {

@@ -14,7 +14,7 @@ import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { openMenu, setQuality, setUpRace, startRace } from "./menu.mjs";
+import { openMenu, resultStage, setQuality, setUpRace, startRace } from "./menu.mjs";
 
 const require = createRequire(import.meta.url);
 let chromium;
@@ -221,6 +221,8 @@ try {
     await page.evaluate(() => window.__gameE2E.setCamera(null));
     await page.waitForTimeout(1500);
     await page.screenshot({ path: join(outDir, "8-results.png") });
+    await resultStage(page, "order");
+    await page.screenshot({ path: join(outDir, "9-finishing-order.png") });
     console.log("  8-results.png");
   }
   writeFileSync(join(outDir, "stats.json"), `${JSON.stringify(stats, null, 2)}\n`);

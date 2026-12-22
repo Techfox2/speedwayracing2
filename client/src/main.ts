@@ -2,6 +2,7 @@ import {
   axleSlipAngles,
   axleWearGrip,
   CALENDARS,
+  type Cosmetic,
   calendarOf,
   carCount,
   DEFAULT_RACE_CONFIG,
@@ -12,7 +13,9 @@ import {
   type GtMakeId,
   garageKey,
   gtGridMakes,
+  isGtMake,
   isSeasonOver,
+  type Loadout,
   loadoutOf,
   newUnlocks,
   nextRound,
@@ -111,7 +114,7 @@ import { type GameSettings, loadSettings, saveSettings } from "./ui/settings.js"
 import { SettingsScreen, type SettingsValues } from "./ui/settings-screen.js";
 import { TitlePage } from "./ui/title-page.js";
 import { showUnsupported } from "./ui/unsupported-screen.js";
-import { LevelUpBanner, PlayerCard, unlockLabel } from "./ui/xp-panel.js";
+import { PlayerCard } from "./ui/xp-panel.js";
 import "./style.css";
 
 /** The results screen appears this long after the player crosses the line, s. */
@@ -491,7 +494,6 @@ function setQuality(quality: Quality): void {
 // level-up banner after a race.
 const progress = new Progress(platform.storage);
 const playerCard = new PlayerCard();
-const levelUp = new LevelUpBanner(platform.root);
 
 function refreshPlayerCard(): void {
   carsProfile = progress.profile;
@@ -503,20 +505,19 @@ refreshPlayerCard();
 setRaceCars(session);
 
 /**
- * Gives the race's XP once (quick race: when the results show; championship: when the round
- * is recorded) and shows the level-up banner if the player levelled up.
+ * Gives the race's XP once, when the results show (in a championship when the round is
+ * recorded), with what a level-up on it unlocked.
  */
-function awardRace(options: { championshipRound?: boolean; seasonEnd?: number } = {}) {
-  if (session.awarded) return undefined;
+function awardRace(options: { championshipRound?: boolean; seasonEnd?: number } = {}): {
+  readonly award: RaceAward | undefined;
+  readonly unlocks: readonly Cosmetic[];
+} {
+  if (session.awarded) return { award: undefined, unlocks: [] };
   session.awarded = true;
   const before = unlockState(progress.profile);
   const award: RaceAward = progress.awardRace(session, options);
-  if (award.change.to > award.change.from) {
-    const unlocked = newUnlocks(before, unlockState(progress.profile)).map(unlockLabel);
-    levelUp.show(award.change.to, unlocked);
-  }
   refreshPlayerCard();
-  return award;
+  return { award, unlocks: newUnlocks(before, unlockState(progress.profile)) };
 }
 
 // How to play, settings and about (prompt 18 part C): opened from the main menu or the
@@ -597,11 +598,21 @@ function suggestLowGraphics(racing: boolean, frameSeconds: number): void {
   }
 }
 
-const championshipScreen = new ChampionshipScreen(platform.storage, newSeed, raceRound);
-const resultsScreen = new ResultsScreen(
-  () => (activeTrial() ? startTimeTrial(choices) : startRace(choices)),
-  showMenu,
-);
+const championshipScreen = new ChampionshipScreen(platform.storage, {
+  newSeed,
+  race: raceRound,
+  pickMake: (begin) => {
+    beginSeason = begin;
+    pages.open(carPage);
+  },
+});
+/** SRL GT: starts the season in the make picked on the car page. */
+let beginSeason: ((make: GtMakeId) => void) | undefined;
+const resultsScreen = new ResultsScreen({
+  onRaceAgain: () => (activeTrial() ? startTimeTrial(choices) : startRace(choices)),
+  onLeave: showMenu,
+  onSeason: showSeasonAfterRound,
+});
 
 // The garage (prompt 21 part B): the player's car on a turning stand in place of the race
 // scene, and the player card.
@@ -610,17 +621,12 @@ const garageScreen = new GarageScreen({
     progress.update(profile);
     refreshPlayerCard();
   },
-  preview: (key, profile) => showOnStand(key, profile),
+  preview: showOnStand,
 });
 
-function showOnStand(key: GarageKey, profile: Profile): void {
+function showOnStand(key: GarageKey, loadout: Loadout): void {
   const { carClass, make } = slotCar(key);
-  graphics.stage.setCar({ carClass, make, style: playerStyle(loadoutOf(profile, key)) });
-}
-
-/** The player's car of the chosen series (and make) on the stage's stand. */
-function showChosenCar(): void {
-  showOnStand(garageKey(choices.series, choices.make), progress.profile);
+  graphics.stage.setCar({ carClass, make, style: playerStyle(loadout) });
 }
 
 function showGarage(): void {
@@ -677,7 +683,14 @@ const seriesPage = new SeriesPage(
     return line[0]?.toUpperCase() + line.slice(1);
   },
 );
-const carPage = new CarPage(raceDraft, () => pages.open(trackPage));
+const carPage = new CarPage(raceDraft, () => {
+  if (draftMode !== "championship") {
+    pages.open(trackPage);
+    return;
+  }
+  beginSeason?.(draft.make);
+  pages.back();
+});
 const trackPage = new TrackPage(
   raceDraft,
   () => (draftMode === "timeTrial" ? startTimeTrial(draft) : pages.open(setupPage)),
@@ -782,7 +795,10 @@ function applyBackdrop(cut = false): void {
   renderer.onStage = onStage;
   if (backdrop.kind === "stage") {
     // The garage sets its own car (the slot being painted).
-    if (page !== garageScreen) showChosenCar();
+    if (page !== garageScreen) {
+      const key = backdrop.car ?? garageKey(choices.series, choices.make);
+      showOnStand(key, { ...loadoutOf(progress.profile, key), ...backdrop.wear });
+    }
     graphics.stage.show(backdrop.shot, cut || appears);
   } else if (backdrop.kind === "lineUp") {
     const cars = backdrop.cars.map((key) => ({
@@ -972,19 +988,31 @@ function endIntro(): void {
   raceHud.show();
 }
 
+/** The race just driven, for its results: where, in which car, and how the car is dressed. */
+function raceForResults() {
+  const series = session.config.carClass as SeriesId;
+  const make = session.config.makes?.[session.playerIndex];
+  const car = garageKey(series, isGtMake(make) ? make : choices.make);
+  return {
+    series,
+    trackName: track.def.name,
+    car,
+    loadout: loadoutOf(progress.profile, car),
+  };
+}
+
 /** The results of the race (or the time trial) just driven. */
 function showResults(): void {
   raceHud.hide();
   if (activeTrial()) {
     showTimeTrialResults();
   } else {
-    const award = awardRace();
-    resultsScreen.show(
-      session.classification(),
-      session.result(),
-      session.config.carClass as SeriesId,
-      award,
-    );
+    resultsScreen.show({
+      rows: session.classification(),
+      player: session.result(),
+      ...raceForResults(),
+      ...awardRace(),
+    });
   }
   pages.reset(resultsScreen);
 }
@@ -1009,28 +1037,23 @@ function showTimeTrialResults(): void {
     xpBefore: progress.profile.xp - total,
     xpAfter: progress.profile.xp,
   };
-  if (!session.awarded && change.to > change.from) {
-    levelUp.show(
-      change.to,
-      newUnlocks(
-        trialUnlocksFrom ?? unlockState(progress.profile),
-        unlockState(progress.profile),
-      ).map(unlockLabel),
-    );
-  }
+  const unlocks = session.awarded
+    ? []
+    : newUnlocks(trialUnlocksFrom ?? unlockState(progress.profile), unlockState(progress.profile));
   session.awarded = true;
   refreshPlayerCard();
   // The time column has no race time to show: the laps driven instead.
   const rows = session
     .classification()
     .map((r) => ({ ...r, time: `${laps.length} lap${laps.length === 1 ? "" : "s"}` }));
-  resultsScreen.show(
+  resultsScreen.show({
     rows,
-    { ...session.result(), laps, bestLapIndex: best },
-    session.config.carClass as SeriesId,
-    { lines: run.lines, total, change, none: undefined },
-    { timeTrial: { best: run.hud(session.race.step, []).best } },
-  );
+    player: { ...session.result(), laps, bestLapIndex: best },
+    ...raceForResults(),
+    award: { lines: run.lines, total, change, none: undefined },
+    unlocks,
+    timeTrial: { best: run.hud(session.race.step, []).best },
+  });
 }
 
 function setPaused(value: boolean, reason?: string): void {
@@ -1167,7 +1190,23 @@ function finishRound(): void {
   setPaused(false);
   raceHud.hide();
   championshipScreen.setPlayerName(progress.profile.card.name);
-  championshipScreen.showRound(season, award);
+  const result = season.results[season.results.length - 1];
+  resultsScreen.show({
+    rows: session.classification(),
+    player: session.result(),
+    ...raceForResults(),
+    ...award,
+    ...(result ? { round: { season, result, playerName: progress.profile.card.name } } : {}),
+  });
+  pages.reset(resultsScreen);
+}
+
+/** After a round's results: the season, or its end. */
+function showSeasonAfterRound(): void {
+  if (!round) return;
+  const { season } = round;
+  if (isSeasonOver(season)) championshipScreen.showFinal(season.series);
+  else championshipScreen.showHub(season.series);
   pages.reset(mainMenu, championshipScreen);
 }
 
@@ -1285,11 +1324,6 @@ function frame(): void {
   if (actions.has("toggleMute")) applySettings({ ...settings, muted: !settings.muted });
   let alpha = 1;
   let steps = 0;
-  if (levelUp.update(frameActions, frameSeconds)) {
-    // The level-up banner takes the input while it shows (any confirm or back skips it); the
-    // screens behind it run on without input.
-    actions = NO_ACTIONS;
-  }
   const pressed = anyKey || actions.size > 0;
   anyKey = false;
   // The title and the race's intro take whatever is pressed, and nothing else sees it.
@@ -1316,7 +1350,8 @@ function frame(): void {
       audio.ui("toggle");
       setPaused(false);
     } else pages.handle(actions);
-    pages.top?.tick(frameSeconds);
+    // A test's fast clock never makes a page's own moments shorter; a stopped one holds them.
+    pages.top?.tick(frameSeconds * Math.min(1, timeScale));
   }
   if (inRace() && round?.finishing) {
     finishRound();

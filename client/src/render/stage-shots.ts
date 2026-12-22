@@ -46,6 +46,8 @@ export const SHOTS = {
   garage: { ...base, azimuth: 30, elevation: 17, distance: 7.6, turn: 246 },
   challenges: { ...base, azimuth: -20, elevation: 13, distance: 8.8, turn: 322 },
   corner: { ...base, azimuth: 14, elevation: 7, distance: 9.6, turn: 222 },
+  /** A championship season: the car over the row of posters. */
+  season: { ...base, azimuth: 20, elevation: 7, distance: 9.4, turn: 228, right: 0, up: 0.24 },
   /** Pages with a tall sheet at the left. */
   aside: { ...base, azimuth: 10, elevation: 8, distance: 10, right: 0.27, turn: 222 },
   /** The garage, by the part being changed. */
@@ -58,8 +60,8 @@ export const SHOTS = {
     elevation: 20,
     distance: 5.6,
     turn: 236,
-    right: 0.08,
-    up: 0.1,
+    right: 0.1,
+    up: 0.17,
     x: -0.6,
   },
   helmet: {

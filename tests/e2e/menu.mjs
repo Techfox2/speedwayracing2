@@ -64,7 +64,8 @@ export async function chooseTrack(page, id) {
   }
 }
 
-const stepperOf = (option) => `${page$("setup")} [data-option="${option}"]`;
+/** The stepper on the page showing: race setup, or a new season on the championship page. */
+const stepperOf = (option) => `[data-option="${option}"]:visible`;
 export const setupValue = (page, option) => page.getAttribute(stepperOf(option), "data-value");
 
 async function toEnd(page, option, by) {
@@ -108,6 +109,15 @@ export async function toTrackPage(page, { series = "stock", make, mode = "race" 
   await onPage(page, "track");
 }
 
+/** Any page on the way into a race → the main menu, one page back at a time. */
+export async function backToMenu(page) {
+  for (let i = 0; i < 20 && !(await page.locator(page$("menu")).isVisible()); i++) {
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(100);
+  }
+  await onPage(page, "menu");
+}
+
 /**
  * Main menu → race setup with these choices made. `laps`, `opponents`, … take a value, "first"
  * or "last"; what is left out stays as it was.
@@ -139,6 +149,30 @@ export async function startTimeTrial(page, { series, make, track } = {}) {
   if (track) await chooseTrack(page, track);
   await page.click(`${page$("track")} [data-option="track"]`);
   await skipIntro(page);
+}
+
+/**
+ * The results → their stage `stage` ("order", "points", "xp", "level") or "last", the one with
+ * the ways on. The first stage ends by itself; Continue takes the others on.
+ */
+export async function resultStage(page, stage) {
+  const at = () =>
+    page.evaluate(() => {
+      const { stage, last, counted } = document.querySelector('[data-screen="results"]').dataset;
+      return { stage, last: last === "true", counted: stage !== "xp" || counted === "true" };
+    });
+  for (let i = 0; i < 200; i++) {
+    const now = await at();
+    if (now.counted && (stage === "last" ? now.last : now.stage === stage)) return now.stage;
+    if (now.last && stage !== "last" && now.stage !== stage)
+      throw new Error(`the results have no stage "${stage}" (they end at "${now.stage}")`);
+    if (now.stage !== "place" && now.counted && !now.last)
+      await page.click(`${page$("results")} [data-action="continue"]`);
+    await page.waitForTimeout(50);
+  }
+  throw new Error(
+    `the results never came to their stage "${stage}": ${JSON.stringify(await at())}`,
+  );
 }
 
 /** Sets the graphics preset in the settings and comes back to the main menu. */

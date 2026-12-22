@@ -22,7 +22,7 @@ import { mkdirSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { menuItem, openMenu, setUpRace, startRace } from "./menu.mjs";
+import { menuItem, openMenu, resultStage, setUpRace, startRace } from "./menu.mjs";
 import { startServer } from "./serve.mjs";
 
 const require = createRequire(import.meta.url);
@@ -41,6 +41,8 @@ const SHOTS = process.argv.includes("--shots");
 const PORT = Number(process.env.E2E_PORT ?? 4173);
 const URL = `http://localhost:${PORT}/`;
 const TIME_SCALE = 4;
+/** Teal paint's main colour (theme/tokens.ts). */
+const TEAL = 0x5cc2b0;
 
 function fail(message) {
   throw new Error(message);
@@ -142,7 +144,7 @@ try {
 
     await quickRace(page);
     const xp = page.locator('[data-screen="results"] [data-field="xp"]');
-    await xp.waitFor({ state: "visible" });
+    await resultStage(page, "xp");
     const lines = await xp.locator(".xp-line").evaluateAll((items) =>
       items.map((li) => ({
         source: li.dataset.source,
@@ -151,21 +153,23 @@ try {
     );
     if (!lines.some((l) => l.source === "finish"))
       fail(`no finishing XP: ${JSON.stringify(lines)}`);
+    await resultStage(page, "xp");
+    await shot(page, "results-xp");
     const total = await xp.locator('[data-field="xp-total"]').textContent();
     passed(`the results show the XP breakdown: ${lines.map((l) => l.text).join(" · ")} = ${total}`);
 
     const banner = page.locator('[data-screen="level-up"]');
+    await resultStage(page, "level");
     await banner.waitFor({ state: "visible", timeout: 5000 });
     if ((await banner.locator(".level-up-number").textContent()) !== "2")
-      fail("the level-up banner should show level 2");
+      fail("the level-up should show level 2");
+    if ((await banner.locator(".unlock").count()) !== 1)
+      fail("the level-up should show the one item level 2 unlocks");
+    const worn = await page.evaluate(() => window.__gameE2E.stageCar());
+    if (worn?.main !== TEAL)
+      fail(`the car behind the level-up should wear Teal paint: ${JSON.stringify(worn)}`);
     await shot(page, "level-up");
-    await page.keyboard.press("Enter");
-    await banner.waitFor({ state: "hidden", timeout: 2000 });
-    if (!(await page.locator('[data-screen="results"]').isVisible()))
-      fail("skipping the banner should leave the results showing");
-    await page.waitForTimeout(1200);
-    await shot(page, "results-xp");
-    passed("the level-up banner shows level 2 and Enter skips it (the results stay)");
+    passed("the level-up shows level 2, with its Teal paint on the car, and the ways on");
 
     const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("profile")));
     if (saved.stats.races !== 4) fail(`the race was not counted: ${saved.stats.races}`);
@@ -209,23 +213,29 @@ try {
     const garage = page.locator('[data-screen="garage"]');
     await garage.waitFor({ state: "visible" });
     await page.evaluate(() => window.__gameE2E.settleStage());
-    const value = (row) => garage.locator(`[data-row="${row}"] .garage-value`);
-    if ((await value("slot").getAttribute("data-value")) !== "stock")
-      fail("the garage should open on the SRL Stock car");
-    if ((await value("paint").getAttribute("data-value")) !== "academy")
-      fail("the paint should start as Academy yellow");
-    await garage.locator('[data-row="paint"] [data-action="next"]').click();
-    if ((await value("paint").getAttribute("data-value")) !== "teal") fail("Teal paint not shown");
-    await garage.locator('[data-row="pattern"] [data-action="next"]').click();
-    await garage.locator('[data-row="number"] [data-action="next"]').click();
-    // A locked item can be looked at but is not worn: Periwinkle is level 7, Pink 10, Ink 15.
-    for (let i = 0; i < 3; i++)
-      await garage.locator('[data-row="paint"] [data-action="next"]').click();
-    if ((await value("paint").getAttribute("data-value")) !== "ink") fail("Ink paint not shown");
-    if (!(await value("paint").evaluate((n) => n.classList.contains("locked"))))
-      fail("Ink (level 15) should show as locked at level 12");
-    for (let i = 0; i < 3; i++)
-      await garage.locator('[data-row="paint"] [data-action="prev"]').click();
+    const open = (category) => garage.locator(`[data-category="${category}"]`).click();
+    const tile = (id) => garage.locator(`.tile[data-value="${id}"]`);
+    const worn = () => garage.locator(".tile.on").getAttribute("data-value");
+    const onStand = () => page.evaluate(() => window.__gameE2E.stageCar());
+    if ((await onStand()).carClass !== "stock") fail("the garage should open on the stock car");
+    if ((await worn()) !== "academy") fail("the paint should start as Academy yellow");
+    await tile("teal").click();
+    if ((await worn()) !== "teal") fail("Teal paint is not put on");
+    await open("pattern");
+    await tile("twin").click();
+    await open("number");
+    await tile("block").click();
+    // A locked item can be tried on but is not worn: Pink is level 10, Ink 15.
+    await open("paint");
+    await tile("ink").click();
+    if ((await worn()) !== "teal") fail("a locked paint was put on");
+    if (!(await tile("ink").textContent())?.includes("Level 15"))
+      fail("Ink should show the level that unlocks it");
+    const INK = 0x272931;
+    if ((await onStand())?.main !== INK)
+      fail(`the car on the stand should try Ink on: ${JSON.stringify(await onStand())}`);
+    await tile("teal").click();
+    await open("driver");
     await garage.locator('[data-field="name-input"]').fill("Kit Rowan");
     await garage.locator('[data-field="name-input"]').press("Enter");
     await page.waitForTimeout(400);
@@ -238,7 +248,7 @@ try {
       fail(`the name was not saved: ${JSON.stringify(saved.card)}`);
     passed("the garage puts Teal paint, Twin stripes and the Block number on, and saves the name");
 
-    await garage.locator('[data-action="back"]').click();
+    await page.click('.keybar [data-action="back"]');
     await page.locator('[data-screen="menu"]').waitFor({ state: "visible" });
     const name = await page
       .locator('[data-screen="menu"] [data-field="player-name"]')
@@ -255,7 +265,6 @@ try {
         .map((look, i) => ({ ...look, player: i === view.playerIndex }));
     });
     const me = looks.find((l) => l.player);
-    const TEAL = 0x5cc2b0;
     if (me?.main !== TEAL || !me.plate)
       fail(`the player's car is not teal with its plate: ${JSON.stringify(me)}`);
     const twins = looks.filter((l) => !l.player && (l.main === TEAL || l.plate));
@@ -309,7 +318,7 @@ try {
 
     await quickRace(page);
     const xp = page.locator('[data-screen="results"] [data-field="xp"]');
-    await xp.waitFor({ state: "visible" });
+    await resultStage(page, "xp");
     const lines = await xp
       .locator(".xp-line")
       .evaluateAll((items) =>
@@ -318,19 +327,9 @@ try {
     const stock = lines.find((l) => l.source === "dailyChallenge" && l.text.includes("SRL Stock"));
     if (!stock) fail(`the results should pay the SRL Stock challenge: ${JSON.stringify(lines)}`);
     passed(`the results pay the challenge: ${stock.text}`);
-    await page.waitForTimeout(1200);
+    await resultStage(page, "xp");
     await shot(page, "results-challenge");
-    // The level-up banner (a first race at Easy reaches level 2 with the challenge) is skipped.
-    const banner = page.locator('[data-screen="level-up"]');
-    if (
-      await banner.waitFor({ state: "visible", timeout: 5000 }).then(
-        () => true,
-        () => false,
-      )
-    ) {
-      await page.keyboard.press("Enter");
-      await banner.waitFor({ state: "hidden", timeout: 2000 });
-    }
+    await resultStage(page, "last");
     await page.click('[data-screen="results"] [data-action="back"]');
     await page.locator('[data-screen="menu"]').waitFor({ state: "visible" });
     await button.hover();

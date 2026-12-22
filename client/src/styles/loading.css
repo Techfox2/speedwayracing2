@@ -1,9 +1,62 @@
-/* Loading and the unsupported-device screen (docs/art-and-audio/design-language.md). Sizes are in UI units (--u). */
+/*
+ * Loading, a failed start and the unsupported-device page
+ * (docs/art-and-audio/design-language.md, "Pages"). No 3D world lies behind these, so the page
+ * is a poster of its own: ink with two slanted stripes, the wordmark large at the lower left.
+ * Sizes are in UI units (--u).
+ */
+.loading-screen,
+.unsupported-screen {
+  align-items: safe flex-end;
+  justify-content: flex-start;
+  background: var(--ui-panel);
+}
+
+.loading-screen::before,
+.unsupported-screen::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(
+    calc(90deg - var(--size-slant)),
+    var(--ui-panel) 66%,
+    var(--ui-accent) 66% 84%,
+    var(--ui-secondary) 84% 89%,
+    var(--swatch-teal) 89% 91%,
+    var(--ui-panel) 91%
+  );
+}
+
+.screen.loading-screen .panel,
+.screen.unsupported-screen .panel {
+  width: min(calc(640 * var(--u)), 58vw);
+  min-width: 0;
+  max-width: none;
+  box-sizing: border-box;
+  padding: calc(20 * var(--u)) 0 min(72 * var(--u), 8vh) calc(64 * var(--u));
+  text-align: left;
+}
+
+.screen.loading-screen .panel::before,
+.screen.unsupported-screen .panel::before {
+  content: none;
+}
+
+.loading-screen .title.logo .wordmark,
+.unsupported-screen .title.logo .wordmark {
+  width: 100%;
+  height: auto;
+}
+
+.loading-screen .subtitle {
+  margin: calc(18 * var(--u)) 0 calc(8 * var(--u));
+  color: var(--ui-text);
+  font-weight: 700;
+}
 
 .loading-bar {
-  height: calc(12 * var(--u));
-  border: var(--outline) solid var(--ui-text-muted);
-  background: var(--ui-panel);
+  height: calc(22 * var(--u));
+  background: var(--ui-rule);
   transform: skewX(var(--size-slant));
 }
 
@@ -14,28 +67,17 @@
   transition: width var(--motion-normal) ease-out;
 }
 
-/* The unsupported-device screen (prompt 18 part D). No game scene lies behind it, so an ink
-   panel on the ink page would show only its shadow: here the panel is raised ink with an
-   outline in the rule colour (prompt 19). */
-.unsupported-screen .panel {
-  max-width: calc(440 * var(--u));
-}
-
-.unsupported-screen .panel::before {
-  border-color: var(--ui-rule);
-  background: var(--ui-panel-raised);
-}
-
 .panel .unsupported-title {
-  margin: calc(10 * var(--u)) 0 calc(8 * var(--u));
+  margin: calc(18 * var(--u)) 0 calc(8 * var(--u));
   color: var(--ui-accent);
   font-family: var(--font-display);
-  font-size: var(--size-text-large);
+  font-size: var(--size-heading);
   font-weight: var(--font-display-weight);
   text-transform: uppercase;
 }
 
 .panel .unsupported-text {
-  margin: 0;
+  margin: 0 0 calc(18 * var(--u));
+  font-size: var(--size-text-large);
   line-height: 1.4;
 }

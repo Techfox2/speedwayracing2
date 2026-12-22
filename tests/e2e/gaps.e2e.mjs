@@ -22,7 +22,7 @@ import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { chooseTrack, openMenu, setQuality, toTrackPage } from "./menu.mjs";
+import { backToMenu, chooseTrack, openMenu, setQuality, toTrackPage } from "./menu.mjs";
 import { startServer } from "./serve.mjs";
 
 const require = createRequire(import.meta.url);
@@ -142,6 +142,7 @@ try {
       console.log(`    ${b.view.label} at s = ${b.view.s} m: ${b.pixels} pixels → ${file}`);
     }
     await page.evaluate(() => window.__gameE2E.setGapMode(false));
+    await backToMenu(page);
     failed += bad.length;
   }
   writeFileSync(join(outDir, "report.json"), `${JSON.stringify(report, null, 2)}\n`);

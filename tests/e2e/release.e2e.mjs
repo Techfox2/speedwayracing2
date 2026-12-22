@@ -356,7 +356,7 @@ try {
         if (SHOTS && size === "1280×720" && (i === 0 || i === 2))
           await page.screenshot({ path: join(outDir, `${name}${i ? `-${i + 1}` : ""}.png`) });
       }
-      await page.click(`[data-screen="${name}"] [data-action="close"]`);
+      await page.click('.keybar [data-action="back"]');
     }
     passed(`menu screens fit ${size} with text at ${MIN_TEXT_PX} px or more`);
     await context.close();
@@ -408,7 +408,6 @@ try {
     const { context, page, errors } = await openGame(browser);
     await openMenu(page);
     await openChampionship(page, "stock");
-    await page.click('[data-action="difficulty-easy"]');
     await page.click('[data-action="start-season"]');
     await page.click('[data-action="race-round"]');
     await skipIntro(page);
@@ -426,7 +425,7 @@ try {
     await expectVisible(page, '[data-field="retire-question"]', true, "retire question");
     await page.keyboard.press("ArrowDown");
     await page.keyboard.press("Enter");
-    await page.waitForFunction(() => window.__gameE2E.view().screen === "championship", null, {
+    await page.waitForFunction(() => window.__gameE2E.view().screen === "results", null, {
       timeout: 300_000,
     });
     const mine = await page.evaluate(() => {

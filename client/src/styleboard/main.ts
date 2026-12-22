@@ -11,6 +11,8 @@ import {
   GT_MAKE_IDS,
   GT_MAKES,
   LEAGUE,
+  loadoutOf,
+  newProfile,
   OPPONENT_COUNT_CHOICES,
   type OpponentCount,
   type RaceResult,
@@ -579,11 +581,22 @@ function showPage(inner: HTMLElement, page: Page): void {
   const res = frame("Results", gridShot);
   const resInner = res.querySelector<HTMLElement>(".mock-inner");
   if (resInner) {
-    const page = new ResultsScreen(
-      () => {},
-      () => {},
-    );
-    page.show(classification, result);
+    const nothing = () => {};
+    const page = new ResultsScreen({
+      onRaceAgain: nothing,
+      onLeave: nothing,
+      onSeason: nothing,
+    });
+    page.show({
+      rows: classification,
+      player: result,
+      series: "stock",
+      trackName: track.def.name,
+      car: "stock",
+      loadout: loadoutOf(newProfile(), "stock"),
+      award: undefined,
+      unlocks: [],
+    });
     showPage(resInner, page);
   }
   row.append(start, hud, res);

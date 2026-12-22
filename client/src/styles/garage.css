@@ -1,134 +1,276 @@
-/* Garage (docs/art-and-audio/design-language.md). Sizes are in UI units (--u). */
-
-/* --- The garage (prompt 21 part B) ---------------------------------------------------- */
-
-/* The panel sits on the left; the stand with the player's car shows on the right (no scrim). */
-.garage-screen {
-  overflow-y: auto;
-  align-items: safe center;
-  justify-content: flex-start;
-  padding-left: clamp(calc(12 * var(--u)), 4vw, calc(56 * var(--u)));
-  background: none;
+/*
+ * The garage (docs/art-and-audio/design-language.md, "Pages"): the car fills the screen, the
+ * categories stand along the left, the open one's tiles along the bottom. Sizes are in UI
+ * units (--u).
+ */
+.page-garage {
+  --tile: calc(134 * var(--u));
 }
 
-.panel.garage {
-  display: grid;
-  gap: 0;
-  width: calc(480 * var(--u));
-  min-width: 0;
-  box-sizing: border-box;
-  max-width: calc(100vw - calc(24 * var(--u)));
-  margin: calc(8 * var(--u)) 0;
-  padding: calc(12 * var(--u)) calc(24 * var(--u)) calc(12 * var(--u));
-  text-align: left;
+.garage-categories {
+  top: min(92 * var(--u), 16vh);
+  gap: min(8px + 7 * var(--u), 2.1vh);
 }
 
-.garage-title {
-  margin: 0 0 calc(2 * var(--u));
-  font-family: var(--font-display);
-  font-size: var(--size-text-large);
-  font-weight: var(--font-display-weight);
-  letter-spacing: var(--font-display-tracking);
-  text-transform: uppercase;
+.garage-category {
+  padding: calc(3 * var(--u)) calc(26 * var(--u)) calc(4 * var(--u)) calc(20 * var(--u));
+  font-size: max(18px, min(28 * var(--u), 4.2vh));
 }
 
-.garage-row {
-  display: grid;
-  /* The arrows' shadows and the name box's outline stay inside the row. */
-  grid-template-columns: max(6.4em, calc(108 * var(--u))) minmax(0, 1fr);
-  align-items: center;
-  gap: var(--control-gap) calc(10 * var(--u));
-  padding: calc(6 * var(--u)) calc(14 * var(--u)) calc(7 * var(--u)) calc(6 * var(--u));
-  border-left: var(--size-focus-ring) solid transparent;
-}
-
-.garage-row.focused {
-  border-left-color: var(--ui-accent);
+/* The open category while the focus is among its tiles. */
+.garage-category.open:not(.focused)::before {
   background: var(--ui-panel-raised);
+  box-shadow: inset calc(8 * var(--u)) 0 0 var(--ui-accent);
 }
 
-.garage-label {
+/* --- The row of tiles, and the line that names the focused one --- */
+.garage-info,
+.tile-strip {
+  position: absolute;
+  right: calc(34 * var(--u));
+  left: calc(212 * var(--u));
+}
+
+.garage-info {
+  bottom: calc(var(--keybar) + 144 * var(--u));
+  z-index: 0;
+  right: auto;
+  max-width: calc(100vw - 260 * var(--u));
+  box-sizing: border-box;
   margin: 0;
+  padding: calc(4 * var(--u)) calc(20 * var(--u)) calc(5 * var(--u));
 }
 
-.garage-row .garage-note {
-  grid-column: 2;
-  margin: 0;
-  color: var(--ui-text-muted);
-  font-size: var(--size-text-small);
-  line-height: 1.15;
-}
-
-.garage-row .garage-note.warn {
-  color: var(--ui-accent);
-}
-
-.garage-row[data-row="actions"] {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--control-gap);
-  justify-content: flex-end;
-  margin-top: calc(4 * var(--u));
-}
-
-.garage-row[data-row="actions"] .garage-note {
-  flex-basis: 100%;
-}
-
-.cycler {
-  display: flex;
-  align-items: center;
-  gap: var(--control-gap);
-  min-width: 0;
-}
-
-.cycler .cycle {
-  flex: none;
-  min-width: 0;
-  padding: calc(2 * var(--u)) calc(8 * var(--u));
-}
-
-.garage-value {
-  display: flex;
-  flex: 1 1 auto;
-  align-items: center;
-  gap: calc(6 * var(--u));
-  min-width: 0;
-}
-
-.garage-value .item-name {
-  min-width: 0;
-  font-weight: 700;
-  line-height: 1.15;
-}
-
-.garage-value.locked {
-  color: var(--ui-text-muted);
-}
-
-/* A two-tone colour chip (paint, helmet, sponsor), outlined in the UI's ink line. */
-.swatch {
-  display: inline-flex;
-  flex: none;
-  width: calc(28 * var(--u));
-  height: calc(16 * var(--u));
-  border: var(--outline) solid var(--ui-text-muted);
+.garage-info::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--ui-panel);
   transform: skewX(var(--size-slant));
 }
 
-.swatch-part {
+.garage-info-name {
+  margin-right: calc(12 * var(--u));
+  font-family: var(--font-display);
+  font-size: max(18px, calc(26 * var(--u)));
+  font-weight: var(--font-display-weight);
+  letter-spacing: var(--font-display-tracking);
+  line-height: 1.15;
+  text-transform: uppercase;
+}
+
+.garage-info-note {
+  font-size: var(--size-text);
+  font-weight: 700;
+}
+
+.garage-info.warn .garage-info-note,
+.garage-info[data-locked="true"] .garage-info-note {
+  color: var(--ui-accent);
+}
+
+.garage-info.nudge {
+  animation: nudge 260ms ease-out;
+}
+
+@keyframes nudge {
+  25% {
+    transform: translateX(calc(-8 * var(--u)));
+  }
+
+  60% {
+    transform: translateX(calc(6 * var(--u)));
+  }
+}
+
+.tile-strip {
+  display: flex;
+  bottom: calc(var(--keybar) + 22 * var(--u));
+  align-items: center;
+  gap: calc(9px + 9 * var(--u));
+}
+
+.tile-row {
+  display: flex;
   flex: 1 1 0;
+  gap: calc(10px + 12 * var(--u));
+  min-width: 0;
+  height: calc(96 * var(--u));
+}
+
+.tile {
+  position: relative;
+  z-index: 0;
+  flex: none;
+  width: var(--tile);
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ui-text);
+  transition: transform var(--motion-fast) ease-out;
+}
+
+.tile.wide {
+  width: calc(var(--tile) * 1.7);
+}
+
+.tile::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--ui-panel);
+  transform: skewX(var(--size-slant));
+}
+
+.tile-picture {
+  display: block;
+  position: absolute;
+  inset: calc(4 * var(--u));
+  width: calc(100% - 8 * var(--u));
+  height: calc(100% - 8 * var(--u));
+  transform: skewX(var(--size-slant));
+}
+
+.tile.focused {
+  transform: translateY(calc(-8 * var(--u))) scale(1.06);
+}
+
+/* A tile of words or a mark: raised ink in the tile's frame, the content upright on it. */
+.tile:has(.tile-badge, .tile-title, .tile-slot, .tile-name)::before {
+  border: calc(4 * var(--u)) solid var(--ui-panel);
+  background: var(--ui-panel-raised);
+}
+
+.tile.focused::before {
+  background: var(--ui-accent);
+  box-shadow: calc(4 * var(--u)) calc(4 * var(--u)) 0 var(--ui-secondary);
+}
+
+.tile.focused:has(.tile-badge, .tile-title, .tile-slot, .tile-name)::before {
+  border-color: var(--ui-accent);
+}
+
+.tile.focused .tile-picture {
+  color: var(--ui-text-on-light);
+}
+
+.tile-badge,
+.tile-title,
+.tile-slot,
+.tile-name {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  color: var(--ui-text);
+}
+
+.tile-badge > *,
+.tile-slot > *,
+.tile-name > * {
+  transform: skewX(calc(-1 * var(--size-slant)));
+}
+
+.tile-badge .badge-icon {
+  width: calc(44 * var(--u));
+  height: calc(44 * var(--u));
+}
+
+.tile-slot .series-badge,
+.tile-slot .make-mark {
+  width: auto;
+  max-width: 78%;
+  height: calc(46 * var(--u));
+}
+
+.tile-title,
+.tile-none {
+  padding: 0 calc(14 * var(--u));
+  font-family: var(--font-display);
+  font-size: max(14px, calc(21 * var(--u)));
+  font-weight: var(--font-display-weight);
+  letter-spacing: var(--font-display-tracking);
+  line-height: 1.05;
+  text-transform: uppercase;
+}
+
+.tile-title {
+  transform: none;
+  inset-inline: calc(8 * var(--u));
+  width: calc(100% - 16 * var(--u));
+}
+
+/* "✓ On", or the level that unlocks it, in the tile's lower corner. */
+.tile-tag {
+  position: absolute;
+  right: calc(6 * var(--u));
+  bottom: calc(-4px - 6 * var(--u));
+  z-index: 1;
+  padding: 0 calc(8 * var(--u));
+  background: var(--ui-panel);
+  color: var(--ui-text);
+  font-size: var(--size-text-small);
+  font-weight: 700;
+  line-height: 1.6;
+  white-space: nowrap;
+}
+
+.tile.on .tile-tag {
+  background: var(--ui-gain);
+  color: var(--ui-text-on-light);
+}
+
+/* Locked: still its own colours, under a veil of ink. */
+.tile.locked .tile-picture {
+  opacity: 0.72;
+}
+
+.tile.locked.focused .tile-picture {
+  opacity: 1;
+}
+
+/* How many more there are before and after the row. */
+.tile-more {
+  position: relative;
+  z-index: 0;
+  flex: none;
+  /* Wide enough for two figures, so the row keeps its width from page to page. */
+  width: calc(max(24px, 30 * var(--u)) + 36 * var(--u));
+  padding: calc(8 * var(--u)) calc(10 * var(--u));
+  border: 0;
+  background: none;
+  color: var(--ui-text);
+  font-size: var(--size-text);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.tile-more::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--ui-panel);
+  transform: skewX(var(--size-slant));
+}
+
+.tile-more.none {
+  visibility: hidden;
 }
 
 .name-input {
-  width: 100%;
+  width: calc(100% - 24 * var(--u));
   min-width: 0;
   box-sizing: border-box;
-  padding: calc(3 * var(--u)) calc(8 * var(--u));
+  padding: calc(4 * var(--u)) calc(8 * var(--u));
   border: var(--outline) solid var(--ui-text-muted);
   background: var(--ui-panel);
   color: var(--ui-text);
   font: inherit;
+  font-size: var(--size-text);
   font-weight: 700;
 }
 
@@ -137,7 +279,16 @@
   outline: var(--size-focus-ring) solid var(--ui-accent);
 }
 
-.garage-value.locked .swatch,
-.garage-value.locked .badge-icon {
-  opacity: 0.45;
+/* The driver's card, large, while it is being changed. */
+.garage-card .player-card {
+  min-width: calc(300 * var(--u));
+}
+
+.garage-card .player-name {
+  font-size: var(--size-text-large);
+}
+
+.garage-card .badge-icon {
+  width: calc(34 * var(--u));
+  height: calc(34 * var(--u));
 }

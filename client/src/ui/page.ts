@@ -6,7 +6,7 @@
  * wipe between two pages, and each page's focus remembered. The page is live from its first
  * frame: no animation ever blocks an input.
  */
-import type { GarageKey } from "@game/shared";
+import type { GarageKey, Loadout } from "@game/shared";
 import type { InputAction } from "../input/input-source.js";
 import type { InputDevice } from "../input/last-device.js";
 import type { ShotName } from "../render/stage-shots.js";
@@ -44,8 +44,16 @@ export interface PageHost {
 
 /** What the 3D world shows behind a page. */
 export type Backdrop =
-  /** The player's car in the pit garage, from one of the stage's shots. */
-  | { readonly kind: "stage"; readonly shot: ShotName }
+  /**
+   * The player's car in the pit garage, from one of the stage's shots: the car of the last
+   * race or `car`, as it is dressed in the garage or with `wear` on top.
+   */
+  | {
+      readonly kind: "stage";
+      readonly shot: ShotName;
+      readonly car?: GarageKey;
+      readonly wear?: Partial<Loadout>;
+    }
   /** Cars side by side in the pit garage, one per column of the page. */
   | { readonly kind: "lineUp"; readonly cars: readonly GarageKey[]; readonly focused: number }
   /** The venue of the chosen track, seen by a slow camera. */
@@ -291,6 +299,8 @@ export class PageStack {
     // The mouse focuses what it moves over, and a click is a press of that control.
     container.addEventListener("pointermove", (e) => this.point(e.target, false));
     container.addEventListener("pointerdown", (e) => this.point(e.target, true));
+    // The Tab key and assistive technology move the browser's own focus: the page's follows.
+    container.addEventListener("focusin", (e) => this.point(e.target, true));
     container.addEventListener("click", (e) => {
       const control = (e.target as Element | null)?.closest?.<HTMLElement>("button, [data-nav]");
       const sound = control?.dataset.sound ?? "confirm";
@@ -303,6 +313,8 @@ export class PageStack {
     const page = this.top;
     if (!control || !page?.root.contains(control)) return;
     if ((control as HTMLButtonElement).disabled || control.classList.contains("focused")) return;
+    // A control that opens something as it takes the focus waits for the press.
+    if (control.dataset.focus === "press" && !quiet) return;
     page.focus(control.dataset.nav, quiet);
   }
 

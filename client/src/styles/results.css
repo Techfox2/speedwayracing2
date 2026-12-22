@@ -1,19 +1,5 @@
 /* Results (docs/art-and-audio/design-language.md). Sizes are in UI units (--u). */
 
-.summary {
-  display: grid;
-  grid-template-columns: auto auto;
-  gap: calc(4 * var(--u)) calc(18 * var(--u));
-  justify-content: center;
-  margin: calc(14 * var(--u)) 0;
-  font-size: var(--size-text-large);
-}
-
-.summary span {
-  color: var(--ui-text-muted);
-  text-align: right;
-}
-
 .classification {
   width: 100%;
   margin: calc(12 * var(--u)) 0 calc(4 * var(--u));
@@ -32,7 +18,7 @@
 }
 
 .classification td {
-  padding: calc(3 * var(--u)) calc(8 * var(--u));
+  padding: var(--cell, calc(3 * var(--u)) calc(8 * var(--u)));
   border-top: calc(1 * var(--u)) solid var(--ui-rule);
   text-align: left;
 }
@@ -54,13 +40,10 @@
   font-weight: 700;
 }
 
-.laps-label {
-  margin-top: calc(14 * var(--u));
-}
-
 .laps {
   margin: 0;
   padding: 0;
+  overflow-y: auto;
   list-style: none;
 }
 
@@ -68,8 +51,16 @@
   display: flex;
   gap: calc(14 * var(--u));
   align-items: center;
-  justify-content: center;
-  padding: calc(4 * var(--u)) calc(8 * var(--u));
+  padding: calc(3 * var(--u)) calc(8 * var(--u));
+  white-space: nowrap;
+}
+
+.laps .lap-name {
+  min-width: 3.4em;
+}
+
+.laps .lap-time {
+  font-variant-numeric: tabular-nums;
 }
 
 /* Best lap: teal block, ink text, with a star (never colour alone). */
@@ -117,25 +108,404 @@
   content: " ★";
 }
 
-/* Results: the player's laps and the race's XP side by side. */
-.results-columns {
+/* --- The stages (prompt 22): one thing at a time over the race, then over the garage --- */
+.result-pane {
+  position: absolute;
+  inset: 0;
+}
+
+.result-pane[hidden] {
+  display: none;
+}
+
+/* The ways on, along the foot of the page. */
+.result-actions,
+.champ-actions {
   display: flex;
-  gap: calc(18 * var(--u));
-  align-items: flex-start;
+  position: absolute;
+  bottom: calc(var(--keybar) + 18 * var(--u));
+  left: calc(52 * var(--u));
+  align-items: center;
+  gap: calc(14px + min(36 * var(--u), 3vw));
 }
 
-.results-laps {
-  flex: 1.12 1 0;
-  min-width: 0;
+.item.lesser {
+  padding: calc(4 * var(--u)) calc(22 * var(--u)) calc(5 * var(--u)) calc(18 * var(--u));
+  font-size: max(17px, calc(25 * var(--u)));
 }
 
-.results-xp {
-  flex: 1 1 0;
-  min-width: 0;
+.result-actions .item.focused,
+.champ-actions .item.focused,
+.champ-actions .stepper.focused {
+  transform: scale(1.08);
 }
 
-.results-laps .lap {
-  gap: calc(6 * var(--u));
-  padding-inline: 0;
+/* Slanted ink blocks under the text of a stage. */
+.place-title,
+.place-line,
+.result-big,
+.result-line {
+  position: relative;
+  z-index: 0;
+  width: fit-content;
+  margin: 0;
+}
+
+.place-title::before,
+.place-line::before,
+.result-big::before,
+.result-line::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--ui-panel);
+  transform: skewX(var(--size-slant));
+}
+
+/* 1. The place, in huge type over the car. */
+.pane-place {
+  cursor: pointer;
+}
+
+.place-title {
+  display: grid;
+  position: absolute;
+  top: calc(44 * var(--u));
+  left: calc(70 * var(--u));
+  grid-template-columns: auto auto;
+  column-gap: calc(18 * var(--u));
+  align-items: end;
+  padding: calc(8 * var(--u)) calc(64 * var(--u)) calc(4 * var(--u)) calc(50 * var(--u));
+  font-family: var(--font-display);
+  font-weight: var(--font-display-weight);
+  letter-spacing: var(--font-display-tracking);
+  text-transform: uppercase;
+  animation: place-in 320ms cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+}
+
+.place-title::before {
+  box-shadow: calc(8 * var(--u)) calc(8 * var(--u)) 0 var(--ui-secondary);
+}
+
+.place-title[data-podium="true"] {
+  color: var(--ui-text-on-light);
+}
+
+.place-title[data-podium="true"]::before {
+  background: var(--ui-accent);
+}
+
+.place-kicker {
+  position: relative;
+  z-index: 1;
+  grid-column: 1 / -1;
+  font-size: max(20px, calc(34 * var(--u)));
+  line-height: 1.1;
+}
+
+.place-big {
+  font-size: max(64px, min(210 * var(--u), 16vw));
+  line-height: 0.92;
+}
+
+.place-of {
+  grid-column: auto;
+  padding-bottom: calc(22 * var(--u));
+}
+
+.place-line {
+  display: flex;
+  position: absolute;
+  bottom: calc(var(--keybar) + 92 * var(--u));
+  left: calc(74 * var(--u));
+  align-items: center;
+  gap: calc(20 * var(--u));
+  padding: calc(6 * var(--u)) calc(28 * var(--u));
+  font-size: var(--size-text-large);
+  font-weight: 700;
+}
+
+.place-line .series-tag {
+  font-size: var(--size-text-large);
+}
+
+@keyframes place-in {
+  from {
+    opacity: 0;
+    transform: translateX(calc(-120 * var(--u)));
+  }
+}
+
+/* 2. The finishing order at the right, the laps at the left, the car between them. */
+/* The heading stands beside the table, also at the largest UI size. */
+[data-stage="order"] .page-heading,
+[data-stage="points"] .page-heading {
+  font-size: min(var(--size-heading), 2.35vw);
+}
+
+.order-box {
+  position: absolute;
+  top: calc(26 * var(--u));
+  right: calc(34 * var(--u));
+  box-sizing: border-box;
+  width: min(max(590 * var(--u), 440px), 50.5vw);
+  padding: calc(8 * var(--u)) calc(16 * var(--u)) calc(12 * var(--u));
+  background: var(--ui-panel);
+  box-shadow: calc(8 * var(--u)) calc(8 * var(--u)) 0 var(--ui-secondary);
+}
+
+/* Wider in a small window, so the long names stay on one line and all twelve rows fit. */
+@media (min-width: 850px) and (max-width: 1100px) {
+  .order-box {
+    width: 53vw;
+    padding-inline: calc(10 * var(--u));
+  }
+}
+
+.order-box .classification {
+  --cell: min(5 * var(--u), 0.7vh) min(6 * var(--u), 0.45vw);
+
+  margin: 0;
+  font-size: max(14px, min(17 * var(--u), 2.5vh));
+}
+
+.laps-box {
+  display: flex;
+  position: absolute;
+  top: calc(100 * var(--u));
+  left: calc(52 * var(--u));
+  box-sizing: border-box;
+  flex-direction: column;
+  align-items: stretch;
+  max-width: 38vw;
+  max-height: calc(100vh - var(--keybar) - 210 * var(--u));
+  padding-bottom: calc(3px + 8 * var(--u));
+  background: var(--ui-panel);
+}
+
+.laps-box .laps-label {
+  margin: 0;
+  padding: calc(6 * var(--u)) calc(16 * var(--u)) calc(3px + 2 * var(--u));
+  color: var(--ui-text);
+}
+
+.laps-box .laps {
+  flex: 0 1 auto;
+  min-width: calc(250 * var(--u));
+  min-height: 0;
+  padding: 0 calc(3px + 8 * var(--u));
+}
+
+.laps-box .scroll-sign {
+  position: static;
+}
+
+/* 3. A championship round's points. */
+.result-big {
+  padding: calc(2 * var(--u)) calc(44 * var(--u)) calc(4 * var(--u)) calc(34 * var(--u));
+  color: var(--ui-text-on-light);
+  font-family: var(--font-display);
+  font-size: max(30px, min(76 * var(--u), 6vw, 8.2vh));
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--font-display-weight);
+  letter-spacing: var(--font-display-tracking);
+  line-height: 1.1;
+  text-transform: uppercase;
   white-space: nowrap;
+}
+
+.result-big::before {
+  background: var(--ui-accent);
+}
+
+.result-line {
+  padding: calc(5 * var(--u)) calc(22 * var(--u));
+  font-size: var(--size-text);
+  font-weight: 700;
+}
+
+.pane-points .result-big {
+  position: absolute;
+  font-size: max(28px, min(76 * var(--u), 4.8vw));
+  top: calc(112 * var(--u));
+  left: calc(62 * var(--u));
+}
+
+.pane-points .result-line {
+  position: absolute;
+  top: max(calc(212 * var(--u)), calc(120 * var(--u) + 48px));
+  left: calc(46 * var(--u));
+  max-width: 34vw;
+}
+
+/* 4. The XP: its total, where it came from, the bar to the next level. */
+.xp-breakdown {
+  display: flex;
+  position: absolute;
+  top: min(104 * var(--u), 15.5vh);
+  bottom: calc(var(--keybar) + 100 * var(--u));
+  left: calc(52 * var(--u));
+  flex-direction: column;
+  align-items: flex-start;
+  width: calc(460 * var(--u));
+}
+
+.xp-breakdown .result-big {
+  min-width: calc(300 * var(--u));
+  box-sizing: border-box;
+  margin-left: calc(12 * var(--u));
+}
+
+.xp-lines {
+  display: grid;
+  gap: 6px;
+  margin: min(16 * var(--u), 1.2vh) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.xp-line {
+  display: flex;
+  position: relative;
+  z-index: 0;
+  justify-content: space-between;
+  gap: calc(24 * var(--u));
+  min-width: calc(330 * var(--u));
+  box-sizing: border-box;
+  padding: max(2.5px, min(3 * var(--u), 0.25vh)) calc(20 * var(--u));
+  font-size: max(14px, min(17 * var(--u), 2.5vh));
+  font-weight: 700;
+  animation: intro-in 220ms ease-out both;
+  animation-delay: calc(var(--i) * 110ms);
+}
+
+.xp-line::before,
+.xp-foot::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--ui-panel);
+  transform: skewX(var(--size-slant));
+}
+
+.xp-line .xp-value {
+  color: var(--ui-gain);
+  font-variant-numeric: tabular-nums;
+}
+
+.xp-line.minus .xp-value {
+  color: var(--ui-text-muted);
+}
+
+.xp-foot {
+  display: grid;
+  position: relative;
+  z-index: 0;
+  grid-template-columns: auto 1fr;
+  gap: calc(6 * var(--u)) calc(16 * var(--u));
+  align-items: center;
+  width: 100%;
+  box-sizing: border-box;
+  margin-top: min(18 * var(--u), 1.4vh);
+  padding: min(12 * var(--u), 0.6vh) calc(30 * var(--u));
+}
+
+.xp-foot .level-plate {
+  font-size: max(20px, calc(30 * var(--u)));
+}
+
+.xp-foot .xp-bar {
+  height: calc(18 * var(--u));
+}
+
+.xp-foot .xp-left {
+  grid-column: 1 / -1;
+  font-size: var(--size-text);
+  font-weight: 700;
+}
+
+/* 5. A level-up: the level in huge type, what it unlocked, the car behind wearing it. */
+.level-up-title {
+  display: flex;
+  position: absolute;
+  top: calc(34 * var(--u));
+  left: calc(56 * var(--u));
+  z-index: 0;
+  align-items: center;
+  gap: calc(24 * var(--u));
+  margin: 0;
+  padding: calc(4 * var(--u)) calc(50 * var(--u)) calc(4 * var(--u)) calc(40 * var(--u));
+  color: var(--ui-text-on-light);
+  font-family: var(--font-display);
+  font-size: max(26px, calc(52 * var(--u)));
+  font-weight: var(--font-display-weight);
+  letter-spacing: var(--font-display-tracking);
+  line-height: 1;
+  text-transform: uppercase;
+  animation: place-in 320ms cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+}
+
+.level-up-title::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--ui-accent);
+  transform: skewX(var(--size-slant));
+  box-shadow: calc(8 * var(--u)) calc(8 * var(--u)) 0 var(--ui-secondary);
+}
+
+.level-up-number {
+  font-size: max(52px, calc(130 * var(--u)));
+}
+
+.level-up-extra {
+  display: flex;
+  position: absolute;
+  right: calc(56 * var(--u));
+  bottom: calc(var(--keybar) + 24 * var(--u));
+  flex-direction: column;
+  align-items: flex-end;
+  gap: calc(16 * var(--u));
+}
+
+.unlock-row {
+  display: flex;
+  gap: calc(20 * var(--u));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.unlock {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.unlock-tile {
+  display: block;
+  width: calc(150 * var(--u));
+  height: calc(100 * var(--u));
+}
+
+.unlock-name {
+  position: relative;
+  z-index: 1;
+  margin-top: calc(-8 * var(--u));
+  padding: calc(1 * var(--u)) calc(10 * var(--u));
+  background: var(--ui-panel);
+  font-size: var(--size-text-small);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .place-title,
+  .level-up-title,
+  .xp-line {
+    animation: none;
+  }
 }

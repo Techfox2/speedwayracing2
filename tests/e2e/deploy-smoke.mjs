@@ -122,7 +122,7 @@ try {
   await page.locator('[data-screen="menu"] [data-action="about"]').click();
   const about = await page.locator('[data-screen="about"]').textContent();
   if (!about?.includes(`Version ${GAME_VERSION}`)) problems.push("About does not show the version");
-  await page.locator('[data-screen="about"] [data-action="close"]').click();
+  await page.locator('.keybar [data-action="back"]').click();
 
   // Race → series → track → setup → Start, as a new player goes.
   await page.locator('[data-screen="menu"] [data-action="race"]').click();

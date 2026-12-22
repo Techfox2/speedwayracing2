@@ -21,6 +21,7 @@ import {
   onPage,
   openChampionship,
   openMenu,
+  resultStage,
   setStepper,
   setUpRace,
   setupValues,
@@ -214,6 +215,7 @@ try {
       if (m !== grid[car]) fail(`${t.id}: results show car ${car} as ${m}, it raced ${grid[car]}`);
     }
     const mine = v.result ?? fail(`${t.id}: no player result`);
+    await resultStage(page, "order");
     await page.screenshot({ path: join(outDir, `results-gt-${t.id}.png`) });
     console.log(
       `${t.id}: player (${MAKE}) P${mine.position} of ${res.length}, ` +
@@ -225,15 +227,18 @@ try {
   // An SRL GT championship: the make chosen on the championship screen, the makes' table,
   // round 1 raced in that make.
   const champ = page.locator('[data-screen="championship"]');
-  const panel = champ.locator(".panel");
   await open();
   await openChampionship(page, "gt");
-  await page.click('[data-action="make-ostvald"]');
-  await page.click('[data-action="difficulty-easy"]');
+  // Start season asks for the car first, on the same page as a quick race.
+  await setStepper(page, "difficulty", "easy");
   await page.click('[data-action="start-season"]');
+  await onPage(page, "car");
+  await page.click('[data-screen="car"] [data-value="ostvald"]');
+  await onPage(page, "championship");
   const count = CALENDARS.gt.rounds.length;
   const status = await champ.locator('[data-field="status"]').textContent();
   if (!new RegExp(`Round 1 of ${count}`).test(status ?? "")) fail(`GT season status: "${status}"`);
+  await page.click('[data-action="standings"]');
   const makeRows = await champ.locator('[data-field="makes"] tbody tr').count();
   if (makeRows !== GT_MAKE_IDS.length) fail(`makes' table has ${makeRows} rows`);
   const marks = await champ.locator('[data-field="standings"] tbody tr img.make-mark').count();
@@ -244,7 +249,7 @@ try {
   ]) {
     await page.setViewportSize(size);
     await page.waitForTimeout(100);
-    const box = await panel.boundingBox();
+    const box = await champ.locator(".panel").boundingBox();
     // Too tall for the window, it scrolls (the layout test checks its sign).
     if (!box || box.x < 0 || box.x + box.width > size.width + 1)
       fail(
@@ -252,6 +257,9 @@ try {
       );
   }
   await page.setViewportSize({ width: 1280, height: 720 });
+  await page.screenshot({ path: join(outDir, "championship-gt-standings.png") });
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(700);
   await page.screenshot({ path: join(outDir, "championship-gt.png") });
   const saved = JSON.parse(
     (await page.evaluate((key) => localStorage.getItem(key), seasonKey("gt"))) ?? "null",
@@ -277,9 +285,7 @@ try {
   );
   console.log(`GT round 1: ${raced.trackId}, ${raced.laps} laps, racing`);
   try {
-    await panel
-      .and(page.locator('[data-view="round"]'))
-      .waitFor({ state: "visible", timeout: 900_000 });
+    await page.locator('[data-screen="results"]').waitFor({ state: "visible", timeout: 900_000 });
   } catch (err) {
     const state = await page.evaluate(() => window.__gameE2E.view());
     fail(`no GT round result: ${JSON.stringify(state)}\n${err.message}`);
@@ -289,7 +295,10 @@ try {
     (await page.evaluate((key) => localStorage.getItem(key), seasonKey("gt"))) ?? "null",
   );
   if (after?.results?.length !== 1) fail(`GT season has ${after?.results?.length} rounds`);
-  const roundStatus = await champ.locator('[data-field="status"]').textContent();
+  await resultStage(page, "points");
+  const roundStatus = await page
+    .locator('[data-screen="results"] [data-field="status"]')
+    .textContent();
   await page.screenshot({ path: join(outDir, "championship-gt-round.png") });
   console.log(`GT round 1 result: ${roundStatus}`);
 

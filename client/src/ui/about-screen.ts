@@ -7,7 +7,7 @@ import { GAME_NAME, GAME_VERSION, LEAGUE } from "@game/shared";
 import type { InputAction } from "../input/input-source.js";
 import { el } from "./dom.js";
 import { gameLogo } from "./logo.js";
-import { Page } from "./page.js";
+import { type KeyHint, Page } from "./page.js";
 import { watchScroll } from "./scroll-more.js";
 
 /** Third-party work in the game, with its licence (assets/CREDITS.md). */
@@ -48,12 +48,6 @@ export class AboutScreen extends Page {
     const madeUp = el("p", "note", notes.madeUp);
     const privacy = el("p", "note", notes.privacy);
     privacy.dataset.field = "privacy";
-    const close = el("button", "primary focused", "Close");
-    close.type = "button";
-    close.dataset.action = "close";
-    close.addEventListener("click", () => this.host?.back());
-    const row = el("div", "buttons");
-    row.append(close);
     panel.append(
       gameLogo(GAME_NAME),
       version,
@@ -61,10 +55,13 @@ export class AboutScreen extends Page {
       credits,
       madeUp,
       privacy,
-      row,
     );
     this.root.append(panel);
     watchScroll(panel);
+  }
+
+  override hints(): readonly KeyHint[] {
+    return [];
   }
 
   override handle(actions: ReadonlySet<InputAction>): void {

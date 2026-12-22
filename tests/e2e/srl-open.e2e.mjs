@@ -11,6 +11,7 @@ import {
   newRace,
   onPage,
   openMenu,
+  resultStage,
   setStepper,
   setUpRace,
   setupValues,
@@ -162,6 +163,7 @@ try {
       "data-series",
     );
     if (resultBadge !== "open") fail(`${t.id}: results series badge "${resultBadge}"`);
+    await resultStage(page, "order");
     await page.screenshot({ path: join(outDir, `results-open-${t.id}.png`) });
     console.log(
       `${t.id}: ${t.laps[0]} laps, player P${mine.position} of ${res.length}, ` +

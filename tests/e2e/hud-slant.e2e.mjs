@@ -13,7 +13,7 @@ import { mkdirSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { openMenu, setUpRace, startRace } from "./menu.mjs";
+import { openMenu, resultStage, setUpRace, startRace } from "./menu.mjs";
 import { startServer } from "./serve.mjs";
 
 const require = createRequire(import.meta.url);
@@ -260,7 +260,7 @@ try {
           .locator('[data-screen="results"]')
           .waitFor({ state: "visible", timeout: 300_000 });
         await page.evaluate(() => window.__gameE2E.setCamera(null));
-        await page.waitForTimeout(1500);
+        await resultStage(page, "order");
         await page.screenshot({ path: join(shotsDir, "results.png") });
         console.log("  results.png");
       }

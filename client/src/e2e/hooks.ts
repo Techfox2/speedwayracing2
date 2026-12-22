@@ -241,6 +241,14 @@ declare global {
       audioBenchmark(seconds: number, cars?: number): Promise<AudioBenchmark>;
       /** The menu stage's camera (prompt 22): jumps to its shot and stops swaying. */
       settleStage(): void;
+      /** The car on the menu stage: its class, make and main colour. */
+      stageCar():
+        | {
+            readonly carClass: string;
+            readonly make: string | undefined;
+            readonly main: number;
+          }
+        | undefined;
       /** Each car's livery as drawn: its main colour and whether it carries the 00 plate. */
       carLooks(): readonly { readonly main: number | undefined; readonly plate: boolean }[];
       /** Gap test (prompt 19): sky hidden, test background and the trap under the track. */
@@ -330,6 +338,10 @@ export function installE2EHooks(host: E2EHost): InputSource {
     },
     playerWheels: () => host.playerWheels(),
     settleStage: () => host.renderer().graphics.stage.settle(),
+    stageCar: () => {
+      const car = host.renderer().graphics.stage.shownCar();
+      return car && { carClass: car.carClass, make: car.make, main: car.style.scheme.main };
+    },
     carLooks: () => {
       const r = host.renderer();
       return Array.from({ length: host.view().cars }, (_, i) => {

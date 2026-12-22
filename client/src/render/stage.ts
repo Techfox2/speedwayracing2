@@ -337,6 +337,11 @@ export class MenuStage {
     this.fitCamera();
   }
 
+  /** The car on the stand. */
+  shownCar(): StageCar | undefined {
+    return this.car?.shown;
+  }
+
   /** The player's car on the stand (and their helmet), in place of any line-up. */
   setCar(car: StageCar): void {
     this.clearRow();

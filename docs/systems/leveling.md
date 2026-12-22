@@ -135,6 +135,8 @@ So **about 46–54 hours of racing alone, or about 32–35 hours for someone who
 | 9 | Prestige IX badge, Orbitoast sponsor decal |
 | 10 | Prestige X badge, Nova paint, Head of the Academy title |
 
+**In the garage (prompt 22):** the car fills the screen and every item is a picture tile. A locked item shows what unlocks it ("Level 15", "Prestige 2") and can be tried on the car on the stand, but not put on.
+
 **Player card** (main menu, garage): the name (default "You"; 2–16 letters, digits, spaces and . - _ '; kept on this computer, shown on the results and the championship standings), a title and a badge from the unlocked ones, the level and the prestige rank. The HUD keeps "You" for the player's row. A word filter for names waits for online play (open question #74).
 
 ## Daily and weekly challenges (built, prompt 21 part C)

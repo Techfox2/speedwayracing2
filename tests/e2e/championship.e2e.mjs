@@ -20,7 +20,7 @@ import {
   seasonStandings,
   serializeSeason,
 } from "../../shared/dist/index.js";
-import { openChampionship, openMenu, skipIntro } from "./menu.mjs";
+import { openChampionship, openMenu, resultStage, setStepper, skipIntro } from "./menu.mjs";
 import { startServer } from "./serve.mjs";
 
 const require = createRequire(import.meta.url);
@@ -97,21 +97,20 @@ try {
     await openMenu(page);
   };
   const champ = page.locator('[data-screen="championship"]');
-  const panel = champ.locator(".panel");
-  /** The panel fits the window's width; too tall for it, it scrolls with a sign (prompt 22). */
-  const checkFit = async (what) => {
+  /** A block of the page fits the window's width; too tall for it, it scrolls with a sign. */
+  const checkFit = async (what, block) => {
     for (const size of SIZES) {
       await page.setViewportSize(size);
       await page.waitForTimeout(100);
-      const box = await panel.boundingBox();
-      if (!box) fail(`${what}: no panel`);
-      const signed = await champ.evaluate(
+      const box = await block.boundingBox();
+      if (!box) fail(`${what}: not shown`);
+      const signed = await block.evaluate(
         (el) =>
           el.scrollHeight <= el.clientHeight + 1 ||
           el.nextElementSibling?.className === "scroll-sign",
       );
       if (!signed || box.x < 0 || box.x + box.width > size.width + 1)
-        fail(`${what}: panel ${JSON.stringify(box)} does not fit ${size.width}×${size.height}`);
+        fail(`${what}: ${JSON.stringify(box)} does not fit ${size.width}×${size.height}`);
     }
     await page.setViewportSize(SIZES[0]);
     await page.waitForTimeout(100);
@@ -122,16 +121,19 @@ try {
   await page.evaluate(() => localStorage.clear());
   await open();
   await openChampionship(page, "stock");
-  await page.click('[data-action="difficulty-easy"]');
+  await setStepper(page, "difficulty", "easy");
   await page.click('[data-action="start-season"]');
   const status = await champ.locator('[data-field="status"]').textContent();
   if (!/Round 1 of 5/.test(status ?? "")) fail(`new season status: "${status}"`);
   const rounds = await champ.locator('[data-field="calendar"] .round').count();
   if (rounds !== 5) fail(`calendar has ${rounds} rounds`);
+  await checkFit("calendar", champ.locator('[data-field="calendar"]'));
+  await page.screenshot({ path: join(outDir, "championship-calendar.png") });
+  await page.click('[data-action="standings"]');
   const rows = await champ.locator('[data-field="standings"] tbody tr').count();
   if (rows !== 12) fail(`standings have ${rows} rows`);
-  await checkFit("calendar");
-  await page.screenshot({ path: join(outDir, "championship-calendar.png") });
+  await checkFit("standings", champ.locator(".panel"));
+  await page.keyboard.press("Escape");
   console.log("championship: SRL Stock season started (Easy), calendar of 5 rounds, 12 drivers");
 
   // Round 1, the autopilot to the flag.
@@ -151,9 +153,7 @@ try {
   );
   console.log(`round 1: ${raced.trackId}, ${raced.laps} laps, racing`);
   try {
-    await panel
-      .and(page.locator('[data-view="round"]'))
-      .waitFor({ state: "visible", timeout: 900_000 });
+    await page.locator('[data-screen="results"]').waitFor({ state: "visible", timeout: 900_000 });
   } catch (err) {
     const state = await page.evaluate(() => window.__gameE2E.view());
     fail(`no round result: ${JSON.stringify(state)}\n${err.message}`);
@@ -167,18 +167,22 @@ try {
   const positions = entries.map((e) => e.position).sort((a, b) => a - b);
   if (positions.join() !== "1,2,3,4,5,6,7,8,9,10,11,12") fail(`round 1 positions ${positions}`);
   // The points shown add up to the standings the shared rules give.
+  const results = page.locator('[data-screen="results"]');
+  await resultStage(page, "points");
   const points = roundPoints(season.results[0], season.fastestLapRule);
   const standings = seasonStandings(season);
   for (const row of standings) {
     if (row.points !== points.get(row.entrant)) fail(`${row.entrant}: ${row.points} points`);
-    const shown = await champ
+    const shown = await results
       .locator(`[data-field="standings"] tr[data-entrant="${row.entrant}"] .pts`)
       .textContent();
     if (!(shown ?? "").startsWith(String(row.points))) fail(`${row.entrant} shows "${shown}"`);
   }
   const mine = entries.find((e) => e.entrant === "player");
-  const roundStatus = await champ.locator('[data-field="status"]').textContent();
-  await checkFit("round result");
+  const roundStatus = await results.locator('[data-field="heading"]').textContent();
+  const gained = await results.locator('[data-field="round-points"]').textContent();
+  if (!gained?.startsWith(`+${points.get("player")} `)) fail(`the points gained: "${gained}"`);
+  await checkFit("round result", results.locator(".pane-points .order-box"));
   await page.screenshot({ path: join(outDir, "championship-round-result.png") });
   console.log(
     `round 1 result: ${roundStatus}; leader ${standings[0].entrant} ${standings[0].points} pts`,
@@ -187,9 +191,16 @@ try {
   // laps it may finish last or be classified DNF; either way the round must be recorded and
   // the result must say which.
   if (!mine) fail("no player entry in round 1");
-  const expect = mine.finished ? /You finished \d+(st|nd|rd|th)/ : /You finished DNF/;
+  const expect = mine.finished ? /You finished \d+(st|nd|rd|th)/ : /Did not finish DNF/;
   if (!expect.test(roundStatus ?? ""))
     fail(`round status "${roundStatus}" for ${JSON.stringify(mine)}`);
+
+  // The last stage goes on to the season, with the round done and its winner on the poster.
+  await resultStage(page, "last");
+  await page.click('[data-screen="results"] [data-action="season"]');
+  await champ.waitFor({ state: "visible" });
+  const winner = await champ.locator('.round[data-state="done"] [data-field="winner"]').count();
+  if (winner !== 1) fail(`${winner} posters show a winner after round 1`);
 
   // Reload: the season is still there and continues at round 2.
   await page.evaluate(() => {
@@ -236,7 +247,7 @@ try {
     fail(`final heading: "${heading}"`);
   const summary = await champ.locator('[data-field="season-summary"]').textContent();
   if (!summary) fail("no season summary");
-  await checkFit("final standings");
+  await checkFit("final standings", champ.locator(".panel"));
   await page.screenshot({ path: join(outDir, "championship-final.png") });
   console.log(`final standings: "${heading}" (${champion.entrant}, ${champion.points} pts)`);
 

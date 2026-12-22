@@ -232,3 +232,9 @@
     transition-duration: 1ms !important;
   }
 }
+
+/* The page marks its focused control itself; the browser's ring would stay on the control last
+   clicked after the arrow keys moved on. */
+.page [data-nav]:focus-visible {
+  outline: none;
+}

@@ -22,6 +22,7 @@ import {
   onPage,
   openChampionship,
   openMenu,
+  resultStage,
   setStepper,
   skipIntro,
   startTimeTrial,
@@ -143,6 +144,33 @@ async function race(page, start, seconds) {
   await start();
   await skipIntro(page);
   if (seconds > 0) await page.evaluate((s) => window.__gameE2E.fastForward(s), seconds);
+}
+
+/**
+ * The race under way → its results, stage by stage. The first stage ends by itself: time
+ * stands still while it is measured.
+ */
+async function results(page, check) {
+  await page.evaluate(() => window.__gameE2E.fastForward(1200));
+  await page.waitForFunction(
+    () => {
+      if (window.__gameE2E.view().screen !== "results") return false;
+      window.__gameE2E.setTimeScale(0);
+      return true;
+    },
+    null,
+    { timeout: 120_000 },
+  );
+  await check("results: the place", S("results"));
+  await page.evaluate(() => window.__gameE2E.setTimeScale(1));
+  await resultStage(page, "order");
+  for (let last = false; !last; ) {
+    const stage = await page.locator(S("results")).getAttribute("data-stage");
+    await resultStage(page, stage);
+    await check(`results: ${stage}`, S("results"));
+    last = (await page.locator(S("results")).getAttribute("data-last")) === "true";
+    if (!last) await click(page, `${S("results")} [data-action="continue"]`);
+  }
 }
 
 /** The longest of the track-limit banners (client/src/hud/format.ts, trackLimitMessage). */
@@ -278,33 +306,41 @@ for (const [who, saved] of Object.entries({ ...PROFILES, "can prestige": PRESTIG
     async run({ page, check, ready }) {
       await ready();
       await click(page, `${S("menu")} [data-action="garage"]`);
-      const row = (id) => `${S("garage")} [data-row="${id}"]`;
+      const G = S("garage");
+      const open = (category) => click(page, `${G} [data-category="${category}"]`);
+      const next = page.locator(`${G} [data-action="tiles-on"]`);
+      /** Every page of the tiles that are open. */
+      const tiles = async (what) => {
+        for (let i = 1; ; i++) {
+          await check(`${what}, page ${i}`, G);
+          if (!(await next.isVisible()) || (await next.isDisabled())) return;
+          await next.click();
+        }
+      };
+      await open("slot");
       for (const key of GARAGE_KEYS) {
-        await page.waitForFunction(
-          ([sel, k]) => document.querySelector(sel)?.dataset.value === k,
-          [`${row("slot")} .garage-value`, key],
-        );
-        await check(`car ${key}`, S("garage"));
-        await click(page, `${row("slot")} [data-action="next"]`);
+        const tile = page.locator(`${G} .tile[data-value="${key}"]`);
+        if ((await tile.count()) === 0) await next.click();
+        await tile.click();
+        await check(`car ${key}`, G);
       }
-      // The longest names of each row, locked ones included.
-      for (const [id, back] of [
-        ["paint", 1],
-        ["pattern", 2],
-        ["number", 1],
-        ["helmet", 1],
-        ["sponsor", 1],
-        ["title", 1],
-        ["badge", 3],
-      ])
-        for (let i = 0; i < back; i++) await click(page, `${row(id)} [data-action="prev"]`);
-      await check("the last items", S("garage"));
+      for (const kind of ["paint", "pattern", "number", "helmet", "sponsor"]) {
+        await open(kind);
+        await tiles(kind);
+      }
+      await open("driver");
+      await check("driver", G);
+      for (const card of ["title", "badge"]) {
+        await click(page, `${G} .tile[data-value="${card}"]`);
+        await tiles(card);
+        await page.keyboard.press("Escape");
+      }
       await page.locator('[data-field="name-input"]').fill("<b>");
       await page.locator('[data-field="name-input"]').press("Enter");
-      await check("a refused name", S("garage"));
+      await check("a refused name", G);
       if (who === "can prestige") {
-        await click(page, `${row("actions")} [data-action="prestige"]`);
-        await check("prestige asked", S("garage"));
+        await click(page, `${G} .tile[data-value="prestige"]`);
+        await check("prestige asked", G);
       }
     },
   });
@@ -393,9 +429,12 @@ for (const series of ["stock", "open", "gt"]) {
       await click(page, `${C} [data-action="new-season"]`);
       await check("start over?", C);
       await load(season(series, CALENDARS[series].rounds.length - 1, "brennvik"));
+      await check("before the last round", C);
+      await click(page, `${C} [data-action="standings"]`);
       const names = await page.locator(C).textContent();
       if (!names?.includes(drivers[0])) fail(`${drivers[0]} is not on the standings`);
-      await check("before the last round", C);
+      await check("the full standings", C);
+      await page.keyboard.press("Escape");
       // The last round: its HUD with the longest names, the pause menu, retire, the result.
       await race(page, () => click(page, `${C} [data-action="race-round"]`), 40);
       for (const [state, values] of HUD_STATES) {
@@ -410,18 +449,11 @@ for (const series of ["stock", "open", "gt"]) {
       await check("retire?", S("pause"));
       await click(page, `${S("pause")} [data-action="keep-racing"]`);
       await page.keyboard.press("Escape");
-      await page.evaluate(() => window.__gameE2E.fastForward(1200));
-      await page.waitForFunction(() => window.__gameE2E.view().screen === "championship", null, {
-        timeout: 240_000,
-      });
-      if (await page.locator(S("level-up")).isVisible()) {
-        await page.keyboard.press("Enter");
-        await page.locator(S("level-up")).waitFor({ state: "hidden" });
-      }
-      await check("the round's result", C);
-      await click(page, `${C} [data-action="final"]`);
+      await results(page, check);
+      await click(page, `${S("results")} [data-action="season"]`);
+      await page.locator(C).waitFor({ state: "visible" });
       await check("the season's end", C);
-      await click(page, `${C} [data-action="hub"]`);
+      await page.keyboard.press("Escape");
       await check("the hub after the season", C);
     },
   });
@@ -461,24 +493,7 @@ for (const series of ["stock", "open", "gt"]) {
       await page.locator(S("pause")).waitFor({ state: "visible" });
       await check("paused", S("pause"));
       await page.keyboard.press("Escape");
-      await page.evaluate(() => window.__gameE2E.fastForward(1200));
-      await page.locator(S("results")).waitFor({ state: "visible", timeout: 120_000 });
-      if (await page.locator(S("level-up")).isVisible()) {
-        // The banner closes by itself: hold it for the measurements.
-        await page.evaluate((sel) => {
-          const el = document.querySelector(sel);
-          const copy = el.cloneNode(true);
-          copy.dataset.screen = "level-up-held";
-          el.parentElement.append(copy);
-        }, S("level-up"));
-        await page.keyboard.press("Enter");
-        await page.locator(S("level-up")).waitFor({ state: "hidden" });
-        await check("level up", S("level-up-held"));
-        await page.evaluate(() =>
-          document.querySelector('[data-screen="level-up-held"]')?.remove(),
-        );
-      }
-      await check("results", S("results"));
+      await results(page, check);
     },
   });
 }
@@ -501,7 +516,10 @@ scenarios.push({
     await check("paused", S("pause"));
     await click(page, `${S("pause")} [data-action="endSession"]`);
     await page.locator(S("results")).waitFor({ state: "visible" });
-    await check("results", S("results"));
+    await resultStage(page, "order");
+    await check("results: the laps", S("results"));
+    await resultStage(page, "last");
+    await check("results: last", S("results"));
   },
 });
 

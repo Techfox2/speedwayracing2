@@ -13,7 +13,15 @@ import { mkdirSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { chooseTrack, onPage, openMenu, skipIntro, startTimeTrial, toTrackPage } from "./menu.mjs";
+import {
+  chooseTrack,
+  onPage,
+  openMenu,
+  resultStage,
+  skipIntro,
+  startTimeTrial,
+  toTrackPage,
+} from "./menu.mjs";
 import { startServer } from "./serve.mjs";
 
 const require = createRequire(import.meta.url);
@@ -160,18 +168,9 @@ try {
     if (!lines.some((l) => l.source === "dailyChallenge"))
       fail(`the time-trial challenge is not paid: ${JSON.stringify(lines)}`);
     passed(`the results: "${heading}", ${lines.map((l) => l.text).join(" · ")}`);
-    await page.waitForTimeout(1200);
-    const banner = page.locator('[data-screen="level-up"]');
-    if (
-      await banner.waitFor({ state: "visible", timeout: 3000 }).then(
-        () => true,
-        () => false,
-      )
-    ) {
-      await page.keyboard.press("Enter");
-      await banner.waitFor({ state: "hidden", timeout: 2000 });
-    }
+    await resultStage(page, "order");
     await shot(page, "results-time-trial");
+    await resultStage(page, "last");
 
     // Race again: the time trial restarts with the ghost; the player waits on the line.
     await page.evaluate(() => window.__gameE2E.setAutopilot(false));
@@ -205,6 +204,7 @@ try {
     await page.keyboard.press("Escape");
     await page.locator('[data-screen="pause"] [data-action="endSession"]').click();
     await results.waitFor({ state: "visible" });
+    await resultStage(page, "last");
     await results.locator('[data-action="back"]').click();
     await onPage(page, "menu");
     await toTrackPage(page, { mode: "timeTrial" });
