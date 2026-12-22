@@ -1,0 +1,188 @@
+/* Championship (docs/art-and-audio/design-language.md). Sizes are in UI units (--u). */
+
+/* Championship screens (prompt 16 part C, design-language.md "Championship screens"): the
+   series tag and heading on one line, the calendar beside the standings, the buttons below.
+   Fit a 1280 × 720 and an 800 × 600 window whole; smaller ones scroll. */
+.championship-screen {
+  overflow-y: auto;
+  align-items: safe center;
+}
+
+.panel.championship {
+  max-width: min(calc(960 * var(--u)), calc(100vw - calc(24 * var(--u))));
+  box-sizing: border-box;
+  margin: calc(4 * var(--u)) 0;
+  padding: calc(12 * var(--u)) calc(32 * var(--u)) calc(14 * var(--u));
+}
+
+.champ-head {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(14 * var(--u));
+}
+
+.panel.championship .champ-head .title {
+  margin: 0;
+  font-size: var(--size-text-large);
+}
+
+.panel.championship .subtitle {
+  margin: calc(4 * var(--u)) 0 calc(8 * var(--u));
+}
+
+.champ-tabs,
+.champ-difficulty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--control-gap);
+  margin: max(14px, calc(12 * var(--u))) 0;
+}
+
+.champ-tabs .secondary,
+.champ-difficulty .secondary {
+  padding: calc(6 * var(--u)) calc(16 * var(--u));
+  font-size: var(--size-text);
+}
+
+.champ-tabs .selected,
+.champ-difficulty .selected {
+  background: var(--ui-accent);
+  color: var(--ui-text-on-light);
+}
+
+.panel.championship .champ-difficulty .champ-label {
+  margin: 0;
+}
+
+.champ-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  gap: calc(20 * var(--u));
+  text-align: left;
+}
+
+/* The round result: two tables side by side, kept apart so their columns never run together. */
+.panel.championship[data-view="round"] .champ-columns {
+  column-gap: calc(36 * var(--u));
+}
+
+.champ-result .classification th:last-child,
+.champ-result .classification td.pts {
+  text-align: right;
+}
+
+.champ-columns.single {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.panel.championship .champ-columns .champ-label {
+  margin: calc(6 * var(--u)) 0 0;
+}
+
+.calendar {
+  margin: calc(8 * var(--u)) 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--size-text);
+}
+
+.calendar .round {
+  display: grid;
+  grid-template-columns: 2.4em 1fr auto;
+  column-gap: calc(8 * var(--u));
+  padding: calc(4 * var(--u)) calc(8 * var(--u));
+  border-top: calc(1 * var(--u)) solid var(--ui-rule);
+}
+
+.calendar .round-no {
+  grid-row: span 2;
+  align-self: center;
+  font-family: var(--font-display);
+}
+
+.calendar .round-laps,
+.calendar .round-status {
+  color: var(--ui-text-muted);
+  font-family: var(--font-text);
+  font-size: var(--size-text-small);
+  font-weight: 700;
+  letter-spacing: 0;
+}
+
+.calendar .round-status {
+  grid-column: 2 / -1;
+}
+
+/* The next round: the accent block, ink text (with "▶ Next", never colour alone). */
+.calendar .round[data-state="next"] {
+  background: var(--ui-accent);
+  color: var(--ui-text-on-light);
+}
+
+.calendar .round[data-state="next"] .round-laps,
+.calendar .round[data-state="next"] .round-status {
+  color: var(--ui-text-on-light);
+}
+
+.champ-columns .classification {
+  margin-top: calc(8 * var(--u));
+  font-size: var(--size-text-small);
+}
+
+.panel.championship .champ-columns .classification td {
+  padding: calc(2 * var(--u)) calc(6 * var(--u));
+  white-space: nowrap;
+}
+
+.panel.championship .champ-columns .classification td.car {
+  white-space: normal;
+}
+
+.panel.championship .buttons {
+  flex-wrap: wrap;
+  align-items: center;
+  margin-top: calc(12 * var(--u));
+}
+
+.panel.championship .buttons .primary,
+.panel.championship .buttons .secondary {
+  padding: calc(10 * var(--u)) calc(20 * var(--u));
+}
+
+.panel.championship .summary {
+  grid-template-columns: repeat(6, auto);
+  margin: calc(8 * var(--u)) 0;
+  font-size: var(--size-text);
+}
+
+.panel.championship .hint {
+  margin-top: calc(10 * var(--u));
+}
+
+/* SRL GT championship: before a season the four makes as a list under the calendar, once
+   it runs the makes' table there. */
+.champ-make {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--control-gap);
+  margin: max(14px, calc(12 * var(--u))) 0;
+}
+
+.champ-left .champ-makes {
+  margin-top: calc(6 * var(--u));
+}
+
+.champ-make .make-mark {
+  margin-right: 0.4em;
+}
+
+.panel.championship .champ-make > button.choice[data-action] {
+  min-height: 0;
+  justify-content: flex-start;
+  padding: calc(2 * var(--u)) calc(10 * var(--u));
+  font-size: var(--size-text);
+  text-align: left;
+}

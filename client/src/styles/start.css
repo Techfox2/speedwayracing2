@@ -1,0 +1,307 @@
+/* Start screen (docs/art-and-audio/design-language.md). Sizes are in UI units (--u). */
+
+.panel.start {
+  display: grid;
+  max-width: min(calc(1100 * var(--u)), calc(100vw - calc(24 * var(--u))));
+  box-sizing: border-box;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: calc(6 * var(--u)) calc(12 * var(--u));
+  margin: calc(8 * var(--u)) 0;
+  padding: calc(14 * var(--u)) calc(36 * var(--u)) calc(16 * var(--u));
+}
+
+.start-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: calc(8 * var(--u)) calc(20 * var(--u));
+  margin-bottom: calc(2 * var(--u));
+}
+
+.panel.start .start-head .league {
+  flex: none;
+  width: calc(88 * var(--u));
+  margin: 0;
+}
+
+.panel.start .start-head .title {
+  flex: none;
+  margin: 0;
+}
+
+.panel.start .title.logo .wordmark {
+  height: calc(44 * var(--u));
+}
+
+/* The game's world in one line, beside the wordmark (prompt 18). */
+.panel.start .start-head .intro {
+  max-width: calc(250 * var(--u));
+  margin: 0;
+  color: var(--ui-text-muted);
+  font-size: var(--size-text-small);
+  line-height: 1.25;
+  text-align: left;
+}
+
+.panel.start .label {
+  margin-bottom: calc(4 * var(--u));
+}
+
+.panel.start .hint {
+  margin-top: calc(10 * var(--u));
+}
+
+/* Everything spans the panel except the four small rows, which sit two by two. */
+.panel.start > * {
+  grid-column: 1 / -1;
+}
+
+/* Start screen: series cards (badge and name) above the track cards. */
+.choice.series-card {
+  display: flex;
+  align-items: center;
+  gap: calc(8 * var(--u));
+  padding: calc(4 * var(--u)) calc(16 * var(--u)) calc(4 * var(--u)) calc(12 * var(--u));
+}
+
+.series-card .series-badge {
+  width: calc(30 * var(--u));
+  height: calc(30 * var(--u));
+}
+
+.series-card .series-name {
+  white-space: nowrap;
+}
+
+/* The track cards share one row (prompt 14: five tracks per series no longer fit at 148 px,
+   and a second row made the start screen scroll at 800 × 600). */
+.choices.tracks {
+  flex-wrap: wrap;
+}
+
+.panel.start > .option-row[data-option="track"] {
+  min-width: 0;
+  padding-inline: max(17px, calc(20 * var(--u)));
+}
+
+.choice.track-card {
+  display: flex;
+  position: relative;
+  flex: 1 1 calc(168 * var(--u));
+  min-width: 0;
+  max-width: calc(200 * var(--u));
+  flex-direction: column;
+  align-items: center;
+  gap: calc(2 * var(--u));
+  /* The slant takes 14% of the height off each corner's room. */
+  padding: calc(8 * var(--u)) calc(12 * var(--u)) calc(10 * var(--u));
+  font-size: var(--size-text);
+}
+
+/* The time trial's personal best (prompt 21 part D): a small chip over the map. */
+.track-card .track-pb {
+  margin: 0 calc(-6 * var(--u));
+  padding: 0 calc(4 * var(--u));
+  border: var(--outline) solid var(--ui-panel);
+  background: var(--ui-secondary);
+  color: var(--ui-text-on-light);
+  font-family: var(--font-text);
+  font-size: var(--size-text-small);
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.track-card .track-map {
+  width: 100%;
+  max-width: calc(120 * var(--u));
+  height: calc(48 * var(--u));
+  margin-bottom: calc(2 * var(--u));
+}
+
+.track-card .track-map path {
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 4;
+  stroke-linejoin: round;
+}
+
+.track-card .track-map line {
+  stroke: var(--ui-secondary);
+  stroke-width: 3;
+}
+
+.track-card .track-name {
+  font-size: var(--size-text-large);
+  line-height: 1.05;
+}
+
+.track-card .track-fact {
+  font-family: var(--font-text);
+  font-size: var(--size-text-small);
+  font-weight: 700;
+  letter-spacing: 0;
+  opacity: 0.85;
+}
+
+/* Tyre-wear buttons (prompt 15): the multiplier in small type after the name, one line. */
+.choice .wear-factor {
+  font-family: var(--font-text);
+  font-size: var(--size-text-small);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.panel.start .choices {
+  margin-bottom: 0;
+}
+
+/* The four small rows: label beside the choices, two rows to a line. */
+.panel.start
+  > .option-row:not([data-option="track"], [data-option="series"], [data-option="make"]) {
+  display: flex;
+  grid-column: auto;
+  align-items: center;
+  gap: calc(8 * var(--u));
+  padding: calc(8 * var(--u)) calc(14 * var(--u)) calc(12 * var(--u)) calc(8 * var(--u));
+}
+
+.panel.start
+  > .option-row:not([data-option="track"], [data-option="series"], [data-option="make"])
+  .label {
+  flex: none;
+  width: 7.6em;
+  margin: 0;
+  white-space: nowrap;
+  text-align: left;
+}
+
+.panel.start
+  > .option-row:not([data-option="track"], [data-option="series"], [data-option="make"])
+  .choices {
+  flex: 1;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  margin: 0;
+}
+
+/* The start screen's small rows use smaller choices (here, after the focus rules, so they
+   keep their own specificity order). */
+.panel.start
+  > .option-row:not([data-option="track"], [data-option="series"], [data-option="make"])
+  .choice {
+  min-width: calc(48 * var(--u));
+  padding: calc(6 * var(--u)) calc(10 * var(--u));
+}
+
+/* The start button stays its own width in the start panel's grid. */
+.panel.start > .primary {
+  justify-self: center;
+}
+
+/* --- Championship (prompt 16 part C) ------------------------------------------------ */
+
+/* The mode row (prompt 16 part C): quick race and championship side by side; it is the
+   start screen's last focusable row. */
+.mode-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--control-gap);
+  padding: calc(4 * var(--u)) 0 calc(12 * var(--u));
+}
+
+.panel.start > .mode-row > .primary {
+  padding: calc(10 * var(--u)) calc(22 * var(--u));
+  white-space: nowrap;
+}
+
+.make-text {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: calc(2 * var(--u));
+  line-height: 1.25;
+}
+
+.choice.series-card .make-strengths {
+  letter-spacing: 0;
+  font-size: var(--size-text-small);
+  font-weight: 400;
+}
+
+/* The start screen's make row: its label beside the cards, like the small rows, so the
+   screen still fits 800 × 600; the four cards share the row, each its mark beside its name
+   over its one-line strengths. The series row puts its label beside its cards as well
+   (below). */
+.panel.start > .option-row[data-option="make"]:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: calc(8 * var(--u));
+  padding: calc(8 * var(--u)) calc(14 * var(--u)) calc(12 * var(--u)) calc(8 * var(--u));
+}
+
+.panel.start > .option-row[data-option="make"] .label {
+  flex: none;
+  width: 7.6em;
+  margin: 0;
+  white-space: nowrap;
+  text-align: left;
+}
+
+.panel.start > .option-row[data-option="make"] .choices {
+  flex: 1;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  margin: 0;
+}
+
+.panel.start > .option-row[data-option="make"] .choice.series-card {
+  flex: 1 1 max(128px, 150 * var(--u));
+  min-width: 0;
+  max-width: calc(260 * var(--u));
+  gap: calc(8 * var(--u));
+  padding: calc(5 * var(--u)) calc(14 * var(--u)) calc(5 * var(--u)) calc(10 * var(--u));
+  text-align: left;
+}
+
+.panel.start > .option-row[data-option="make"] .series-card .series-badge {
+  width: calc(24 * var(--u));
+  height: calc(24 * var(--u));
+}
+
+/* The series row puts its label beside its cards too, in every series (prompt 18: the
+   wordmark made the head line taller; this keeps the screen inside 800 × 600). */
+.panel.start > .option-row[data-option="series"] {
+  display: flex;
+  align-items: center;
+  gap: calc(8 * var(--u));
+  padding: calc(8 * var(--u)) calc(14 * var(--u)) calc(12 * var(--u)) calc(8 * var(--u));
+}
+
+.panel.start > .option-row[data-option="series"] .label {
+  flex: none;
+  width: 7.6em;
+  margin: 0;
+  text-align: left;
+}
+
+.panel.start > .option-row[data-option="series"] .choices {
+  flex: 1;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  margin: 0;
+}
+
+/* --- Menus: how to play, settings, about, pause (prompt 18 part C) -------------------- */
+
+/* The start screen's small buttons under the modes. */
+.link-row {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 1 / -1;
+  justify-content: center;
+  gap: var(--control-gap);
+}

@@ -23,6 +23,7 @@ import {
 } from "../input/bindings.js";
 import type { InputAction } from "../input/input-source.js";
 import { el, setVisible } from "./dom.js";
+import { HINTS, type KeyHint, Page } from "./page.js";
 import { watchScroll } from "./scroll-more.js";
 
 /** One control: what it does, its keys and its gamepad button. */
@@ -196,18 +197,16 @@ function textPage(page: TextPage): HTMLElement {
   return box;
 }
 
-export class HowToPlayScreen {
-  private readonly root: HTMLElement;
+export class HowToPlayScreen extends Page {
   private readonly tabs: HTMLButtonElement[];
   private readonly body: HTMLElement;
   private pages: HTMLElement[] = [];
   private readonly close: HTMLButtonElement;
   private page = 0;
-  private onClose: () => void = () => {};
 
-  constructor(container: HTMLElement) {
-    this.root = el("div", "screen menu-screen");
-    this.root.dataset.screen = "how-to-play";
+  constructor() {
+    super("how-to-play");
+    this.root.classList.add("sheet");
     const panel = el("div", "panel wide menu help");
     const tabs = el("div", "tabs");
     tabs.setAttribute("role", "tablist");
@@ -225,33 +224,23 @@ export class HowToPlayScreen {
     this.close = el("button", "primary focused", "Close");
     this.close.type = "button";
     this.close.dataset.action = "close";
-    this.close.addEventListener("click", () => this.hide());
+    this.close.addEventListener("click", () => this.host?.back());
     const row = el("div", "buttons");
     row.append(this.close);
-    panel.append(
-      el("h2", "title", "How to play"),
-      tabs,
-      this.body,
-      row,
-      el("p", "hint", "← → page · Enter / Esc / Ⓐ / Ⓑ close"),
-    );
+    panel.append(el("h2", "title", "How to play"), tabs, this.body, row);
     this.root.append(panel);
-    container.append(this.root);
-    watchScroll(this.root);
+    watchScroll(panel);
     this.show(0);
-    setVisible(this.root, false);
   }
 
-  get open(): boolean {
-    return !this.root.hidden;
-  }
-
-  /** Shows the screen on its first page with these bindings; `onClose` runs when it closes. */
-  openScreen(onClose: () => void, bindings: Bindings = DEFAULT_BINDINGS): void {
-    this.onClose = onClose;
+  /** Rebuilds the pages for these bindings and turns to the first. */
+  prepare(bindings: Bindings = DEFAULT_BINDINGS): void {
     this.fill(bindings);
     this.show(0);
-    setVisible(this.root, true);
+  }
+
+  override hints(): readonly KeyHint[] {
+    return [{ ...HINTS.change, text: "Turn the page" }];
   }
 
   private fill(bindings: Bindings): void {
@@ -270,15 +259,9 @@ export class HowToPlayScreen {
     });
   }
 
-  hide(): void {
-    if (this.root.hidden) return;
-    setVisible(this.root, false);
-    this.onClose();
-  }
-
-  handle(actions: ReadonlySet<InputAction>): void {
+  override handle(actions: ReadonlySet<InputAction>): void {
     if (actions.has("left")) this.show(this.page - 1);
     if (actions.has("right")) this.show(this.page + 1);
-    if (actions.has("confirm") || actions.has("back")) this.hide();
+    if (actions.has("confirm") || actions.has("back")) this.host?.back();
   }
 }

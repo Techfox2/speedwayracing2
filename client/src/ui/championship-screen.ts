@@ -40,7 +40,8 @@ import type { RaceAward } from "../game/progress.js";
 import { formatLapTime, ordinal } from "../hud/format.js";
 import type { InputAction } from "../input/input-source.js";
 import type { KeyValueStore } from "../platform/platform.js";
-import { el, makeMark, seriesTag, setVisible } from "./dom.js";
+import { el, makeMark, seriesTag } from "./dom.js";
+import { Page } from "./page.js";
 import { SERIES_CHOICES } from "./race-choices.js";
 import { watchScroll } from "./scroll-more.js";
 import { xpBreakdown } from "./xp-panel.js";
@@ -60,8 +61,7 @@ export function saveSeason(store: KeyValueStore, season: Season): void {
   store.set(seasonKey(season.series), serializeSeason(season));
 }
 
-export class ChampionshipScreen {
-  private readonly root: HTMLElement;
+export class ChampionshipScreen extends Page {
   private readonly panel: HTMLElement;
   private view: View = "hub";
   private series: SeriesId = "stock";
@@ -69,7 +69,7 @@ export class ChampionshipScreen {
   /** SRL GT (prompt 17): the make the player races a new season in. */
   private make: GtMakeId = DEFAULT_PLAYER_MAKE;
   private buttons: HTMLButtonElement[] = [];
-  private focused = 0;
+  private picked = 0;
   /** The round just raced, for the round-result view. */
   private lastRound: { season: Season; round: RoundResult } | undefined;
   /** The player's name from the player card (prompt 21 part B). */
@@ -88,21 +88,17 @@ export class ChampionshipScreen {
   private award: RaceAward | undefined;
 
   constructor(
-    container: HTMLElement,
     private readonly store: KeyValueStore,
     /** A fresh seed for a new season (the client's one random value, ADR 0007). */
     private readonly newSeed: () => number,
     /** Race the season's next round. */
     private readonly onRace: (season: Season) => void,
-    private readonly onBack: () => void,
   ) {
-    this.root = el("div", "screen championship-screen");
-    this.root.dataset.screen = "championship";
+    super("championship");
+    this.root.classList.add("sheet", "sheet-wide");
     this.panel = el("div", "panel wide championship");
     this.root.append(this.panel);
-    container.append(this.root);
-    watchScroll(this.root);
-    setVisible(this.root, false);
+    watchScroll(this.panel);
   }
 
   /** The season hub of a series. */
@@ -111,7 +107,6 @@ export class ChampionshipScreen {
     if (make !== undefined) this.make = make;
     this.view = "hub";
     this.render();
-    setVisible(this.root, true);
   }
 
   /** After a round: its result and the standings (or the final standings after the last). */
@@ -126,38 +121,39 @@ export class ChampionshipScreen {
     this.lastRound = { season, round };
     this.view = "round";
     this.render();
-    setVisible(this.root, true);
-  }
-
-  hide(): void {
-    setVisible(this.root, false);
   }
 
   get currentView(): View {
     return this.view;
   }
 
-  handle(actions: ReadonlySet<InputAction>): void {
+  override handle(actions: ReadonlySet<InputAction>): void {
     const step =
       (actions.has("right") || actions.has("down") ? 1 : 0) -
       (actions.has("left") || actions.has("up") ? 1 : 0);
-    if (step !== 0) this.focus(this.focused + step);
-    if (actions.has("back")) this.back();
-    else if (actions.has("confirm")) this.buttons[this.focused]?.click();
+    if (step !== 0) this.select(this.picked + step);
+    if (actions.has("back")) this.goBack();
+    else if (actions.has("confirm")) this.buttons[this.picked]?.click();
   }
 
-  private back(): void {
+  override onBack(): boolean {
+    if (this.view === "hub") return false;
+    this.showHub();
+    return true;
+  }
+
+  private goBack(): void {
     if (this.view === "confirm") this.showHub();
     else if (this.view === "round" || this.view === "final") this.showHub();
-    else this.onBack();
+    else this.host?.back();
   }
 
-  private focus(index: number): void {
+  private select(index: number): void {
     const n = this.buttons.length;
     if (n === 0) return;
-    this.focused = Math.max(0, Math.min(n - 1, index));
+    this.picked = Math.max(0, Math.min(n - 1, index));
     this.buttons.forEach((b, i) => {
-      b.classList.toggle("focused", i === this.focused);
+      b.classList.toggle("focused", i === this.picked);
     });
   }
 
@@ -180,7 +176,7 @@ export class ChampionshipScreen {
     else this.renderFinal();
     // Focus the first primary action.
     const first = this.buttons.findIndex((b) => b.classList.contains("primary"));
-    this.focus(Math.max(0, first));
+    this.select(Math.max(0, first));
   }
 
   private head(title: string, series: SeriesId): void {
@@ -242,7 +238,7 @@ export class ChampionshipScreen {
         const b = this.button(DIFFICULTY_NAMES[d], `difficulty-${d}`, () => {
           this.difficulty = d;
           this.render();
-          this.focus(this.buttons.findIndex((x) => x.dataset.action === `difficulty-${d}`));
+          this.select(this.buttons.findIndex((x) => x.dataset.action === `difficulty-${d}`));
         });
         b.classList.add("choice");
         if (d === this.difficulty) b.classList.add("selected");
@@ -273,9 +269,8 @@ export class ChampionshipScreen {
         this.button("New season", "new-season", () => this.askNew()),
       );
     }
-    row.append(this.button("Back", "back", () => this.onBack()));
+    row.append(this.button("Back", "back", () => this.host?.back()));
     this.panel.append(row);
-    this.panel.append(el("p", "hint", "← → choose · Enter / Ⓐ select · Esc / Ⓑ back"));
   }
 
   /** The calendar: each round's track and laps, done (with the winner) or next. */
@@ -364,7 +359,7 @@ export class ChampionshipScreen {
       const b = this.button(DIFFICULTY_NAMES[d], `difficulty-${d}`, () => {
         this.difficulty = d;
         this.render();
-        this.focus(this.buttons.findIndex((x) => x.dataset.action === `difficulty-${d}`));
+        this.select(this.buttons.findIndex((x) => x.dataset.action === `difficulty-${d}`));
       });
       b.classList.add("choice");
       if (d === this.difficulty) b.classList.add("selected");
@@ -379,7 +374,6 @@ export class ChampionshipScreen {
       this.button("Start new season", "confirm-new", () => this.startNew()),
     );
     this.panel.append(row);
-    this.panel.append(el("p", "hint", "Esc / Ⓑ keep my season"));
   }
 
   /** SRL GT (prompt 17): the player's make for a new season, each with its mark. */
@@ -390,7 +384,7 @@ export class ChampionshipScreen {
       const b = this.button(GT_MAKES[m].name, `make-${m}`, () => {
         this.make = m;
         this.render();
-        this.focus(this.buttons.findIndex((x) => x.dataset.action === `make-${m}`));
+        this.select(this.buttons.findIndex((x) => x.dataset.action === `make-${m}`));
       });
       b.classList.add("choice");
       const mark = makeMark(m);
@@ -499,7 +493,6 @@ export class ChampionshipScreen {
         : this.button("Continue", "continue", () => this.showHub(season.series), true),
     );
     this.panel.append(row);
-    this.panel.append(el("p", "hint", "Enter / Ⓐ continue"));
   }
 
   private renderFinal(): void {

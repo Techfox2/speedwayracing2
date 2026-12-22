@@ -1,0 +1,505 @@
+/* Race HUD (docs/art-and-audio/design-language.md). Sizes are in UI units (--u). */
+
+/* --- Shared shapes -------------------------------------------------------------------- */
+
+/* A slanted block: the fill, outline and hard shadow sit on a skewed layer behind the
+   content, so the text stays upright. */
+.panel,
+.hud-panel,
+.standings,
+.draft-meter,
+.tyre-panel,
+.pit-panel,
+.box-hint,
+.speedo,
+.wrong-way,
+.limits-warning,
+.debug-hud {
+  position: relative;
+  isolation: isolate;
+}
+
+/* A slanted block with several rows (standings, position/lap panel, debug overlay): a skew
+   moves a row sideways by its height above or below the centre × tan(slant), so on a tall
+   block an upright row drifts out of the slanted outline. These blocks skew as a whole
+   (rows and highlight bars follow the outline) and skew each text cell back upright about
+   its own centre, which shifts it along the slant by exactly its row's offset. */
+.standings,
+.hud-panel,
+.debug-hud {
+  transform: skewX(var(--size-slant));
+}
+
+.standings::before,
+.hud-panel::before,
+.debug-hud::before {
+  transform: none;
+}
+
+.standings li > *,
+.hud-panel .position,
+.hud-panel .row > *,
+.debug-hud .row > * {
+  transform: skewX(calc(-1 * var(--size-slant)));
+}
+
+.summary b,
+.debug-hud b,
+.laps .lap-time,
+.race-hud b,
+.speedo,
+.classification td,
+.standings .gap {
+  font-variant-numeric: tabular-nums;
+}
+
+/* --- Race HUD ------------------------------------------------------------------------- */
+
+.race-hud {
+  position: absolute;
+  inset: 0;
+  color: var(--ui-text);
+  pointer-events: none;
+}
+
+.hud-panel {
+  position: absolute;
+  top: calc(14 * var(--u));
+  right: calc(8 * var(--u) + 14px);
+  min-width: calc(190 * var(--u));
+  padding: calc(10 * var(--u)) calc(18 * var(--u));
+  font-size: var(--size-text);
+  line-height: 1.6;
+}
+
+.hud-panel .row {
+  display: flex;
+  justify-content: space-between;
+  gap: calc(18 * var(--u));
+}
+
+/* A hidden row (the penalty line before any penalty, the time trial's ghost line in a race)
+   stays hidden: this selector outranks the plain [hidden] rule at the end of the file. */
+.hud-panel .row[hidden] {
+  display: none;
+}
+
+.hud-panel .row span {
+  color: var(--ui-text-muted);
+}
+
+.hud-panel .position {
+  color: var(--ui-accent);
+  font-family: var(--font-display);
+  font-size: var(--size-hud-big);
+  font-weight: var(--font-display-weight);
+  letter-spacing: var(--font-display-tracking);
+  line-height: 1.15;
+  text-align: right;
+}
+
+.hud-panel .row:nth-child(2) b {
+  font-family: var(--font-display);
+  font-size: var(--size-text-large);
+  font-weight: var(--font-display-weight);
+}
+
+.hud-panel b.invalid {
+  color: var(--ui-text-on-dark);
+  text-decoration: line-through;
+}
+
+.hud-panel b.invalid::before {
+  content: "⚠ ";
+  text-decoration: none;
+}
+
+.standings {
+  position: absolute;
+  top: calc(14 * var(--u));
+  left: calc(18 * var(--u));
+  min-width: calc(180 * var(--u));
+  margin: 0;
+  padding: calc(8 * var(--u)) calc(14 * var(--u));
+  font-size: var(--size-text-small);
+  line-height: 1.6;
+  list-style: none;
+  /* Slanted from its bottom edge, so a longer list leans further right at the top and never
+     past the window's left edge. */
+  transform-origin: left bottom;
+}
+
+.standings li {
+  display: flex;
+  gap: calc(10 * var(--u));
+  padding: 0 calc(6 * var(--u));
+}
+
+.standings .pos {
+  width: 1.6em;
+  color: var(--ui-text-muted);
+  font-family: var(--font-display);
+  font-weight: var(--font-display-weight);
+  text-align: right;
+}
+
+.standings .car {
+  flex: 1;
+}
+
+.standings .gap {
+  color: var(--ui-text-muted);
+}
+
+.standings li.player {
+  background: var(--ui-accent);
+  color: var(--ui-text-on-light);
+  font-weight: 700;
+}
+
+.standings li.player .pos,
+.standings li.player .gap {
+  color: var(--ui-text-on-light);
+}
+
+.draft-meter {
+  position: absolute;
+  right: calc(22 * var(--u));
+  bottom: calc(90 * var(--u));
+  display: flex;
+  gap: calc(10 * var(--u));
+  align-items: center;
+  padding: calc(6 * var(--u)) calc(14 * var(--u));
+  color: var(--ui-text-muted);
+  font-size: var(--size-text-small);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.draft-meter.active {
+  color: var(--ui-accent-2);
+}
+
+.draft-meter .bar {
+  width: calc(120 * var(--u));
+  height: calc(10 * var(--u));
+  overflow: hidden;
+  border: var(--outline) solid var(--ui-rule);
+  background: var(--ui-panel);
+  transform: skewX(var(--size-slant));
+}
+
+.draft-meter .fill {
+  width: 0;
+  height: 100%;
+  background: var(--ui-accent-2);
+}
+
+/* Tyre panel (prompt 12): four slanted tyre shapes as seen from above, each filled from
+   the bottom to its remaining life in a colour mixed from gain (fresh) to loss (worn), and
+   the most worn tyre's life in figures; a warning sign past the cliff (never colour alone). */
+.tyre-panel {
+  position: absolute;
+  right: calc(22 * var(--u));
+  bottom: calc(138 * var(--u));
+  display: flex;
+  gap: calc(10 * var(--u));
+  align-items: center;
+  padding: calc(6 * var(--u)) calc(8 * var(--u) + 6px);
+  color: var(--ui-text-muted);
+  font-size: var(--size-text-small);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.tyre-panel .tyre-life {
+  min-width: 3.4em;
+  color: var(--ui-text);
+  font-family: var(--font-display);
+  font-size: var(--size-text);
+  font-weight: var(--font-display-weight);
+  text-align: right;
+}
+
+.tyre-panel.worn .tyre-life {
+  color: var(--ui-text-on-dark);
+}
+
+.tyre-panel.worn::before {
+  background: var(--ui-loss);
+}
+
+.tyre-panel .tyres {
+  display: grid;
+  grid-template-columns: repeat(2, calc(12 * var(--u)));
+  gap: calc(4 * var(--u)) calc(10 * var(--u));
+}
+
+.tyre-panel .tyre {
+  --life: 100%;
+  position: relative;
+  width: calc(12 * var(--u));
+  height: calc(20 * var(--u));
+  overflow: hidden;
+  border: var(--outline) solid var(--ui-rule);
+  border-radius: var(--size-radius);
+  background: var(--ui-panel);
+  transform: skewX(var(--size-slant));
+}
+
+.tyre-panel .tyre .life {
+  position: absolute;
+  inset: auto 0 0;
+  height: var(--life);
+  background: color-mix(in srgb, var(--ui-gain) var(--life), var(--ui-loss));
+}
+
+/* Pit panel (prompt 15): above the tyre panel while the car is in the pit lane: the PIT tag
+   in the accent colour, the limiter, the service and, during the stop, the timer. The
+   "box this lap?" hint takes the same spot before the entry (they never show together). */
+.pit-panel,
+.box-hint {
+  position: absolute;
+  right: calc(22 * var(--u));
+  /* Clear of the tyre panel below (138 px up, about 56 px tall) with a gap. */
+  bottom: calc(210 * var(--u));
+  display: flex;
+  gap: calc(10 * var(--u));
+  align-items: center;
+  padding: calc(6 * var(--u)) calc(14 * var(--u));
+  color: var(--ui-text-muted);
+  font-size: var(--size-text-small);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.pit-panel .pit-tag {
+  padding: 0 calc(8 * var(--u));
+  border-radius: var(--size-radius);
+  background: var(--ui-accent);
+  color: var(--ui-text-on-light);
+  font-family: var(--font-display);
+  font-size: var(--size-text);
+  font-weight: var(--font-display-weight);
+  transform: skewX(var(--size-slant));
+}
+
+.pit-panel .pit-limiter {
+  color: var(--ui-text);
+}
+
+.pit-panel .pit-limiter::before {
+  content: "⏲ ";
+}
+
+.pit-panel .pit-timer {
+  display: flex;
+  gap: calc(8 * var(--u));
+  align-items: center;
+}
+
+.pit-panel .pit-timer .bar {
+  width: calc(70 * var(--u));
+  height: calc(8 * var(--u));
+  overflow: hidden;
+  border: var(--outline) solid var(--ui-rule);
+  background: var(--ui-panel);
+  transform: skewX(var(--size-slant));
+}
+
+.pit-panel .pit-timer .fill {
+  width: 0;
+  height: 100%;
+  background: var(--ui-gain);
+}
+
+.pit-panel .pit-timer-text {
+  min-width: 3.4em;
+  color: var(--ui-text);
+  font-family: var(--font-display);
+  font-size: var(--size-text);
+  font-weight: var(--font-display-weight);
+  text-align: right;
+}
+
+.box-hint {
+  color: var(--ui-text);
+  text-transform: none;
+  letter-spacing: 0.02em;
+}
+
+.speedo {
+  position: absolute;
+  right: calc(22 * var(--u));
+  bottom: calc(18 * var(--u));
+  padding: calc(4 * var(--u)) calc(16 * var(--u));
+  font-family: var(--font-display);
+  font-size: calc(var(--size-hud-big) * 0.8);
+  font-weight: var(--font-display-weight);
+  letter-spacing: var(--font-display-tracking);
+}
+
+.speedo .unit {
+  margin-left: calc(6 * var(--u));
+  color: var(--ui-text-muted);
+  font-size: var(--size-text-small);
+}
+
+.countdown {
+  position: absolute;
+  top: 26%;
+  left: 50%;
+  color: var(--ui-accent);
+  font-family: var(--font-display);
+  font-size: var(--size-countdown);
+  font-weight: var(--font-display-weight);
+  -webkit-text-stroke: calc(var(--outline) * 2.5) var(--ui-panel);
+  paint-order: stroke fill;
+  text-shadow: calc(var(--size-shadow-offset) * 2) calc(var(--size-shadow-offset) * 2) 0
+    var(--ui-panel);
+  transform: translateX(-50%) skewX(var(--size-slant));
+  animation: pop var(--motion-pop) ease-out;
+}
+
+@keyframes pop {
+  from {
+    transform: translateX(-50%) skewX(var(--size-slant)) scale(1.35);
+  }
+}
+
+/* The messages' column: between the side blocks (each at most 250 px wide), a gap apart that
+   counts their shadows. */
+.hud-messages {
+  position: absolute;
+  top: 16%;
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  gap: var(--control-gap);
+  align-items: center;
+  width: calc(100vw - calc(520 * var(--u)));
+  transform: translateX(-50%);
+}
+
+.wrong-way {
+  position: relative;
+  padding: calc(10 * var(--u)) calc(30 * var(--u));
+  color: var(--ui-text-on-dark);
+  font-family: var(--font-display);
+  font-size: var(--size-heading);
+  font-weight: var(--font-display-weight);
+  letter-spacing: 0.08em;
+}
+
+.wrong-way::before {
+  border-color: var(--ui-panel);
+  background: var(--ui-loss);
+  box-shadow: var(--size-shadow-offset) var(--size-shadow-offset) 0 var(--ui-panel);
+}
+
+/* Track limits (prompt 14): the same block in the attention colour, ink text, where the
+   wrong-way warning would be (they never show together). */
+.limits-warning {
+  position: relative;
+  padding: calc(8 * var(--u)) calc(26 * var(--u));
+  color: var(--ui-text-on-light);
+  font-family: var(--font-display);
+  font-size: var(--size-text-large);
+  font-weight: var(--font-display-weight);
+  letter-spacing: 0.06em;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.limits-warning::before {
+  border-color: var(--ui-panel);
+  background: var(--ui-accent);
+  box-shadow: var(--size-shadow-offset) var(--size-shadow-offset) 0 var(--ui-panel);
+}
+
+/* In a narrow window the warning sits between the standings and the position panel: a
+   smaller block keeps it clear of both (prompt 12; hud-slant e2e checks the gap). */
+
+/* --- Debug overlay (F3) ------------------------------------------------------------- */
+
+.debug-hud {
+  position: absolute;
+  bottom: calc(14 * var(--u));
+  left: calc(18 * var(--u));
+  min-width: calc(190 * var(--u));
+  padding: calc(10 * var(--u)) calc(16 * var(--u));
+  color: var(--ui-text);
+  font-size: var(--size-text-small);
+  line-height: 1.5;
+  pointer-events: none;
+  transform-origin: left bottom;
+}
+
+.debug-hud .row {
+  display: flex;
+  justify-content: space-between;
+  gap: calc(16 * var(--u));
+}
+
+/* --- Accessibility -------------------------------------------------------------------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .countdown {
+    animation: none;
+  }
+
+  .choice,
+  .primary,
+  .secondary,
+  .loading-fill {
+    transition: none;
+  }
+}
+
+/* First-race hints: a slanted tip block under the warnings' place, the tag in the accent. */
+.first-race-hint {
+  position: relative;
+  display: flex;
+  gap: calc(10 * var(--u));
+  align-items: center;
+  max-width: min(calc(580 * var(--u)), 36vw);
+  padding: calc(8 * var(--u)) calc(18 * var(--u));
+  font-weight: 700;
+  isolation: isolate;
+}
+
+.first-race-hint::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border: var(--outline) solid var(--ui-panel);
+  border-radius: var(--size-radius);
+  background: var(--ui-panel);
+  box-shadow: var(--size-shadow-offset) var(--size-shadow-offset) 0 var(--ui-secondary);
+  transform: skewX(var(--size-slant));
+}
+
+.first-race-hint .hint-tag {
+  flex: none;
+  padding: 0 calc(8 * var(--u));
+  border-radius: var(--size-radius);
+  background: var(--ui-accent);
+  color: var(--ui-text-on-light);
+  font-family: var(--font-display);
+  font-weight: var(--font-display-weight);
+  text-transform: uppercase;
+}
+
+/* Time trial (prompt 21 part D): the split against the ghost (ahead green, behind red) and a
+   lap's message in the messages' column. */
+.hud-panel b.gain {
+  color: var(--ui-gain);
+}
+
+.hud-panel b.loss {
+  color: var(--ui-loss);
+}

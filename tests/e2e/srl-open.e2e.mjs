@@ -20,7 +20,7 @@ try {
 const here = dirname(fileURLToPath(import.meta.url));
 const outDir = join(here, "output");
 mkdirSync(outDir, { recursive: true });
-const PORT = 4173;
+const PORT = Number(process.env.E2E_PORT ?? 4173);
 const URL = `http://localhost:${PORT}/`;
 const OPPONENTS = 7;
 const DIFFICULTY = "medium";

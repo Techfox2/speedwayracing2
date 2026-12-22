@@ -1,0 +1,22 @@
+/* Pause menu (docs/art-and-audio/design-language.md). Sizes are in UI units (--u). */
+
+/* The pause menu: the items stacked, the retire question in their place. */
+.panel.pause .menu-list {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--control-gap);
+  margin: calc(8 * var(--u)) auto 0;
+  width: calc(260 * var(--u));
+}
+
+.panel.pause .menu-list .primary,
+.panel.pause .menu-list .secondary {
+  padding: calc(8 * var(--u)) calc(20 * var(--u));
+}
+
+.retire-question p {
+  max-width: calc(340 * var(--u));
+  margin: calc(8 * var(--u)) auto calc(14 * var(--u));
+  line-height: 1.35;
+}

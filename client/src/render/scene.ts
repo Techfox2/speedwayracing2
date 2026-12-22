@@ -1,5 +1,4 @@
 import {
-  type GtMakeId,
   PROVING_OVAL_DATA,
   surfacePose,
   TRACK_DATA,
@@ -9,9 +8,7 @@ import {
 import {
   AmbientLight,
   BasicShadowMap,
-  CircleGeometry,
   Color,
-  CylinderGeometry,
   DirectionalLight,
   Fog,
   FrontSide,
@@ -29,26 +26,22 @@ import {
 } from "three";
 import type { CarPose } from "../game/interpolate.js";
 import type { Viewport } from "../platform/platform.js";
-import { ENVIRONMENTS, type EnvironmentColours, GARAGE, GHOST, LIGHT } from "../theme/tokens.js";
+import { ENVIRONMENTS, type EnvironmentColours, GHOST, LIGHT } from "../theme/tokens.js";
 import { disposeTree } from "./bake.js";
 import { CarKit, type CarVisual, liveryFor } from "./car-model.js";
 import { type CarShape, carShape } from "./car-motion.js";
 import { ChaseCamera } from "./chase-camera.js";
 import { prepareNumbers } from "./decals.js";
-import { carModelFor, DEFAULT_GT_MAKE, type GameModels } from "./models.js";
-import {
-  DEFAULT_PLAYER_STYLE,
-  needsOwnAtlas,
-  type PlayerStyle,
-  playerAtlasKey,
-  playerAtlasTexture,
-} from "./player-look.js";
+import { KitCache } from "./kit-cache.js";
+import type { GameModels } from "./models.js";
+import { DEFAULT_PLAYER_STYLE, type PlayerStyle } from "./player-look.js";
 import { QUALITY_PRESETS, type Quality, type QualityPreset } from "./quality.js";
 import { buildRoadVenue } from "./road-venue.js";
 import type { SignageStyle, TimingTower, TowerInfo } from "./signage.js";
 import { buildHills, buildSkyDome } from "./sky.js";
+import { MenuStage } from "./stage.js";
 import { setAnisotropy } from "./textures.js";
-import { lightIntensities, setOutlinePreset, setOutlineViewport, toonMaterial } from "./toon.js";
+import { lightIntensities, setOutlinePreset, setOutlineViewport } from "./toon.js";
 import { buildTrackMeshes } from "./track-mesh.js";
 import { TyreEffects } from "./tyre-fx.js";
 import { buildVenue } from "./venue.js";
@@ -127,13 +120,15 @@ export function buildWorld(
   preset: QualityPreset,
   look: LookAssets,
   trackData?: TrackData,
+  /** The stock car kit for the parked cars, if one exists already. */
+  sharedKit?: CarKit,
 ): World {
   const group = new Group();
   // The venue's theme comes with the track's data.
   const data = trackData ?? TRACK_DATA[track.def.id] ?? PROVING_OVAL_DATA;
   const env = ENVIRONMENTS[data.venue.environment];
   const sky = buildSkyDome(SKY_RADIUS, SUN_DIRECTION, env);
-  const kit = new CarKit(models.car, preset, look.atlas);
+  const kit = sharedKit ?? new CarKit(models.car, preset, look.atlas);
   const trackMeshes = buildTrackMeshes(track, preset, env);
   group.add(sky, trackMeshes.group);
   if (track.def.road) {
@@ -164,47 +159,22 @@ export function buildWorld(
 /** Highest drawing resolution, × the window's CSS pixels (render scale 200% on Ultra at 2×). */
 const MAX_RENDER_RATIO = 4;
 
-/** Owns the Three.js renderer, scene, cars, lighting and camera for one quality preset. */
-export class GameRenderer {
+/**
+ * What outlives a change of track (prompt 22): the WebGL renderer, the car kits and the menu
+ * stage of one graphics preset. Changing the track swaps only the venue's scene, so the menus
+ * never lose their picture and no shader is built twice.
+ */
+export class Graphics {
   readonly renderer: WebGLRenderer;
   readonly preset: QualityPreset;
-  private readonly scene = new Scene();
-  private readonly camera = new PerspectiveCamera(FIELD_OF_VIEW, 1, NEAR, FAR);
-  private readonly chase = new ChaseCamera(this.camera);
-  /** The stock car kit (also the venue's parked cars); other classes get their own. */
-  private readonly kit: CarKit;
-  private readonly classKits = new Map<string, CarKit>();
-  /** Drawn size of the cars of the current race. */
-  private shape: CarShape = carShape("stock");
-  private readonly sun: DirectionalLight;
-  private readonly sky: Mesh;
-  private readonly tower: TimingTower;
-  private readonly tyres: TyreEffects;
-  private readonly textures: Texture[] = [];
-  private cars: CarVisual[] = [];
-  private readonly carPosition = new Vector3();
-  private shake = 0;
-  private shakeTime = 0;
-  private cameraOverride: CameraView | undefined;
-  /** World position and heading of the followed car (for tests and screenshots). */
-  readonly followed = { x: 0, y: 0, z: 0, heading: 0 };
-  /** The player's garage look (prompt 21 part B) and its own atlas copy, if it needs one. */
-  private style: PlayerStyle = DEFAULT_PLAYER_STYLE;
-  private playerAtlas: { key: string; texture: Texture } | undefined;
-  /** The garage's turning stand, drawn in place of the race scene while it is open. */
-  private showcase: Showcase | undefined;
-  /** The time trial's ghost car (prompt 21 part D) and where it is this frame. */
-  private ghost: CarVisual | undefined;
-  private ghostPose: CarPose | undefined;
-  private ghostMaterial: MeshBasicMaterial | undefined;
+  readonly kits: KitCache;
+  private menuStage: MenuStage | undefined;
 
   constructor(
-    private readonly track: Track,
     container: HTMLElement,
-    private readonly models: GameModels,
+    readonly models: GameModels,
     readonly quality: Quality,
-    private readonly look: LookAssets,
-    trackData?: TrackData,
+    readonly look: LookAssets,
   ) {
     const preset = QUALITY_PRESETS[quality];
     this.preset = preset;
@@ -222,8 +192,79 @@ export class GameRenderer {
     setOutlinePreset(quality === "low");
     this.renderer.domElement.dataset.quality = quality;
     container.prepend(this.renderer.domElement);
+    this.kits = new KitCache(models, preset, look.atlas);
+  }
 
-    const world = buildWorld(track, models, preset, look, trackData);
+  /** The 3D stage behind the menus, built on first use (tools without menus never pay). */
+  get stage(): MenuStage {
+    this.menuStage ??= new MenuStage(this.models, this.kits, this.preset, this.look.signage);
+    return this.menuStage;
+  }
+
+  /** The stage, if it has been built. */
+  get builtStage(): MenuStage | undefined {
+    return this.menuStage;
+  }
+
+  dispose(): void {
+    this.menuStage?.dispose();
+    this.kits.dispose();
+    this.renderer.dispose();
+    this.renderer.forceContextLoss();
+    this.renderer.domElement.remove();
+  }
+}
+
+/** Owns the scene, cars, lighting and camera of one track for one quality preset. */
+export class GameRenderer {
+  readonly renderer: WebGLRenderer;
+  readonly preset: QualityPreset;
+  private readonly scene = new Scene();
+  private readonly camera = new PerspectiveCamera(FIELD_OF_VIEW, 1, NEAR, FAR);
+  private readonly chase = new ChaseCamera(this.camera);
+  private readonly kits: KitCache;
+  /** Drawn size of the cars of the current race. */
+  private shape: CarShape = carShape("stock");
+  private readonly sun: DirectionalLight;
+  private readonly sky: Mesh;
+  private readonly tower: TimingTower;
+  private readonly tyres: TyreEffects;
+  private readonly textures: Texture[] = [];
+  private cars: CarVisual[] = [];
+  private readonly carPosition = new Vector3();
+  private shake = 0;
+  private shakeTime = 0;
+  private cameraOverride: CameraView | undefined;
+  /** World position and heading of the followed car (for tests and screenshots). */
+  readonly followed = { x: 0, y: 0, z: 0, heading: 0 };
+  /** The player's garage look (prompt 21 part B). */
+  private style: PlayerStyle = DEFAULT_PLAYER_STYLE;
+  /** Draw the menu stage (prompt 22) in place of the venue. */
+  onStage = false;
+  readonly graphics: Graphics;
+  private readonly ownsGraphics: boolean;
+  /** The time trial's ghost car (prompt 21 part D) and where it is this frame. */
+  private ghost: CarVisual | undefined;
+  private ghostPose: CarPose | undefined;
+  private ghostMaterial: MeshBasicMaterial | undefined;
+
+  constructor(
+    private readonly track: Track,
+    container: HTMLElement,
+    models: GameModels,
+    readonly quality: Quality,
+    private readonly look: LookAssets,
+    trackData?: TrackData,
+    /** Kept from the last track; without it the renderer makes (and frees) its own. */
+    graphics?: Graphics,
+  ) {
+    this.ownsGraphics = graphics === undefined;
+    this.graphics = graphics ?? new Graphics(container, models, quality, look);
+    this.renderer = this.graphics.renderer;
+    this.kits = this.graphics.kits;
+    const { preset } = this.graphics;
+    this.preset = preset;
+    const world = buildWorld(track, models, preset, look, trackData, this.kits.kit("stock"));
     this.scene.background = new Color(world.env.haze);
     this.scene.fog = new Fog(world.env.haze, FOG_NEAR, FOG_FAR);
     const intensity = lightIntensities();
@@ -247,7 +288,6 @@ export class GameRenderer {
 
     this.sky = world.sky;
     this.tower = world.tower;
-    this.kit = world.kit;
     this.scene.add(world.group);
     this.tyres = new TyreEffects(
       this.scene,
@@ -273,45 +313,11 @@ export class GameRenderer {
   }
 
   /**
-   * The car kit of car class `carClass` (id = series id), built on first use; for SRL GT one
-   * per make (prompt 17).
-   */
-  private kitFor(carClass: string, make?: string): CarKit {
-    const gtMake = carClass === "gt" ? ((make ?? DEFAULT_GT_MAKE) as GtMakeId) : undefined;
-    if (carClass === this.kit.carClass && gtMake === undefined) return this.kit;
-    const key = gtMake ? `gt:${gtMake}` : carClass;
-    let kit = this.classKits.get(key);
-    if (!kit) {
-      kit = new CarKit(
-        carModelFor(this.models, carClass, gtMake),
-        this.preset,
-        this.look.atlas,
-        carClass,
-        gtMake,
-      );
-      this.classKits.set(key, kit);
-    }
-    return kit;
-  }
-
-  /**
    * The player's look from the garage (prompt 21 part B). Takes effect at the next `setCars`
-   * (and on the garage's stand at once).
+   * and `setGhost`.
    */
   setPlayerStyle(style: PlayerStyle): void {
     this.style = style;
-    if (this.showcase) this.setShowcase(this.showcase.carClass, this.showcase.make);
-  }
-
-  /** The atlas the player's car samples: the shared one, or the player's own copy. */
-  private playerAtlasFor(style: PlayerStyle): Texture | undefined {
-    if (!needsOwnAtlas(style)) return undefined;
-    const key = playerAtlasKey(style);
-    if (this.playerAtlas?.key !== key) {
-      this.playerAtlas?.texture.dispose();
-      this.playerAtlas = { key, texture: playerAtlasTexture(this.look.atlas, style) };
-    }
-    return this.playerAtlas.texture;
   }
 
   /**
@@ -331,11 +337,11 @@ export class GameRenderer {
     );
     // The tyre marks use the player's car's wheel layout (SRL GT's makes differ by a few cm).
     const playerLook = looks.find((l) => l.number === undefined) ?? looks[0];
-    const kit = this.kitFor(carClass, playerLook?.make);
+    const kit = this.kits.kit(carClass, playerLook?.make);
     this.shape = kit.shape;
     this.tyres.setWheels(kit.shape.rearAxle, kit.shape.halfTrack);
     const style = this.style;
-    const atlas = this.playerAtlasFor(style);
+    const atlas = this.kits.playerAtlas(style);
     let ai = 0;
     this.cars = looks.map((look) => {
       const player = look.number === undefined;
@@ -352,11 +358,9 @@ export class GameRenderer {
             style.scheme.main,
           );
       if (!player) ai++;
-      const car = this.kitFor(carClass, look.make).create(
-        livery,
-        player,
-        player ? atlas : undefined,
-      );
+      const car = this.kits
+        .kit(carClass, look.make)
+        .create(livery, player, player ? atlas : undefined);
       this.scene.add(car.root);
       return car;
     });
@@ -376,7 +380,7 @@ export class GameRenderer {
     this.ghostPose = undefined;
     if (carClass === undefined) return;
     const livery = liveryFor(0, true, undefined, carClass, undefined, false, this.style);
-    const ghost = this.kitFor(carClass, make).create(livery, true);
+    const ghost = this.kits.kit(carClass, make).create(livery, true);
     this.ghostMaterial ??= new MeshBasicMaterial({
       color: GHOST.colour,
       transparent: true,
@@ -408,27 +412,6 @@ export class GameRenderer {
   }
 
   /**
-   * Opens the garage's stand (prompt 21 part B) with the player's car of `carClass` (and
-   * `make` in SRL GT) in the current style, or closes it (undefined). While it is open,
-   * `render` draws the stand in place of the race scene.
-   */
-  setShowcase(carClass: string | undefined, make?: string): void {
-    const angle = this.showcase?.angle ?? SHOWCASE_START_ANGLE;
-    this.showcase?.dispose();
-    this.showcase = undefined;
-    if (carClass === undefined) return;
-    const kit = this.kitFor(carClass, make);
-    const livery = liveryFor(0, true, undefined, carClass, undefined, false, this.style);
-    const car = kit.create(livery, true, this.playerAtlasFor(this.style));
-    this.showcase = new Showcase(car, carClass, make, angle, this.camera.aspect);
-  }
-
-  /** The stand's car turned to `angle` radians (tests and screenshots hold it still). */
-  holdShowcase(angle: number | undefined): void {
-    if (this.showcase) this.showcase.hold = angle;
-  }
-
-  /**
    * Sizes the canvas to the window. `scale` is the render scale of the Display settings
    * (prompt 20, 0.5..2): the drawing resolution is the window's pixel ratio (at most the
    * preset's), times the preset's supersampling (Ultra), times `scale`, at most
@@ -444,7 +427,7 @@ export class GameRenderer {
     setOutlineViewport(viewport.width * ratio, viewport.height * ratio, ratio);
     this.camera.aspect = viewport.width / Math.max(1, viewport.height);
     this.camera.updateProjectionMatrix();
-    this.showcase?.resize(this.camera.aspect);
+    this.graphics.builtStage?.resize(this.camera.aspect);
   }
 
   /** A small, purely visual camera shake (contact with a car or the wall). */
@@ -478,9 +461,10 @@ export class GameRenderer {
 
   /** Draws every car at its pose; the camera follows car `follow` (the player). */
   render(poses: readonly CarPose[], follow: number, frameSeconds: number): void {
-    if (this.showcase) {
-      this.showcase.update(frameSeconds);
-      this.renderer.render(this.showcase.scene, this.showcase.camera);
+    if (this.onStage) {
+      const { stage } = this.graphics;
+      stage.update(frameSeconds);
+      this.renderer.render(stage.scene, stage.camera);
       return;
     }
     poses.forEach((pose, i) => {
@@ -621,92 +605,16 @@ export class GameRenderer {
   }
 
   dispose(): void {
-    for (const car of this.cars) car.dispose();
+    // The cars share their kits' geometry with the menu stage: only their own parts go.
+    for (const car of this.cars) {
+      this.scene.remove(car.root);
+      car.dispose();
+    }
+    if (this.ghost) this.scene.remove(this.ghost.root);
     this.ghost?.dispose();
     this.ghostMaterial?.dispose();
-    this.showcase?.dispose();
-    this.playerAtlas?.texture.dispose();
-    this.kit.dispose();
-    for (const kit of this.classKits.values()) kit.dispose();
     disposeTree(this.scene);
     for (const t of this.textures) t.dispose();
-    this.renderer.dispose();
-    this.renderer.forceContextLoss();
-    this.renderer.domElement.remove();
-  }
-}
-
-/** The stand's car starts three-quarters on, nose to the left of the picture. */
-const SHOWCASE_START_ANGLE = -0.6;
-/** Turns per second of the stand. */
-const SHOWCASE_SPEED = 0.35;
-/** The stand's radius, m. */
-const STAND_RADIUS = 3.4;
-
-/**
- * The garage's preview (prompt 21 part B): the player's car turning on a stand in front of a
- * plain backdrop, lit like the race scene (same toon bands and outline). The picture is
- * shifted right so the car sits beside the garage's panel.
- */
-class Showcase {
-  readonly scene = new Scene();
-  readonly camera = new PerspectiveCamera(32, 1, 0.3, 200);
-  /** Holds the car at this angle (tests and screenshots); undefined: it turns. */
-  hold: number | undefined;
-  private readonly owned: { dispose(): void }[] = [];
-
-  constructor(
-    private readonly car: CarVisual,
-    readonly carClass: string,
-    readonly make: string | undefined,
-    public angle: number,
-    aspect: number,
-  ) {
-    this.scene.background = new Color(GARAGE.backdrop);
-    const intensity = lightIntensities();
-    this.scene.add(new AmbientLight(LIGHT.ambient, intensity.ambient));
-    const sun = new DirectionalLight(LIGHT.sun, intensity.sun);
-    sun.position.copy(SUN_DIRECTION).multiplyScalar(20);
-    this.scene.add(sun);
-    const floorGeometry = new CircleGeometry(40, 48).rotateX(-Math.PI / 2);
-    const floorMaterial = toonMaterial({ color: GARAGE.floor });
-    const floor = new Mesh(floorGeometry, floorMaterial);
-    floor.position.y = -0.18;
-    const standGeometry = new CylinderGeometry(STAND_RADIUS, STAND_RADIUS, 0.16, 64);
-    const standMaterial = toonMaterial({ color: GARAGE.stand });
-    const stand = new Mesh(standGeometry, standMaterial);
-    stand.position.y = -0.08;
-    const rimGeometry = new CylinderGeometry(STAND_RADIUS + 0.12, STAND_RADIUS + 0.12, 0.1, 64);
-    const rimMaterial = toonMaterial({ color: GARAGE.standRim });
-    const rim = new Mesh(rimGeometry, rimMaterial);
-    rim.position.y = -0.13;
-    this.owned.push(floorGeometry, floorMaterial, standGeometry, standMaterial, rimGeometry);
-    this.owned.push(rimMaterial);
-    this.scene.add(floor, rim, stand, car.root);
-    this.resize(aspect);
-  }
-
-  resize(aspect: number): void {
-    const camera = this.camera;
-    camera.aspect = aspect;
-    // Wide windows: the car right of the panel; narrow ones: centred, a little further back.
-    const wide = aspect >= 1.2;
-    const distance = wide ? 10.5 : 13.5;
-    camera.position.set(0, 2.6, distance);
-    camera.lookAt(0, 0.55, 0);
-    const width = 1000;
-    const height = width / aspect;
-    camera.setViewOffset(width, height, wide ? -width * 0.2 : 0, 0, width, height);
-    camera.updateProjectionMatrix();
-  }
-
-  update(seconds: number): void {
-    this.angle = this.hold ?? this.angle + SHOWCASE_SPEED * Math.min(seconds, 0.1);
-    this.car.root.rotation.y = this.angle;
-  }
-
-  dispose(): void {
-    this.car.dispose();
-    for (const item of this.owned) item.dispose();
+    if (this.ownsGraphics) this.graphics.dispose();
   }
 }

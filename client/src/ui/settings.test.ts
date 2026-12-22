@@ -21,6 +21,17 @@ describe("settings (prompt 18)", () => {
   });
 });
 
+describe("the UI size (prompt 22)", () => {
+  it("is kept, and falls back to 100 % for old saves and for sizes not offered", () => {
+    const store = memoryStore();
+    expect(DEFAULT_SETTINGS.uiScale).toBe(1);
+    saveSettings(store, { ...DEFAULT_SETTINGS, uiScale: 1.3 });
+    expect(loadSettings(store).uiScale).toBe(1.3);
+    store.set(SETTINGS_KEY, JSON.stringify({ uiScale: 9, muted: true }));
+    expect(loadSettings(store)).toEqual({ ...DEFAULT_SETTINGS, muted: true });
+  });
+});
+
 describe("settings (prompt 20 part B)", () => {
   it("keeps vibration, the display settings and the bindings with the rest", () => {
     const store = memoryStore();

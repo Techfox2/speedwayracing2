@@ -32,7 +32,7 @@ const { values: args } = parseArgs({
   },
 });
 const root = resolve(args.root);
-const PORT = 4173;
+const PORT = Number(process.env.E2E_PORT ?? 4173);
 const URL = `http://localhost:${PORT}/`;
 const OPPONENTS = 11;
 const WARM_UP_MS = 4000;

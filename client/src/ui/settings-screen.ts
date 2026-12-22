@@ -24,7 +24,6 @@ import {
   type Bindings,
   buttonLabel,
   keyLabel,
-  keysText,
   type RebindResult,
   rebindButton,
   rebindKey,
@@ -34,8 +33,9 @@ import type { InputAction } from "../input/input-source.js";
 import type { CapturedPress, RebindCapture } from "../input/rebind-capture.js";
 import { QUALITY_CHOICES, QUALITY_LABELS, type Quality } from "../render/quality.js";
 import { el, setVisible } from "./dom.js";
+import { HINTS, type KeyHint, Page } from "./page.js";
 import { watchScroll } from "./scroll-more.js";
-import { type GameSettings, RENDER_SCALES } from "./settings.js";
+import { type GameSettings, RENDER_SCALES, UI_SCALES } from "./settings.js";
 
 /** A volume moves in steps of 10%. */
 const VOLUME_STEPS = 10;
@@ -93,8 +93,7 @@ function reservedFor(name: string): string {
   return "fullscreen";
 }
 
-export class SettingsScreen {
-  private readonly root: HTMLElement;
+export class SettingsScreen extends Page {
   private readonly tabs: SettingsTab[];
   private readonly tabButtons: HTMLButtonElement[];
   private readonly tabBar: HTMLElement;
@@ -103,17 +102,14 @@ export class SettingsScreen {
   /** Reset to defaults: shown beside Done on the Controls tab. */
   private resetButton: HTMLButtonElement | undefined;
   private readonly status: HTMLElement;
-  private readonly hint: HTMLElement;
   private values: SettingsValues;
   private tab: SettingsTab = "general";
   /** The focused row of the open tab: -1 is the tab bar, rows.length the Done button. */
-  private focused = 0;
-  private onClose: () => void = () => {};
+  private picked = 0;
   /** The binding being changed, while the screen waits for a key or button. */
   private listening: { action: BindableAction; cell: Cell } | undefined;
 
   constructor(
-    container: HTMLElement,
     initial: SettingsValues,
     /** Called on every change (apply and save it). */
     private readonly onChange: (values: SettingsValues) => void,
@@ -124,10 +120,10 @@ export class SettingsScreen {
       readonly capture?: RebindCapture | undefined;
     } = {},
   ) {
+    super("settings");
     this.values = initial;
     this.tabs = options.display ? ["general", "display", "controls"] : ["general", "controls"];
-    this.root = el("div", "screen menu-screen");
-    this.root.dataset.screen = "settings";
+    this.root.classList.add("sheet");
     const panel = el("div", "panel wide menu settings");
     panel.append(el("h2", "title", "Settings"));
     this.tabBar = el("div", "tabs");
@@ -159,21 +155,14 @@ export class SettingsScreen {
     this.done = el("button", "primary", "Done");
     this.done.type = "button";
     this.done.dataset.action = "close";
-    this.done.addEventListener("click", () => this.hide());
+    this.done.addEventListener("click", () => this.host?.back());
     const buttons = el("div", "buttons");
     if (this.resetButton) buttons.append(this.resetButton);
     buttons.append(this.done);
-    this.hint = el("p", "hint");
-    panel.append(this.status, buttons, this.hint);
+    panel.append(this.status, buttons);
     this.root.append(panel);
-    container.append(this.root);
-    watchScroll(this.root);
+    watchScroll(panel);
     this.showTab("general");
-    setVisible(this.root, false);
-  }
-
-  get open(): boolean {
-    return !this.root.hidden;
   }
 
   /** The tab shown (for tests). */
@@ -181,12 +170,17 @@ export class SettingsScreen {
     return this.tab;
   }
 
-  /** Shows the screen with the current values on its General tab; `onClose` runs on close. */
-  openScreen(values: SettingsValues, onClose: () => void): void {
+  /** Takes the current values and turns to the General tab. */
+  prepare(values: SettingsValues): void {
     this.values = values;
-    this.onClose = onClose;
     this.showTab("general");
-    setVisible(this.root, true);
+  }
+
+  override hints(): readonly KeyHint[] {
+    return [
+      HINTS.move,
+      this.tab === "controls" ? { ...HINTS.choose, text: "Rebind" } : HINTS.change,
+    ];
   }
 
   /** The values changed elsewhere (the mute key, fullscreen keys while the screen is open). */
@@ -195,11 +189,8 @@ export class SettingsScreen {
     this.render();
   }
 
-  hide(): void {
-    if (this.root.hidden) return;
+  override gone(): void {
     this.stopListening();
-    setVisible(this.root, false);
-    this.onClose();
   }
 
   private get rows(): Row[] {
@@ -210,7 +201,11 @@ export class SettingsScreen {
     const page = el("div", `settings-page settings-${tab}`);
     page.dataset.tab = tab;
     for (const [i, r] of rows.entries()) {
-      r.row.addEventListener("pointerdown", () => this.focus(i));
+      const point = () => {
+        if (this.picked !== i && !this.listening) this.pick(i);
+      };
+      r.row.addEventListener("pointermove", point);
+      r.row.addEventListener("pointerdown", point);
       // Reset to defaults lives in the button row.
       if (r.row !== this.resetButton) page.append(r.row);
     }
@@ -220,7 +215,7 @@ export class SettingsScreen {
   private showTab(tab: SettingsTab): void {
     this.stopListening();
     this.tab = tab;
-    this.focused = 0;
+    this.picked = 0;
     this.status.textContent = "";
     for (const [t, { page }] of this.pages) setVisible(page, t === tab);
     if (this.resetButton) setVisible(this.resetButton, tab === "controls");
@@ -229,11 +224,7 @@ export class SettingsScreen {
       b.classList.toggle("selected", on);
       b.setAttribute("aria-selected", String(on));
     });
-    const mute = keysText(this.values.settings.bindings, "toggleMute");
-    this.hint.textContent =
-      tab === "controls"
-        ? "↑ ↓ ← → choose · Enter / Ⓐ rebind (Esc / Start cancels) · Esc / Ⓑ done"
-        : `↑ ↓ choose · ← → change · Esc / Ⓑ done${mute === "—" ? "" : ` · ${mute} mutes anywhere`}`;
+    this.host?.changed(this);
     this.render();
   }
 
@@ -267,6 +258,14 @@ export class SettingsScreen {
         (q) => QUALITY_LABELS[q],
         () => this.values.quality,
         (q) => this.change({ quality: q }),
+      ),
+      this.choiceRow(
+        "uiScale",
+        "Text and buttons",
+        UI_SCALES,
+        (v) => `${Math.round(v * 100)}%`,
+        () => this.values.settings.uiScale,
+        (v) => this.changeSettings({ uiScale: v }),
       ),
       this.choiceRow(
         "hints",
@@ -415,7 +414,7 @@ export class SettingsScreen {
     if (!capture) return;
     const index = BINDABLE_ACTIONS.indexOf(action);
     // The binding rows follow the vibration row.
-    this.focused = index + 1;
+    this.picked = index + 1;
     this.listening = { action, cell };
     const label = ACTION_LABELS[action];
     this.status.textContent =
@@ -570,49 +569,49 @@ export class SettingsScreen {
     };
   }
 
-  private focus(row: number): void {
+  private pick(row: number): void {
     // -1 is the tab bar, rows.length the Done button.
-    this.focused = Math.max(-1, Math.min(this.rows.length, row));
+    this.picked = Math.max(-1, Math.min(this.rows.length, row));
     this.render();
   }
 
   private render(): void {
     this.rows.forEach((r, i) => {
-      r.render(i === this.focused);
+      r.render(i === this.picked);
     });
-    this.tabBar.classList.toggle("focused", this.focused === -1);
+    this.tabBar.classList.toggle("focused", this.picked === -1);
     this.tabButtons.forEach((b, i) => {
-      b.classList.toggle("focused", this.focused === -1 && this.tabs[i] === this.tab);
+      b.classList.toggle("focused", this.picked === -1 && this.tabs[i] === this.tab);
     });
-    this.done.classList.toggle("focused", this.focused === this.rows.length);
+    this.done.classList.toggle("focused", this.picked === this.rows.length);
   }
 
-  handle(actions: ReadonlySet<InputAction>): void {
+  override handle(actions: ReadonlySet<InputAction>): void {
     // While a rebind waits, the press goes to the capture, never to the menu.
     if (this.listening) return;
     if (actions.has("back")) {
-      this.hide();
+      this.host?.back();
       return;
     }
-    if (actions.has("up")) this.focus(this.focused - 1);
-    if (actions.has("down")) this.focus(this.focused + 1);
+    if (actions.has("up")) this.pick(this.picked - 1);
+    if (actions.has("down")) this.pick(this.picked + 1);
     const step = (actions.has("right") ? 1 : 0) - (actions.has("left") ? 1 : 0);
-    if (this.focused === -1) {
+    if (this.picked === -1) {
       if (step !== 0) {
         const i = this.tabs.indexOf(this.tab);
         const next = this.tabs[Math.max(0, Math.min(this.tabs.length - 1, i + step))];
         if (next !== undefined && next !== this.tab) {
           this.showTab(next);
-          this.focus(-1);
+          this.pick(-1);
         }
       }
       return;
     }
-    const row = this.rows[this.focused];
+    const row = this.rows[this.picked];
     if (row && step !== 0) row.step(step);
     if (actions.has("confirm")) {
       if (row) row.cycle();
-      else this.hide();
+      else this.host?.back();
     }
   }
 }

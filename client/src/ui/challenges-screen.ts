@@ -11,7 +11,8 @@ import {
   challengeXp,
 } from "@game/shared";
 import type { InputAction } from "../input/input-source.js";
-import { el, setVisible } from "./dom.js";
+import { el } from "./dom.js";
+import { Page } from "./page.js";
 import { watchScroll } from "./scroll-more.js";
 
 /** "12 / 20 km", "2 / 3", or "Done". */
@@ -28,14 +29,12 @@ export function challengesDone(state: ChallengeState): number {
   return [...state.daily, ...state.weekly].filter((p) => p.done).length;
 }
 
-export class ChallengesScreen {
-  private readonly root: HTMLElement;
+export class ChallengesScreen extends Page {
   private readonly lists: { daily: HTMLElement; weekly: HTMLElement };
-  private onClose: () => void = () => {};
 
-  constructor(container: HTMLElement) {
-    this.root = el("div", "screen menu-screen");
-    this.root.dataset.screen = "challenges";
+  constructor() {
+    super("challenges");
+    this.root.classList.add("sheet");
     const panel = el("div", "panel wide menu challenges");
     const daily = el("ul", "challenge-list");
     daily.dataset.field = "daily";
@@ -45,7 +44,7 @@ export class ChallengesScreen {
     const close = el("button", "primary focused", "Close");
     close.type = "button";
     close.dataset.action = "close";
-    close.addEventListener("click", () => this.hide());
+    close.addEventListener("click", () => this.host?.back());
     const row = el("div", "buttons");
     row.append(close);
     panel.append(
@@ -55,16 +54,9 @@ export class ChallengesScreen {
       el("p", "label", "This week · new on Monday"),
       weekly,
       row,
-      el("p", "hint", "Enter / Esc / Ⓐ / Ⓑ close"),
     );
     this.root.append(panel);
-    container.append(this.root);
-    watchScroll(this.root);
-    setVisible(this.root, false);
-  }
-
-  get open(): boolean {
-    return !this.root.hidden;
+    watchScroll(panel);
   }
 
   /** Shows the challenges of `state` (already brought to today). */
@@ -91,19 +83,7 @@ export class ChallengesScreen {
     fill(this.lists.weekly, state.weekly);
   }
 
-  openScreen(state: ChallengeState, onClose: () => void): void {
-    this.update(state);
-    this.onClose = onClose;
-    setVisible(this.root, true);
-  }
-
-  hide(): void {
-    if (this.root.hidden) return;
-    setVisible(this.root, false);
-    this.onClose();
-  }
-
-  handle(actions: ReadonlySet<InputAction>): void {
-    if (actions.has("confirm") || actions.has("back")) this.hide();
+  override handle(actions: ReadonlySet<InputAction>): void {
+    if (actions.has("confirm") || actions.has("back")) this.host?.back();
   }
 }

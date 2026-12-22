@@ -1,7 +1,7 @@
 /**
  * What the start screen shows about a track, all derived from its data (prompt 08): type,
  * length, turn banking (a road course: its corners and climb, prompt 14) and a small map.
- * Pure, no DOM.
+ * Pure but for `trackMapSvg`, which draws the map.
  */
 import {
   MAJOR_TURN_ANGLE,
@@ -125,4 +125,21 @@ export function trackMap(track: Track, width: number, height: number, pad = 6): 
     y2: ty(s.y + ry * half),
   };
   return { d, start };
+}
+
+const SVG_NS = "http://www.w3.org/2000/svg";
+
+/** The map as a picture: the centreline and the start/finish line (coloured in the CSS). */
+export function trackMapSvg(track: Track, width: number, height: number): SVGSVGElement {
+  const map = trackMap(track, width, height, 14);
+  const svg = document.createElementNS(SVG_NS, "svg");
+  svg.setAttribute("class", "track-map");
+  svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+  svg.setAttribute("aria-hidden", "true");
+  const path = document.createElementNS(SVG_NS, "path");
+  path.setAttribute("d", map.d);
+  const line = document.createElementNS(SVG_NS, "line");
+  for (const [k, v] of Object.entries(map.start)) line.setAttribute(k, v.toFixed(1));
+  svg.append(path, line);
+  return svg;
 }

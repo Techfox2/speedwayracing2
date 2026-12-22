@@ -155,7 +155,11 @@ async function runScenario(browser, scenario, fonts) {
     checked.states.add(`${scenario.name}: ${state}`);
     for (const size of SIZES) {
       await setSize(size);
-      await frames(2);
+      await page.waitForFunction(
+        ([w, h]) => innerWidth === w && innerHeight === h,
+        [size.width, size.height],
+      );
+      await frames(3);
       const list = await page.evaluate(measureLayout, { roots, limits: LIMITS });
       checked.measures++;
       for (const f of list)

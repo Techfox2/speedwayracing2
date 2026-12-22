@@ -1,0 +1,141 @@
+/* Results (docs/art-and-audio/design-language.md). Sizes are in UI units (--u). */
+
+.summary {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: calc(4 * var(--u)) calc(18 * var(--u));
+  justify-content: center;
+  margin: calc(14 * var(--u)) 0;
+  font-size: var(--size-text-large);
+}
+
+.summary span {
+  color: var(--ui-text-muted);
+  text-align: right;
+}
+
+.classification {
+  width: 100%;
+  margin: calc(12 * var(--u)) 0 calc(4 * var(--u));
+  border-collapse: collapse;
+  font-size: var(--size-text);
+}
+
+.classification th {
+  padding: calc(4 * var(--u)) calc(8 * var(--u));
+  color: var(--ui-text-muted);
+  font-size: var(--size-text-small);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-align: left;
+  text-transform: uppercase;
+}
+
+.classification td {
+  padding: calc(3 * var(--u)) calc(8 * var(--u));
+  border-top: calc(1 * var(--u)) solid var(--ui-rule);
+  text-align: left;
+}
+
+.classification td:not(.car) {
+  white-space: nowrap;
+}
+
+.classification td.pos {
+  width: 2.5em;
+  font-family: var(--font-display);
+  font-weight: var(--font-display-weight);
+}
+
+/* The player's row: the accent block, ink text (same colour as the player's car). */
+.classification tr.player td {
+  background: var(--ui-accent);
+  color: var(--ui-text-on-light);
+  font-weight: 700;
+}
+
+.laps-label {
+  margin-top: calc(14 * var(--u));
+}
+
+.laps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.laps .lap {
+  display: flex;
+  gap: calc(14 * var(--u));
+  align-items: center;
+  justify-content: center;
+  padding: calc(4 * var(--u)) calc(8 * var(--u));
+}
+
+/* Best lap: teal block, ink text, with a star (never colour alone). */
+.laps .lap.best {
+  background: var(--ui-gain);
+  color: var(--ui-text-on-light);
+  font-weight: 700;
+}
+
+/* A lap that does not count: deep red block, light text, a warning sign, struck through. */
+.laps .lap.invalid {
+  background: var(--ui-loss);
+  color: var(--ui-text-on-dark);
+}
+
+.laps .lap.invalid .lap-time {
+  text-decoration: line-through;
+}
+
+.laps .tag {
+  font-size: var(--size-text-small);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* Points just gained: a teal tag with a plus sign. */
+.classification .gain {
+  color: var(--ui-gain);
+  font-weight: 700;
+}
+
+.classification tr.player .gain {
+  color: var(--ui-text-on-light);
+}
+
+/* The fastest lap of the round: teal block, ink text, with a star. */
+.classification td.fastest {
+  background: var(--ui-gain);
+  color: var(--ui-text-on-light);
+  font-weight: 700;
+}
+
+.classification td.fastest::after {
+  content: " ★";
+}
+
+/* Results: the player's laps and the race's XP side by side. */
+.results-columns {
+  display: flex;
+  gap: calc(18 * var(--u));
+  align-items: flex-start;
+}
+
+.results-laps {
+  flex: 1.12 1 0;
+  min-width: 0;
+}
+
+.results-xp {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.results-laps .lap {
+  gap: calc(6 * var(--u));
+  padding-inline: 0;
+  white-space: nowrap;
+}

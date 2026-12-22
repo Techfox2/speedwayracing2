@@ -37,7 +37,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const outDir = join(here, "output", "leveling");
 mkdirSync(outDir, { recursive: true });
 const SHOTS = process.argv.includes("--shots");
-const PORT = 4173;
+const PORT = Number(process.env.E2E_PORT ?? 4173);
 const URL = `http://localhost:${PORT}/`;
 const TIME_SCALE = 4;
 
@@ -212,7 +212,7 @@ try {
     await page.click('[data-screen="start"] [data-action="garage"]');
     const garage = page.locator('[data-screen="garage"]');
     await garage.waitFor({ state: "visible" });
-    await page.evaluate(() => window.__gameE2E.holdShowcase(-0.6));
+    await page.evaluate(() => window.__gameE2E.settleStage());
     const value = (row) => garage.locator(`[data-row="${row}"] .garage-value`);
     if ((await value("slot").getAttribute("data-value")) !== "stock")
       fail("the garage should open on the SRL Stock car");

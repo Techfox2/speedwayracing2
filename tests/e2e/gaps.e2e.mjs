@@ -43,7 +43,7 @@ const { values: args } = parseArgs({
 });
 const outDir = join(here, "output", "gaps");
 mkdirSync(outDir, { recursive: true });
-const PORT = 4173;
+const PORT = Number(process.env.E2E_PORT ?? 4173);
 const URL = `http://localhost:${PORT}/`;
 /** Every track, with a series that races on it. */
 const TRACKS = [

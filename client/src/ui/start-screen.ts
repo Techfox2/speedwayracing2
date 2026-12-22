@@ -23,6 +23,7 @@ import type { InputAction } from "../input/input-source.js";
 import { LEAGUE_ART_URLS, MAKE_MARK_URLS } from "../render/decals.js";
 import { el, leagueMark, setVisible } from "./dom.js";
 import { framingLine, gameLogo } from "./logo.js";
+import { type Backdrop, Page } from "./page.js";
 import { type RaceChoices, SERIES_CHOICES, withSeries, withTrack } from "./race-choices.js";
 import { watchScroll } from "./scroll-more.js";
 import { trackFacts, trackMap } from "./track-info.js";
@@ -231,8 +232,7 @@ const LINKS: readonly (readonly [StartLink, string])[] = [
  * graphics preset lives there since prompt 18), about and, in the PC app only, Quit. Mouse,
  * keyboard (↑/↓ row, ←/→ value) or gamepad (D-pad).
  */
-export class StartScreen {
-  private readonly root: HTMLElement;
+export class StartScreen extends Page {
   private readonly rows: RowView[];
   private choices: RaceChoices;
   private focusedRow = 0;
@@ -248,7 +248,6 @@ export class StartScreen {
   private readonly head: HTMLElement;
 
   constructor(
-    container: HTMLElement,
     gameName: string,
     initial: RaceChoices,
     private readonly onStart: (choices: RaceChoices) => void,
@@ -263,9 +262,9 @@ export class StartScreen {
     /** Starts a time trial with the chosen track, series and make (prompt 21 part D). */
     private readonly onTimeTrial?: (choices: RaceChoices) => void,
   ) {
+    super("start");
     this.choices = initial;
-    this.root = el("div", "screen start-screen");
-    this.root.dataset.screen = "start";
+    this.root.classList.add("sheet", "sheet-wide");
     const panel = el("div", "panel start");
     // The game's wordmark, the one-line framing and the league mark share one line, so the
     // whole screen fits a 720 px (and a 600 px) tall window (prompts 12 and 18).
@@ -283,7 +282,7 @@ export class StartScreen {
       const group = el("div", option.wide ? `choices ${option.wide}` : "choices");
       group.setAttribute("role", "radiogroup");
       const label = el("p", "label", option.label(this.choices));
-      row.addEventListener("pointerdown", () => this.focus(rowIndex));
+      row.addEventListener("pointerdown", () => this.select(rowIndex));
       row.append(label, group);
       panel.append(row);
       return { row, group, label, buttons: [], built: "" };
@@ -313,7 +312,7 @@ export class StartScreen {
       this.modeButtons.push(trial);
       modes.append(trial);
     }
-    modes.addEventListener("pointerdown", () => this.focus(ROWS.length));
+    modes.addEventListener("pointerdown", () => this.select(ROWS.length));
     this.modeRow = modes;
     // How to play, settings and about: the last focusable row.
     const links = el("div", "link-row");
@@ -332,16 +331,22 @@ export class StartScreen {
       this.linkButtons.push(quit);
     }
     links.append(...this.linkButtons);
-    links.addEventListener("pointerdown", () => this.focus(ROWS.length + 1));
+    links.addEventListener("pointerdown", () => this.select(ROWS.length + 1));
     this.linkRow = links;
     this.hint = el("p", "hint");
     this.setDriveKeys("W A S D or arrows");
     panel.append(modes, links, this.hint);
     this.root.append(panel);
-    container.append(this.root);
-    watchScroll(this.root);
+    watchScroll(panel);
     this.render();
-    setVisible(this.root, false);
+  }
+
+  override backText(): undefined {
+    return undefined;
+  }
+
+  override backdrop(): Backdrop {
+    return { kind: "stage", shot: "aside" };
   }
 
   /**
@@ -376,7 +381,7 @@ export class StartScreen {
     return this.choices;
   }
 
-  private select(key: keyof RaceChoices, value: Value): void {
+  private choose(key: keyof RaceChoices, value: Value): void {
     this.choices =
       key === "trackId"
         ? withTrack(this.choices, String(value))
@@ -387,7 +392,7 @@ export class StartScreen {
     this.onChange(this.choices);
   }
 
-  private focus(row: number): void {
+  private select(row: number): void {
     // ROWS.length is the mode row (quick race / championship), ROWS.length + 1 the links
     // (how to play, settings, about). A row with no choices (the make row outside SRL GT) is
     // hidden and skipped, in the direction of travel.
@@ -410,7 +415,7 @@ export class StartScreen {
       b.setAttribute("role", "radio");
       b.dataset.value = String(value);
       option.fill(b, value, this.choices);
-      b.addEventListener("click", () => this.select(option.key, value));
+      b.addEventListener("click", () => this.choose(option.key, value));
       return b;
     });
     view.group.replaceChildren(...view.buttons);
@@ -456,17 +461,9 @@ export class StartScreen {
     });
   }
 
-  show(): void {
-    setVisible(this.root, true);
-  }
-
-  hide(): void {
-    setVisible(this.root, false);
-  }
-
-  handle(actions: ReadonlySet<InputAction>): void {
-    if (actions.has("up")) this.focus(this.focusedRow - 1);
-    if (actions.has("down")) this.focus(this.focusedRow + 1);
+  override handle(actions: ReadonlySet<InputAction>): void {
+    if (actions.has("up")) this.select(this.focusedRow - 1);
+    if (actions.has("down")) this.select(this.focusedRow + 1);
     const option = ROWS[this.focusedRow];
     if (option) {
       const values = option.values(this.choices);
@@ -474,7 +471,7 @@ export class StartScreen {
       const step = (actions.has("right") ? 1 : 0) - (actions.has("left") ? 1 : 0);
       const next = values[Math.max(0, Math.min(values.length - 1, i + step))];
       if (step !== 0 && next !== undefined && next !== this.choices[option.key]) {
-        this.select(option.key, next);
+        this.choose(option.key, next);
       }
     }
     if (this.focusedRow === ROWS.length + 1) {

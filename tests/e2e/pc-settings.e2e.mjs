@@ -30,7 +30,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const outDir = join(here, "output", "pc-settings");
 mkdirSync(outDir, { recursive: true });
 const SHOTS = process.argv.includes("--shots");
-const PORT = 4173;
+const PORT = Number(process.env.E2E_PORT ?? 4173);
 const URL = `http://localhost:${PORT}/`;
 /** Smallest text on the menus, px (as release.e2e.mjs). */
 const MIN_TEXT_PX = 14;

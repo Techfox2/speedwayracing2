@@ -5,8 +5,9 @@
  */
 import { GAME_NAME, GAME_VERSION, LEAGUE } from "@game/shared";
 import type { InputAction } from "../input/input-source.js";
-import { el, setVisible } from "./dom.js";
+import { el } from "./dom.js";
 import { gameLogo } from "./logo.js";
+import { Page } from "./page.js";
 import { watchScroll } from "./scroll-more.js";
 
 /** Third-party work in the game, with its licence (assets/CREDITS.md). */
@@ -34,13 +35,10 @@ export function aboutNotes(name: string): { readonly madeUp: string; readonly pr
   };
 }
 
-export class AboutScreen {
-  private readonly root: HTMLElement;
-  private onClose: () => void = () => {};
-
-  constructor(container: HTMLElement) {
-    this.root = el("div", "screen menu-screen");
-    this.root.dataset.screen = "about";
+export class AboutScreen extends Page {
+  constructor() {
+    super("about");
+    this.root.classList.add("sheet");
     const panel = el("div", "panel wide menu about");
     const version = el("p", "subtitle version", `Version ${GAME_VERSION}`);
     version.dataset.field = "version";
@@ -53,7 +51,7 @@ export class AboutScreen {
     const close = el("button", "primary focused", "Close");
     close.type = "button";
     close.dataset.action = "close";
-    close.addEventListener("click", () => this.hide());
+    close.addEventListener("click", () => this.host?.back());
     const row = el("div", "buttons");
     row.append(close);
     panel.append(
@@ -64,30 +62,12 @@ export class AboutScreen {
       madeUp,
       privacy,
       row,
-      el("p", "hint", "Enter / Esc / Ⓐ / Ⓑ close"),
     );
     this.root.append(panel);
-    container.append(this.root);
-    watchScroll(this.root);
-    setVisible(this.root, false);
+    watchScroll(panel);
   }
 
-  get open(): boolean {
-    return !this.root.hidden;
-  }
-
-  openScreen(onClose: () => void): void {
-    this.onClose = onClose;
-    setVisible(this.root, true);
-  }
-
-  hide(): void {
-    if (this.root.hidden) return;
-    setVisible(this.root, false);
-    this.onClose();
-  }
-
-  handle(actions: ReadonlySet<InputAction>): void {
-    if (actions.has("confirm") || actions.has("back")) this.hide();
+  override handle(actions: ReadonlySet<InputAction>): void {
+    if (actions.has("confirm") || actions.has("back")) this.host?.back();
   }
 }

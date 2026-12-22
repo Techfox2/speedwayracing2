@@ -1,0 +1,156 @@
+/* Settings (docs/art-and-audio/design-language.md). Sizes are in UI units (--u). */
+
+/* Settings: label, then the choices or the volume blocks, then the value. */
+.option-row.setting {
+  display: flex;
+  align-items: center;
+  gap: calc(12 * var(--u));
+  margin: 0 calc(-16 * var(--u));
+  padding: max(6px, calc(7 * var(--u))) calc(16 * var(--u));
+}
+
+.setting .setting-label {
+  flex: none;
+  width: 9.5em;
+  margin: 0;
+  text-align: left;
+}
+
+.setting .setting-choices {
+  justify-content: flex-start;
+  margin: 0;
+}
+
+.setting .setting-choice {
+  padding: calc(4 * var(--u)) calc(14 * var(--u));
+  font-size: var(--size-text);
+}
+
+.volume-bar {
+  display: flex;
+  flex: 1;
+  gap: max(9px, calc(9 * var(--u)));
+}
+
+.volume-step {
+  flex: 1;
+  height: calc(20 * var(--u));
+  padding: 0;
+  border: var(--outline) solid var(--ui-panel);
+  border-radius: var(--size-radius);
+  background: var(--ui-panel-raised);
+  transform: skewX(var(--size-slant));
+}
+
+.volume-step.on {
+  background: var(--ui-accent);
+}
+
+.volume-value {
+  flex: none;
+  width: 3.2em;
+  font-family: var(--font-display);
+  font-weight: var(--font-display-weight);
+  text-align: right;
+}
+
+/* --- Settings tabs, Display and Controls (prompt 20 part B) --------------------------- */
+
+.panel.menu.settings {
+  width: min(calc(680 * var(--u)), calc(100vw - calc(48 * var(--u))));
+}
+
+.settings .setting .setting-choices {
+  flex-wrap: wrap;
+}
+
+.settings .setting .setting-choice {
+  min-width: 0;
+  padding: calc(4 * var(--u)) calc(10 * var(--u));
+}
+
+/* "after a restart" beside Vsync when the choice waits for the next launch. */
+.setting .setting-note {
+  color: var(--ui-text-muted);
+  font-size: var(--size-text-small);
+  white-space: nowrap;
+}
+
+/* Controls: action, key, second key, gamepad button. Compact so the whole table fits an
+   800 × 600 window. */
+.binding-row {
+  display: grid;
+  grid-template-columns: 9.5em 1fr 1fr 1fr;
+  align-items: center;
+  gap: max(9px, calc(10 * var(--u)));
+  margin: 0 calc(-16 * var(--u));
+  padding: max(4.5px, calc(5 * var(--u))) calc(16 * var(--u));
+  border-left: var(--size-focus-ring) solid transparent;
+}
+
+.binding-row.focused,
+.binding-row:has(.binding-key.focused) {
+  border-left-color: var(--ui-accent);
+  background: var(--ui-panel-raised);
+}
+
+.binding-head .binding-cell {
+  color: var(--ui-text-muted);
+  font-size: var(--size-text-small);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.binding-action {
+  font-weight: 700;
+  text-align: left;
+}
+
+.binding-row:has(.binding-key.focused) .binding-action {
+  color: var(--ui-accent);
+}
+
+.binding-key {
+  min-width: 0;
+  padding: max(3px, calc(3 * var(--u))) calc(10 * var(--u));
+  border: var(--outline) solid var(--ui-panel);
+  border-radius: var(--size-radius);
+  background: var(--ui-panel-raised);
+  color: var(--ui-text);
+  font-family: var(--font-display);
+  font-size: var(--size-text-small);
+  font-weight: var(--font-display-weight);
+  letter-spacing: var(--font-display-tracking);
+  line-height: 1.25;
+  white-space: nowrap;
+  transform: skewX(var(--size-slant));
+}
+
+/* On the focused row (raised itself) the cells go dark, the focused one outlined. */
+.binding-row:has(.binding-key.focused) .binding-key {
+  background: var(--ui-panel);
+}
+
+.binding-key.focused {
+  border-color: var(--ui-accent);
+}
+
+/* Waiting for the new key or button. */
+.binding-row:has(.binding-key) .binding-key.listening {
+  background: var(--ui-accent);
+  color: var(--ui-text-on-light);
+}
+
+/* Reset to defaults sits beside Done on the Controls tab. */
+.reset-controls.focused {
+  outline: var(--size-focus-ring) solid var(--ui-accent);
+  outline-offset: calc(2 * var(--u));
+}
+
+.setting-status {
+  min-height: 1.3em;
+  margin: calc(6 * var(--u)) 0 0;
+  color: var(--ui-accent);
+  font-size: var(--size-text-small);
+}

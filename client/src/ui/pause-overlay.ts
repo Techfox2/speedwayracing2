@@ -1,5 +1,6 @@
 import type { InputAction } from "../input/input-source.js";
 import { el, setVisible } from "./dom.js";
+import { type Backdrop, Page } from "./page.js";
 import { watchScroll } from "./scroll-more.js";
 
 /** What the pause menu can do (main.ts carries them out). */
@@ -29,25 +30,21 @@ const LABELS: Readonly<Record<Item, string>> = {
  * ↑/↓ choose, Enter / Ⓐ select, Ⓑ resumes (or backs out of the retire question); Esc, P and
  * Start resume (main.ts).
  */
-export class PauseOverlay {
-  private readonly root: HTMLElement;
+export class PauseOverlay extends Page {
   private readonly reason: HTMLElement;
   private readonly menu: HTMLElement;
   private readonly buttons: ReadonlyMap<Item, HTMLButtonElement>;
   private readonly question: HTMLElement;
   private readonly answers: readonly HTMLButtonElement[];
   private items: Item[] = [];
-  private focused = 0;
+  private picked = 0;
   private asking = false;
   /** In the retire question: 0 = keep racing, 1 = retire. */
   private answer = 0;
 
-  constructor(
-    container: HTMLElement,
-    private readonly actions: PauseActions,
-  ) {
-    this.root = el("div", "pause-overlay");
-    this.root.dataset.screen = "pause";
+  constructor(private readonly actions: PauseActions) {
+    super("pause");
+    this.root.classList.add("sheet");
     const box = el("div", "panel pause");
     this.reason = el("p", "reason");
     this.menu = el("div", "menu-list");
@@ -83,28 +80,30 @@ export class PauseOverlay {
       ),
       answers,
     );
-    box.append(
-      el("h2", "title", "Paused"),
-      this.reason,
-      this.menu,
-      this.question,
-      el("p", "hint", "↑ ↓ choose · Enter / Ⓐ select · Esc / P / Start to continue"),
-    );
+    box.append(el("h2", "title", "Paused"), this.reason, this.menu, this.question);
     this.root.append(box);
-    container.append(this.root);
-    watchScroll(this.root);
-    setVisible(this.root, false);
+    watchScroll(box);
   }
 
-  get visible(): boolean {
-    return !this.root.hidden;
+  override backdrop(): Backdrop {
+    return { kind: "race" };
+  }
+
+  override backText(): string {
+    return "Resume";
+  }
+
+  override onBack(): boolean {
+    if (this.asking) this.ask(false);
+    else this.actions.resume();
+    return true;
   }
 
   /**
-   * Opens the menu on "Resume". `retire`: a championship round (the retire item shows);
+   * Sets the menu to "Resume". `retire`: a championship round (the retire item shows);
    * `endSession`: a time trial (its end item shows).
    */
-  show(reason?: string, options: { retire?: boolean; endSession?: boolean } = {}): void {
+  prepare(reason?: string, options: { retire?: boolean; endSession?: boolean } = {}): void {
     this.reason.textContent = reason ?? "";
     setVisible(this.reason, reason !== undefined);
     this.items = [
@@ -115,18 +114,8 @@ export class PauseOverlay {
       ...(options.endSession ? ["endSession" as const] : []),
     ];
     for (const [item, b] of this.buttons) setVisible(b, this.items.includes(item));
-    this.focused = 0;
+    this.picked = 0;
     this.ask(false);
-    setVisible(this.root, true);
-  }
-
-  /** Shows the menu again as it was (after how to play or settings closed). */
-  reveal(): void {
-    setVisible(this.root, true);
-  }
-
-  hide(): void {
-    setVisible(this.root, false);
   }
 
   private select(item: Item): void {
@@ -144,7 +133,7 @@ export class PauseOverlay {
 
   private render(): void {
     this.items.forEach((item, i) => {
-      this.buttons.get(item)?.classList.toggle("focused", !this.asking && i === this.focused);
+      this.buttons.get(item)?.classList.toggle("focused", !this.asking && i === this.picked);
     });
     this.answers.forEach((b, i) => {
       b.classList.toggle("focused", this.asking && i === this.answer);
@@ -152,7 +141,7 @@ export class PauseOverlay {
   }
 
   /** Menu input while paused (main.ts handles pause / resume itself). */
-  handle(actions: ReadonlySet<InputAction>): void {
+  override handle(actions: ReadonlySet<InputAction>): void {
     if (this.asking) {
       if (actions.has("back")) {
         this.ask(false);
@@ -172,10 +161,10 @@ export class PauseOverlay {
     }
     const step = (actions.has("down") ? 1 : 0) - (actions.has("up") ? 1 : 0);
     if (step !== 0) {
-      this.focused = Math.max(0, Math.min(this.items.length - 1, this.focused + step));
+      this.picked = Math.max(0, Math.min(this.items.length - 1, this.picked + step));
       this.render();
     }
-    const item = this.items[this.focused];
+    const item = this.items[this.picked];
     if (actions.has("confirm") && item) this.select(item);
   }
 }

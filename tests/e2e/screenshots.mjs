@@ -47,7 +47,7 @@ const outDir = resolve(
     ),
 );
 mkdirSync(outDir, { recursive: true });
-const PORT = 4173;
+const PORT = Number(process.env.E2E_PORT ?? 4173);
 const URL = `http://localhost:${PORT}/`;
 /** 11 opponents: a full 12-car grid. */
 const OPPONENTS = 11;

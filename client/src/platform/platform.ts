@@ -88,6 +88,8 @@ export interface Platform {
   viewport(): Viewport;
   /** Element the game renders into and puts its overlays in. */
   readonly root: HTMLElement;
+  /** The document's root element, which carries the theme's custom properties. */
+  readonly documentRoot: HTMLElement;
   /** Where keyboard events are read from. */
   readonly inputTarget: EventTarget;
   /** Connected gamepads, polled once per frame (empty if the Gamepad API is missing). */
@@ -108,6 +110,8 @@ export interface Platform {
   device(): DeviceSupport;
   /** Reloads the page (after a loading error). */
   reload(): void;
+  /** The player asked their system for less motion (`prefers-reduced-motion`), read live. */
+  reducedMotion(): boolean;
   /** Settings storage (start-screen choices, settings, championship saves). */
   readonly storage: KeyValueStore;
   /**
@@ -207,6 +211,7 @@ export function createBrowserPlatform(rootSelector: string): Platform {
   };
   return {
     root,
+    documentRoot: document.documentElement,
     inputTarget: window,
     gamepads: () => (typeof navigator.getGamepads === "function" ? navigator.getGamepads() : []),
     now: () => performance.now(),
@@ -232,6 +237,7 @@ export function createBrowserPlatform(rootSelector: string): Platform {
     }),
     device: () => ({ webgl2: hasWebGL2(), mobile: isMobileDevice() }),
     reload: () => window.location.reload(),
+    reducedMotion: () => window.matchMedia("(prefers-reduced-motion: reduce)").matches,
     storage: browserStore(),
     createAudioContext: () => {
       const Ctor =

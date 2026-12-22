@@ -1,4 +1,4 @@
-import { DEFAULT_RACE_CONFIG, GT_MAKE_IDS, resolveRaceConfig } from "@game/shared";
+import { DEFAULT_LOADOUT, DEFAULT_RACE_CONFIG, GT_MAKE_IDS, resolveRaceConfig } from "@game/shared";
 import { BoxGeometry, type Group, Mesh, MeshStandardMaterial, Texture } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { describe, expect, it } from "vitest";
@@ -11,9 +11,12 @@ import carData from "../../../assets/export/models/car_stock_01.glb?inline";
 import venueData from "../../../assets/export/models/venue_props_01.glb?inline";
 import { LIGHT, TOON } from "../theme/tokens.js";
 import { CarKit, liveryFor } from "./car-model.js";
+import { KitCache } from "./kit-cache.js";
 import { carModelFor } from "./models.js";
+import { playerStyle } from "./player-look.js";
 import { QUALITY_CHOICES, QUALITY_PRESETS } from "./quality.js";
 import { buildWorld } from "./scene.js";
+import { MenuStage } from "./stage.js";
 import {
   bandLevel,
   checkCategories,
@@ -63,6 +66,20 @@ describe("outline categories", async () => {
       expect(meshes).toBeGreaterThan(50);
     });
   }
+
+  it("the menu stage, with a car on the stand and with a line-up, follows the rules (prompt 22)", () => {
+    const preset = QUALITY_PRESETS.low;
+    const kits = new KitCache(models, preset, look.atlas);
+    const stage = new MenuStage(models, kits, preset, look.signage);
+    const style = playerStyle(DEFAULT_LOADOUT);
+    stage.setCar({ carClass: "stock", make: undefined, style });
+    expect(checkCategories(stage.scene)).toEqual([]);
+    stage.setLineUp(
+      GT_MAKE_IDS.map((make) => ({ carClass: "gt", make, style })),
+      0,
+    );
+    expect(checkCategories(stage.scene)).toEqual([]);
+  });
 
   it("a mixed SRL GT grid (every make, works and AI liveries) follows the rules too", () => {
     const world = buildWorld(track, models, QUALITY_PRESETS.low, look);

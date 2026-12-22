@@ -21,7 +21,7 @@ try {
 const here = dirname(fileURLToPath(import.meta.url));
 const outDir = join(here, "output");
 mkdirSync(outDir, { recursive: true });
-const PORT = 4173;
+const PORT = Number(process.env.E2E_PORT ?? 4173);
 const URL = `http://localhost:${PORT}/`;
 const LAPS = 3;
 const OPPONENTS = 7;
@@ -100,6 +100,9 @@ try {
     `start screen: Low ${low.drawCalls} draw calls / ${low.triangles} triangles, ` +
       `High ${high.drawCalls} / ${high.triangles}`,
   );
+  // The race below checks the flow, not the picture: on Low it keeps its time on a computer
+  // without a graphics card.
+  await statsFor("low");
 
   await page.click(`[data-option="laps"] [data-value="${LAPS}"]`);
   await page.click(`[data-option="opponents"] [data-value="${OPPONENTS}"]`);

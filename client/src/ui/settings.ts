@@ -25,6 +25,8 @@ export interface GameSettings {
   readonly renderScale: number;
   /** Frame-rate cap (prompt 20, PC app). */
   readonly frameCap: FrameCap;
+  /** Size of the interface, × its own (prompt 22): 0.8..1.3. */
+  readonly uiScale: number;
   /** Keys and gamepad buttons (prompt 20). */
   readonly bindings: Bindings;
 }
@@ -39,11 +41,15 @@ export const DEFAULT_SETTINGS: GameSettings = {
   vibration: true,
   renderScale: 1,
   frameCap: "display",
+  uiScale: 1,
   bindings: DEFAULT_BINDINGS,
 };
 
 /** The render scales offered (Settings → Display). */
 export const RENDER_SCALES: readonly number[] = [0.5, 0.75, 1, 1.25, 1.5, 2];
+
+/** The UI sizes offered (Settings → General, prompt 22). */
+export const UI_SCALES: readonly number[] = [0.8, 0.9, 1, 1.1, 1.2, 1.3];
 
 /** Storage key. Neutral on purpose: never the game's name. */
 export const SETTINGS_KEY = "settings.v1";
@@ -71,6 +77,8 @@ export function loadSettings(store: KeyValueStore): GameSettings {
   }
   const scale = saved.renderScale;
   if (typeof scale === "number" && RENDER_SCALES.includes(scale)) out.renderScale = scale;
+  const ui = saved.uiScale;
+  if (typeof ui === "number" && UI_SCALES.includes(ui)) out.uiScale = ui;
   const cap = FRAME_CAPS.find((c) => c === saved.frameCap);
   if (cap !== undefined) out.frameCap = cap;
   if (saved.bindings !== undefined) out.bindings = parseBindings(saved.bindings);

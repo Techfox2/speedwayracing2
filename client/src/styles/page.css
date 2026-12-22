@@ -1,0 +1,234 @@
+/*
+ * Menu pages (client/src/ui/page.ts, docs/art-and-audio/design-language.md "Pages"): a page
+ * fills the window over the live 3D world. Text sits on slanted blocks or on a sheet along the
+ * left edge; the key bar runs along the bottom. Sizes are in UI units (--u).
+ */
+.page {
+  --keybar: calc(max(22px, 24 * var(--u)) + 22 * var(--u));
+
+  /* What the UI's slant adds over a page's height, and a sheet's width at its foot. */
+  --page-slant: calc(100vh * 0.12);
+  --sheet: calc(620 * var(--u));
+
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  color: var(--ui-text);
+}
+
+.page.leaving {
+  pointer-events: none;
+}
+
+/* A sheet: ink from the left edge to a slanted right one, with a teal stripe along it. */
+.page.sheet::before,
+.page.sheet::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  z-index: -1;
+  width: calc(var(--sheet) + var(--page-slant));
+  max-width: 100%;
+  background: var(--ui-panel-alpha);
+  clip-path: polygon(0 0, 100% 0, calc(100% - var(--page-slant)) 100%, 0 100%);
+}
+
+.page.sheet::after {
+  z-index: -2;
+  width: calc(var(--sheet) + var(--page-slant) + 10 * var(--u));
+  background: var(--ui-secondary);
+  clip-path: polygon(
+    calc(100% - 10 * var(--u)) 0,
+    100% 0,
+    calc(100% - var(--page-slant)) 100%,
+    calc(100% - var(--page-slant) - 10 * var(--u)) 100%
+  );
+}
+
+.page.sheet-wide {
+  --sheet: calc(1000 * var(--u));
+}
+
+.page.sheet > .panel {
+  position: absolute;
+  inset: 0 auto var(--keybar) 0;
+  width: min(var(--sheet), 100%);
+  max-width: none;
+  box-sizing: border-box;
+  padding: calc(28 * var(--u)) calc(34 * var(--u)) calc(12 * var(--u)) calc(44 * var(--u));
+  overflow-y: auto;
+  text-align: left;
+}
+
+.page.sheet > .panel.scrolls {
+  bottom: calc(var(--keybar) + 28 * var(--u));
+}
+
+.page.sheet > .scroll-sign {
+  inset: auto auto var(--keybar) 0;
+  width: min(var(--sheet), 100%);
+  background: none;
+}
+
+.page .panel .buttons,
+.page .panel .choices,
+.page .panel .tabs {
+  justify-content: flex-start;
+}
+
+/* The key bar: Back, then the prompts of the device last used. */
+.keybar {
+  display: flex;
+  position: absolute;
+  inset: auto calc(24 * var(--u)) calc(10 * var(--u));
+  z-index: 5;
+  flex-wrap: wrap;
+  gap: calc(8 * var(--u)) calc(14 * var(--u));
+  pointer-events: none;
+}
+
+.key-hint {
+  display: inline-flex;
+  position: relative;
+  z-index: 0;
+  align-items: center;
+  gap: calc(5 * var(--u));
+  min-height: max(22px, calc(24 * var(--u)));
+  padding: 0 calc(12 * var(--u)) 0 calc(8 * var(--u));
+  border: 0;
+  background: none;
+  color: var(--ui-text);
+  font-size: var(--size-text-small);
+  font-weight: 700;
+}
+
+.key-hint::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--ui-panel);
+  transform: skewX(var(--size-slant));
+}
+
+.key-back {
+  pointer-events: auto;
+}
+
+.key-back:hover {
+  color: var(--ui-text-on-light);
+}
+
+.key-back:hover::before {
+  background: var(--ui-accent);
+}
+
+.key-cap {
+  min-width: 1.2em;
+  padding: 0 calc(3 * var(--u));
+  border-radius: calc(3 * var(--u));
+  background: var(--ui-text);
+  color: var(--ui-text-on-light);
+  font-family: var(--font-text);
+  font-size: var(--size-text-small);
+  font-weight: 700;
+  line-height: 1.3;
+  text-align: center;
+}
+
+/* From page to page: both are cut along one slanted edge that runs across the window, with a
+   yellow and a teal bar on it. The new page has the input from its first frame. */
+.page.entering {
+  animation: wipe-in 240ms cubic-bezier(0.3, 0, 0.3, 1);
+}
+
+.page.leaving {
+  animation: wipe-out 240ms cubic-bezier(0.3, 0, 0.3, 1) both;
+}
+
+[data-wipe="back"] .page.entering {
+  animation-name: wipe-in-back;
+}
+
+[data-wipe="back"] .page.leaving {
+  animation-name: wipe-out-back;
+}
+
+[data-wipe]::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  z-index: 6;
+  width: calc(12vh + 5vw);
+  background: linear-gradient(90deg, var(--ui-accent) 60%, var(--ui-secondary) 60%);
+  pointer-events: none;
+  clip-path: polygon(12vh 0, 100% 0, calc(100% - 12vh) 100%, 0 100%);
+  animation: wipe-bar 240ms cubic-bezier(0.3, 0, 0.3, 1) both;
+}
+
+[data-wipe="back"]::after {
+  animation-direction: reverse;
+}
+
+@keyframes wipe-bar {
+  from {
+    transform: translateX(calc(100vw + 5vw));
+  }
+
+  to {
+    transform: translateX(calc(-12vh - 10vw));
+  }
+}
+
+/* The edge runs from right to left (back: from left to right). */
+@keyframes wipe-in {
+  from {
+    clip-path: polygon(calc(100% + 12vh) 0, calc(200% + 12vh) 0, 200% 100%, 100% 100%);
+  }
+
+  to {
+    clip-path: polygon(0 0, calc(100% + 12vh) 0, 100% 100%, -12vh 100%);
+  }
+}
+
+@keyframes wipe-out {
+  from {
+    clip-path: polygon(-12vh 0, calc(100% + 12vh) 0, 100% 100%, -12vh 100%);
+  }
+
+  to {
+    clip-path: polygon(-12vh 0, 0 0, -12vh 100%, -12vh 100%);
+  }
+}
+
+@keyframes wipe-in-back {
+  from {
+    clip-path: polygon(-12vh 0, 0 0, -12vh 100%, -12vh 100%);
+  }
+
+  to {
+    clip-path: polygon(-12vh 0, calc(100% + 12vh) 0, 100% 100%, -12vh 100%);
+  }
+}
+
+@keyframes wipe-out-back {
+  from {
+    clip-path: polygon(0 0, calc(100% + 12vh) 0, calc(100% + 12vh) 100%, -12vh 100%);
+  }
+
+  to {
+    clip-path: polygon(calc(100% + 12vh) 0, calc(100% + 12vh) 0, calc(100% + 12vh) 100%, 100% 100%);
+  }
+}
+
+/* The player's system asks for less motion. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    /* biome-ignore lint/complexity/noImportantStyles: must win over every screen's motion. */
+    animation-duration: 1ms !important;
+    /* biome-ignore lint/complexity/noImportantStyles: must win over every screen's motion. */
+    transition-duration: 1ms !important;
+  }
+}

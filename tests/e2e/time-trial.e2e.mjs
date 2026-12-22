@@ -28,7 +28,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const outDir = join(here, "output", "time-trial");
 mkdirSync(outDir, { recursive: true });
 const SHOTS = process.argv.includes("--shots");
-const PORT = 4173;
+const PORT = Number(process.env.E2E_PORT ?? 4173);
 const URL = `http://localhost:${PORT}/`;
 const TIME_SCALE = 4;
 const ID = "proving-oval.stock";

@@ -34,7 +34,7 @@ try {
 const here = dirname(fileURLToPath(import.meta.url));
 const outDir = join(here, "output");
 mkdirSync(outDir, { recursive: true });
-const PORT = 4173;
+const PORT = Number(process.env.E2E_PORT ?? 4173);
 const URL = `http://localhost:${PORT}/`;
 /** Game clock multiplier, so the round runs faster than real time. */
 const TIME_SCALE = 4;

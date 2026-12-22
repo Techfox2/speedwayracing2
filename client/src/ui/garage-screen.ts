@@ -34,6 +34,7 @@ import { css } from "../theme/colour.js";
 import { PLAYER_HELMETS, PLAYER_PAINTS } from "../theme/tokens.js";
 import { badgeIcon } from "./badges.js";
 import { el, setVisible } from "./dom.js";
+import { HINTS, type KeyHint, Page } from "./page.js";
 import { watchScroll } from "./scroll-more.js";
 
 /** The rows of the garage, top to bottom. */
@@ -83,8 +84,6 @@ export interface GarageHooks {
   readonly save: (profile: Profile) => void;
   /** Show the slot's car on the stand in its current loadout. */
   readonly preview: (key: GarageKey, profile: Profile) => void;
-  /** Leave the garage. */
-  readonly close: () => void;
 }
 
 interface RowView {
@@ -93,8 +92,7 @@ interface RowView {
   readonly note: HTMLElement;
 }
 
-export class GarageScreen {
-  private readonly root: HTMLElement;
+export class GarageScreen extends Page {
   private readonly views = new Map<RowId, RowView>();
   private readonly nameInput: HTMLInputElement;
   private readonly prestigeButton: HTMLButtonElement;
@@ -102,18 +100,15 @@ export class GarageScreen {
   private profile: Profile | undefined;
   private key: GarageKey = "stock";
   /** The item each cosmetic row shows (may be a locked one being looked at). */
-  private readonly shown = new Map<RowId, string>();
+  private readonly looking = new Map<RowId, string>();
   private focusedRow = 1;
   /** In the actions row: 0 = prestige, 1 = back. */
   private focusedAction = 1;
   private prestigeArmed = false;
 
-  constructor(
-    container: HTMLElement,
-    private readonly hooks: GarageHooks,
-  ) {
-    this.root = el("div", "screen garage-screen");
-    this.root.dataset.screen = "garage";
+  constructor(private readonly hooks: GarageHooks) {
+    super("garage");
+    this.root.classList.add("sheet");
     const panel = el("div", "panel garage");
     panel.append(el("h2", "garage-title", "Garage"));
     this.nameInput = el("input", "name-input");
@@ -139,11 +134,11 @@ export class GarageScreen {
     this.backButton = el("button", "primary small", "Back");
     this.backButton.type = "button";
     this.backButton.dataset.action = "back";
-    this.backButton.addEventListener("click", () => this.hooks.close());
+    this.backButton.addEventListener("click", () => this.host?.back());
     for (const [index, id] of ROWS.entries()) {
       const row = el("div", "garage-row");
       row.dataset.row = id;
-      row.addEventListener("pointerdown", () => this.focus(index));
+      row.addEventListener("pointerdown", () => this.select(index));
       const value = el("div", "garage-value");
       const note = el("p", "garage-note");
       if (id === "actions") {
@@ -168,33 +163,28 @@ export class GarageScreen {
       panel.append(row);
       this.views.set(id, { row, value, note });
     }
-    panel.append(el("p", "hint", "↑ ↓ choose · ← → change · Esc / Ⓑ back"));
     this.root.append(panel);
-    container.append(this.root);
-    watchScroll(this.root);
-    setVisible(this.root, false);
+    watchScroll(panel);
   }
 
-  get open(): boolean {
-    return !this.root.hidden;
+  override hints(): readonly KeyHint[] {
+    return [HINTS.move, HINTS.change];
   }
 
   /** Opens on the slot of the series (and make) chosen on the start screen. */
   show(profile: Profile, key: GarageKey): void {
     this.profile = profile;
     this.key = key;
-    this.shown.clear();
+    this.looking.clear();
     this.prestigeArmed = false;
     this.focusedRow = 1;
     this.nameInput.value = profile.card.name;
-    setVisible(this.root, true);
     this.render();
     this.hooks.preview(key, profile);
   }
 
-  hide(): void {
+  override gone(): void {
     this.nameInput.blur();
-    setVisible(this.root, false);
   }
 
   private get state(): UnlockState {
@@ -225,7 +215,7 @@ export class GarageScreen {
       const next = GARAGE_KEYS[(i + by + GARAGE_KEYS.length) % GARAGE_KEYS.length];
       if (next) {
         this.key = next;
-        this.shown.clear();
+        this.looking.clear();
         this.hooks.preview(next, p);
       }
       this.render();
@@ -233,14 +223,14 @@ export class GarageScreen {
     }
     const items = this.items(id);
     if (items.length === 0) return;
-    const at = this.shown.get(id) ?? this.current(id);
+    const at = this.looking.get(id) ?? this.current(id);
     const i = Math.max(
       0,
       items.findIndex((c) => c.id === at),
     );
     const next = items[(i + by + items.length) % items.length];
     if (!next) return;
-    this.shown.set(id, next.id);
+    this.looking.set(id, next.id);
     if (isUnlocked(next, this.state)) this.wear(id, next.id);
     this.render();
   }
@@ -302,7 +292,7 @@ export class GarageScreen {
     this.render();
   }
 
-  private focus(row: number): void {
+  private select(row: number): void {
     this.focusedRow = Math.max(0, Math.min(ROWS.length - 1, row));
     // The name box takes the keys only once chosen (Enter or a click), never on the way past.
     if (ROWS[this.focusedRow] !== "name") this.nameInput.blur();
@@ -352,7 +342,7 @@ export class GarageScreen {
         return;
       }
       const items = this.items(id);
-      const shownId = this.shown.get(id) ?? this.current(id);
+      const shownId = this.looking.get(id) ?? this.current(id);
       const item = items.find((c) => c.id === shownId) ?? items[0];
       if (!item) return;
       const unlocked = isUnlocked(item, state);
@@ -397,15 +387,15 @@ export class GarageScreen {
     return [];
   }
 
-  handle(actions: ReadonlySet<InputAction>): void {
+  override handle(actions: ReadonlySet<InputAction>): void {
     // While the name is being typed, the keys belong to the name box.
     if (document.activeElement === this.nameInput) return;
     if (actions.has("back")) {
-      this.hooks.close();
+      this.host?.back();
       return;
     }
-    if (actions.has("up")) this.focus(this.focusedRow - 1);
-    if (actions.has("down")) this.focus(this.focusedRow + 1);
+    if (actions.has("up")) this.select(this.focusedRow - 1);
+    if (actions.has("down")) this.select(this.focusedRow + 1);
     const id = ROWS[this.focusedRow];
     const step = (actions.has("right") ? 1 : 0) - (actions.has("left") ? 1 : 0);
     if (id === "actions") {

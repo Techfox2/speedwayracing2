@@ -139,17 +139,45 @@ export function parseChoices(text: string | null, fallback: RaceChoices): RaceCh
   };
 }
 
-export function loadChoices(store: ChoiceStore, fallback: RaceChoices): RaceChoices {
+export function loadChoices(
+  store: ChoiceStore,
+  fallback: RaceChoices,
+  key: string = CHOICES_KEY,
+): RaceChoices {
   try {
-    return parseChoices(store.get(CHOICES_KEY), fallback);
+    return parseChoices(store.get(key), fallback);
   } catch {
     return fallback;
   }
 }
 
-export function saveChoices(store: ChoiceStore, choices: RaceChoices): void {
+/** The time trial's own choices (prompt 22), so "Race again" stays the last race. */
+export const TIME_TRIAL_CHOICES_KEY = "time-trial-choices.v1";
+
+/**
+ * The last race driven, for "Race again" (prompt 22); undefined for a player who has not raced
+ * yet. Choices saved by an older version of the game count as a race.
+ */
+export function lastRace(store: ChoiceStore, fallback: RaceChoices): RaceChoices | undefined {
   try {
-    store.set(CHOICES_KEY, JSON.stringify(choices));
+    const text = store.get(CHOICES_KEY);
+    const raw: unknown = text === null ? undefined : JSON.parse(text);
+    if (typeof raw !== "object" || raw === null) return undefined;
+    return "raced" in raw && raw.raced === false ? undefined : parseChoices(text, fallback);
+  } catch {
+    return undefined;
+  }
+}
+
+/** Saves the choices; `raced: false` marks ones saved before any race (a graphics preset). */
+export function saveChoices(
+  store: ChoiceStore,
+  choices: RaceChoices,
+  options: { raced?: boolean; key?: string } = {},
+): void {
+  try {
+    const { raced = true, key = CHOICES_KEY } = options;
+    store.set(key, JSON.stringify(raced ? choices : { ...choices, raced }));
   } catch {
     // Storage full or blocked: the choices simply are not remembered.
   }

@@ -1,0 +1,41 @@
+/* Challenges (docs/art-and-audio/design-language.md). Sizes are in UI units (--u). */
+
+/* Challenges (prompt 21 part C): today's three and this week's three, done ones ticked. */
+.challenge-list {
+  display: grid;
+  gap: calc(6 * var(--u));
+  margin: 0 0 calc(12 * var(--u));
+  padding: 0;
+  list-style: none;
+  text-align: left;
+}
+
+.challenge {
+  display: grid;
+  grid-template-columns: calc(22 * var(--u)) 1fr auto;
+  align-items: center;
+  gap: calc(10 * var(--u));
+  padding: calc(6 * var(--u)) calc(12 * var(--u));
+  border-left: calc(4 * var(--u)) solid var(--ui-rule);
+  background: var(--ui-panel-raised);
+}
+
+.challenge.done {
+  border-left-color: var(--ui-gain);
+}
+
+.challenge-tick {
+  color: var(--ui-gain);
+  font-weight: 700;
+  text-align: center;
+}
+
+.challenge-progress {
+  color: var(--ui-text-muted);
+  font-size: var(--size-text-small);
+  white-space: nowrap;
+}
+
+.challenge.done .challenge-progress {
+  color: var(--ui-gain);
+}

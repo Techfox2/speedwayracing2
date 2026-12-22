@@ -1,0 +1,41 @@
+/* Loading and the unsupported-device screen (docs/art-and-audio/design-language.md). Sizes are in UI units (--u). */
+
+.loading-bar {
+  height: calc(12 * var(--u));
+  border: var(--outline) solid var(--ui-text-muted);
+  background: var(--ui-panel);
+  transform: skewX(var(--size-slant));
+}
+
+.loading-fill {
+  width: 0;
+  height: 100%;
+  background: var(--ui-accent);
+  transition: width var(--motion-normal) ease-out;
+}
+
+/* The unsupported-device screen (prompt 18 part D). No game scene lies behind it, so an ink
+   panel on the ink page would show only its shadow: here the panel is raised ink with an
+   outline in the rule colour (prompt 19). */
+.unsupported-screen .panel {
+  max-width: calc(440 * var(--u));
+}
+
+.unsupported-screen .panel::before {
+  border-color: var(--ui-rule);
+  background: var(--ui-panel-raised);
+}
+
+.panel .unsupported-title {
+  margin: calc(10 * var(--u)) 0 calc(8 * var(--u));
+  color: var(--ui-accent);
+  font-family: var(--font-display);
+  font-size: var(--size-text-large);
+  font-weight: var(--font-display-weight);
+  text-transform: uppercase;
+}
+
+.panel .unsupported-text {
+  margin: 0;
+  line-height: 1.4;
+}

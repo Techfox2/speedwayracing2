@@ -53,6 +53,7 @@ import {
   UI,
 } from "../theme/tokens.js";
 import { el } from "../ui/dom.js";
+import type { Page } from "../ui/page.js";
 import { ResultsScreen } from "../ui/results-screen.js";
 import { StartScreen } from "../ui/start-screen.js";
 import "../style.css";
@@ -508,13 +509,18 @@ function frame(title: string, background: HTMLCanvasElement): HTMLElement {
   return outer;
 }
 
+/** A menu page over a mock's picture. */
+function showPage(inner: HTMLElement, page: Page): void {
+  page.root.hidden = false;
+  inner.append(page.root);
+}
+
 {
   const row = el("div", "mock-row");
   const start = frame("Start screen", gridShot);
   const startInner = start.querySelector<HTMLElement>(".mock-inner");
   if (startInner) {
-    new StartScreen(
-      startInner,
+    const page = new StartScreen(
       GAME_NAME,
       {
         series: "stock",
@@ -527,7 +533,8 @@ function frame(title: string, background: HTMLCanvasElement): HTMLElement {
         quality: "high",
       },
       () => {},
-    ).show();
+    );
+    showPage(startInner, page);
   }
   const hud = frame("Race HUD", chase);
   const hudInner = hud.querySelector<HTMLElement>(".mock-inner");
@@ -573,12 +580,14 @@ function frame(title: string, background: HTMLCanvasElement): HTMLElement {
   }
   const res = frame("Results", gridShot);
   const resInner = res.querySelector<HTMLElement>(".mock-inner");
-  if (resInner)
-    new ResultsScreen(
-      resInner,
+  if (resInner) {
+    const page = new ResultsScreen(
       () => {},
       () => {},
-    ).show(classification, result);
+    );
+    page.show(classification, result);
+    showPage(resInner, page);
+  }
   row.append(start, hud, res);
   mock.append(row);
 }

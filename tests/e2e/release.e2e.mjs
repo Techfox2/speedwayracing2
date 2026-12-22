@@ -37,7 +37,7 @@ const root = join(here, "..", "..");
 const outDir = join(here, "output", "release");
 mkdirSync(outDir, { recursive: true });
 const SHOTS = process.argv.includes("--shots");
-const PORT = 4173;
+const PORT = Number(process.env.E2E_PORT ?? 4173);
 const URL = `http://localhost:${PORT}/`;
 
 /** The game's name, read from its one constant (CLAUDE.md's name rule). */

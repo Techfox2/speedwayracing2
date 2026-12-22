@@ -1,0 +1,83 @@
+/* How to play and About (docs/art-and-audio/design-language.md). Sizes are in UI units (--u). */
+
+.help-page {
+  text-align: left;
+}
+
+.controls-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--size-text-small);
+}
+
+.controls-table .ct-head {
+  padding: 0 calc(8 * var(--u)) calc(4 * var(--u));
+  color: var(--ui-text-muted);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-align: left;
+  text-transform: uppercase;
+}
+
+.controls-table .ct-cell {
+  padding: calc(4 * var(--u)) calc(8 * var(--u));
+  border-top: calc(1 * var(--u)) solid var(--ui-panel-raised);
+  line-height: 1.5;
+}
+
+.controls-table .ct-cell.action {
+  color: var(--ui-accent);
+  font-weight: 700;
+}
+
+.help-text .help-heading {
+  margin: calc(10 * var(--u)) 0 calc(2 * var(--u));
+  color: var(--ui-accent);
+  font-family: var(--font-display);
+  font-size: var(--size-text-large);
+  font-weight: var(--font-display-weight);
+  letter-spacing: var(--font-display-tracking);
+}
+
+.help-text .help-heading:first-child {
+  margin-top: 0;
+}
+
+.help-text p {
+  margin: 0;
+  line-height: 1.35;
+}
+
+/* About. */
+.panel.about .title.logo .wordmark {
+  height: calc(48 * var(--u));
+}
+
+.panel.about .version {
+  margin: calc(4 * var(--u)) 0 calc(12 * var(--u));
+}
+
+.credits {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: calc(4 * var(--u)) calc(14 * var(--u));
+  margin: 0 0 calc(12 * var(--u));
+  font-size: var(--size-text-small);
+  text-align: left;
+}
+
+.credits dt {
+  font-weight: 700;
+}
+
+.credits dd {
+  margin: 0;
+  color: var(--ui-text-muted);
+}
+
+.panel.about .note {
+  margin: 0 0 calc(8 * var(--u));
+  font-size: var(--size-text-small);
+  line-height: 1.35;
+  text-align: left;
+}

@@ -36,7 +36,6 @@ import {
 } from "@game/shared";
 import { GameAudio } from "./audio/audio.js";
 import { raceAudioFrame } from "./audio/race-frame.js";
-import type { UiSound } from "./audio/synth.js";
 import { advanceClock } from "./game/fixed-step.js";
 import { FrameLimiter } from "./game/frame-cap.js";
 import { interpolateCar } from "./game/interpolate.js";
@@ -51,6 +50,7 @@ import { driveKeysText } from "./input/bindings.js";
 import { createGamepadInput, GAMEPAD_SETTINGS } from "./input/gamepad.js";
 import { combineInputs, type InputAction, type InputSource } from "./input/input-source.js";
 import { createKeyboardInput } from "./input/keyboard.js";
+import { reportingUse, watchLastDevice } from "./input/last-device.js";
 import { RebindCapture } from "./input/rebind-capture.js";
 import { Rumble } from "./input/rumble.js";
 import { createPlatform } from "./platform/create.js";
@@ -58,7 +58,8 @@ import { prepareLook, prepareTheme } from "./render/look-assets.js";
 import { type GameModels, loadGameModels } from "./render/models.js";
 import { playerStyle } from "./render/player-look.js";
 import { defaultQuality, type Quality } from "./render/quality.js";
-import { GameRenderer, type LookAssets } from "./render/scene.js";
+import { GameRenderer, Graphics, type LookAssets } from "./render/scene.js";
+import { refreshUnits, setUiScale } from "./theme/css.js";
 import { PLAYER_NUMBER } from "./theme/tokens.js";
 import { AboutScreen } from "./ui/about-screen.js";
 import { ChallengesScreen, challengesDone } from "./ui/challenges-screen.js";
@@ -67,6 +68,7 @@ import { FirstRaceHints, HintToast, loadSeenHints, saveSeenHints } from "./ui/fi
 import { GarageScreen, slotCar } from "./ui/garage-screen.js";
 import { HowToPlayScreen } from "./ui/how-to-play.js";
 import { LoadingOverlay } from "./ui/loading-overlay.js";
+import { PageStack } from "./ui/page.js";
 import { PauseOverlay } from "./ui/pause-overlay.js";
 import { defaultChoices, loadChoices, type RaceChoices, saveChoices } from "./ui/race-choices.js";
 import { ResultsScreen } from "./ui/results-screen.js";
@@ -94,10 +96,12 @@ const TOWER_UPDATE_SECONDS = 0.5;
 const ROUND_FINISH_STEPS_PER_FRAME = 600;
 const ROUND_FINISH_MAX_SECONDS = 600;
 
-type Screen = "start" | "race" | "results" | "championship" | "garage";
-
 // The browser, or the PC app's desktop platform when its bridge is there (prompt 20).
 const platform = createPlatform("#app");
+platform.onResize(() => {
+  const { width, height } = platform.viewport();
+  refreshUnits(platform.root, width, height);
+});
 platform.setTitle(GAME_NAME);
 
 // Desktop browsers with WebGL2 (prompt 18 part D, open question #8): a browser without WebGL2
@@ -148,10 +152,11 @@ function applySettings(next: GameSettings): void {
   saveSettings(platform.storage, next);
   audio.setSettings(next);
   if (next.renderScale !== before.renderScale) resizeRenderer();
+  if (next.uiScale !== before.uiScale) setUiScale(platform.documentRoot, next.uiScale);
   if (next.frameCap !== before.frameCap) setFrameCap();
   if (next.bindings !== before.bindings) startScreen?.setDriveKeys(driveKeysText(next.bindings));
   if (!next.vibration) rumble?.stop();
-  if (settingsScreen?.open) settingsScreen.update(settingsValues());
+  if (settingsScreen) settingsScreen.update(settingsValues());
 }
 
 // The start-screen choices from the last visit, if the browser kept them (else defaults).
@@ -180,10 +185,20 @@ const testing: { drawing: boolean; hud: Partial<RaceHudData> | undefined } = {
 };
 
 let { track, params } = resolveChoices(choices);
-let renderer = new GameRenderer(track, platform.root, models, choices.quality, look);
+setUiScale(platform.documentRoot, settings.uiScale);
+let graphics = new Graphics(platform.root, models, choices.quality, look);
+let renderer = new GameRenderer(
+  track,
+  platform.root,
+  models,
+  choices.quality,
+  look,
+  undefined,
+  graphics,
+);
 const raceHud = new RaceHud(platform.root);
 const debugHud = new DebugHud(platform.root);
-const pauseOverlay = new PauseOverlay(platform.root, {
+const pauseMenu = new PauseOverlay({
   resume: () => setPaused(false),
   howToPlay: () => openMenu("howToPlay"),
   settings: () => openMenu("settings"),
@@ -204,7 +219,6 @@ function loadedProfile(): Profile | undefined {
 
 /** The championship round being raced (undefined: a quick race). */
 let round: { season: Season; setup: RoundSetup; finishing: boolean } | undefined;
-let screen: Screen = "start";
 // After `round`: newSession() sets it (the dev server runs this module unbundled, where using
 // a `let` before its line throws).
 let session = newSession();
@@ -320,8 +334,7 @@ function startTimeTrial(chosen: RaceChoices): void {
   playerContacts = 0;
   playerOnWall = false;
   hints.reset();
-  setPaused(false);
-  setScreen("race");
+  enterRace();
 }
 
 /** Takes the laps the time trial completed: personal bests, their XP and the ghost. */
@@ -345,7 +358,7 @@ function timeTrialLaps(): void {
 function endTimeTrial(): void {
   if (!activeTrial()) return;
   setPaused(false);
-  setScreen("results");
+  showResults();
 }
 
 function carLooks(race: RaceSession) {
@@ -396,9 +409,15 @@ function applyChoices(fromScreen: RaceChoices): void {
 
 function rebuildRenderer(quality: Quality): void {
   renderer.dispose();
-  renderer = new GameRenderer(track, platform.root, models, quality, look);
+  if (graphics.quality !== quality) {
+    // Another preset needs another WebGL context (anti-aliasing) and other car kits.
+    graphics.dispose();
+    graphics = new Graphics(platform.root, models, quality, look);
+  }
+  renderer = new GameRenderer(track, platform.root, models, quality, look, undefined, graphics);
   setRaceCars(session);
   resizeRenderer();
+  applyBackdrop(true);
   towerTimer = 0;
 }
 
@@ -431,7 +450,6 @@ function setQuality(quality: Quality): void {
 }
 
 const startScreen = new StartScreen(
-  platform.root,
   GAME_NAME,
   choices,
   startRace,
@@ -488,11 +506,10 @@ function awardRace(options: { championshipRound?: boolean; seasonEnd?: number } 
 
 // How to play, settings and about (prompt 18 part C): opened from the start screen or the
 // pause menu, over it; while one is open it takes the menu input.
-const howToPlay = new HowToPlayScreen(platform.root);
+const howToPlay = new HowToPlayScreen();
 /** Rebinding (prompt 20 part B): the Controls tab waits here for the next key or button. */
 const capture = new RebindCapture();
 const settingsScreen = new SettingsScreen(
-  platform.root,
   settingsValues(),
   (values) => {
     applySettings(values.settings);
@@ -503,36 +520,26 @@ const settingsScreen = new SettingsScreen(
 );
 // F11, Alt+Enter or the OS changed the window: the Display tab shows it.
 platform.desktop?.onFullscreenChange(() => {
-  if (settingsScreen.open) settingsScreen.update(settingsValues());
+  settingsScreen.update(settingsValues());
 });
-const aboutScreen = new AboutScreen(platform.root);
-const challengesScreen = new ChallengesScreen(platform.root);
-/** The menu screen open now, if any. */
-let menu: HowToPlayScreen | SettingsScreen | AboutScreen | ChallengesScreen | undefined;
-
+const aboutScreen = new AboutScreen();
+const challengesScreen = new ChallengesScreen();
 function settingsValues(): SettingsValues {
   return { settings, quality: choices.quality };
 }
 
 function openMenu(link: Exclude<StartLink, "garage">): void {
-  const close = () => {
-    menu = undefined;
-    // Back to the pause menu, as it was.
-    if (screen === "race" && paused) pauseOverlay.reveal();
-  };
-  if (screen === "race") pauseOverlay.hide();
   if (link === "howToPlay") {
-    howToPlay.openScreen(close, settings.bindings);
-    menu = howToPlay;
+    howToPlay.prepare(settings.bindings);
+    pages.open(howToPlay);
   } else if (link === "settings") {
-    settingsScreen.openScreen(settingsValues(), close);
-    menu = settingsScreen;
+    settingsScreen.prepare(settingsValues());
+    pages.open(settingsScreen);
   } else if (link === "challenges") {
-    challengesScreen.openScreen(progress.challenges(), close);
-    menu = challengesScreen;
+    challengesScreen.update(progress.challenges());
+    pages.open(challengesScreen);
   } else {
-    aboutScreen.openScreen(close);
-    menu = aboutScreen;
+    pages.open(aboutScreen);
   }
 }
 
@@ -578,55 +585,74 @@ function suggestLowGraphics(racing: boolean, frameSeconds: number): void {
   }
 }
 
-const championshipScreen = new ChampionshipScreen(
-  platform.root,
-  platform.storage,
-  newSeed,
-  raceRound,
-  showStart,
-);
+const championshipScreen = new ChampionshipScreen(platform.storage, newSeed, raceRound);
 const resultsScreen = new ResultsScreen(
-  platform.root,
   () => (activeTrial() ? startTimeTrial(choices) : startRace(choices)),
   showStart,
 );
 
 // The garage (prompt 21 part B): the player's car on a turning stand in place of the race
 // scene, and the player card.
-const garageScreen = new GarageScreen(platform.root, {
+const garageScreen = new GarageScreen({
   save: (profile) => {
     progress.update(profile);
     refreshPlayerCard();
   },
   preview: (key, profile) => showOnStand(key, profile),
-  close: closeGarage,
 });
 
 function showOnStand(key: GarageKey, profile: Profile): void {
-  const car = slotCar(key);
-  renderer.setPlayerStyle(playerStyle(loadoutOf(profile, key)));
-  renderer.setShowcase(car.carClass, car.make);
+  const { carClass, make } = slotCar(key);
+  graphics.stage.setCar({ carClass, make, style: playerStyle(loadoutOf(profile, key)) });
+}
+
+/** The player's car of the chosen series (and make) on the stage's stand. */
+function showChosenCar(): void {
+  showOnStand(garageKey(choices.series, choices.make), progress.profile);
 }
 
 function showGarage(): void {
   applyChoices(startScreen.current);
-  setScreen("garage");
   garageScreen.show(progress.profile, garageKey(choices.series, choices.make));
+  pages.open(garageScreen);
 }
 
-function closeGarage(): void {
-  renderer.setShowcase(undefined);
-  // Back on the grid, the cars in the look just chosen.
-  setRaceCars(session);
-  setScreen("start");
+// --- Pages (prompt 22) -------------------------------------------------------------------
+
+/** The menu pages over the 3D world: the one on top has the input. None during a race. */
+const pages = new PageStack(platform.root, {
+  reducedMotion: () => platform.reducedMotion(),
+  sound: (sound) => audio.ui(sound),
+  onChange: () => applyBackdrop(),
+});
+
+/** Which 3D picture is behind the page on top: the stage and its shot, or the race. */
+function applyBackdrop(cut = false): void {
+  const page = pages.top;
+  const backdrop = page && !pages.has(pauseMenu) ? page.backdrop() : { kind: "race" as const };
+  if (backdrop === undefined) return;
+  const onStage = backdrop.kind === "stage" || backdrop.kind === "lineUp";
+  const appears = onStage && !renderer.onStage;
+  renderer.onStage = onStage;
+  if (backdrop.kind === "stage") {
+    // The garage sets its own car (the slot being painted).
+    if (page !== garageScreen) showChosenCar();
+    graphics.stage.show(backdrop.shot, cut || appears);
+  }
 }
 
 // The player's bindings are read again whenever they change (a rebind applies at once).
-const gamepadInput = createGamepadInput(
-  () => platform.gamepads(),
-  GAMEPAD_SETTINGS,
-  () => settings.bindings,
-  capture,
+const lastDevice = watchLastDevice(platform.inputTarget, (device) =>
+  pages.keyBar.setDevice(device),
+);
+const gamepadInput = reportingUse(
+  createGamepadInput(
+    () => platform.gamepads(),
+    GAMEPAD_SETTINGS,
+    () => settings.bindings,
+    capture,
+  ),
+  () => lastDevice.gamepadUsed(),
 );
 const sources: InputSource[] = [
   createKeyboardInput(platform.inputTarget, () => settings.bindings, capture),
@@ -642,18 +668,17 @@ if (import.meta.env.MODE === "e2e") {
     installE2EHooks({
       track: () => track,
       params: () => session.playerParams,
-      car: () => (screen === "race" ? session.current : undefined),
-      race: () =>
-        screen === "race" ? { race: session.race, index: session.playerIndex } : undefined,
+      car: () => (inRace() ? session.current : undefined),
+      race: () => (inRace() ? { race: session.race, index: session.playerIndex } : undefined),
       view: () => ({
-        screen,
+        screen: inRace() ? "race" : (pages.top?.name ?? "race"),
         phase: session.race.phase,
         lapsCompleted: session.player.progress.lapsCompleted,
-        result: screen === "results" ? session.result() : undefined,
+        result: pages.has(resultsScreen) ? session.result() : undefined,
         cars: session.race.cars.length,
         position: session.hud().position,
-        classification: screen === "results" ? session.classification() : undefined,
-        allResults: screen === "results" ? session.allResults() : undefined,
+        classification: pages.has(resultsScreen) ? session.classification() : undefined,
+        allResults: pages.has(resultsScreen) ? session.allResults() : undefined,
         seed: session.config.seed,
         trackId: session.config.trackId,
         laps: session.config.laps,
@@ -661,7 +686,7 @@ if (import.meta.env.MODE === "e2e") {
         makes: session.config.makes,
         playerIndex: session.playerIndex,
         tyreWear: session.config.tyreWear,
-        pit: screen === "race" ? session.hud().pit : undefined,
+        pit: inRace() ? session.hud().pit : undefined,
         stepMicroseconds,
         steer: lastSteer,
         timeTrial: activeTrial()
@@ -717,24 +742,28 @@ if (import.meta.env.MODE === "e2e") {
 }
 const input = combineInputs(sources);
 
-function setScreen(next: Screen): void {
-  screen = next;
-  startScreen.hide();
-  resultsScreen.hide();
-  championshipScreen.hide();
-  garageScreen.hide();
+/** A race is being driven (or is paused): the HUD's time, not the menus'. */
+function inRace(): boolean {
+  return pages.top === undefined || pages.has(pauseMenu);
+}
+
+/** Clears the pages away and starts the race just set up. */
+function enterRace(): void {
+  playerContacts = 0;
+  playerOnWall = false;
+  hints.reset();
+  setPaused(false);
+  raceHud.setSeries(session.config.carClass as SeriesId);
+  raceHud.show();
+  pages.reset();
+}
+
+/** The results of the race (or the time trial) just driven. */
+function showResults(): void {
   raceHud.hide();
-  if (next === "start") {
-    refreshPlayerCard();
-    startScreen.show();
-  }
-  if (next === "race") {
-    raceHud.setSeries(session.config.carClass as SeriesId);
-    raceHud.show();
-  }
-  if (next === "results" && activeTrial()) {
+  if (activeTrial()) {
     showTimeTrialResults();
-  } else if (next === "results") {
+  } else {
     const award = awardRace();
     resultsScreen.show(
       session.classification(),
@@ -743,6 +772,7 @@ function setScreen(next: Screen): void {
       award,
     );
   }
+  pages.reset(resultsScreen);
 }
 
 /** The time trial's results: its laps (a cut lap not counted) and the XP its bests paid. */
@@ -794,23 +824,20 @@ function setPaused(value: boolean, reason?: string): void {
   input.releaseAll();
   if (value) rumble.stop();
   accumulator = 0;
-  // Retire (prompt 18 part C, #61): only in a championship round the player still races.
-  if (value)
-    pauseOverlay.show(reason, {
+  if (value) {
+    // Retire (prompt 18 part C, #61): only in a championship round the player still races.
+    pauseMenu.prepare(reason, {
       retire: round !== undefined && !session.player.finished,
       endSession: activeTrial() !== undefined,
     });
-  else pauseOverlay.hide();
+    pages.reset(pauseMenu);
+  } else if (pages.has(pauseMenu)) pages.reset();
 }
 
 function startRace(chosen: RaceChoices): void {
   applyChoices(chosen);
   session = newSession();
-  playerContacts = 0;
-  playerOnWall = false;
-  hints.reset();
-  setPaused(false);
-  setScreen("race");
+  enterRace();
 }
 
 function showStart(): void {
@@ -821,16 +848,17 @@ function showStart(): void {
   }
   session = newSession();
   setPaused(false);
-  setScreen("start");
+  raceHud.hide();
+  refreshPlayerCard();
+  pages.reset(startScreen);
 }
 
 /** The championship hub of the chosen series (prompt 16 part C). */
 function showChampionship(chosen: RaceChoices): void {
   applyChoices(chosen);
-  setPaused(false);
-  setScreen("championship");
   championshipScreen.setPlayerName(progress.profile.card.name);
   championshipScreen.showHub(chosen.series, chosen.make);
+  pages.open(championshipScreen);
 }
 
 /** Races the season's next round: its track, grid, rivals and seed come from the season. */
@@ -843,11 +871,7 @@ function raceRound(season: Season): void {
   session = new RaceSession(setup.config, track, params, entrantNames(setup.grid));
   if (trackChanged) rebuildRenderer(choices.quality);
   else setRaceCars(session);
-  playerContacts = 0;
-  playerOnWall = false;
-  hints.reset();
-  setPaused(false);
-  setScreen("race");
+  enterRace();
 }
 
 /**
@@ -886,15 +910,16 @@ function finishRound(): void {
     ...(seasonEnd !== undefined ? { seasonEnd } : {}),
   });
   setPaused(false);
-  setScreen("championship");
+  raceHud.hide();
   championshipScreen.setPlayerName(progress.profile.card.name);
   championshipScreen.showRound(season, award);
+  pages.reset(startScreen, championshipScreen);
 }
 
 resizeRenderer();
 platform.onResize(resizeRenderer);
 platform.onVisibilityChange((hidden) => {
-  if (hidden && screen === "race") setPaused(true);
+  if (hidden && pages.top === undefined) setPaused(true);
   audio.setHidden(hidden);
 });
 platform.onBlur(() => input.releaseAll());
@@ -956,27 +981,6 @@ function timedStep(): void {
 
 const NO_ACTIONS: ReadonlySet<InputAction> = new Set();
 
-/** Menu sounds: a tick for moving between options, a click for confirm and back. */
-const MENU_SOUNDS: readonly (readonly [InputAction, UiSound])[] = [
-  ["up", "move"],
-  ["down", "move"],
-  ["left", "move"],
-  ["right", "move"],
-  ["confirm", "confirm"],
-  ["back", "back"],
-];
-
-function menuSounds(actions: ReadonlySet<InputAction>): void {
-  const sound = MENU_SOUNDS.find(([action]) => actions.has(action));
-  if (sound) audio.ui(sound[1]);
-}
-
-// Mouse clicks on menu buttons click too (option cards toggle, other buttons confirm).
-platform.root.addEventListener("click", (event) => {
-  const button = (event.target as Element | null)?.closest?.("button");
-  if (button) audio.ui(button.classList.contains("choice") ? "toggle" : "confirm");
-});
-
 /** The session the race sounds belong to (a new one starts them from the grid). */
 let audioSession: RaceSession | undefined;
 
@@ -985,9 +989,9 @@ let audioSession: RaceSession | undefined;
  * are silent), the menu music elsewhere; then one frame of race sound.
  */
 function updateAudio(frameSeconds: number): void {
-  const racing = screen === "race" && !paused && round?.finishing !== true;
-  audio.setMode(racing ? "race" : screen === "race" ? "paused" : "menu");
-  if (screen === "race" && session !== audioSession) {
+  const racing = inRace() && !paused && round?.finishing !== true;
+  audio.setMode(racing ? "race" : inRace() ? "paused" : "menu");
+  if (inRace() && session !== audioSession) {
     audioSession = session;
     audio.newRace();
   }
@@ -1019,12 +1023,8 @@ function frame(): void {
   if (actions.has("toggleDebug")) debugHud.toggle();
   if (actions.has("toggleStandings")) raceHud.toggleStandings();
   if (actions.has("toggleTyres")) raceHud.toggleTyres();
-  if (actions.has("pitService") && screen === "race") session.togglePitService();
+  if (actions.has("pitService") && inRace()) session.togglePitService();
   if (actions.has("toggleMute")) applySettings({ ...settings, muted: !settings.muted });
-  const pauseKey = actions.has("pause") || actions.has("forcePause");
-  if (screen === "race" && !menu && pauseKey) audio.ui("toggle");
-  else if (screen !== "race" || menu || paused) menuSounds(actions);
-
   let alpha = 1;
   let steps = 0;
   if (levelUp.update(frameActions, frameSeconds)) {
@@ -1032,21 +1032,21 @@ function frame(): void {
     // screens behind it run on without input.
     actions = NO_ACTIONS;
   }
-  if (menu) {
-    menu.handle(actions);
-  } else if (screen === "start") {
-    startScreen.handle(actions);
-  } else if (screen === "championship") {
-    championshipScreen.handle(actions);
-  } else if (screen === "garage") {
-    garageScreen.handle(actions);
-  } else if (screen === "race" && round?.finishing) {
+  const top = pages.top;
+  if (top) {
+    // P and Start resume, as they paused (Esc is Back, which resumes too).
+    if (top === pauseMenu && actions.has("pause") && !actions.has("back")) {
+      audio.ui("toggle");
+      setPaused(false);
+    } else pages.handle(actions);
+    pages.top?.tick(frameSeconds);
+  }
+  if (inRace() && round?.finishing) {
     finishRound();
-  } else if (screen === "results") {
-    resultsScreen.handle(actions);
+  } else if (top === resultsScreen) {
     // The other cars race on behind the results until they have all taken the flag.
     // (A time trial stops at its results: no car races on.)
-    if (screen === "results" && session.race.phase !== "finished" && !activeTrial()) {
+    if (pages.top === resultsScreen && session.race.phase !== "finished" && !activeTrial()) {
       const clock = advanceClock(accumulator, frameSeconds * timeScale);
       accumulator = clock.accumulator;
       alpha = clock.alpha;
@@ -1054,10 +1054,12 @@ function frame(): void {
       for (let i = 0; i < steps; i++) timedStep();
       if (!activeTrial()) resultsScreen.update(session.classification(), session.result());
     }
-  } else {
+  } else if (top === undefined && pages.top === undefined) {
     if (actions.has("forcePause")) setPaused(true, "Controller disconnected");
-    else if (actions.has("pause")) setPaused(!paused);
-    else if (paused) pauseOverlay.handle(actions);
+    else if (actions.has("pause")) {
+      audio.ui("toggle");
+      setPaused(true);
+    }
     if (!paused) {
       const clock = advanceClock(accumulator, frameSeconds * timeScale);
       accumulator = clock.accumulator;
@@ -1074,7 +1076,7 @@ function frame(): void {
       if (done) {
         if (round) {
           round = { ...round, finishing: true };
-        } else setScreen("results");
+        } else showResults();
       }
     }
   }
@@ -1104,7 +1106,7 @@ function frame(): void {
   if (testing.drawing)
     renderer.render(poses, session.playerIndex, Math.min(frameSeconds, CAMERA_MAX_FRAME_SECONDS));
   updateAudio(frameSeconds);
-  if (screen === "race") {
+  if (inRace()) {
     const hud = testing.hud ? { ...session.hud(), ...testing.hud } : session.hud();
     raceHud.update(
       hud,
@@ -1129,7 +1131,7 @@ function frame(): void {
       if (started) saveSeenHints(platform.storage, hints.seen);
     }
   }
-  const racingNow = screen === "race" && !paused && !round?.finishing;
+  const racingNow = inRace() && !paused && !round?.finishing;
   suggestLowGraphics(racingNow && session.race.phase === "racing", frameSeconds);
   const hint = racingNow ? hints.current : undefined;
   if (hint !== hintShown) {
@@ -1155,5 +1157,5 @@ function frame(): void {
   platform.requestFrame(frame);
 }
 
-setScreen("start");
+showStart();
 platform.requestFrame(frame);

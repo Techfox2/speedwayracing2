@@ -62,14 +62,15 @@ client/
     ├── build/            # the build's pre-compression plugin (Node; not game code)
     ├── input/            # keyboard, gamepad, combined input, steering, bindings and rebinding, vibration (+ tests)
     ├── game/             # fixed-step clock, interpolation, race session, standings, rate meter (+ tests)
-    ├── render/           # Three.js scene, toon materials and outlines, model loading, car model and motion, decals and signage, track mesh, venue, sky, quality presets (+ tests)
+    ├── render/           # Three.js scene, toon materials and outlines, model loading, car model and motion, decals and signage, track mesh, venue, sky, quality presets; the 3D stage behind the menus (stage.ts, stage-shots.ts) (+ tests)
     ├── theme/            # design tokens (colours, fonts, sizes, bands), CSS custom properties, font loading (+ tests)
     ├── viewer/           # dev-only model viewer (viewer.html)
     ├── styleboard/       # dev-only style board (styleboard.html): the design language on one page
     ├── hud/              # race HUD, debug overlay and formatting (+ tests)
-    ├── ui/               # start, results, championship and pause screens; how to play, settings, about, hints (+ tests)
+    ├── ui/               # the menu pages and the page system (page.ts: stack, focus, key bar; nav.ts: moving the focus) (+ tests)
     ├── e2e/              # test-only hooks (e2e build only)
-    └── style.css
+    ├── styles/           # one CSS file per screen; base.css and page.css hold the shapes they share
+    └── style.css         # imports them in order
 ```
 
 ## Rules

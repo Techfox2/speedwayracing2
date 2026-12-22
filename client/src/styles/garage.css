@@ -1,0 +1,143 @@
+/* Garage (docs/art-and-audio/design-language.md). Sizes are in UI units (--u). */
+
+/* --- The garage (prompt 21 part B) ---------------------------------------------------- */
+
+/* The panel sits on the left; the stand with the player's car shows on the right (no scrim). */
+.garage-screen {
+  overflow-y: auto;
+  align-items: safe center;
+  justify-content: flex-start;
+  padding-left: clamp(calc(12 * var(--u)), 4vw, calc(56 * var(--u)));
+  background: none;
+}
+
+.panel.garage {
+  display: grid;
+  gap: 0;
+  width: calc(480 * var(--u));
+  min-width: 0;
+  box-sizing: border-box;
+  max-width: calc(100vw - calc(24 * var(--u)));
+  margin: calc(8 * var(--u)) 0;
+  padding: calc(12 * var(--u)) calc(24 * var(--u)) calc(12 * var(--u));
+  text-align: left;
+}
+
+.garage-title {
+  margin: 0 0 calc(2 * var(--u));
+  font-family: var(--font-display);
+  font-size: var(--size-text-large);
+  font-weight: var(--font-display-weight);
+  letter-spacing: var(--font-display-tracking);
+  text-transform: uppercase;
+}
+
+.garage-row {
+  display: grid;
+  /* The arrows' shadows and the name box's outline stay inside the row. */
+  grid-template-columns: max(6.4em, calc(108 * var(--u))) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--control-gap) calc(10 * var(--u));
+  padding: calc(6 * var(--u)) calc(14 * var(--u)) calc(7 * var(--u)) calc(6 * var(--u));
+  border-left: var(--size-focus-ring) solid transparent;
+}
+
+.garage-row.focused {
+  border-left-color: var(--ui-accent);
+  background: var(--ui-panel-raised);
+}
+
+.garage-label {
+  margin: 0;
+}
+
+.garage-row .garage-note {
+  grid-column: 2;
+  margin: 0;
+  color: var(--ui-text-muted);
+  font-size: var(--size-text-small);
+  line-height: 1.15;
+}
+
+.garage-row .garage-note.warn {
+  color: var(--ui-accent);
+}
+
+.garage-row[data-row="actions"] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--control-gap);
+  justify-content: flex-end;
+  margin-top: calc(4 * var(--u));
+}
+
+.garage-row[data-row="actions"] .garage-note {
+  flex-basis: 100%;
+}
+
+.cycler {
+  display: flex;
+  align-items: center;
+  gap: var(--control-gap);
+  min-width: 0;
+}
+
+.cycler .cycle {
+  flex: none;
+  min-width: 0;
+  padding: calc(2 * var(--u)) calc(8 * var(--u));
+}
+
+.garage-value {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: calc(6 * var(--u));
+  min-width: 0;
+}
+
+.garage-value .item-name {
+  min-width: 0;
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.garage-value.locked {
+  color: var(--ui-text-muted);
+}
+
+/* A two-tone colour chip (paint, helmet, sponsor), outlined in the UI's ink line. */
+.swatch {
+  display: inline-flex;
+  flex: none;
+  width: calc(28 * var(--u));
+  height: calc(16 * var(--u));
+  border: var(--outline) solid var(--ui-text-muted);
+  transform: skewX(var(--size-slant));
+}
+
+.swatch-part {
+  flex: 1 1 0;
+}
+
+.name-input {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: calc(3 * var(--u)) calc(8 * var(--u));
+  border: var(--outline) solid var(--ui-text-muted);
+  background: var(--ui-panel);
+  color: var(--ui-text);
+  font: inherit;
+  font-weight: 700;
+}
+
+.name-input:focus {
+  border-color: var(--ui-accent);
+  outline: var(--size-focus-ring) solid var(--ui-accent);
+}
+
+.garage-value.locked .swatch,
+.garage-value.locked .badge-icon {
+  opacity: 0.45;
+}

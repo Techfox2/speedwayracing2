@@ -1,0 +1,326 @@
+/*
+ * The game's UI in the design language (docs/art-and-audio/design-language.md): flat colour
+ * blocks, the 3D outline weight (--outline), hard offset shadows, slanted blocks and the
+ * palette roles. Every colour, font and size comes from the theme module as a custom
+ * property (client/src/theme/css.ts), and sizes are numbers of UI units (--u). This file has the
+ * shapes the screens share; each screen's own rules are in a file of its own.
+ */
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: var(--ui-panel);
+  color: var(--ui-text);
+  font-family: var(--font-text);
+  font-size: var(--size-text);
+}
+
+#app {
+  position: fixed;
+  inset: 0;
+}
+
+#app canvas {
+  display: block;
+}
+
+button {
+  font: inherit;
+  cursor: pointer;
+}
+
+/* A page longer than its window scrolls (ui/scroll-more.ts) and ends above a strip that says
+   there is more. */
+.scroll-sign {
+  position: absolute;
+  inset: auto 0 0;
+  height: calc(28 * var(--u));
+  background: var(--ui-panel);
+  color: var(--ui-accent);
+  font-size: var(--size-text-small);
+  font-weight: 700;
+  line-height: calc(28 * var(--u));
+  text-align: center;
+}
+
+.screen.scrolls {
+  bottom: calc(28 * var(--u));
+}
+
+.screen .panel::before,
+.hud-panel::before,
+.standings::before,
+.draft-meter::before,
+.tyre-panel::before,
+.pit-panel::before,
+.box-hint::before,
+.speedo::before,
+.wrong-way::before,
+.limits-warning::before,
+.debug-hud::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border: var(--outline) solid var(--ui-panel);
+  border-radius: var(--size-radius);
+  background: var(--ui-panel);
+  transform: skewX(var(--size-slant));
+}
+
+/* Screens without a menu page: loading, unsupported, an error. */
+.screen {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: safe center;
+  justify-content: center;
+  overflow-y: auto;
+  background: var(--ui-scrim-alpha);
+  color: var(--ui-text);
+}
+
+.display {
+  font-family: var(--font-display);
+  font-weight: var(--font-display-weight);
+  letter-spacing: var(--font-display-tracking);
+}
+
+.panel {
+  min-width: calc(340 * var(--u));
+  max-width: calc(460 * var(--u));
+  padding: calc(28 * var(--u)) calc(40 * var(--u));
+  /* Set here, not inherited: Chromium can keep an inherited size after the window changes. */
+  font-size: var(--size-text);
+  text-align: center;
+}
+
+/* Tall menu panels stay upright (a slant would cut into their content); buttons, choices,
+   HUD blocks and titles carry the slant. */
+.screen .panel::before {
+  transform: none;
+  box-shadow: calc(var(--size-shadow-offset) * 1.5) calc(var(--size-shadow-offset) * 1.5) 0
+    var(--ui-secondary);
+}
+
+.panel.wide {
+  max-width: calc(600 * var(--u));
+}
+
+.panel .league {
+  display: block;
+  width: calc(132 * var(--u));
+  margin: 0 auto calc(6 * var(--u));
+}
+
+.panel .title {
+  margin: 0 0 calc(6 * var(--u));
+  color: var(--ui-accent);
+  font-family: var(--font-display);
+  font-size: var(--size-heading);
+  font-weight: var(--font-display-weight);
+  letter-spacing: var(--font-display-tracking);
+  line-height: 1.1;
+  text-transform: uppercase;
+}
+
+.panel .subtitle,
+.panel .reason {
+  margin: 0 0 calc(20 * var(--u));
+  color: var(--ui-text-muted);
+}
+
+.panel .label {
+  margin: 0 0 calc(8 * var(--u));
+  color: var(--ui-text-muted);
+  font-size: var(--size-text-small);
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.panel .hint {
+  margin: calc(18 * var(--u)) 0 0;
+  color: var(--ui-text-muted);
+  font-size: var(--size-text-small);
+}
+
+.choices {
+  display: flex;
+  justify-content: center;
+  gap: var(--control-gap);
+  margin-bottom: var(--control-gap);
+}
+
+.choice {
+  min-width: calc(64 * var(--u));
+  padding: calc(8 * var(--u)) calc(14 * var(--u));
+  border: var(--outline) solid var(--ui-panel);
+  border-radius: var(--size-radius);
+  background: var(--ui-panel-raised);
+  color: var(--ui-text);
+  font-family: var(--font-display);
+  font-size: var(--size-text-large);
+  font-weight: var(--font-display-weight);
+  letter-spacing: var(--font-display-tracking);
+  transform: skewX(var(--size-slant));
+  transition:
+    background var(--motion-fast),
+    transform var(--motion-fast);
+}
+
+.choice.selected {
+  background: var(--ui-accent);
+  color: var(--ui-text-on-light);
+  box-shadow: var(--size-shadow-offset) var(--size-shadow-offset) 0 var(--ui-secondary);
+}
+
+/* The game's wordmark (prompt 18): an image heading, named for screen readers. */
+.panel .title.logo {
+  line-height: 0;
+}
+
+.title.logo .wordmark {
+  display: block;
+  height: calc(64 * var(--u));
+  margin: 0 auto;
+}
+
+.option-row {
+  margin: 0;
+  /* Room for the slanted cards' corners and their shadows. */
+  padding: calc(6 * var(--u)) calc(20 * var(--u)) calc(12 * var(--u));
+  border-left: var(--size-focus-ring) solid transparent;
+}
+
+/* Keyboard / gamepad focus: a raised block with the accent bar on the left. */
+.option-row.focused {
+  border-left-color: var(--ui-accent);
+  background: var(--ui-panel-raised);
+}
+
+.option-row.focused .label {
+  color: var(--ui-accent);
+}
+
+.primary,
+.secondary {
+  padding: calc(12 * var(--u)) calc(26 * var(--u));
+  border: var(--outline) solid var(--ui-panel);
+  border-radius: var(--size-radius);
+  font-family: var(--font-display);
+  font-size: var(--size-text-large);
+  font-weight: var(--font-display-weight);
+  letter-spacing: var(--font-display-tracking);
+  text-transform: uppercase;
+  transform: skewX(var(--size-slant));
+  box-shadow: var(--size-shadow-offset) var(--size-shadow-offset) 0 var(--ui-secondary);
+  transition:
+    transform var(--motion-fast),
+    box-shadow var(--motion-fast);
+}
+
+.primary {
+  background: var(--ui-accent);
+  color: var(--ui-text-on-light);
+}
+
+.secondary {
+  background: var(--ui-panel-raised);
+  color: var(--ui-text);
+}
+
+/* Focus (keyboard, gamepad or mouse): a ring in the light text colour outside the outline,
+   and the block lifts towards its shadow. */
+.primary.focused,
+.secondary.focused,
+.primary:focus-visible,
+.secondary:focus-visible,
+.choice:focus-visible {
+  outline: var(--size-focus-ring) solid var(--ui-text);
+  outline-offset: calc(2 * var(--u));
+}
+
+.primary.focused,
+.secondary.focused {
+  transform: skewX(var(--size-slant)) translate(calc(-2 * var(--u)), calc(-2 * var(--u)));
+  box-shadow: calc(var(--size-shadow-offset) + 2 * var(--u))
+    calc(var(--size-shadow-offset) + 2 * var(--u)) 0 var(--ui-secondary);
+}
+
+.panel .hint + .primary {
+  margin-top: calc(16 * var(--u));
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--control-gap);
+  margin-top: calc(20 * var(--u));
+}
+
+/* Series tag (badge and short name) on the HUD panel and the results screen. */
+.series-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(6 * var(--u));
+  font-size: var(--size-text-small);
+  font-weight: 700;
+}
+
+.series-tag .series-badge {
+  width: calc(28 * var(--u));
+  height: calc(28 * var(--u));
+}
+
+/* --- SRL GT makes (prompt 17) ------------------------------------------------------- */
+
+/* A make's mark beside a driver: HUD standings, results, championship tables. */
+.make-mark {
+  width: 1.2em;
+  height: 1.2em;
+  margin-right: 0.35em;
+  vertical-align: -0.25em;
+}
+
+/* In tables the mark keeps to the text's height, so a row is no taller than without it. */
+td .make-mark {
+  width: 1em;
+  height: 1em;
+  vertical-align: -0.12em;
+}
+
+.primary.small,
+.secondary.small {
+  padding: calc(5 * var(--u)) calc(16 * var(--u));
+  font-size: var(--size-text);
+}
+
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--control-gap);
+  margin-bottom: var(--control-gap);
+}
+
+.choice.tab {
+  min-width: 0;
+  padding: calc(5 * var(--u)) calc(12 * var(--u));
+  font-size: var(--size-text);
+}
+
+/* The tab bar takes focus above the first row (↑ from it); ←/→ there switch tabs. */
+.tabs.focused .choice.tab.focused {
+  outline: var(--size-focus-ring) solid var(--ui-accent);
+  outline-offset: calc(2 * var(--u));
+}
+
+/* Hidden beats every display rule. */
+[hidden] {
+  /* biome-ignore lint/complexity/noImportantStyles: `hidden` must win over any layout. */
+  display: none !important;
+}

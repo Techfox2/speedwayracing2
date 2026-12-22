@@ -1,6 +1,7 @@
 // The web server the browser tests use: the e2e build (client/dist-e2e) on port 4173. A script
 // run alone starts its own; under `pnpm e2e` (run-all.mjs) one server is shared by scripts that
-// run side by side, and E2E_SERVER tells them so.
+// run side by side, and E2E_SERVER tells them so. (With E2E_PORT too, a script tests another
+// server you started, e.g. of a second build.)
 import { spawn } from "node:child_process";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";

@@ -638,12 +638,30 @@ export const PLAYER_HELMETS: Readonly<
   "prestige-halo": { name: "Halo", shell: tint(SWATCH.warmGrey, 0.6), trim: SWATCH.yellow },
 };
 
-/** The garage's preview stand (prompt 21 part B): a backdrop, the turntable and its rim. */
-export const GARAGE = {
-  backdrop: blend(SWATCH.ink, SWATCH.periwinkle, 0.18),
-  floor: blend(SWATCH.ink, SWATCH.warmGrey, 0.14),
-  stand: tint(SWATCH.warmGrey, 0.35),
+/**
+ * The academy's pit garage: the 3D stage behind every menu (prompt 22 part B). Mid tones, so
+ * the car in the middle (any paint) is the brightest or darkest thing in the picture.
+ */
+export const STAGE = {
+  floor: shade(SWATCH.warmGrey, 0.34),
+  floorTile: shade(SWATCH.warmGrey, 0.42),
+  line: SWATCH.yellow,
+  stand: tint(SWATCH.warmGrey, 0.3),
   standRim: SWATCH.yellow,
+  wall: shade(SWATCH.periwinkle, 0.22),
+  wallLow: shade(SWATCH.periwinkle, 0.5),
+  stripeA: SWATCH.teal,
+  stripeB: SWATCH.yellow,
+  frame: SWATCH.ink,
+  lamp: tint(SWATCH.yellow, 0.7),
+  cabinet: SWATCH.deepRed,
+  cabinetTop: shade(SWATCH.warmGrey, 0.2),
+  drawer: tint(SWATCH.warmGrey, 0.35),
+  tyre: shade(SWATCH.ink, 0.15),
+  rim: shade(SWATCH.warmGrey, 0.15),
+  crate: SWATCH.teal,
+  pedestal: SWATCH.ink,
+  visor: blend(SWATCH.ink, SWATCH.cyan, 0.28),
 } as const satisfies Record<string, Hex>;
 
 /**

@@ -21,6 +21,10 @@ Write entries for players, not developers ("Added night races on all ovals", not
 
 ### Changed
 
+- **Menus that fill the screen:** no more boxes in the middle of a window. Your own car stands in the academy's pit garage behind every menu, and the camera moves to a new angle for each page.
+- **Bigger text and buttons on bigger screens:** the whole interface now grows with your window. Settings has a new **Text and buttons** choice, from 80% to 130%.
+- **One bar of keys at the bottom:** it shows what the keys or buttons do on this page, for the keyboard, the gamepad or the mouse, whichever you used last. Esc or Ⓑ always goes back exactly one page.
+
 ### Fixed
 
 - Buttons, their shadows and the text around them no longer overlap on any screen, at any window size or browser zoom. Track facts keep each number with its unit, long names wrap instead of being cut off, and warnings and tips in a race never cover each other.
