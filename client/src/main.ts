@@ -50,13 +50,21 @@ import { FrameLimiter } from "./game/frame-cap.js";
 import { interpolateCar } from "./game/interpolate.js";
 import { Progress, type RaceAward } from "./game/progress.js";
 import { RateMeter } from "./game/rate-meter.js";
-import { type RaceHudData, RaceSession } from "./game/session.js";
-import { carNumber, entrantNames, setPlayerName, towerRows } from "./game/standings.js";
+import { RaceSession } from "./game/session.js";
+import {
+  carNumber,
+  entrantNames,
+  quickRaceNames,
+  setPlayerName,
+  towerRows,
+} from "./game/standings.js";
 import { TimeTrialRun } from "./game/time-trial.js";
 import { DebugHud } from "./hud/debug-hud.js";
 import { formatLapTime, ordinal } from "./hud/format.js";
-import { RaceHud } from "./hud/race-hud.js";
+import { RaceMoments } from "./hud/moments.js";
+import { type HudOverride, RaceHud } from "./hud/race-hud.js";
 import { RaceIntro } from "./hud/race-intro.js";
+import { SteadyGaps } from "./hud/steady-gaps.js";
 import { createGamepadInput, GAMEPAD_SETTINGS } from "./input/gamepad.js";
 import { combineInputs, type InputAction, type InputSource } from "./input/input-source.js";
 import { createKeyboardInput } from "./input/keyboard.js";
@@ -217,7 +225,7 @@ function resolveChoices(c: RaceChoices) {
  * What the layout test sets (prompt 22, e2e build only): the 3D drawing off (it measures the
  * HTML, at many window sizes) and values put over the HUD's own (every panel at once).
  */
-const testing: { drawing: boolean; hud: Partial<RaceHudData> | undefined } = {
+const testing: { drawing: boolean; hud: HudOverride | undefined } = {
   drawing: true,
   hud: undefined,
 };
@@ -236,6 +244,9 @@ let renderer = new GameRenderer(
 );
 const raceHud = new RaceHud(platform.root);
 const debugHud = new DebugHud(platform.root);
+/** Callouts for a gained place, the fastest lap, the last lap and the finish (prompt 22). */
+const moments = new RaceMoments();
+const steadyGaps = new SteadyGaps();
 const pauseMenu = new PauseOverlay({
   resume: () => setPaused(false),
   howToPlay: () => openMenu("howToPlay"),
@@ -298,7 +309,12 @@ function newSession(): RaceSession {
           makes: gtGridMakes(carCount(base), playerSlot(base), choices.make, seed),
         }
       : base;
-  const next = new RaceSession(config, track, params);
+  const next = new RaceSession(
+    config,
+    track,
+    params,
+    quickRaceNames(config, carCount(config), playerSlot(config)),
+  );
   setRaceCars(next);
   return next;
 }
@@ -422,7 +438,8 @@ function carLooks(race: RaceSession) {
     }
     const works = make !== undefined && !worksSeen.has(make);
     if (make !== undefined) worksSeen.add(make);
-    return { number: carNumber(c.id), ...withMake, ...(works ? { works: true } : {}) };
+    const number = Number(race.names?.[i]?.number ?? carNumber(c.id));
+    return { number, ...withMake, ...(works ? { works: true } : {}) };
   });
 }
 
@@ -975,6 +992,7 @@ function enterRace(): void {
   playerContacts = 0;
   playerOnWall = false;
   hints.reset();
+  moments.reset();
   setPaused(false);
   raceHud.setSeries(session.config.carClass as SeriesId);
   raceHud.hide();
@@ -1428,13 +1446,27 @@ function frame(): void {
   updateAudio(frameSeconds);
   if (inRace()) {
     const hud = testing.hud ? { ...session.hud(), ...testing.hud } : session.hud();
-    raceHud.update(
-      hud,
-      pose.speed,
-      raceSeconds(session.race),
-      session.standings(),
-      run?.hud(session.race.step, session.timeTrialSplits),
-    );
+    const rows = session.standings();
+    if (!run && !paused && !round?.finishing && !holding) {
+      if (actions.has("confirm")) moments.skip();
+      moments.update(
+        {
+          ...hud,
+          raceSeconds: raceSeconds(session.race),
+          behind: rows[hud.position]?.label,
+        },
+        Math.min(frameSeconds, CAMERA_MAX_FRAME_SECONDS),
+      );
+    }
+    raceHud.update({
+      race: hud,
+      speed: pose.speed,
+      topSpeed: session.playerParams.topSpeed,
+      raceSeconds: raceSeconds(session.race),
+      standings: steadyGaps.rows(rows, raceSeconds(session.race)),
+      moment: testing.hud?.moment ?? moments.current,
+      timeTrial: run?.hud(session.race.step, session.timeTrialSplits),
+    });
     if (!paused && !round?.finishing && !holding) {
       const started = hints.update(
         {

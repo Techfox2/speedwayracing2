@@ -104,6 +104,25 @@ export async function contrastStates({ browser, url, check }) {
       await check(page, `race, moment ${i + 1}`);
       await page.evaluate(() => window.__gameE2E.setTimeScale(4));
     }
+    // What the HUD shows only now and then, on its own plates.
+    await page.evaluate(() => window.__gameE2E.setTimeScale(0));
+    for (const kind of ["place", "fastest"]) {
+      await page.evaluate(
+        (k) =>
+          window.__gameE2E.overrideHud({
+            moment: { kind: k, title: "Up to 3rd", text: "Past Marsh-Quayle" },
+            draft: 1,
+            tyres: { fl: 0.81, fr: 0.93, rl: 0.72, rr: 0.88 },
+            limitsMessage: "⚠ TRACK LIMITS · WARNING 1/3",
+            penaltySeconds: 3,
+            lapTimes: true,
+          }),
+        kind,
+      );
+      await page.waitForTimeout(600);
+      await check(page, `race, everything on the HUD (${kind})`);
+    }
+    await page.evaluate(() => window.__gameE2E.overrideHud(null));
     await page.keyboard.press("Escape");
     await onPage(page, "pause");
     await check(page, "pause");

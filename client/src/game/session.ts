@@ -90,6 +90,8 @@ export interface RaceHudData {
   /** False if the last lap missed a checkpoint and did not count. */
   readonly lastLapValid: boolean;
   readonly bestLap: number | undefined;
+  /** The player's best lap is the best of the race so far (prompt 22). */
+  readonly holdsFastestLap: boolean;
   readonly wrongWay: boolean;
   readonly finished: boolean;
   /** Race position (1 = leading) and number of cars. */
@@ -243,7 +245,9 @@ export class RaceSession {
     const car = this.player;
     const laps = car.progress.laps;
     const last = laps[laps.length - 1];
-    const result = this.result();
+    const results = raceResults(this.race, this.track);
+    const result = results.find((r) => r.carId === this.playerIndex) ?? this.result();
+    const best = result.bestLapSeconds;
     return {
       countdown: countdownValue(this.race),
       lap: Math.min(car.progress.lapsCompleted + 1, this.config.laps),
@@ -251,7 +255,9 @@ export class RaceSession {
       currentLap: currentLapSeconds(this.race, car),
       lastLap: last === undefined ? undefined : last.steps / STEPS_PER_SECOND,
       lastLapValid: last?.valid ?? true,
-      bestLap: result.bestLapSeconds,
+      bestLap: best,
+      holdsFastestLap:
+        best !== undefined && results.every((r) => (r.bestLapSeconds ?? best) >= best),
       wrongWay: carWrongWay(car),
       finished: car.finished,
       position: result.position,

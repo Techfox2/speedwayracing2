@@ -263,7 +263,7 @@ const SWATCH_ROLES: Readonly<Record<keyof typeof SWATCH, string>> = {
   deepRed: "Loss, warnings (with ⚠ / ▼), tail lights",
   yellow: "Main accent, focus, the player (car, row, countdown)",
   teal: "Gain, best lap (with ★ / ▲); stock series",
-  cyan: "Second accent: draft meter",
+  cyan: "Second accent: the draft",
   periwinkle: "Secondary buttons, hard shadow of panels; open-wheel series",
   pink: "Livery and signage accent",
   purple: "Livery and signage accent",
@@ -541,8 +541,8 @@ function showPage(inner: HTMLElement, page: Page): void {
   if (hudInner) {
     const h = new RaceHud(hudInner);
     h.show();
-    h.update(
-      {
+    h.update({
+      race: {
         countdown: 0,
         lap: 2,
         laps: 3,
@@ -550,6 +550,7 @@ function showPage(inner: HTMLElement, page: Page): void {
         lastLap: 40.84,
         lastLapValid: true,
         bestLap: 40.84,
+        holdsFastestLap: true,
         wrongWay: false,
         finished: false,
         position: 3,
@@ -573,10 +574,12 @@ function showPage(inner: HTMLElement, page: Page): void {
           boxHint: false,
         },
       },
-      68.6,
-      60,
+      speed: 68.6,
+      topSpeed: 74,
+      raceSeconds: 60,
       standings,
-    );
+      moment: { kind: "place", title: "Up to 3rd", text: "Past Kettleby" },
+    });
   }
   const res = frame("Results", gridShot);
   const resInner = res.querySelector<HTMLElement>(".mock-inner");

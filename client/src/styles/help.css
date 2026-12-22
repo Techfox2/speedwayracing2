@@ -263,6 +263,7 @@
 }
 
 .panel.about .title.logo .wordmark {
+  margin-inline: 0;
   height: calc(72 * var(--u));
 }
 

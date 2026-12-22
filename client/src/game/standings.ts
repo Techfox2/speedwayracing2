@@ -1,11 +1,14 @@
 import {
+  CHAMPIONSHIP_DRIVERS,
   type GtMakeId,
   isGtMake,
   lapDistance,
   type RaceCar,
+  type RaceConfig,
   type RaceResult,
   type RaceState,
   raceResults,
+  type SeriesId,
   STEPS_PER_SECOND,
   type Track,
 } from "@game/shared";
@@ -14,8 +17,8 @@ import {
 const MIN_GAP_SPEED = 20;
 
 /**
- * Championship drivers by grid slot (prompt 16): the car number, a short label for the HUD
- * (the family name) and the full name for the results. Quick races have none.
+ * The drivers by grid slot (prompt 16; in quick races too since prompt 22): the car number,
+ * a short label for the HUD (the family name) and the full name for the results.
  */
 export interface CarName {
   readonly number: string;
@@ -31,11 +34,31 @@ export type CarNames = readonly (CarName | undefined)[];
 export function entrantNames(
   grid: readonly { readonly name: string; readonly number: string }[],
 ): CarNames {
-  return grid.map((e) => ({
-    number: e.number,
-    short: e.name.split(" ").pop() ?? e.name,
-    full: e.name,
-  }));
+  return grid.map(nameOf);
+}
+
+/**
+ * The drivers of a quick race (prompt 22): the series' championship drivers, each with their
+ * own number. In grid order, so they wear the same livery as in a season; in SRL GT each
+ * drives their own make as long as one of the make's drivers is left.
+ */
+export function quickRaceNames(config: RaceConfig, cars: number, player: number): CarNames {
+  const free = [...(CHAMPIONSHIP_DRIVERS[config.carClass as SeriesId] ?? [])];
+  return Array.from({ length: cars }, (_, slot) => {
+    if (slot === player) return undefined;
+    const make = config.makes?.[slot];
+    const i = make === undefined ? 0 : free.findIndex((d) => d.make === make);
+    const [driver] = free.splice(Math.max(0, i), 1);
+    return driver && nameOf(driver);
+  });
+}
+
+function nameOf(driver: { readonly name: string; readonly number: string }): CarName {
+  return {
+    number: driver.number,
+    short: driver.name.split(" ").pop() ?? driver.name,
+    full: driver.name,
+  };
 }
 
 /** The player's name from the player card (prompt 21 part B), for the results. */
@@ -47,8 +70,8 @@ export function setPlayerName(name: string): void {
 
 /**
  * Label of a car in the HUD and results: the player is "You" in the HUD and their card's
- * name in the results, AI cars "Car N", or in a championship the driver's name (short in the
- * HUD, full in the results).
+ * name in the results, AI cars the driver's name (short in the HUD, full in the results), or
+ * "Car N" without one.
  */
 export function carLabel(
   car: Pick<RaceCar, "id" | "driver">,

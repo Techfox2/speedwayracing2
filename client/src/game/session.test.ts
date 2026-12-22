@@ -1,4 +1,5 @@
 import {
+  CHAMPIONSHIP_DRIVERS,
   COUNTDOWN_STEPS,
   DEFAULT_RACE_CONFIG,
   lapChoices,
@@ -8,7 +9,7 @@ import {
 } from "@game/shared";
 import { describe, expect, it } from "vitest";
 import { RaceSession } from "./session.js";
-import { carLabel, lapsText, towerRows } from "./standings.js";
+import { carLabel, lapsText, quickRaceNames, towerRows } from "./standings.js";
 
 const { track, params } = resolveRaceConfig(DEFAULT_RACE_CONFIG);
 const THROTTLE = { steer: 0, throttle: 1, brake: 0 };
@@ -82,6 +83,20 @@ describe("labels", () => {
     ).toBe("Car 4");
     expect(lapsText(1)).toBe("+1 lap");
     expect(lapsText(2)).toBe("+2 laps");
+  });
+
+  it("names a quick race's drivers after the series' championship ones (prompt 22)", () => {
+    const names = quickRaceNames(EIGHT, 8, 7);
+    expect(names).toHaveLength(8);
+    expect(names[7]).toBeUndefined();
+    expect(names[0]).toEqual({ number: "4", short: "Halloway", full: "Wren Halloway" });
+    // SRL GT: every driver in their own make while the make has one left, and nobody twice.
+    const makes = ["cft", "cft", "ilvane", "ostvald", "brennvik", "cft", "cft", "ilvane"];
+    const gt = quickRaceNames({ ...EIGHT, carClass: "gt", makes }, 8, 7);
+    const known = CHAMPIONSHIP_DRIVERS.gt;
+    const makeOf = (i: number) => known.find((d) => d.name === gt[i]?.full)?.make;
+    for (const i of [0, 1, 2, 3, 4, 5]) expect(makeOf(i)).toBe(makes[i]);
+    expect(new Set(gt.slice(0, 7).map((n) => n?.full)).size).toBe(7);
   });
 
   it("feeds the timing tower the live running order, the player as 00", () => {

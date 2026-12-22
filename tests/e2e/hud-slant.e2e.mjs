@@ -1,7 +1,8 @@
 // Checks that the text of every slanted HUD block sits inside the block's slanted outline
 // (docs/art-and-audio/design-language.md, "Slanted blocks"): the standings list with 6, 8
-// and 12 cars, the position/lap panel, the speed, the draft meter, the tyre panel, the pit
-// panel with its stop timer (prompt 15), the wrong-way warning and the debug overlay, at
+// and 12 cars, the position plate, the lap panel, the last and best lap, a callout, the tyre
+// panel (worn), the pit panel with its stop timer (prompt 15), the wrong-way warning and the
+// debug overlay, at
 // 1280×720, 1920×1080 and a narrow 800×600 window, and that no two blocks come closer than
 // MIN_GAP (prompt 12: the wrong-way warning at 800×600). The menus are the layout test's
 // (layout.e2e.mjs, prompt 22). Run from the repo root
@@ -49,9 +50,10 @@ const MIN_GAP = 12;
 /** The slanted HUD blocks and the text cells measured inside each. */
 const BLOCKS = [
   { block: ".standings", cells: ".standings li > *" },
-  { block: ".hud-panel", cells: ".hud-panel .position, .hud-panel .row > *" },
-  { block: ".speedo", cells: ".speedo > *" },
-  { block: ".draft-meter", cells: ".draft-meter > *" },
+  { block: ".position-plate", cells: ".position-plate" },
+  { block: ".hud-panel", cells: ".hud-panel .lap-row > *, .hud-panel .current" },
+  { block: ".lap-times", cells: ".lap-times .row > *" },
+  { block: ".moment", cells: ".moment > *" },
   { block: ".tyre-panel", cells: ".tyre-panel > span:not(.tyres), .tyre-panel > .tyre-life" },
   // Prompt 15: the pit panel, shown with its stop timer as during a stop.
   { block: ".pit-panel", cells: ".pit-panel > *:not(.pit-timer), .pit-panel .pit-timer-text" },
@@ -201,6 +203,14 @@ try {
       for (const r of rows) r.classList.remove("player");
       rows[Math.floor(rows.length / 2) - 1].classList.add("player");
     });
+    // What shows only now and then: worn tyres, the last and best lap, a callout.
+    await page.evaluate(() =>
+      window.__gameE2E.overrideHud({
+        tyres: { fl: 0.81, fr: 0.93, rl: 0.72, rr: 0.88 },
+        lapTimes: true,
+        moment: { kind: "place", title: "Up to 12th", text: "Past Marsh-Quayle" },
+      }),
+    );
     // Show the debug overlay (F3) and the wrong-way warning so they are measured too.
     await page.keyboard.press("F3");
     await page.evaluate(() => {

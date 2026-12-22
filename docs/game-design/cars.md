@@ -138,7 +138,7 @@ The owner: "Can it also include tyre usage, so this can turn into pit stops late
 - **Track surface (prompt 13)**: each track's data has a tyre wear factor (`tyreWear` in its `TrackDef`, default 1) that multiplies the race setting in `stepCar`, like rougher or smoother tarmac: Proving Oval **1** (the reference), Brinecliff **1.8**, Dustvale and Larkmoor **1**. See [tracks.md](tracks.md) and W3.
 - **Fresh set**: `fitFreshTyres(state)` puts on four new tyres (exactly `FRESH_TYRES`); it is all a future pit stop has to do to the car.
 - **AI**: the drivers plan corner speeds with `carWearGrip` (the lower axle's wear grip), so they lift a little more on worn tyres instead of sliding.
-- **HUD**: a tyre panel with the four tyres and the worst tyre's life (T / gamepad X hides it, see [controls.md](controls.md)) and the wear of each tyre on the F3 overlay.
+- **HUD**: the four tyres as small shapes, and the worst tyre's life in figures once the wear matters (T / gamepad X hides it, see [controls.md](controls.md)) and the wear of each tyre on the F3 overlay.
 
 | Constant | Stock car | Open car |
 |---|---|---|

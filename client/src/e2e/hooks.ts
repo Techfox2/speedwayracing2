@@ -13,8 +13,9 @@ import {
   type Track,
 } from "@game/shared";
 import type { AudioState } from "../audio/audio.js";
-import type { PitHudData, RaceHudData } from "../game/session.js";
+import type { PitHudData } from "../game/session.js";
 import type { ClassificationRow } from "../game/standings.js";
+import type { HudOverride } from "../hud/race-hud.js";
 import type { InputSource } from "../input/input-source.js";
 import { roadCorners } from "../render/road-venue-layout.js";
 import type { CameraView, GameRenderer, RenderStats } from "../render/scene.js";
@@ -154,7 +155,7 @@ export interface E2EHost {
   /** Layout test (prompt 22): the 3D drawing on or off (the menus and the race run on). */
   setDrawing(on: boolean): void;
   /** Layout test: values put over the HUD's own, or null for the race's. */
-  overrideHud(values: Partial<RaceHudData> | null): void;
+  overrideHud(values: HudOverride | null): void;
   /** Runs the race `seconds` on at once (or to the player's finish); true once finished. */
   fastForward(seconds: number): boolean;
 }
@@ -264,7 +265,7 @@ declare global {
       /** Layout test (prompt 22): the 3D drawing on or off; the menus and the race run on. */
       setDrawing(on: boolean): void;
       /** Layout test: values put over the HUD's own, or null for the race's. */
-      overrideHud(values: Partial<RaceHudData> | null): void;
+      overrideHud(values: HudOverride | null): void;
       /** Runs the race `seconds` on at once (or to the player's finish); true once finished. */
       fastForward(seconds: number): boolean;
       /** Test-colour pixels anywhere in a normal frame from `view` (the colour must be unused). */

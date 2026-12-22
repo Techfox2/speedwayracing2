@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { blendShots, lineUp, moveEase, SHOTS, shotDistance } from "./stage-shots.js";
+import { blendShots, inColumn, lineUp, moveEase, SHOTS, shotDistance } from "./stage-shots.js";
 
 describe("the menu stage's camera (prompt 22)", () => {
   it("starts a move at the old shot and ends it exactly at the new one", () => {
@@ -29,5 +29,11 @@ describe("the menu stage's camera (prompt 22)", () => {
         expect(x / half).toBeCloseTo(((k + 0.5) / count) * 2 - 1, 6);
       });
     }
+  });
+
+  it("keeps a car in its column when it drives towards the camera", () => {
+    // The same angle from the camera: x over its distance.
+    expect(inColumn(4, 1.5, 12) / (12 - 1.5)).toBeCloseTo(4 / 12, 9);
+    expect(inColumn(4, 0, 12)).toBe(4);
   });
 });

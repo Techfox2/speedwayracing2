@@ -7,11 +7,11 @@
 .panel,
 .hud-panel,
 .standings,
-.draft-meter,
+.position-plate,
+.moment,
 .tyre-panel,
 .pit-panel,
 .box-hint,
-.speedo,
 .wrong-way,
 .limits-warning,
 .debug-hud {
@@ -36,9 +36,11 @@
   transform: none;
 }
 
+.hud-panel > * {
+  transform: skewX(calc(-1 * var(--size-slant)));
+}
+
 .standings li > *,
-.hud-panel .position,
-.hud-panel .row > *,
 .debug-hud .row > * {
   transform: skewX(calc(-1 * var(--size-slant)));
 }
@@ -47,7 +49,7 @@
 .debug-hud b,
 .laps .lap-time,
 .race-hud b,
-.speedo,
+.dial .value,
 .classification td,
 .standings .gap {
   font-variant-numeric: tabular-nums;
@@ -62,25 +64,75 @@
   pointer-events: none;
 }
 
-.hud-panel {
+/* Top right: lap and time, under them what shows for a while. Each block is slanted on its own,
+   so the lower ones stand a step further left: together they lean like one. */
+.hud-right {
   position: absolute;
-  top: calc(14 * var(--u));
-  right: calc(8 * var(--u) + 14px);
-  min-width: calc(190 * var(--u));
-  padding: calc(10 * var(--u)) calc(18 * var(--u));
+  top: calc(16 * var(--u));
+  right: calc(24 * var(--u));
+  display: flex;
+  flex-direction: column;
+  gap: calc(8 * var(--u) + 6px);
+  align-items: flex-end;
+}
+
+.hud-panel {
+  padding: calc(8 * var(--u)) calc(16 * var(--u) + 4px);
   font-size: var(--size-text);
-  line-height: 1.6;
+  line-height: 1.5;
+}
+
+.hud-panel .series-tag {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.hud-panel .series-badge {
+  width: calc(22 * var(--u));
+  height: calc(22 * var(--u));
+}
+
+.hud-panel .lap-row {
+  display: flex;
+  gap: calc(8 * var(--u));
+  align-items: baseline;
+  justify-content: flex-end;
+  line-height: 1.4;
+}
+
+.hud-panel .lap-row span {
+  color: var(--ui-text-muted);
+  font-weight: 700;
+}
+
+.hud-panel .lap-row b,
+.hud-panel .current {
+  font-family: var(--font-display);
+  font-weight: var(--font-display-weight);
+  letter-spacing: var(--font-display-tracking);
+}
+
+.hud-panel .lap-row b {
+  font-size: calc(var(--size-hud-big) * 0.8);
+}
+
+.hud-panel .current {
+  display: block;
+  font-size: calc(var(--size-text-large) * 1.1);
+  line-height: 1.45;
+  text-align: right;
 }
 
 .hud-panel .row {
   display: flex;
-  justify-content: space-between;
   gap: calc(18 * var(--u));
+  justify-content: space-between;
 }
 
 /* A hidden row (the penalty line before any penalty, the time trial's ghost line in a race)
    stays hidden: this selector outranks the plain [hidden] rule at the end of the file. */
-.hud-panel .row[hidden] {
+.hud-panel .row[hidden],
+.moment[hidden] {
   display: none;
 }
 
@@ -88,20 +140,10 @@
   color: var(--ui-text-muted);
 }
 
-.hud-panel .position {
-  color: var(--ui-accent);
-  font-family: var(--font-display);
-  font-size: var(--size-hud-big);
-  font-weight: var(--font-display-weight);
-  letter-spacing: var(--font-display-tracking);
-  line-height: 1.15;
-  text-align: right;
-}
-
-.hud-panel .row:nth-child(2) b {
-  font-family: var(--font-display);
-  font-size: var(--size-text-large);
-  font-weight: var(--font-display-weight);
+.lap-times {
+  min-width: calc(170 * var(--u));
+  margin-right: calc(13 * var(--u));
+  font-size: var(--size-text-small);
 }
 
 .hud-panel b.invalid {
@@ -114,15 +156,86 @@
   text-decoration: none;
 }
 
+/* A moment of the race: a gained place, the fastest lap, the last lap, the finish. */
+.moment {
+  display: flex;
+  flex-direction: column;
+  margin-right: calc(24 * var(--u));
+  padding: calc(6 * var(--u)) calc(20 * var(--u) + 4px);
+  color: var(--ui-text-on-light);
+  font-weight: 700;
+  text-align: right;
+  animation: moment-in var(--motion-pop) ease-out;
+}
+
+.moment::before {
+  border-color: var(--ui-panel);
+  background: var(--ui-accent);
+}
+
+.moment-title {
+  font-family: var(--font-display);
+  font-size: var(--size-heading);
+  font-weight: var(--font-display-weight);
+  letter-spacing: var(--font-display-tracking);
+  line-height: 1.1;
+  text-transform: uppercase;
+}
+
+.moment[data-kind="fastest"]::before {
+  background: var(--ui-gain);
+}
+
+@keyframes moment-in {
+  from {
+    transform: translateX(calc(60 * var(--u)));
+    opacity: 0;
+  }
+}
+
+/* Lower left: the player's place, as large as the speed opposite. */
+.position-plate {
+  position: absolute;
+  bottom: calc(18 * var(--u));
+  left: calc(26 * var(--u));
+  padding: 0 calc(22 * var(--u));
+  color: var(--ui-text-on-light);
+  font-family: var(--font-display);
+  font-weight: var(--font-display-weight);
+  letter-spacing: var(--font-display-tracking);
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
+.position-plate::before {
+  border-color: var(--ui-panel);
+  background: var(--ui-accent);
+}
+
+.place {
+  font-size: calc(var(--size-hud-big) * 2.1);
+  font-weight: inherit;
+}
+
+.position-plate .of {
+  font-size: calc(var(--size-hud-big) * 0.8);
+}
+
+.position-plate.words {
+  padding-block: calc(8 * var(--u));
+  font-size: var(--size-heading);
+  text-transform: uppercase;
+}
+
 .standings {
   position: absolute;
-  top: calc(14 * var(--u));
-  left: calc(18 * var(--u));
+  top: calc(16 * var(--u));
+  left: calc(24 * var(--u));
   min-width: calc(180 * var(--u));
   margin: 0;
-  padding: calc(8 * var(--u)) calc(14 * var(--u));
+  padding: calc(6 * var(--u)) calc(12 * var(--u));
   font-size: var(--size-text-small);
-  line-height: 1.6;
+  line-height: 1.5;
   list-style: none;
   /* Slanted from its bottom edge, so a longer list leans further right at the top and never
      past the window's left edge. */
@@ -162,47 +275,104 @@
   color: var(--ui-text-on-light);
 }
 
-.draft-meter {
+/* Lower right: the speed dial. A round ink disc, the only round thing on the HUD: the wide arc
+   is the speed in the player's yellow, the thin one around it the draft, only in a draft. */
+.dial {
   position: absolute;
   right: calc(22 * var(--u));
-  bottom: calc(90 * var(--u));
+  bottom: calc(18 * var(--u));
   display: flex;
-  gap: calc(10 * var(--u));
+  flex-direction: column;
   align-items: center;
-  padding: calc(6 * var(--u)) calc(14 * var(--u));
+  justify-content: center;
+  width: calc(172 * var(--u));
+  height: calc(172 * var(--u));
+  border: var(--outline) solid var(--ui-panel);
+  border-radius: 50%;
+  background: var(--ui-panel);
+  box-shadow: var(--size-shadow-offset) var(--size-shadow-offset) 0 var(--ui-secondary);
+}
+
+.dial svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.dial path {
+  fill: none;
+}
+
+.dial-track {
+  stroke: var(--ui-panel-raised);
+  stroke-width: 14;
+}
+
+.dial-fill {
+  stroke: var(--ui-accent);
+  stroke-width: 14;
+  stroke-dasharray: 0 200;
+}
+
+/* Ink gaps that cut the arc into blocks. */
+.dial-ticks {
+  stroke: var(--ui-panel);
+  stroke-width: 16;
+  stroke-dasharray: 0.9 4.1;
+  stroke-dashoffset: 0.45;
+}
+
+.dial-draft {
+  stroke: var(--ui-accent-2);
+  stroke-width: 6;
+  stroke-dasharray: 0 200;
+  visibility: hidden;
+}
+
+.dial.drafting .dial-draft {
+  visibility: visible;
+}
+
+.dial .value,
+.dial .unit,
+.draft-tag {
+  position: relative;
+}
+
+.dial .value {
+  font-family: var(--font-display);
+  font-size: calc(var(--size-hud-big) * 1.5);
+  font-weight: var(--font-display-weight);
+  letter-spacing: var(--font-display-tracking);
+  line-height: 1;
+}
+
+.dial .unit {
   color: var(--ui-text-muted);
   font-size: var(--size-text-small);
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  line-height: 1.2;
 }
 
-.draft-meter.active {
+.draft-tag {
+  position: absolute;
+  bottom: calc(8 * var(--u));
   color: var(--ui-accent-2);
-}
-
-.draft-meter .bar {
-  width: calc(120 * var(--u));
-  height: calc(10 * var(--u));
-  overflow: hidden;
-  border: var(--outline) solid var(--ui-rule);
-  background: var(--ui-panel);
-  transform: skewX(var(--size-slant));
-}
-
-.draft-meter .fill {
-  width: 0;
-  height: 100%;
-  background: var(--ui-accent-2);
+  font-size: var(--size-text-small);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  line-height: 1.2;
+  text-transform: uppercase;
 }
 
 /* Tyre panel (prompt 12): four slanted tyre shapes as seen from above, each filled from
    the bottom to its remaining life in a colour mixed from gain (fresh) to loss (worn), and
-   the most worn tyre's life in figures; a warning sign past the cliff (never colour alone). */
+   the most worn tyre's life in figures; a warning sign past the cliff (never colour alone).
+   Beside the dial; only the four shapes until the wear matters (prompt 22). */
 .tyre-panel {
   position: absolute;
-  right: calc(22 * var(--u));
-  bottom: calc(138 * var(--u));
+  right: calc(214 * var(--u));
+  bottom: calc(18 * var(--u));
   display: flex;
   gap: calc(10 * var(--u));
   align-items: center;
@@ -262,9 +432,9 @@
 .pit-panel,
 .box-hint {
   position: absolute;
-  right: calc(22 * var(--u));
-  /* Clear of the tyre panel below (138 px up, about 56 px tall) with a gap. */
-  bottom: calc(210 * var(--u));
+  right: calc(28 * var(--u));
+  /* Clear of the dial below (18 units up, 172 tall) with a gap. */
+  bottom: calc(196 * var(--u) + 10px);
   display: flex;
   gap: calc(10 * var(--u));
   align-items: center;
@@ -331,23 +501,6 @@
   letter-spacing: 0.02em;
 }
 
-.speedo {
-  position: absolute;
-  right: calc(22 * var(--u));
-  bottom: calc(18 * var(--u));
-  padding: calc(4 * var(--u)) calc(16 * var(--u));
-  font-family: var(--font-display);
-  font-size: calc(var(--size-hud-big) * 0.8);
-  font-weight: var(--font-display-weight);
-  letter-spacing: var(--font-display-tracking);
-}
-
-.speedo .unit {
-  margin-left: calc(6 * var(--u));
-  color: var(--ui-text-muted);
-  font-size: var(--size-text-small);
-}
-
 .countdown {
   position: absolute;
   top: 26%;
@@ -374,7 +527,7 @@
    counts their shadows. */
 .hud-messages {
   position: absolute;
-  top: 16%;
+  top: calc(18 * var(--u));
   left: 50%;
   display: flex;
   flex-direction: column;
@@ -437,16 +590,18 @@
   box-shadow: var(--size-shadow-offset) var(--size-shadow-offset) 0 var(--ui-panel);
 }
 
-/* In a narrow window the warning sits between the standings and the position panel: a
+/* In a narrow window the warning sits between the standings and the lap panel: a
    smaller block keeps it clear of both (prompt 12; hud-slant e2e checks the gap). */
 
 /* --- Debug overlay (F3) ------------------------------------------------------------- */
 
 .debug-hud {
   position: absolute;
-  bottom: calc(14 * var(--u));
-  left: calc(18 * var(--u));
-  min-width: calc(190 * var(--u));
+  bottom: calc(136 * var(--u));
+  left: calc(24 * var(--u));
+  display: grid;
+  grid-template-columns: auto auto;
+  column-gap: calc(24 * var(--u));
   padding: calc(10 * var(--u)) calc(16 * var(--u));
   color: var(--ui-text);
   font-size: var(--size-text-small);
@@ -458,13 +613,19 @@
 .debug-hud .row {
   display: flex;
   justify-content: space-between;
-  gap: calc(16 * var(--u));
+  gap: calc(10 * var(--u));
+}
+
+/* The four tyres' wear is the long line: it takes the whole width. */
+.debug-hud .row:has([data-debug="wear"]) {
+  grid-column: 1 / -1;
 }
 
 /* --- Accessibility -------------------------------------------------------------------- */
 
 @media (prefers-reduced-motion: reduce) {
-  .countdown {
+  .countdown,
+  .moment {
     animation: none;
   }
 
@@ -482,7 +643,7 @@
   display: flex;
   gap: calc(10 * var(--u));
   align-items: center;
-  max-width: min(calc(580 * var(--u)), 38vw);
+  max-width: min(calc(580 * var(--u)), 34vw);
   padding: calc(8 * var(--u)) calc(18 * var(--u));
   font-weight: 700;
   isolation: isolate;

@@ -190,6 +190,8 @@ const FULL_HUD = {
   tyres: { fl: 0.81, fr: 0.93, rl: 0.72, rr: 0.88 },
   limitsMessage: LIMITS_MESSAGE,
   penaltySeconds: 15,
+  lapTimes: true,
+  moment: { kind: "place", title: "Up to 12th", text: "Past Marsh-Quayle" },
 };
 const PIT = {
   available: true,
@@ -205,6 +207,16 @@ const PIT = {
 const HUD_STATES = [
   ["everything, in the pits", { ...FULL_HUD, pit: { ...PIT, phase: "service" } }],
   ["everything, box this lap", { ...FULL_HUD, pit: { ...PIT, phase: "out", boxHint: true } }],
+  [
+    "quiet",
+    {
+      position: 7,
+      tyres: { fl: 0, fr: 0, rl: 0, rr: 0 },
+      draft: 0,
+      lapTimes: false,
+      pit: { ...PIT, phase: "out" },
+    },
+  ],
   ["wrong way", { ...FULL_HUD, wrongWay: true, pit: { ...PIT, phase: "stopping" } }],
   // No track-limits banner here: nobody can have cut a corner on the grid.
   [
@@ -508,7 +520,7 @@ scenarios.push({
     await ready();
     await race(page, () => startTimeTrial(page, { series: "gt", make: "brennvik" }), 60);
     // Alone on the track: no standings.
-    await setHud(page, { ...FULL_HUD, position: 1, cars: 1 });
+    await setHud(page, { ...FULL_HUD, position: 1, cars: 1, moment: undefined });
     await check("race HUD: everything", ".race-hud", '[data-field="first-race-hint"]');
     await setHud(page, null);
     await page.keyboard.press("Escape");

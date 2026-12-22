@@ -52,7 +52,7 @@ export const UI = {
   textOnLight: SWATCH.ink,
   /** Main accent: primary buttons, focus ring, the player's row, countdown. */
   accent: SWATCH.yellow,
-  /** Second accent: draft meter, secondary highlights. */
+  /** Second accent: the draft, secondary highlights. */
   accent2: SWATCH.cyan,
   /** Gain / best (always with ▲ or ★). */
   gain: SWATCH.teal,

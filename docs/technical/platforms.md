@@ -108,6 +108,21 @@ Download: the venue model grows to 1.06 MB (new props, and a gantry and footbrid
 
 Frame rate has not been measured on a real GPU yet: the test machine has none, and software rendering (SwiftShader, 1280×720, pixel ratio 1) gives 26 fps before, 17 fps on Low and 6 fps on High, which shows Low is clearly cheaper but says little about an integrated GPU. TODO(open-question #32): measure on a mid-range laptop and adjust High if it misses 60 fps.
 
+### Measured numbers (prompt 22, the new menus and race display)
+
+Same method: software rendering, 1280×720 at pixel ratio 1, the Proving Oval with 12 stock cars and the autopilot. The menu before was the start screen over a parked grid on the whole track; now it is the pit garage, a small scene of its own.
+
+| | Before | Now |
+|---|---|---|
+| Main menu, Low | 137 ms · 76 draw calls / 431k triangles | **68 ms** · 15 / 46k |
+| Main menu, High | 465 ms · 149 / 1.60M | **133 ms** · 21 / 76k |
+| Race, Low | 93 ms | 93 ms |
+| Race, High (median of three 20 s runs) | 242 ms | 234 ms |
+
+Menu and Low rows are the mean of two 10 s runs. Runs of the same build differ by up to 15% on this machine, and more on High, where a run also depends on how the cars bunch up: read the race rows as "no change". They say nothing about a real GPU (#32). The race itself draws what it drew before: `pnpm track check --all` stays within 100 draw calls / 700k triangles per view on Low (worst: Fernhallow Park, 84 / 520k). The track page and race setup show the real venue behind them (race setup: 75 / 430k on Low).
+
+Download (production build): JavaScript 1.03 MB, CSS 63 kB, **about 4.1 MB in total uncompressed** with every car, prop, font and icon, most of it models; text files and models also have Brotli copies. The new interface added about 40 kB of game code and 29 kB of styles (about 20 kB gzipped together), and no pictures, fonts or libraries. Well within the 15–20 MB budget.
+
 ## Web release (prompt 18 part D)
 
 The first public release is **0.1.0**, free in desktop browsers, with no ads, purchases, accounts, analytics or cookies: the game keeps the player's settings and seasons in the browser's storage and sends nothing anywhere.

@@ -52,11 +52,11 @@ button {
 .screen .panel::before,
 .hud-panel::before,
 .standings::before,
-.draft-meter::before,
+.position-plate::before,
 .tyre-panel::before,
 .pit-panel::before,
 .box-hint::before,
-.speedo::before,
+.moment::before,
 .wrong-way::before,
 .limits-warning::before,
 .debug-hud::before {

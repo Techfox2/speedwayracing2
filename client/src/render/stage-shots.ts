@@ -155,3 +155,11 @@ export function lineUp(count: number, aspect: number): LineUp {
     },
   };
 }
+
+/**
+ * Where a car of the row that stands `z` metres nearer the camera has to be, so that it keeps to
+ * the middle of its column: nearer things move out towards the edge of the picture.
+ */
+export function inColumn(x: number, z: number, distance: number): number {
+  return (x * (distance - z)) / distance;
+}

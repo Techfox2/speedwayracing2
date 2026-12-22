@@ -32,6 +32,9 @@ Write entries for players, not developers ("Added night races on all ovals", not
 - **Results one step at a time:** your place over your own car, then the finishing order, then your XP counting up, and on a level-up your car wearing what you just unlocked. Press to skip ahead.
 - **Challenges as cards** that turn teal when you've done them.
 - **How to play in pictures:** small drawings and demos for steering, the draft, dirty air, pit stops and points, and your own keys as key caps.
+- **A new race display:** your position and your speed are the two big things, at the lower corners next to your car. The speed has a dial, and the draft lights up on it when you're in one. Lap times appear when you cross the line and the tyres stay small until they're worn, so there's more room for the road.
+- **Moments:** the game calls out a place gained and who you passed, the fastest lap, the last lap and the finish.
+- **Your rivals have names** in every race, not only in a championship, and carry their own numbers. The gaps in the standings hold still long enough to read.
 - **Bigger text and buttons on bigger screens:** the whole interface now grows with your window. Settings has a new **Text and buttons** choice, from 80% to 130%.
 - **One bar of keys at the bottom:** it shows what the keys or buttons do on this page, for the keyboard, the gamepad or the mouse, whichever you used last. Esc or Ⓑ always goes back exactly one page.
 

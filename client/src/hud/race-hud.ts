@@ -4,6 +4,9 @@ import type { StandingRow } from "../game/standings.js";
 import type { TimeTrialHud } from "../game/time-trial.js";
 import { el, makeMark, seriesTag, setVisible } from "../ui/dom.js";
 import { formatLapTime, speedKmh } from "./format.js";
+import type { Moment } from "./moments.js";
+
+const SVG = "http://www.w3.org/2000/svg";
 
 /** "GO!" stays on screen this long after the countdown, s. */
 const GO_SECONDS = 1;
@@ -19,29 +22,79 @@ const TYRES = [
 /** The pit service as the HUD names it. */
 export const PIT_SERVICE_LABELS = { four: "4 tyres", right: "Right side" } as const;
 
+/** Tyre wear matters from this share of the wear at the cliff on; below it only the icon shows. */
+const WEAR_MATTERS = 0.55;
+/** The last and best lap stay up this long after the line, s. */
+const LAP_TIMES_SECONDS = 6;
+/** The dial ends a little past the car's own top speed: a draft goes further. */
+const DIAL_HEADROOM = 1.1;
+/** The dial's arcs: 270° of a circle, open at the bottom; `pathLength` 100 makes them per cent. */
+const DIAL_SIZE = 200;
+
+/** Everything the HUD draws in a frame. */
+export interface HudFrame {
+  readonly race: RaceHudData;
+  /** Speed and the car's own top speed, m/s. */
+  readonly speed: number;
+  readonly topSpeed: number;
+  readonly raceSeconds: number;
+  readonly standings: readonly StandingRow[];
+  /** The callout showing, if any. */
+  readonly moment?: Moment | undefined;
+  /** In a time trial (prompt 21 part D): its line; position and laps then read differently. */
+  readonly timeTrial?: TimeTrialHud | undefined;
+}
+
+/** Values the end-to-end tests put over the race's own. */
+export type HudOverride = Partial<RaceHudData> & {
+  readonly moment?: Moment;
+  /** Shows the last and best lap whenever, not only after the line. */
+  readonly lapTimes?: boolean;
+};
+
+/** An arc of the dial: 270°, from the lower left over the top to the lower right. */
+function dialArc(className: string, radius: number): SVGPathElement {
+  const at = (degrees: number) => {
+    const a = (degrees * Math.PI) / 180;
+    const c = DIAL_SIZE / 2;
+    return `${(c + radius * Math.cos(a)).toFixed(2)} ${(c + radius * Math.sin(a)).toFixed(2)}`;
+  };
+  const path = document.createElementNS(SVG, "path");
+  path.setAttribute("class", className);
+  path.setAttribute("d", `M${at(135)}A${radius} ${radius} 0 1 1 ${at(45)}`);
+  path.setAttribute("pathLength", "100");
+  return path;
+}
+
 /**
- * Race HUD (plain HTML): position, lap counter, lap times, speed, draft meter, countdown,
- * wrong-way warning, the track-limits banner and penalty (road courses), a compact standings
- * list (L / gamepad Y hides it), the tyre panel (T / gamepad X hides it, prompt 12) and the
- * pit panel (prompt 15): "PIT" with the limiter and the service (R / gamepad RB switches it
- * on ovals), the stop timer, and a gentle "box this lap?" hint near the tyres' cliff.
+ * Race HUD (plain HTML, prompt 22 part E). The two largest things are at the lower corners,
+ * next to the car: the **position** plate at the left and the **speed** dial at the right, with
+ * the draft as a thin arc around it. Lap and time stand top right, the standings (L / gamepad Y
+ * hides them) top left. The rest shows when it matters: last and best lap for a few seconds
+ * after the line, the tyres as a small icon until they are worn (T / gamepad X hides them), the
+ * pit panel in the pit lane or before it, and one callout at a time for the race's moments.
+ * Warnings and tips stand in a column at the top, above the road.
  */
 export class RaceHud {
   private readonly root: HTMLElement;
   /**
-   * The messages in the middle (warnings, tips): one column between the side blocks, so two
-   * at once stand under each other and never on each other (prompt 22).
+   * The messages at the top (warnings, tips): one column between the side blocks, so two at
+   * once stand under each other and never on each other.
    */
   readonly messages: HTMLElement;
   private readonly position: HTMLElement;
+  private readonly lapLabel: HTMLElement;
   private readonly lap: HTMLElement;
   private readonly current: HTMLElement;
+  private readonly lapTimes: HTMLElement;
   private readonly last: HTMLElement;
   private readonly best: HTMLElement;
-  private readonly speed: HTMLElement;
+  private readonly dial: HTMLElement;
+  private readonly dialFill: SVGPathElement;
+  private readonly draftFill: SVGPathElement;
   private readonly speedValue: HTMLElement;
   private readonly draft: HTMLElement;
-  private readonly draftFill: HTMLElement;
+  private readonly moment: HTMLElement;
   private readonly countdown: HTMLElement;
   private readonly wrongWay: HTMLElement;
   private readonly limits: HTMLElement;
@@ -49,6 +102,7 @@ export class RaceHud {
   private readonly standings: HTMLOListElement;
   private readonly panel: HTMLElement;
   private readonly tyrePanel: HTMLElement;
+  private readonly tyreLabel: HTMLElement;
   private readonly tyreLife: HTMLElement;
   private readonly tyreShapes: Record<keyof TyreWear, HTMLElement>;
   private readonly pitPanel: HTMLElement;
@@ -64,46 +118,69 @@ export class RaceHud {
   private series: HTMLElement | undefined;
   private standingsKey = "";
   private tyreKey = "";
+  private shownMoment: Moment | undefined;
   standingsVisible = true;
   tyresVisible = true;
 
   constructor(container: HTMLElement) {
     this.root = el("div", "race-hud");
+    // Lower left: the position, the largest thing on the screen with the speed.
+    this.position = el("div", "position-plate");
+    this.position.dataset.field = "position";
+
+    // Top right: the lap and its time, then what shows for a while under them.
     const panel = el("div", "hud-panel");
     this.panel = panel;
-    this.position = el("div", "position");
-    this.position.dataset.field = "position";
-    panel.append(this.position);
-    const row = (label: string, field: string) => {
+    const lapRow = el("div", "lap-row");
+    this.lapLabel = el("span", "", "Lap");
+    this.lap = el("b");
+    this.lap.dataset.field = "lap";
+    this.current = el("b", "current");
+    this.current.dataset.field = "current";
+    lapRow.append(this.lapLabel, this.lap);
+    panel.append(lapRow, this.current);
+    const row = (label: string, field: string, into: HTMLElement) => {
       const r = el("div", "row");
       const value = el("b");
       value.dataset.field = field;
       r.append(el("span", "", label), value);
-      panel.append(r);
+      into.append(r);
       return value;
     };
-    this.lap = row("Lap", "lap");
-    this.current = row("Time", "current");
-    this.last = row("Last", "last");
-    this.best = row("Best", "best");
     // Shown once the player has a track-limit penalty (road courses).
-    this.penalty = row("Penalty", "penalty");
-    if (this.penalty.parentElement) setVisible(this.penalty.parentElement, false);
+    this.penalty = row("Penalty", "penalty", panel);
     // Time trial: the gap to the ghost at the latest checkpoint gate.
-    this.split = row("Ghost", "split");
-    if (this.split.parentElement) setVisible(this.split.parentElement, false);
+    this.split = row("Ghost", "split", panel);
+    for (const value of [this.penalty, this.split])
+      if (value.parentElement) setVisible(value.parentElement, false);
+    this.lapTimes = el("div", "hud-panel lap-times");
+    this.lapTimes.dataset.field = "lap-times";
+    this.last = row("Last", "last", this.lapTimes);
+    this.best = row("Best", "best", this.lapTimes);
+    this.moment = el("div", "moment");
+    this.moment.dataset.field = "moment";
+    this.moment.setAttribute("role", "status");
+    setVisible(this.moment, false);
+    const right = el("div", "hud-right");
+    right.append(panel, this.lapTimes, this.moment);
+
     this.ttMessage = el("div", "limits-warning tt-message");
     this.ttMessage.dataset.field = "tt-message";
-    this.speed = el("div", "speedo");
-    this.speed.dataset.field = "speed";
+
+    // Lower right: the dial. The speed fills the wide arc, a draft the thin one around it.
+    this.dial = el("div", "dial");
+    this.dial.dataset.field = "speed";
+    const svg = document.createElementNS(SVG, "svg");
+    svg.setAttribute("viewBox", `0 0 ${DIAL_SIZE} ${DIAL_SIZE}`);
+    svg.setAttribute("aria-hidden", "true");
+    this.dialFill = dialArc("dial-fill", 79);
+    this.draftFill = dialArc("dial-draft", 92);
+    svg.append(dialArc("dial-track", 79), this.dialFill, dialArc("dial-ticks", 79), this.draftFill);
     this.speedValue = el("span", "value");
-    this.speed.append(this.speedValue, el("span", "unit", "km/h"));
-    this.draft = el("div", "draft-meter");
+    this.draft = el("span", "draft-tag", "Draft");
     this.draft.dataset.field = "draft";
-    const bar = el("div", "bar");
-    this.draftFill = el("div", "fill");
-    bar.append(this.draftFill);
-    this.draft.append(el("span", "", "Draft"), bar);
+    this.dial.append(svg, this.speedValue, el("span", "unit", "km/h"), this.draft);
+
     this.countdown = el("div", "countdown");
     this.countdown.dataset.field = "countdown";
     this.wrongWay = el("div", "wrong-way", "⚠ WRONG WAY");
@@ -129,7 +206,8 @@ export class RaceHud {
     this.tyreShapes = shapes as Record<keyof TyreWear, HTMLElement>;
     this.tyreLife = el("b", "tyre-life");
     this.tyreLife.dataset.field = "tyre-life";
-    this.tyrePanel.append(grid, el("span", "", "Tyres"), this.tyreLife);
+    this.tyreLabel = el("span", "", "Tyres");
+    this.tyrePanel.append(grid, this.tyreLabel, this.tyreLife);
     // Pit panel: shown in the pit lane (and with the hint before it).
     this.pitPanel = el("div", "pit-panel");
     this.pitPanel.dataset.field = "pit";
@@ -157,10 +235,10 @@ export class RaceHud {
       this.pitPanel,
       this.boxHint,
       this.standings,
-      panel,
+      this.position,
+      right,
       this.tyrePanel,
-      this.draft,
-      this.speed,
+      this.dial,
       this.countdown,
       this.messages,
     );
@@ -168,7 +246,7 @@ export class RaceHud {
     setVisible(this.root, false);
   }
 
-  /** Shows the race's series badge at the top of the panel. */
+  /** Shows the race's series badge beside the lap. */
   setSeries(series: SeriesId): void {
     if (this.series?.dataset.series === series) return;
     const tag = seriesTag(series);
@@ -194,24 +272,15 @@ export class RaceHud {
     this.tyresVisible = !this.tyresVisible;
   }
 
-  update(
-    data: RaceHudData,
-    speed: number,
-    raceSeconds: number,
-    standings: readonly StandingRow[],
-    /** In a time trial (part D): its line; the position and lap count then read differently. */
-    timeTrial?: TimeTrialHud,
-  ): void {
-    this.position.textContent = timeTrial ? "Time trial" : `P${data.position} / ${data.cars}`;
+  update(frame: HudFrame): void {
+    const { race: data, raceSeconds, timeTrial } = frame;
+    this.renderPosition(data, timeTrial !== undefined);
     this.lap.textContent = timeTrial ? String(data.lap) : `${data.lap}/${data.laps}`;
     this.current.textContent = formatLapTime(data.currentLap);
-    this.last.textContent = formatLapTime(data.lastLap);
-    this.last.classList.toggle("invalid", !data.lastLapValid);
-    this.best.textContent = formatLapTime(timeTrial ? timeTrial.best : data.bestLap);
+    this.renderLapTimes(data, timeTrial);
     this.renderTimeTrial(timeTrial);
-    this.speedValue.textContent = String(speedKmh(speed));
-    this.draftFill.style.width = `${Math.round(data.draft * 100)}%`;
-    this.draft.classList.toggle("active", data.draft > 0.05);
+    this.renderDial(frame.speed, frame.topSpeed, data.draft);
+    this.renderMoment(frame.moment);
     const go = data.countdown === 0 && raceSeconds < GO_SECONDS;
     const text = data.countdown > 0 ? String(data.countdown) : go ? "GO!" : "";
     if (text !== this.countdown.textContent) {
@@ -231,10 +300,55 @@ export class RaceHud {
     if (this.penalty.parentElement) setVisible(this.penalty.parentElement, data.penaltySeconds > 0);
     if (data.penaltySeconds > 0) this.penalty.textContent = `+${data.penaltySeconds} s`;
     setVisible(this.standings, this.standingsVisible && data.cars > 1);
-    if (this.standingsVisible) this.renderStandings(standings);
+    if (this.standingsVisible) this.renderStandings(frame.standings);
     setVisible(this.tyrePanel, this.tyresVisible);
     if (this.tyresVisible) this.renderTyres(data.tyres, data.tyreCliff);
     this.renderPit(data.pit);
+  }
+
+  private renderPosition(data: RaceHudData, timeTrial: boolean): void {
+    const key = timeTrial ? "" : `${data.position}/${data.cars}`;
+    if (this.position.dataset.key === key) return;
+    this.position.dataset.key = key;
+    this.position.classList.toggle("words", timeTrial);
+    if (timeTrial) this.position.replaceChildren(el("span", "", "Time trial"));
+    else
+      this.position.replaceChildren(
+        el("b", "place", `P${data.position}`),
+        el("span", "of", ` / ${data.cars}`),
+      );
+  }
+
+  /** Last and best lap: for a few seconds after the line, in a time trial all the time. */
+  private renderLapTimes(data: RaceHudData & HudOverride, tt: TimeTrialHud | undefined): void {
+    const fresh = data.lastLap !== undefined && data.currentLap < LAP_TIMES_SECONDS;
+    setVisible(this.lapTimes, data.lapTimes ?? (tt !== undefined || fresh || data.finished));
+    this.last.textContent = formatLapTime(data.lastLap);
+    this.last.classList.toggle("invalid", !data.lastLapValid);
+    this.best.textContent = formatLapTime(tt ? tt.best : data.bestLap);
+  }
+
+  private renderDial(speed: number, topSpeed: number, draft: number): void {
+    const kmh = String(speedKmh(speed));
+    if (this.speedValue.textContent !== kmh) {
+      this.speedValue.textContent = kmh;
+      const share = Math.min(1, Math.abs(speed) / (topSpeed * DIAL_HEADROOM));
+      this.dialFill.style.strokeDasharray = `${(share * 100).toFixed(1)} 200`;
+    }
+    const drafting = draft > 0.05;
+    this.dial.classList.toggle("drafting", drafting);
+    setVisible(this.draft, drafting);
+    if (drafting) this.draftFill.style.strokeDasharray = `${Math.round(draft * 100)} 200`;
+  }
+
+  private renderMoment(moment: Moment | undefined): void {
+    if (moment === this.shownMoment) return;
+    this.shownMoment = moment;
+    setVisible(this.moment, moment !== undefined);
+    if (!moment) return;
+    this.moment.dataset.kind = moment.kind;
+    // New elements, so each callout plays its way in.
+    this.moment.replaceChildren(el("b", "moment-title", moment.title), el("span", "", moment.text));
   }
 
   /** The time trial's split against the ghost and its lap message (hidden in a race). */
@@ -288,7 +402,8 @@ export class RaceHud {
     const life = (w: number) => Math.round((1 - w) * 100);
     const worst = Math.max(wear.fl, wear.fr, wear.rl, wear.rr);
     const pastCliff = worst >= cliff;
-    const key = `${TYRES.map(([k]) => life(wear[k])).join("|")}|${pastCliff}`;
+    const matters = worst >= cliff * WEAR_MATTERS;
+    const key = `${matters}|${TYRES.map(([k]) => life(wear[k])).join("|")}|${pastCliff}`;
     if (key === this.tyreKey) return;
     this.tyreKey = key;
     for (const [k, name] of TYRES) {
@@ -299,6 +414,8 @@ export class RaceHud {
     }
     // Never colour alone: past the cliff the figure carries a warning sign.
     this.tyreLife.textContent = `${pastCliff ? "⚠ " : ""}${life(worst)}%`;
+    setVisible(this.tyreLabel, matters);
+    setVisible(this.tyreLife, matters);
     this.tyrePanel.classList.toggle("worn", pastCliff);
   }
 

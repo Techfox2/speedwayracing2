@@ -127,7 +127,7 @@ export function textPages(b: Bindings): readonly TextPage[] {
         {
           heading: "Drafting",
           picture: "draft",
-          text: "Tuck in close behind a car on a straight: the draft meter fills and you gain speed on it. Pull out to pass.",
+          text: "Tuck in close behind a car on a straight: the draft lights up on your speed dial and you gain speed on it. Pull out to pass.",
         },
         {
           heading: "Track limits",

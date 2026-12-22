@@ -46,6 +46,7 @@ import {
 import { buildSkyDome } from "./sky.js";
 import {
   blendShots,
+  inColumn,
   lineUp,
   MOVE_SECONDS,
   moveEase,
@@ -449,7 +450,7 @@ export class MenuStage {
   }
 
   private updateRow(row: NonNullable<MenuStage["row"]>, dt: number): void {
-    const { xs } = lineUp(row.cars.length, this.aspect);
+    const { xs, shot } = lineUp(row.cars.length, this.aspect);
     row.cars.forEach((car, k) => {
       const goal = k === row.focused ? DRIVE_FORWARD : 0;
       const before = row.out[k] ?? 0;
@@ -457,9 +458,12 @@ export class MenuStage {
       const out = before + (goal - before) * share;
       row.out[k] = out;
       const speed = dt > 0 && !this.still ? (out - before) / dt : 0;
-      car.root.position.set(xs[k] ?? 0, 0, out - DRIVE_FORWARD / 2);
-      // Nose towards the camera, a little to the side, so the number shows.
-      car.root.rotation.y = ((270 - 16) * Math.PI) / 180;
+      const z = out - DRIVE_FORWARD / 2;
+      const x = inColumn(xs[k] ?? 0, z, shot.distance);
+      car.root.position.set(x, 0, z);
+      // Nose towards the camera, a little to the side, so the number shows. Each car faces the
+      // camera itself, not only the front of the garage: the outer ones stay in the picture.
+      car.root.rotation.y = ((270 - 16) * Math.PI) / 180 - Math.atan2(x, shot.distance - z);
       car.animate({ ...PARKED, speed }, dt);
     });
   }
