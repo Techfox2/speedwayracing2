@@ -36,4 +36,5 @@ Each prompt should say: goal, what to read first (always [`CLAUDE.md`](../CLAUDE
 | 19 | [Close the see-through gaps at kerbs and track edges](19-watertight-track-surfaces.md) | Done (2026-12-15: watertight kerbs, run-off, aprons and pit lane; the gap test; prompt 18 leftovers) |
 | 20 | [The PC version, part 1: Electron app, PC settings, key rebinding and builds](20-pc-version-electron.md) | Done (parts A–D: the Electron app; PC settings, rebinding, vibration, Ultra; PC builds and the CI workflow; store preparation). The owner's Windows install and PC playtest are next |
 | 21 | [Leveling, the garage, challenges and time trial](21-leveling-garage-challenges-time-trial.md) | Done (five parts, committed one by one) |
-| 22 | *(to write: playtest fixes for the PC app, leveling, the garage, challenges and time trial, and the real-Mac smoke test; then accounts and online, or the next content update)* | Not written |
+| 22 | [Fix the UI's overlaps, and make it look and feel like a game](22-game-ui-overhaul.md) | Ready to run (five parts, committed one by one) |
+| 23 | *(to write: playtest fixes for the new UI, the PC app and leveling, and the real-Mac smoke test; then accounts and online)* | Not written |
